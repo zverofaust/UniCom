@@ -170,7 +170,6 @@ namespace UniCom.Prototype
                 }
             }
             ReadZoomAndArcHover();
-            UpdateMovementVisuals();
         }
 
 
@@ -182,6 +181,9 @@ namespace UniCom.Prototype
         {
             // Follow after the physics step and all frame movement updates.
             PositionCamera(true);
+            // Read thrust outputs after FixedUpdate: autopilot writes these inputs in
+            // the physics step, not during Update.
+            UpdateMovementVisuals();
         }
 
         private void FixedUpdate()
