@@ -192,7 +192,16 @@ namespace UniCom.Prototype
                 best = dist;
                 nearest = star;
             }
-            if (nearest == null) return;
+            if (nearest == null)
+            {
+                if (e.clickCount >= 2)
+                {
+                    selectedNavigationBody = null;
+                    autopilotActive = false;
+                    e.Use();
+                }
+                return;
+            }
             SelectNavigationBody(nearest, e.clickCount >= 2);
             e.Use();
         }
@@ -209,18 +218,34 @@ namespace UniCom.Prototype
                 string.Format("Speed: {0:0.0} / {1:0.0}   Turn: {2:0} deg/s",
                     velocity.magnitude, maxSpeed, angularVelocity));
             GUI.Label(new Rect(25, 143, 380, 22), "Wheel: zoom   Hover: " + (hoveredArc < 0 ? "none" : new[] { "FRONT", "RIGHT", "REAR", "LEFT" }[hoveredArc]));
-            var driveRect = new Rect(12f, 186f, 210f, 32f);
-            string driveLabel = relativisticDriveEngaged ? "RELATIVISTIC: ENGAGED"
-                : relativisticDriveCharging ? "RELATIVISTIC: " + Mathf.CeilToInt(relativisticCountdown)
+            const float navigationWidth = 220f;
+            float navigationX = Screen.width - navigationWidth - 14f;
+            float navigationY = Screen.height - 258f - 14f;
+            var driveRect = new Rect(navigationX, navigationY - 100f, navigationWidth, 30f);
+            string driveLabel = relativisticDriveEngaged ? "RELATIVISTIC DRIVE: ON"
+                : relativisticDriveCharging ? "RELATIVISTIC DRIVE: " + Mathf.CeilToInt(relativisticCountdown)
                 : "ENGAGE RELATIVISTIC DRIVE";
             if (GUI.Button(driveRect, driveLabel)) ToggleRelativisticDrive();
-            GUI.Label(new Rect(18f, 221f, 310f, 22f),
-                relativisticDriveEngaged ? (galaxy.IsInsideSolarSystem(ship.position)
-                    ? "In-system drive: 5x" : "Deep-space drive: 25x")
-                    : "Space: abort drive / emergency brake");
+            GUI.Label(new Rect(navigationX + 4f, navigationY - 68f, navigationWidth - 8f, 20f),
+                autopilotActive ? "AUTOPILOT ENGAGED" : "AUTOPILOT DISENGAGED");
+            GUI.Label(new Rect(navigationX + 4f, navigationY - 47f, navigationWidth - 8f, 40f),
+                autopilotActive && selectedNavigationBody != null
+                    ? "DESTINATION: " + selectedNavigationBody.Name : "DESTINATION: NONE");
             if (selectedNavigationBody != null)
-                GUI.Label(new Rect(18f, 244f, 390f, 22f),
-                    (autopilotActive ? "AUTOPILOT: " : "SELECTED: ") + selectedNavigationBody.Name);
+            {
+                const float infoWidth = 280f;
+                var info = new Rect(navigationX - infoWidth - 12f, navigationY, infoWidth, 94f);
+                GUI.Box(info, "OBJECT INFORMATION");
+                GUI.Label(new Rect(info.x + 10f, info.y + 27f, infoWidth - 20f, 22f),
+                    "SELECTED: " + selectedNavigationBody.Name);
+                string classification = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star
+                    ? "STAR" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet
+                    ? "ROCKY PLANET" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.GasGiant
+                    ? "GAS GIANT" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon
+                    ? "NATURAL SATELLITE" : "SPACE STATION";
+                GUI.Label(new Rect(info.x + 10f, info.y + 51f, infoWidth - 20f, 22f),
+                    "CLASSIFICATION: " + classification);
+            }
             DrawSensorWindow();
         }
     }
