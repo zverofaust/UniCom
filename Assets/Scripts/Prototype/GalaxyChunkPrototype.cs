@@ -23,9 +23,29 @@ namespace UniCom.Prototype
         public readonly List<Body> Bodies = new List<Body>();
         public readonly List<Body> Stars = new List<Body>();
         public Vector3 PlayerStart { get; private set; }
-        public readonly Rect Bounds = new Rect(-165000f, -165000f, 330000f, 330000f);
+        public readonly Rect Bounds = new Rect(-247500f, -247500f, 495000f, 495000f);
         private readonly Transform parent;
         private readonly System.Random rng = new System.Random(631204);
+        private readonly HashSet<string> usedStarNames = new HashSet<string>();
+        private static readonly string[] StarPrefixes = { "Al", "Bel", "Can", "Den", "Eri", "Hyd", "Ith", "Kal", "Lyr", "Mer", "Nor", "Ori", "Pha", "Rhe", "Ser", "Tal", "Vel", "Xan", "Zer", "Ald", "Cor", "Dra", "Fen", "Hel", "Pra" };
+        private static readonly string[] StarSuffixes = { "ara", "ion", "is", "os", "eth", "ora", "en", "ius", "ax", "eon", "aris", "eron", "ila", "or", "yra" };
+        private static string Roman(int n)
+        {
+            string[] numerals = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" };
+            return n >= 1 && n <= numerals.Length ? numerals[n - 1] : n.ToString();
+        }
+        private string GenerateStarName()
+        {
+            for (int attempt = 0; attempt < 200; attempt++)
+            {
+                string name = StarPrefixes[rng.Next(StarPrefixes.Length)] +
+                    StarSuffixes[rng.Next(StarSuffixes.Length)];
+                if (usedStarNames.Add(name)) return name;
+            }
+            string fallback = "Uncharted-" + usedStarNames.Count;
+            usedStarNames.Add(fallback);
+            return fallback;
+        }
         private readonly Dictionary<BodyKind, Color> palette = new Dictionary<BodyKind, Color>();
 
         public GalaxyChunkPrototype(Transform parent) { this.parent = parent; }
@@ -40,7 +60,7 @@ namespace UniCom.Prototype
             palette[BodyKind.Station] = new Color(0.53f, 0.55f, 0.58f);
 
             // Sector 001 is deliberately authored and fixed at the galactic origin.
-            var home = Add(BodyKind.Star, Vector3.zero, 532f, 0, "Sector 001 - UniCom", null);
+            var home = Add(BodyKind.Star, Vector3.zero, 532f, 0, "UniCom", null);
             Body secondRocky = null;
             Body firstGiant = null;
             for (int p = 0; p < 5; p++)
@@ -51,14 +71,14 @@ namespace UniCom.Prototype
                 Vector3 pos = new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
                 Color? tint = p == 1 ? new Color(0.20f, 0.48f, 0.90f) : (Color?)null;
                 var planet = Add(giant ? BodyKind.GasGiant : BodyKind.RockyPlanet, pos,
-                    giant ? 266f : 133f, 0, "UniCom " + (p + 1), home, tint);
+                    giant ? 266f : 133f, 0, "UniCom " + Roman(p + 1), home, tint);
                 if (p == 1) secondRocky = planet;
                 if (p == 3) firstGiant = planet;
             }
             var homeMoon = Add(BodyKind.Moon, firstGiant.Position + new Vector3(2400f, 0f, 0f),
-                133f, 0, "UniCom Giant I - Moon I", firstGiant);
-            AddStation(secondRocky, 0, "UniCom Orbital Station", 0f);
-            AddStation(homeMoon, 0, "UniCom Moon Station", 100f);
+                133f, 0, "UniCom IV-b", firstGiant);
+            AddStation(secondRocky, 0, "UniCom III Station", 0f);
+            AddStation(homeMoon, 0, "UniCom IV-b Station", 100f);
 
             // Twenty seeded stars, scattered freely in the chunk rather than on a ring.
             // Reject centers closer than 46,000 units so even outer orbital bands stay apart.
@@ -68,12 +88,12 @@ namespace UniCom.Prototype
                 bool found = false;
                 for (int attempt = 0; attempt < 20000; attempt++)
                 {
-                    center = new Vector3(RandomRange(-135000f, 135000f), 0f,
-                        RandomRange(-135000f, 135000f));
+                    center = new Vector3(RandomRange(-202500f, 202500f), 0f,
+                        RandomRange(-202500f, 202500f));
                     bool clear = true;
                     foreach (var existing in Stars)
                     {
-                        if ((existing.Position - center).sqrMagnitude < 46000f * 46000f)
+                        if ((existing.Position - center).sqrMagnitude < 69000f * 69000f)
                         {
                             clear = false;
                             break;
@@ -88,7 +108,7 @@ namespace UniCom.Prototype
                     Debug.LogError("Unable to place all generated star systems without overlap.");
                     break;
                 }
-                var star = Add(BodyKind.Star, center, 532f, i, "Sector " + (i + 1).ToString("000"), null);
+                var star = Add(BodyKind.Star, center, 532f, i, GenerateStarName(), null);
                 int planetCount = rng.Next(2, 6);
                 for (int p = 0; p < planetCount; p++)
                 {
@@ -97,7 +117,7 @@ namespace UniCom.Prototype
                     float theta = RandomRange(0f, Mathf.PI * 2f);
                     var pos = center + new Vector3(Mathf.Cos(theta) * orbit, 0f, Mathf.Sin(theta) * orbit);
                     var planet = Add(giant ? BodyKind.GasGiant : BodyKind.RockyPlanet,
-                        pos, giant ? 266f : 133f, i, star.Name + " planet " + (p + 1), star);
+                        pos, giant ? 266f : 133f, i, star.Name + " " + Roman(p + 1), star);
                     if (!giant) continue;
                     int moons = rng.Next(0, 3);
                     for (int m = 0; m < moons; m++)
@@ -109,7 +129,7 @@ namespace UniCom.Prototype
                             var moonPos = pos + new Vector3(Mathf.Cos(thetaMoon) * moonOrbit, 0f,
                                 Mathf.Sin(thetaMoon) * moonOrbit);
                             if (!Clearance(moonPos, 133f, 20f)) continue;
-                            Add(BodyKind.Moon, moonPos, 133f, i, planet.Name + " moon " + (m + 1), planet);
+                            Add(BodyKind.Moon, moonPos, 133f, i, planet.Name + "-" + (char)('b' + m), planet);
                             break;
                         }
                     }
@@ -138,7 +158,7 @@ namespace UniCom.Prototype
                 for (int attempt = 0; attempt < 100 && !placed; attempt++)
                 {
                     var host = candidates[rng.Next(candidates.Count)];
-                    placed = AddStation(host, system, "Sector " + (system + 1).ToString("000") + " Station",
+                    placed = AddStation(host, system, Stars[system].Name + " Station",
                         RandomRange(0f, 360f));
                 }
             }
