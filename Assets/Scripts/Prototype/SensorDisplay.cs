@@ -171,7 +171,7 @@ namespace UniCom.Prototype
             float playerY = map.y + (bounds.yMax - ship.position.z) / bounds.height * map.height;
             DrawRadarLine(new Rect(playerX - 2f, playerY - 2f, 4f, 4f), new Color(0.25f, 1f, 0.92f));
             GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, 195f, 18f), galaxy.Stars.Count + " stars  |  Galactic chunk");
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, 195f, 18f), "Gold: star   Cyan: player");
+            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, 195f, 18f), "Star colors: stellar type");
         }
 
         private void DrawNavigationRoute(Vector3 origin, float scale, float cx, float cy)
@@ -317,7 +317,8 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(info.x + 10f, info.y + 27f, infoWidth - 20f, 22f),
                     "SELECTED: " + selectedNavigationBody.Name);
                 string classification = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star
-                    ? "STAR" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet
+                    ? GalaxyChunkPrototype.StellarTypeName(selectedNavigationBody.StarType)
+                    : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet
                     ? "ROCKY PLANET" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.GasGiant
                     ? "GAS GIANT" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon
                     ? "NATURAL SATELLITE" : "SPACE STATION";
