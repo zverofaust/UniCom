@@ -8,6 +8,10 @@ namespace UniCom.Prototype
         private Transform ship;
         private readonly Transform[] exhaustFlames = new Transform[4];
         private readonly TrailRenderer[] contrails = new TrailRenderer[2];
+        private Transform warpBubble;
+        private Mesh warpBubbleMesh;
+        private Vector3[] warpVertices;
+        private const int WarpSegments = 64;
         [Header("Movement visualization")]
         [SerializeField, Min(0.1f)] private float contrailLifetime = 1.8f;
         [SerializeField, Min(0.1f)] private float mainFlameLength = 3.2f;
@@ -150,6 +154,69 @@ namespace UniCom.Prototype
                 trail.colorGradient = gradient;
                 contrails[wing] = trail;
             }
+            CreateWarpBubble();
+        }
+
+        private void CreateWarpBubble()
+        {
+            // Flat translucent envelope in the flight plane, with a rounded forward
+            // cap and a long trailing tail. Its shape is updated without allocations.
+            warpVertices = new Vector3[(WarpSegments + 1) * 2];
+            var triangles = new int[WarpSegments * 6];
+            for (int i = 0; i < WarpSegments; i++)
+            {
+                int t = i * 6;
+                int a = i * 2;
+                triangles[t] = a;
+                triangles[t + 1] = a + 2;
+                triangles[t + 2] = a + 1;
+                triangles[t + 3] = a + 1;
+                triangles[t + 4] = a + 2;
+                triangles[t + 5] = a + 3;
+            }
+            warpBubbleMesh = new Mesh { name = "Relativistic warp envelope" };
+            warpBubbleMesh.MarkDynamic();
+            warpBubbleMesh.vertices = warpVertices;
+            warpBubbleMesh.triangles = triangles;
+            var bubble = new GameObject("Relativistic warp bubble");
+            bubble.transform.SetParent(ship, false);
+            warpBubble = bubble.transform;
+            var filter = bubble.AddComponent<MeshFilter>();
+            filter.sharedMesh = warpBubbleMesh;
+            var renderer = bubble.AddComponent<MeshRenderer>();
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+            var material = new Material(shader);
+            material.color = new Color(0.20f, 0.62f, 0.85f, 0.15f);
+            renderer.sharedMaterial = material;
+            bubble.SetActive(false);
+        }
+
+        private void UpdateWarpBubble()
+        {
+            if (!relativisticDriveEngaged)
+            {
+                warpBubble.gameObject.SetActive(false);
+                return;
+            }
+            warpBubble.gameObject.SetActive(true);
+            float fraction = Mathf.Clamp01(relativisticSpeed / (maxSpeed * 25f));
+            float length = Mathf.Lerp(8f, 55f, fraction);
+            float width = Mathf.Lerp(4.3f, 7f, fraction);
+            float front = 5f;
+            float rear = -length;
+            // A closed, softly tapered oblong: ship sits near the forward cap.
+            for (int i = 0; i <= WarpSegments; i++)
+            {
+                float t = i / (float)WarpSegments;
+                float z = Mathf.Lerp(front, rear, t);
+                float radius = width * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * Mathf.PI)), 0.65f);
+                int v = i * 2;
+                warpVertices[v] = new Vector3(-radius, 0.95f, z);
+                warpVertices[v + 1] = new Vector3(radius, 0.95f, z);
+            }
+            warpBubbleMesh.vertices = warpVertices;
+            warpBubbleMesh.RecalculateBounds();
         }
 
         private void UpdateMovementVisuals()
@@ -158,10 +225,10 @@ namespace UniCom.Prototype
             // to the hull and point opposite the corresponding acceleration.
             bool[] active =
             {
-                forwardInput > 0f && !brakeInput,
-                lateralInput > 0f && !brakeInput, // strafe right -> exhaust to port
-                lateralInput < 0f && !brakeInput, // strafe left -> exhaust to starboard
-                forwardInput < 0f && !brakeInput
+                forwardInput > 0f && !brakeInput && !relativisticDriveEngaged,
+                lateralInput > 0f && !brakeInput && !relativisticDriveEngaged, // strafe right -> exhaust to port
+                lateralInput < 0f && !brakeInput && !relativisticDriveEngaged, // strafe left -> exhaust to starboard
+                forwardInput < 0f && !brakeInput && !relativisticDriveEngaged
             };
             for (int i = 0; i < exhaustFlames.Length; i++)
             {
@@ -172,12 +239,14 @@ namespace UniCom.Prototype
                 flame.localScale = new Vector3(1f, 1f, length);
             }
 
-            bool moving = velocity.sqrMagnitude > 0.0625f;
+            bool moving = velocity.sqrMagnitude > 0.0625f && !relativisticDriveEngaged;
             foreach (var trail in contrails)
             {
                 trail.time = contrailLifetime;
+                if (relativisticDriveEngaged) trail.Clear();
                 trail.emitting = moving;
             }
+            UpdateWarpBubble();
         }
 
     }
