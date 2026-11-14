@@ -128,7 +128,7 @@ namespace UniCom.Prototype
             float playerX = map.x + (ship.position.x - bounds.xMin) / bounds.width * map.width;
             float playerY = map.y + (bounds.yMax - ship.position.z) / bounds.height * map.height;
             DrawRadarLine(new Rect(playerX - 2f, playerY - 2f, 4f, 4f), new Color(0.25f, 1f, 0.92f));
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, 195f, 18f), "10 stars  |  Galactic chunk");
+            GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, 195f, 18f), "11 stars  |  Galactic chunk");
             GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, 195f, 18f), "Gold: star   Cyan: player");
         }
 
