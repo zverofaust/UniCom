@@ -11,6 +11,7 @@ namespace UniCom.Prototype
         private Vector3 autopilotPoint;
         private bool autopilotPointValid;
         private bool autoSpeed;
+        private bool autoSpeedDeparturePending;
         private string DestinationLabel => autopilotDestination != null ? autopilotDestination.Name :
             autopilotPointValid ? "WAYPOINT (" + Mathf.RoundToInt(autopilotPoint.x) + ", " +
                 Mathf.RoundToInt(autopilotPoint.z) + ")" : "NONE";
@@ -29,6 +30,7 @@ namespace UniCom.Prototype
                 autopilotDestination = body;
                 autopilotPointValid = false;
                 autopilotActive = true;
+                autoSpeedDeparturePending = autoSpeed && DestinationOutsideInnerRing();
                 routeRefreshTimer = 0f;
                 RebuildNavigationRoute();
             }
@@ -40,6 +42,7 @@ namespace UniCom.Prototype
             autopilotPoint = point;
             autopilotPointValid = true;
             autopilotActive = true;
+            autoSpeedDeparturePending = autoSpeed && DestinationOutsideInnerRing();
             routeRefreshTimer = 0f;
             RebuildNavigationRoute();
         }
@@ -51,6 +54,7 @@ namespace UniCom.Prototype
                 autopilotDestination = selectedNavigationBody;
             if (!HasNavigationTarget) return;
             autopilotActive = true;
+            autoSpeedDeparturePending = autoSpeed && DestinationOutsideInnerRing();
             routeRefreshTimer = 0f;
             RebuildNavigationRoute();
         }
@@ -85,7 +89,7 @@ namespace UniCom.Prototype
                 routeWaypointIndex++;
             Vector3 waypoint = navigationRoute.Count > 0
                 ? navigationRoute[Mathf.Min(routeWaypointIndex, navigationRoute.Count - 1)]
-                : autopilotDestination.Position;
+                : NavigationGoal;
             Vector3 delta = waypoint - ship.position;
             delta.y = 0f;
             float distance = delta.magnitude;
@@ -234,10 +238,9 @@ namespace UniCom.Prototype
             }
             else
             {
-                // No safe route: hold position instead of deliberately flying through an obstacle.
-                autopilotActive = false;
-                forwardInput = lateralInput = rotationInput = 0f;
-                brakeInput = true;
+                // Preserve the requested destination while inside a gravity well.
+                // Avoid silently cancelling Auto-Speed before departure is possible.
+                navigationRoute.Add(goal);
             }
         }
     }
