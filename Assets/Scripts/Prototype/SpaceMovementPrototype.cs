@@ -35,6 +35,7 @@ namespace UniCom.Prototype
         private bool relativisticDriveCharging;
         private float relativisticCountdown;
         private float relativisticSpeed;
+        [SerializeField, Range(0.01f, 0.5f)] private float relativisticTurnMultiplier = 0.08f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Initialize()
@@ -69,10 +70,10 @@ namespace UniCom.Prototype
         private void CreateArena()
         {
             var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            ground.name = "Black Groundplate (36000 x 36000)";
+            ground.name = "Black Groundplate (330000 x 330000)";
             ground.transform.SetParent(transform);
             ground.transform.position = new Vector3(0f, -0.55f, 0f);
-            ground.transform.localScale = new Vector3(36000f, 1f, 36000f);
+            ground.transform.localScale = new Vector3(330000f, 1f, 330000f);
             ground.GetComponent<Renderer>().sharedMaterial = MakeMaterial(Color.black, true);
 
             // Sparse reference markers make motion and scale readable against the black field.
@@ -97,8 +98,8 @@ namespace UniCom.Prototype
         {
             // A fixed, deterministic scattering of small ground-plane dots provides
             // visual parallax as the camera follows the ship. One mesh, one material.
-            const int dotCount = 2000;
-            const float fieldHalfExtent = 17000f;
+            const int dotCount = 12000;
+            const float fieldHalfExtent = 160000f;
             var random = new System.Random(20261114);
             var vertices = new Vector3[dotCount * 4];
             var triangles = new int[dotCount * 6];
@@ -225,9 +226,10 @@ namespace UniCom.Prototype
 
         private void UpdateRotation(float dt)
         {
+            float turnScale = relativisticDriveEngaged ? relativisticTurnMultiplier : 1f;
             if (Mathf.Abs(rotationInput) > 0.01f)
                 angularVelocity = Mathf.MoveTowards(angularVelocity,
-                    rotationInput * maxAngularSpeed, angularAcceleration * dt);
+                    rotationInput * maxAngularSpeed * turnScale, angularAcceleration * turnScale * dt);
             else
                 angularVelocity = Mathf.MoveTowards(angularVelocity, 0f, angularBraking * dt);
             ship.Rotate(Vector3.up, angularVelocity * dt, Space.World);
