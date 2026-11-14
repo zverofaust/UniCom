@@ -144,7 +144,7 @@ namespace UniCom.Prototype
                     GUI.EndGroup();
                 }
             }
-            if (autopilotActive && autopilotDestination != null)
+            if (autopilotActive && HasNavigationTarget)
             {
                 GUI.BeginGroup(map);
                 Vector3 previous = ship.position;
@@ -168,7 +168,7 @@ namespace UniCom.Prototype
 
         private void DrawNavigationRoute(Vector3 origin, float scale, float cx, float cy)
         {
-            if (!autopilotActive || autopilotDestination == null) return;
+            if (!autopilotActive || !HasNavigationTarget) return;
             Vector3 previous = origin;
             for (int i = routeWaypointIndex; i < navigationRoute.Count; i++)
             {
@@ -220,7 +220,19 @@ namespace UniCom.Prototype
                 nearest = body;
                 best = dist;
             }
-            if (nearest == null) return;
+            if (nearest == null)
+            {
+                if (e.clickCount >= 2)
+                {
+                    Vector3 point = ship.position + new Vector3(
+                        (local.x - radar.width * 0.5f) / scale, 0f,
+                        -(local.y - radar.height * 0.5f) / scale);
+                    selectedNavigationBody = null;
+                    NavigateToPoint(point);
+                    e.Use();
+                }
+                return;
+            }
             SelectNavigationBody(nearest, e.clickCount >= 2);
             e.Use();
         }
@@ -246,7 +258,11 @@ namespace UniCom.Prototype
                 if (e.clickCount >= 2)
                 {
                     selectedNavigationBody = null;
-                    autopilotActive = false;
+                    Vector3 point = new Vector3(
+                        bounds.xMin + (e.mousePosition.x - map.x) / map.width * bounds.width,
+                        0f,
+                        bounds.yMax - (e.mousePosition.y - map.y) / map.height * bounds.height);
+                    NavigateToPoint(point);
                     e.Use();
                 }
                 return;
@@ -270,16 +286,21 @@ namespace UniCom.Prototype
             const float navigationWidth = 220f;
             float navigationX = Screen.width - navigationWidth - 14f;
             float navigationY = Screen.height - 258f - 14f;
-            var driveRect = new Rect(navigationX, navigationY - 100f, navigationWidth, 30f);
+            var driveRect = new Rect(navigationX, navigationY - 140f, navigationWidth, 30f);
             string driveLabel = relativisticDriveEngaged ? "RELATIVISTIC DRIVE: ON"
                 : relativisticDriveCharging ? "RELATIVISTIC DRIVE: " + Mathf.CeilToInt(relativisticCountdown)
                 : "ENGAGE RELATIVISTIC DRIVE";
             if (GUI.Button(driveRect, driveLabel)) ToggleRelativisticDrive();
-            GUI.Label(new Rect(navigationX + 4f, navigationY - 68f, navigationWidth - 8f, 20f),
+            GUI.Label(new Rect(navigationX + 4f, navigationY - 107f, navigationWidth - 8f, 20f),
                 autopilotActive ? "AUTOPILOT ENGAGED" : "AUTOPILOT DISENGAGED");
-            GUI.Label(new Rect(navigationX + 4f, navigationY - 47f, navigationWidth - 8f, 40f),
-                autopilotActive && autopilotDestination != null
-                    ? "DESTINATION: " + autopilotDestination.Name : "DESTINATION: NONE");
+            GUI.Label(new Rect(navigationX + 4f, navigationY - 87f, navigationWidth - 8f, 40f),
+                autopilotActive && HasNavigationTarget
+                    ? "DESTINATION: " + DestinationLabel : "DESTINATION: NONE");
+            if (GUI.Button(new Rect(navigationX, navigationY - 49f, 128f, 27f),
+                autopilotActive ? "STOP AUTOPILOT" : "AUTOPILOT"))
+                ToggleAutopilot();
+            autoSpeed = GUI.Toggle(new Rect(navigationX + 136f, navigationY - 46f, 84f, 23f),
+                autoSpeed, "Auto-Speed");
             if (selectedNavigationBody != null)
             {
                 const float infoWidth = 280f;
