@@ -110,6 +110,7 @@ namespace UniCom.Prototype
                 if (body == selectedNavigationBody)
                     DrawRadarCircle(px, py, radius + 4f, new Color(0.30f, 1f, 1f, 0.95f));
             }
+            DrawNavigationRoute(ship.position, scale, localCx, localCy);
             GUI.EndGroup();
             for (int i = 0; i < 3; i++)
             {
@@ -143,11 +144,59 @@ namespace UniCom.Prototype
                     GUI.EndGroup();
                 }
             }
+            if (autopilotActive && autopilotDestination != null)
+            {
+                GUI.BeginGroup(map);
+                Vector3 previous = ship.position;
+                foreach (var waypoint in navigationRoute)
+                {
+                    float ax = (previous.x - bounds.xMin) / bounds.width * map.width;
+                    float ay = (bounds.yMax - previous.z) / bounds.height * map.height;
+                    float bx = (waypoint.x - bounds.xMin) / bounds.width * map.width;
+                    float by = (bounds.yMax - waypoint.z) / bounds.height * map.height;
+                    DrawDashedRoute(new Vector2(ax, ay), new Vector2(bx, by));
+                    previous = waypoint;
+                }
+                GUI.EndGroup();
+            }
             float playerX = map.x + (ship.position.x - bounds.xMin) / bounds.width * map.width;
             float playerY = map.y + (bounds.yMax - ship.position.z) / bounds.height * map.height;
             DrawRadarLine(new Rect(playerX - 2f, playerY - 2f, 4f, 4f), new Color(0.25f, 1f, 0.92f));
             GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, 195f, 18f), galaxy.Stars.Count + " stars  |  Galactic chunk");
             GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, 195f, 18f), "Gold: star   Cyan: player");
+        }
+
+        private void DrawNavigationRoute(Vector3 origin, float scale, float cx, float cy)
+        {
+            if (!autopilotActive || autopilotDestination == null) return;
+            Vector3 previous = origin;
+            for (int i = routeWaypointIndex; i < navigationRoute.Count; i++)
+            {
+                Vector3 waypoint = navigationRoute[i];
+                Vector2 a = new Vector2(cx + (previous.x - origin.x) * scale,
+                    cy - (previous.z - origin.z) * scale);
+                Vector2 b = new Vector2(cx + (waypoint.x - origin.x) * scale,
+                    cy - (waypoint.z - origin.z) * scale);
+                DrawDashedRoute(a, b);
+                previous = waypoint;
+            }
+        }
+
+        private void DrawDashedRoute(Vector2 a, Vector2 b)
+        {
+            Vector2 delta = b - a;
+            float length = delta.magnitude;
+            if (length < 0.01f) return;
+            Vector2 direction = delta / length;
+            // Clip in the current GUI group; avoid iterating millions of offscreen pixels.
+            int steps = Mathf.Min(250, Mathf.CeilToInt(length / 7f));
+            for (int i = 0; i < steps; i++)
+            {
+                float distance = i * 7f;
+                Vector2 point = a + direction * distance;
+                DrawRadarLine(new Rect(point.x - 1f, point.y - 1f, 3f, 3f),
+                    new Color(0.30f, 0.90f, 0.40f, 0.38f));
+            }
         }
 
         private void HandleSensorSelection(Rect radar, float scale)
@@ -229,12 +278,12 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(navigationX + 4f, navigationY - 68f, navigationWidth - 8f, 20f),
                 autopilotActive ? "AUTOPILOT ENGAGED" : "AUTOPILOT DISENGAGED");
             GUI.Label(new Rect(navigationX + 4f, navigationY - 47f, navigationWidth - 8f, 40f),
-                autopilotActive && selectedNavigationBody != null
-                    ? "DESTINATION: " + selectedNavigationBody.Name : "DESTINATION: NONE");
+                autopilotActive && autopilotDestination != null
+                    ? "DESTINATION: " + autopilotDestination.Name : "DESTINATION: NONE");
             if (selectedNavigationBody != null)
             {
                 const float infoWidth = 280f;
-                var info = new Rect(navigationX - infoWidth - 12f, navigationY, infoWidth, 94f);
+                var info = new Rect(navigationX - infoWidth - 12f, Screen.height - 108f, infoWidth, 94f);
                 GUI.Box(info, "OBJECT INFORMATION");
                 GUI.Label(new Rect(info.x + 10f, info.y + 27f, infoWidth - 20f, 22f),
                     "SELECTED: " + selectedNavigationBody.Name);
