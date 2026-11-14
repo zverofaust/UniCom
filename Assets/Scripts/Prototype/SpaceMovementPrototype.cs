@@ -150,11 +150,20 @@ namespace UniCom.Prototype
         private void Update()
         {
             ReadControls();
+            if (relativisticDriveCharging &&
+                (HasManualMovementInput() || velocity.magnitude > 0.25f ||
+                 Mathf.Abs(angularVelocity) > 0.5f || galaxy.IsInGravityWell(ship.position)))
+                DisengageRelativisticDrive();
             if (relativisticDriveCharging)
             {
                 relativisticCountdown -= Time.deltaTime;
                 if (relativisticCountdown <= 0f)
                 {
+                    if (galaxy.IsInGravityWell(ship.position) || velocity.magnitude > 0.25f)
+                    {
+                        DisengageRelativisticDrive();
+                        return;
+                    }
                     relativisticDriveCharging = false;
                     relativisticDriveEngaged = true;
                     relativisticSpeed = 0f;
@@ -173,6 +182,8 @@ namespace UniCom.Prototype
         private void FixedUpdate()
         {
             float dt = Time.fixedDeltaTime;
+            if (relativisticDriveEngaged && galaxy.IsInGravityWell(ship.position))
+                DisengageRelativisticDrive();
             if (relativisticDriveEngaged)
             {
                 if (autopilotActive) UpdateAutopilotInputs(dt);
@@ -181,7 +192,8 @@ namespace UniCom.Prototype
                 Vector3 driveVelocity = ship.forward * relativisticSpeed;
                 Vector3 next = galaxy.ResolveMovement(ship.position,
                     ship.position + driveVelocity * dt, 1.8f, ref driveVelocity);
-                if ((next - ship.position).sqrMagnitude < Mathf.Pow(relativisticSpeed * dt * 0.5f, 2f))
+                if (galaxy.IsInGravityWell(next) ||
+                    (next - ship.position).sqrMagnitude < Mathf.Pow(relativisticSpeed * dt * 0.5f, 2f))
                     DisengageRelativisticDrive();
                 else
                 {
@@ -220,6 +232,7 @@ namespace UniCom.Prototype
             }
 
             velocity.y = 0f;
+            galaxy.ApplyProximityRepulsion(ship.position, ref velocity, dt);
             velocity = Vector3.ClampMagnitude(velocity, maxSpeed);
             ship.position = galaxy.ResolveMovement(ship.position, ship.position + velocity * dt, 1.8f, ref velocity);
 
@@ -244,8 +257,12 @@ namespace UniCom.Prototype
                 DisengageRelativisticDrive();
                 return;
             }
+            if (velocity.magnitude > 0.25f || Mathf.Abs(angularVelocity) > 0.5f ||
+                HasManualMovementInput() || galaxy.IsInGravityWell(ship.position))
+                return;
+            // A deliberate, stationary five-second spool-up.
             relativisticDriveCharging = true;
-            relativisticCountdown = 3f;
+            relativisticCountdown = 5f;
         }
 
         private void DisengageRelativisticDrive()
@@ -254,6 +271,12 @@ namespace UniCom.Prototype
             relativisticDriveEngaged = false;
             relativisticSpeed = 0f;
             velocity = Vector3.zero;
+        }
+
+        private bool HasManualMovementInput()
+        {
+            return Mathf.Abs(forwardInput) > 0.01f || Mathf.Abs(lateralInput) > 0.01f ||
+                Mathf.Abs(rotationInput) > 0.01f || brakeInput;
         }
 
         private void ReadControls()
@@ -273,9 +296,7 @@ namespace UniCom.Prototype
             rotationInput = (keyboard.dKey.isPressed ? 1f : 0f) -
                             (keyboard.aKey.isPressed ? 1f : 0f);
             brakeInput = keyboard.spaceKey.isPressed;
-            if (autopilotActive &&
-                (Mathf.Abs(forwardInput) > 0.01f || Mathf.Abs(lateralInput) > 0.01f ||
-                 Mathf.Abs(rotationInput) > 0.01f || brakeInput))
+            if (autopilotActive && HasManualMovementInput())
                 autopilotActive = false;
             if (brakeInput && (relativisticDriveEngaged || relativisticDriveCharging))
                 DisengageRelativisticDrive();
