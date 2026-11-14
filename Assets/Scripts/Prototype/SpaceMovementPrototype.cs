@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -7,26 +6,28 @@ namespace UniCom.Prototype
     /// <summary>Self-contained first playable movement test. Loads into the template scene without manual setup.</summary>
     public sealed class SpaceMovementPrototype : MonoBehaviour
     {
-        private struct MoveOrder
-        {
-            public Vector3 Position;
-            public Quaternion Rotation;
-            public bool HasFinalRotation;
-        }
+        [Header("Translation (world units / second²)")]
+        [SerializeField, Min(0f)] private float forwardAcceleration = 22f;
+        [SerializeField, Min(0f)] private float reverseAcceleration = 14f;
+        [SerializeField, Min(0f)] private float lateralAcceleration = 13f;
+        [SerializeField, Min(0.1f)] private float maxSpeed = 45f;
+        [SerializeField, Min(0f)] private float assistedBraking = 10f;
+        [SerializeField, Min(0f)] private float emergencyBraking = 35f;
 
-        private readonly Queue<MoveOrder> orders = new Queue<MoveOrder>();
+        [Header("Rotation")]
+        [SerializeField, Min(0f)] private float angularAcceleration = 260f;
+        [SerializeField, Min(1f)] private float maxAngularSpeed = 135f;
+        [SerializeField, Min(0f)] private float angularBraking = 360f;
+
         private Transform ship;
         private Camera viewCamera;
-        private LineRenderer routeLine;
-        private bool dragging;
-        private bool dragWasHeld;
-        private Vector3 dragDestination;
-        private Vector3 dragFacing;
-        private Vector2 pressScreenPosition;
-        private const float Speed = 18f;
-        private const float TurnSpeed = 220f;
-        private const float StopDistance = 0.15f;
-        private const float DragThresholdPixels = 12f;
+        private LineRenderer velocityLine;
+        private Vector3 velocity;
+        private float angularVelocity;
+        private float forwardInput;
+        private float lateralInput;
+        private float rotationInput;
+        private bool brakeInput;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Initialize()
@@ -41,7 +42,7 @@ namespace UniCom.Prototype
             CreateArena();
             CreateShip();
             CreateCamera();
-            CreateRouteLine();
+            CreateVelocityLine();
         }
 
         private static Material MakeMaterial(Color color, bool unlit = false)
@@ -130,111 +131,82 @@ namespace UniCom.Prototype
             PositionCamera(true);
         }
 
-        private void CreateRouteLine()
+        private void CreateVelocityLine()
         {
-            var route = new GameObject("Queued movement route");
-            route.transform.SetParent(transform);
-            routeLine = route.AddComponent<LineRenderer>();
-            routeLine.sharedMaterial = MakeMaterial(new Color(0.2f, 0.85f, 1f), true);
-            routeLine.startWidth = 0.16f;
-            routeLine.endWidth = 0.16f;
-            routeLine.useWorldSpace = true;
-            routeLine.positionCount = 0;
+            var indicator = new GameObject("Velocity vector");
+            indicator.transform.SetParent(transform);
+            velocityLine = indicator.AddComponent<LineRenderer>();
+            velocityLine.sharedMaterial = MakeMaterial(new Color(0.2f, 0.85f, 1f), true);
+            velocityLine.startWidth = 0.18f;
+            velocityLine.endWidth = 0.06f;
+            velocityLine.useWorldSpace = true;
+            velocityLine.positionCount = 2;
         }
 
         private void Update()
         {
-            HandleInput();
-            AdvanceMovement(Time.deltaTime);
+            ReadControls();
             PositionCamera(false);
-            DrawRoute();
+            DrawVelocity();
         }
 
-        private void HandleInput()
+        private void FixedUpdate()
         {
-            Mouse mouse = Mouse.current;
-            if (mouse == null) return;
-            if (mouse.leftButton.wasPressedThisFrame && TryGroundPoint(mouse.position.ReadValue(), out var target))
+            float dt = Time.fixedDeltaTime;
+
+            // Translation is in the ship's local frame, but velocity persists in world space.
+            Vector3 thrust = ship.forward * (forwardInput >= 0f
+                ? forwardInput * forwardAcceleration
+                : forwardInput * reverseAcceleration);
+            thrust += ship.right * lateralInput * lateralAcceleration;
+
+            if (brakeInput)
             {
-                dragging = true;
-                dragWasHeld = false;
-                dragDestination = target;
-                dragFacing = Vector3.forward;
-                pressScreenPosition = mouse.position.ReadValue();
+                velocity = Vector3.MoveTowards(velocity, Vector3.zero, emergencyBraking * dt);
+            }
+            else
+            {
+                velocity += thrust * dt;
+                // Assisted mode: damp only axes for which the player is not requesting thrust.
+                // This preserves deliberate strafing while automatically arresting unwanted drift.
+                Vector3 localVelocity = ship.InverseTransformDirection(velocity);
+                if (Mathf.Abs(lateralInput) < 0.01f)
+                    localVelocity.x = Mathf.MoveTowards(localVelocity.x, 0f, assistedBraking * dt);
+                if (Mathf.Abs(forwardInput) < 0.01f)
+                    localVelocity.z = Mathf.MoveTowards(localVelocity.z, 0f, assistedBraking * dt);
+                velocity = ship.TransformDirection(localVelocity);
             }
 
-            if (dragging && mouse.leftButton.isPressed)
-            {
-                Vector2 pointer = mouse.position.ReadValue();
-                if (Vector2.Distance(pointer, pressScreenPosition) >= DragThresholdPixels &&
-                    TryGroundPoint(pointer, out var facingPoint))
-                {
-                    Vector3 direction = facingPoint - dragDestination;
-                    direction.y = 0f;
-                    if (direction.sqrMagnitude > 0.25f)
-                    {
-                        dragWasHeld = true;
-                        dragFacing = direction.normalized;
-                    }
-                }
-            }
+            velocity.y = 0f;
+            velocity = Vector3.ClampMagnitude(velocity, maxSpeed);
+            ship.position += velocity * dt;
 
-            if (dragging && mouse.leftButton.wasReleasedThisFrame)
-            {
-                bool queue = Keyboard.current != null &&
-                             (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed);
-                if (!queue) orders.Clear();
-                orders.Enqueue(new MoveOrder
-                {
-                    Position = dragDestination,
-                    Rotation = Quaternion.LookRotation(dragFacing, Vector3.up),
-                    HasFinalRotation = dragWasHeld
-                });
-                dragging = false;
-            }
+            if (Mathf.Abs(rotationInput) > 0.01f)
+                angularVelocity = Mathf.MoveTowards(angularVelocity,
+                    rotationInput * maxAngularSpeed, angularAcceleration * dt);
+            else
+                angularVelocity = Mathf.MoveTowards(angularVelocity, 0f, angularBraking * dt);
 
-            if (mouse.rightButton.wasPressedThisFrame)
-            {
-                orders.Clear();
-                dragging = false;
-            }
+            ship.Rotate(Vector3.up, angularVelocity * dt, Space.World);
         }
 
-        private bool TryGroundPoint(Vector2 pointer, out Vector3 point)
+        private void ReadControls()
         {
-            Ray ray = viewCamera.ScreenPointToRay(pointer);
-            var plane = new Plane(Vector3.up, Vector3.zero);
-            if (plane.Raycast(ray, out float distance))
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null)
             {
-                point = ray.GetPoint(distance);
-                return Mathf.Abs(point.x) <= 995f && Mathf.Abs(point.z) <= 995f;
-            }
-            point = default;
-            return false;
-        }
-
-        private void AdvanceMovement(float deltaTime)
-        {
-            if (orders.Count == 0) return;
-            MoveOrder order = orders.Peek();
-            Vector3 toTarget = order.Position - ship.position;
-            toTarget.y = 0f;
-            if (toTarget.magnitude > StopDistance)
-            {
-                Quaternion travelRotation = Quaternion.LookRotation(toTarget.normalized, Vector3.up);
-                ship.rotation = Quaternion.RotateTowards(ship.rotation, travelRotation, TurnSpeed * deltaTime);
-                if (Quaternion.Angle(ship.rotation, travelRotation) < 4f)
-                    ship.position = Vector3.MoveTowards(ship.position, order.Position, Speed * deltaTime);
+                forwardInput = lateralInput = rotationInput = 0f;
+                brakeInput = false;
                 return;
             }
 
-            ship.position = order.Position;
-            if (order.HasFinalRotation)
-            {
-                ship.rotation = Quaternion.RotateTowards(ship.rotation, order.Rotation, TurnSpeed * deltaTime);
-                if (Quaternion.Angle(ship.rotation, order.Rotation) > 0.5f) return;
-            }
-            orders.Dequeue();
+            forwardInput = (keyboard.wKey.isPressed ? 1f : 0f) -
+                           (keyboard.sKey.isPressed ? 1f : 0f);
+            lateralInput = (keyboard.dKey.isPressed ? 1f : 0f) -
+                           (keyboard.aKey.isPressed ? 1f : 0f);
+            rotationInput = (keyboard.eKey.isPressed ? 1f : 0f) -
+                            (keyboard.qKey.isPressed ? 1f : 0f);
+            brakeInput = keyboard.spaceKey.isPressed;
         }
 
         private void PositionCamera(bool instant)
@@ -245,29 +217,26 @@ namespace UniCom.Prototype
                 : Vector3.Lerp(viewCamera.transform.position, target, 1f - Mathf.Exp(-4f * Time.deltaTime));
         }
 
-        private void DrawRoute()
+        private void DrawVelocity()
         {
-            var points = new List<Vector3> { ship.position + Vector3.up * 0.15f };
-            foreach (MoveOrder order in orders)
-                points.Add(order.Position + Vector3.up * 0.15f);
-            if (dragging)
-            {
-                points.Add(dragDestination + Vector3.up * 0.15f);
-                if (dragWasHeld)
-                    points.Add(dragDestination + dragFacing * 7f + Vector3.up * 0.15f);
-            }
-            routeLine.positionCount = points.Count > 1 ? points.Count : 0;
-            if (points.Count > 1) routeLine.SetPositions(points.ToArray());
+            Vector3 start = ship.position + Vector3.up * 0.15f;
+            velocityLine.SetPosition(0, start);
+            velocityLine.SetPosition(1, start + velocity * 0.8f);
+            velocityLine.enabled = velocity.sqrMagnitude > 0.04f;
         }
 
         private void OnGUI()
         {
             GUI.color = Color.white;
-            GUI.Box(new Rect(12, 12, 405, 116), "UniCom | Movement Prototype");
-            GUI.Label(new Rect(25, 38, 380, 22), "Left click: move and stop");
-            GUI.Label(new Rect(25, 59, 380, 22), "Click + drag: move, then face drag direction");
-            GUI.Label(new Rect(25, 80, 380, 22), "Shift + click/drag: queue waypoints");
-            GUI.Label(new Rect(25, 101, 380, 22), "Right click: cancel orders");
+            GUI.Box(new Rect(12, 12, 405, 163), "UniCom | Assisted Flight Prototype 02A");
+            GUI.Label(new Rect(25, 38, 380, 22), "W/S: forward/reverse thrust    A/D: strafe");
+            GUI.Label(new Rect(25, 59, 380, 22), "Q/E: rotate    Space: emergency brake");
+            GUI.Label(new Rect(25, 80, 380, 22), "Release thrust: assisted deceleration");
+            GUI.Label(new Rect(25, 101, 380, 22), "Cyan line: current velocity (not heading)");
+            GUI.Label(new Rect(25, 122, 380, 22),
+                string.Format("Speed: {0:0.0} / {1:0.0}   Turn: {2:0} deg/s",
+                    velocity.magnitude, maxSpeed, angularVelocity));
+            GUI.Label(new Rect(25, 143, 380, 22), "Mouse reserved for future contextual interactions");
         }
     }
 }
