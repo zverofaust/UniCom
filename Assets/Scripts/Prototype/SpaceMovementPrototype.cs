@@ -175,7 +175,8 @@ namespace UniCom.Prototype
             float dt = Time.fixedDeltaTime;
             if (relativisticDriveEngaged)
             {
-                float multiplier = galaxy.IsInsideSolarSystem(ship.position) ? 3f : 10f;
+                if (autopilotActive) UpdateAutopilotInputs(dt);
+                float multiplier = galaxy.IsInsideSolarSystem(ship.position) ? 5f : 25f;
                 relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, maxSpeed * multiplier, 220f * dt);
                 Vector3 driveVelocity = ship.forward * relativisticSpeed;
                 Vector3 next = galaxy.ResolveMovement(ship.position,
@@ -191,6 +192,7 @@ namespace UniCom.Prototype
                 return;
             }
 
+            if (autopilotActive) UpdateAutopilotInputs(dt);
             // Translation is in the ship's local frame, but velocity persists in world space.
             Vector3 thrust = ship.forward * (forwardInput >= 0f
                 ? forwardInput * forwardAcceleration
@@ -271,6 +273,10 @@ namespace UniCom.Prototype
             rotationInput = (keyboard.dKey.isPressed ? 1f : 0f) -
                             (keyboard.aKey.isPressed ? 1f : 0f);
             brakeInput = keyboard.spaceKey.isPressed;
+            if (autopilotActive &&
+                (Mathf.Abs(forwardInput) > 0.01f || Mathf.Abs(lateralInput) > 0.01f ||
+                 Mathf.Abs(rotationInput) > 0.01f || brakeInput))
+                autopilotActive = false;
             if (brakeInput && (relativisticDriveEngaged || relativisticDriveCharging))
                 DisengageRelativisticDrive();
         }
