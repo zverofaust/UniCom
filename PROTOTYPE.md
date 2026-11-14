@@ -42,3 +42,9 @@ Each thrust emitter uses a single layered flame mesh with orange outer silhouett
 ## Counter-thrust verification
 
 Accelerate with W, then compare stopping distance when releasing W versus pressing S. Reversing thrust should stop the ship noticeably faster (initially about 21 versus 10 units/s²). Once the ship starts moving backward, S should accelerate it normally. Repeat with Q/E strafing. Space remains a separate emergency brake.
+
+## Camera, fire arcs, and sensors
+
+Mouse wheel adjusts the orthographic camera between sizes 25 and 75 (default 45, five units per scroll step). Four ship-relative, 90-degree fire sectors (front, right, rear, left) are marked by faint diagonal lines and three concentric rings. Moving the cursor over a sector highlights it subtly; these are visual targeting guides only, with no weapons implemented. The bottom-right local sensor window is north-up and centered on the player, displaying a 200-world-unit nominal range, a radar grid, and zero contacts. Navigation markers and background stars are not sensor targets; object detection and contact rendering remain future work.
+
+Test by scrolling to both zoom limits, rotating with A/D while hovering in different firing arcs, and confirming that the sensor display remains anchored to the lower-right screen corner.
