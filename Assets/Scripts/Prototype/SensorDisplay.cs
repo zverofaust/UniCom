@@ -8,7 +8,7 @@ namespace UniCom.Prototype
         private Texture2D radarPixel;
         private bool showStarmap;
         private int sensorZoomTier = 1;
-        private static readonly float[] SensorRanges = { 750f, 1500f, 3000f };
+        private static readonly float[] SensorRanges = { 3000f, 8000f, 15000f };
         private void DrawRadarLine(Rect rect, Color color)
         {
             Color previous = GUI.color;
