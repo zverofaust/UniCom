@@ -182,6 +182,13 @@ namespace UniCom.Prototype
         private void FixedUpdate()
         {
             float dt = Time.fixedDeltaTime;
+            // Spooling locks translation and rotation; no autopilot thrust until engagement.
+            if (relativisticDriveCharging)
+            {
+                velocity = Vector3.zero;
+                angularVelocity = 0f;
+                return;
+            }
             if (relativisticDriveEngaged && galaxy.IsInGravityWell(ship.position))
                 DisengageRelativisticDrive();
             if (relativisticDriveEngaged)
