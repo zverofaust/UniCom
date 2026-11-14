@@ -182,6 +182,10 @@ namespace UniCom.Prototype
 
         private void RebuildNavigationRoute()
         {
+            // Keep the previous valid route until a replacement has been found.
+            // Clearing it up front could strand the ship at a gravity-well boundary.
+            var previousRoute = new List<Vector3>(navigationRoute);
+            int previousWaypoint = routeWaypointIndex;
             navigationRoute.Clear();
             routeWaypointIndex = 0;
             if (!autopilotActive || !HasNavigationTarget) return;
@@ -244,9 +248,27 @@ namespace UniCom.Prototype
             }
             else
             {
-                // Retain the request, but hold position until a safe route exists.
-                // Do not substitute an unsafe straight-line course.
-                navigationRoute.Clear();
+                // A periodic replan must not erase a route that was already valid.
+                // This is particularly important when the drive drops out at a
+                // gravity-well boundary and sublight navigation takes over.
+                if (previousRoute.Count > 0)
+                {
+                    navigationRoute.AddRange(previousRoute);
+                    routeWaypointIndex = Mathf.Clamp(previousWaypoint, 0, navigationRoute.Count - 1);
+                }
+                else
+                {
+                    // Initial route failed: attempt a short, collision-free
+                    // local leg toward the goal, without crossing a celestial disc.
+                    Vector3 direction = (goal - start).normalized;
+                    for (int step = 1; step <= 12; step++)
+                    {
+                        Vector3 candidate = start + direction * (step * 100f);
+                        if (!RouteSegmentClear(start, candidate, autopilotDestination)) break;
+                        navigationRoute.Clear();
+                        navigationRoute.Add(candidate);
+                    }
+                }
             }
         }
     }
