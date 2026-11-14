@@ -21,7 +21,12 @@ namespace UniCom.Prototype
 
         private Transform ship;
         private Camera viewCamera;
-        private readonly LineRenderer[] velocityTrails = new LineRenderer[2];
+        private readonly Transform[,] velocityDots = new Transform[2, 3];
+        private readonly TrailRenderer[] contrails = new TrailRenderer[2];
+        [Header("Movement visualization")]
+        [SerializeField, Min(0.1f)] private float contrailLifetime = 1.8f;
+        [SerializeField, Min(0.1f)] private float dotSpacingAtFullSpeed = 3.0f;
+        [SerializeField, Min(0.01f)] private float dotDiameterAtFullSpeed = 0.8f;
         private Vector3 velocity;
         private float angularVelocity;
         private float forwardInput;
@@ -43,7 +48,7 @@ namespace UniCom.Prototype
             CreateStarfield();
             CreateShip();
             CreateCamera();
-            CreateVelocityTrails();
+            CreateMovementVisuals();
         }
 
         private static Material MakeMaterial(Color color, bool unlit = false)
@@ -183,20 +188,53 @@ namespace UniCom.Prototype
             PositionCamera(true);
         }
 
-        private void CreateVelocityTrails()
+        private void CreateMovementVisuals()
         {
-            var trailMaterial = MakeMaterial(new Color(0.2f, 0.85f, 1f), true);
-            for (int i = 0; i < velocityTrails.Length; i++)
+            var dotMaterial = MakeMaterial(new Color(0.22f, 0.84f, 1f), true);
+            // Sprites/Default supports vertex tint and transparency for fading contrails.
+            Shader trailShader = Shader.Find("Sprites/Default");
+            if (trailShader == null) trailShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            var trailMaterial = new Material(trailShader);
+
+            for (int wing = 0; wing < 2; wing++)
             {
-                var trailObject = new GameObject(i == 0 ? "Port wing velocity trail" : "Starboard wing velocity trail");
-                trailObject.transform.SetParent(transform);
-                var line = trailObject.AddComponent<LineRenderer>();
-                line.sharedMaterial = trailMaterial;
-                line.startWidth = 0.15f;
-                line.endWidth = 0.05f;
-                line.useWorldSpace = true;
-                line.positionCount = 2;
-                velocityTrails[i] = line;
+                float side = wing == 0 ? -1f : 1f;
+                var emitter = new GameObject(wing == 0 ? "Port trail emitter" : "Starboard trail emitter");
+                emitter.transform.SetParent(ship, false);
+                emitter.transform.localPosition = new Vector3(side * 2.5f, 0.35f, -1f);
+
+                var trail = emitter.AddComponent<TrailRenderer>();
+                trail.sharedMaterial = trailMaterial;
+                trail.time = contrailLifetime;
+                trail.minVertexDistance = 0.12f;
+                trail.startWidth = 0.42f;
+                trail.endWidth = 0.02f;
+                trail.alignment = LineAlignment.View;
+                trail.emitting = false;
+                var gradient = new Gradient();
+                gradient.SetKeys(
+                    new[] {
+                        new GradientColorKey(new Color(0.22f, 0.84f, 1f), 0f),
+                        new GradientColorKey(new Color(0.12f, 0.46f, 0.78f), 1f)
+                    },
+                    new[] {
+                        new GradientAlphaKey(0.0f, 0f),
+                        new GradientAlphaKey(0.55f, 0.18f),
+                        new GradientAlphaKey(0.0f, 1f)
+                    });
+                trail.colorGradient = gradient;
+                contrails[wing] = trail;
+
+                for (int dot = 0; dot < 3; dot++)
+                {
+                    var visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    visual.name = "Velocity dot " + (dot + 1);
+                    visual.transform.SetParent(transform);
+                    visual.GetComponent<Renderer>().sharedMaterial = dotMaterial;
+                    Destroy(visual.GetComponent<Collider>());
+                    velocityDots[wing, dot] = visual.transform;
+                    visual.SetActive(false);
+                }
             }
         }
 
@@ -204,7 +242,7 @@ namespace UniCom.Prototype
         {
             ReadControls();
             PositionCamera(false);
-            DrawVelocityTrails();
+            UpdateMovementVisuals();
         }
 
         private void FixedUpdate()
@@ -274,21 +312,35 @@ namespace UniCom.Prototype
                 : Vector3.Lerp(viewCamera.transform.position, target, 1f - Mathf.Exp(-4f * Time.deltaTime));
         }
 
-        private void DrawVelocityTrails()
+        private void UpdateMovementVisuals()
         {
-            // Trails start at the two wing tips and point opposite actual world-space velocity.
-            // They therefore remain correct while the ship rotates or drifts sideways.
-            bool moving = velocity.sqrMagnitude > 0.04f;
-            for (int i = 0; i < velocityTrails.Length; i++)
-            {
-                var line = velocityTrails[i];
-                line.enabled = moving;
-                if (!moving) continue;
+            float speed = velocity.magnitude;
+            float speedRatio = Mathf.Clamp01(speed / maxSpeed);
+            bool moving = speed > 0.25f;
+            Vector3 oppositeTravel = moving ? -velocity / speed : Vector3.back;
 
-                float side = i == 0 ? -1f : 1f;
-                Vector3 wingTip = ship.TransformPoint(new Vector3(side * 2.5f, 0.35f, -1f));
-                line.SetPosition(0, wingTip);
-                line.SetPosition(1, wingTip - velocity * 0.8f);
+            for (int wing = 0; wing < 2; wing++)
+            {
+                var trail = contrails[wing];
+                trail.time = contrailLifetime;
+                // Historical trails record the actual path of each wingtip.
+                // Stop emitting when almost stationary; existing segments still fade.
+                trail.emitting = moving;
+
+                Vector3 origin = trail.transform.position;
+                for (int dot = 0; dot < 3; dot++)
+                {
+                    var visual = velocityDots[wing, dot];
+                    visual.gameObject.SetActive(moving);
+                    if (!moving) continue;
+
+                    float ordinal = dot + 1f;
+                    float spacing = Mathf.Lerp(0.35f, dotSpacingAtFullSpeed, speedRatio);
+                    float diameter = Mathf.Lerp(0.16f, dotDiameterAtFullSpeed, speedRatio)
+                        * (0.70f + dot * 0.15f);
+                    visual.position = origin + oppositeTravel * (ordinal * spacing);
+                    visual.localScale = Vector3.one * diameter;
+                }
             }
         }
 
@@ -299,7 +351,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(25, 38, 380, 22), "W/S: forward/reverse thrust    Q/E: strafe");
             GUI.Label(new Rect(25, 59, 380, 22), "A/D: rotate    Space: emergency brake");
             GUI.Label(new Rect(25, 80, 380, 22), "Release thrust: assisted deceleration");
-            GUI.Label(new Rect(25, 101, 380, 22), "Twin cyan trails: opposite travel direction");
+            GUI.Label(new Rect(25, 101, 380, 22), "Six velocity dots + fading wingtip contrails");
             GUI.Label(new Rect(25, 122, 380, 22),
                 string.Format("Speed: {0:0.0} / {1:0.0}   Turn: {2:0} deg/s",
                     velocity.magnitude, maxSpeed, angularVelocity));
