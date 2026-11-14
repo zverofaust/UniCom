@@ -8,6 +8,15 @@ namespace UniCom.Prototype
         private GalaxyChunkPrototype.Body selectedNavigationBody;
         private bool autopilotActive;
         private GalaxyChunkPrototype.Body autopilotDestination;
+        private Vector3 autopilotPoint;
+        private bool autopilotPointValid;
+        private bool autoSpeed;
+        private string DestinationLabel => autopilotDestination != null ? autopilotDestination.Name :
+            autopilotPointValid ? "WAYPOINT (" + Mathf.RoundToInt(autopilotPoint.x) + ", " +
+                Mathf.RoundToInt(autopilotPoint.z) + ")" : "NONE";
+        private bool HasNavigationTarget => autopilotDestination != null || autopilotPointValid;
+        private Vector3 NavigationGoal => autopilotDestination != null ?
+            ArrivalPoint(autopilotDestination) : autopilotPoint;
         private readonly List<Vector3> navigationRoute = new List<Vector3>();
         private float routeRefreshTimer;
         private int routeWaypointIndex;
@@ -18,15 +27,53 @@ namespace UniCom.Prototype
             if (navigate && body != null)
             {
                 autopilotDestination = body;
+                autopilotPointValid = false;
                 autopilotActive = true;
                 routeRefreshTimer = 0f;
                 RebuildNavigationRoute();
             }
         }
 
+        private void NavigateToPoint(Vector3 point)
+        {
+            autopilotDestination = null;
+            autopilotPoint = point;
+            autopilotPointValid = true;
+            autopilotActive = true;
+            routeRefreshTimer = 0f;
+            RebuildNavigationRoute();
+        }
+
+        private void ToggleAutopilot()
+        {
+            if (autopilotActive) { autopilotActive = false; return; }
+            if (!HasNavigationTarget && selectedNavigationBody != null)
+                autopilotDestination = selectedNavigationBody;
+            if (!HasNavigationTarget) return;
+            autopilotActive = true;
+            routeRefreshTimer = 0f;
+            RebuildNavigationRoute();
+        }
+
+        private bool AutopilotAligned()
+        {
+            if (!autopilotActive || navigationRoute.Count == 0) return true;
+            Vector3 delta = navigationRoute[Mathf.Min(routeWaypointIndex, navigationRoute.Count - 1)] - ship.position;
+            return delta.sqrMagnitude < 1f ||
+                (Mathf.Abs(Vector3.SignedAngle(ship.forward, delta, Vector3.up)) < 2f &&
+                 Mathf.Abs(angularVelocity) < 1f);
+        }
+
+        private bool DestinationOutsideInnerRing()
+        {
+            if (!HasNavigationTarget) return false;
+            // Inner ring is one third of the selected sensor tier.
+            return Vector3.Distance(ship.position, NavigationGoal) > SensorRanges[sensorZoomTier] / 3f;
+        }
+
         private void UpdateAutopilotInputs(float dt)
         {
-            if (!autopilotActive || autopilotDestination == null) return;
+            if (!autopilotActive || !HasNavigationTarget) return;
             routeRefreshTimer -= dt;
             if (routeRefreshTimer <= 0f)
             {
@@ -127,9 +174,9 @@ namespace UniCom.Prototype
         {
             navigationRoute.Clear();
             routeWaypointIndex = 0;
-            if (!autopilotActive || autopilotDestination == null) return;
+            if (!autopilotActive || !HasNavigationTarget) return;
             Vector3 start = ship.position;
-            Vector3 goal = ArrivalPoint(autopilotDestination);
+            Vector3 goal = NavigationGoal;
             var nodes = new List<Vector3> { start, goal };
             // Visibility graph with candidate tangential points around obstacle discs.
             // Eight directions per object offer coarse but reliable detours.
