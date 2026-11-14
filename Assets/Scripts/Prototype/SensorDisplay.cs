@@ -91,13 +91,24 @@ namespace UniCom.Prototype
                     orbitY + orbitRadius < 0f || orbitY - orbitRadius > radar.height) continue;
                 DrawRadarCircle(orbitX, orbitY, orbitRadius, new Color(0.43f, 0.53f, 0.58f, 0.22f));
             }
-            foreach (var body in nearbyContacts)
+            HandleSensorSelection(radar, scale);
+            foreach (var body in galaxy.Bodies)
             {
+                // Major celestial objects remain charted even outside active sensor range.
+                bool major = body.Kind == GalaxyChunkPrototype.BodyKind.Star ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
+                if (!major && !nearbyContacts.Contains(body)) continue;
                 Vector3 delta = body.Position - ship.position;
                 float px = localCx + delta.x * scale;
                 float py = localCy - delta.z * scale;
                 float radius = Mathf.Max(1.5f, body.Radius * scale);
+                if (px + radius < 0f || px - radius > radar.width ||
+                    py + radius < 0f || py - radius > radar.height) continue;
                 DrawRadarDisc(px, py, radius, body.Tint);
+                if (body == selectedNavigationBody)
+                    DrawRadarCircle(px, py, radius + 4f, new Color(0.30f, 1f, 1f, 0.95f));
             }
             GUI.EndGroup();
             for (int i = 0; i < 3; i++)
@@ -119,17 +130,71 @@ namespace UniCom.Prototype
             var map = new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
             GUI.Box(map, GUIContent.none);
             Rect bounds = galaxy.Bounds;
+            HandleStarmapSelection(map, bounds);
             foreach (var star in galaxy.Stars)
             {
                 float x = map.x + (star.Position.x - bounds.xMin) / bounds.width * map.width;
                 float y = map.y + (bounds.yMax - star.Position.z) / bounds.height * map.height;
-                DrawRadarLine(new Rect(x - 3f, y - 3f, 6f, 6f), new Color(1f, 0.76f, 0.26f));
+                DrawRadarLine(new Rect(x - 3f, y - 3f, 6f, 6f), star.Tint);
+                if (star == selectedNavigationBody)
+                {
+                    GUI.BeginGroup(map);
+                    DrawRadarCircle(x - map.x, y - map.y, 7f, new Color(0.3f, 1f, 1f));
+                    GUI.EndGroup();
+                }
             }
             float playerX = map.x + (ship.position.x - bounds.xMin) / bounds.width * map.width;
             float playerY = map.y + (bounds.yMax - ship.position.z) / bounds.height * map.height;
             DrawRadarLine(new Rect(playerX - 2f, playerY - 2f, 4f, 4f), new Color(0.25f, 1f, 0.92f));
             GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, 195f, 18f), galaxy.Stars.Count + " stars  |  Galactic chunk");
             GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, 195f, 18f), "Gold: star   Cyan: player");
+        }
+
+        private void HandleSensorSelection(Rect radar, float scale)
+        {
+            Event e = Event.current;
+            if (e.type != EventType.MouseDown || e.button != 0 ||
+                !radar.Contains(e.mousePosition)) return;
+            Vector2 local = e.mousePosition - radar.position;
+            GalaxyChunkPrototype.Body nearest = null;
+            float best = float.MaxValue;
+            foreach (var body in galaxy.Bodies)
+            {
+                bool major = body.Kind != GalaxyChunkPrototype.BodyKind.Station;
+                if (!major && !nearbyContacts.Contains(body)) continue;
+                Vector3 delta = body.Position - ship.position;
+                Vector2 p = new Vector2(radar.width * 0.5f + delta.x * scale,
+                    radar.height * 0.5f - delta.z * scale);
+                float dist = Vector2.Distance(p, local);
+                float hitRadius = Mathf.Max(5f, body.Radius * scale);
+                if (dist > hitRadius || dist >= best) continue;
+                nearest = body;
+                best = dist;
+            }
+            if (nearest == null) return;
+            SelectNavigationBody(nearest, e.clickCount >= 2);
+            e.Use();
+        }
+
+        private void HandleStarmapSelection(Rect map, Rect bounds)
+        {
+            Event e = Event.current;
+            if (e.type != EventType.MouseDown || e.button != 0 ||
+                !map.Contains(e.mousePosition)) return;
+            GalaxyChunkPrototype.Body nearest = null;
+            float best = 7f;
+            foreach (var star in galaxy.Stars)
+            {
+                float x = map.x + (star.Position.x - bounds.xMin) / bounds.width * map.width;
+                float y = map.y + (bounds.yMax - star.Position.z) / bounds.height * map.height;
+                float dist = Vector2.Distance(e.mousePosition, new Vector2(x, y));
+                if (dist >= best) continue;
+                best = dist;
+                nearest = star;
+            }
+            if (nearest == null) return;
+            SelectNavigationBody(nearest, e.clickCount >= 2);
+            e.Use();
         }
 
         private void OnGUI()
@@ -151,8 +216,11 @@ namespace UniCom.Prototype
             if (GUI.Button(driveRect, driveLabel)) ToggleRelativisticDrive();
             GUI.Label(new Rect(18f, 221f, 310f, 22f),
                 relativisticDriveEngaged ? (galaxy.IsInsideSolarSystem(ship.position)
-                    ? "In-system drive: 3x" : "Deep-space drive: 10x")
+                    ? "In-system drive: 5x" : "Deep-space drive: 25x")
                     : "Space: abort drive / emergency brake");
+            if (selectedNavigationBody != null)
+                GUI.Label(new Rect(18f, 244f, 390f, 22f),
+                    (autopilotActive ? "AUTOPILOT: " : "SELECTED: ") + selectedNavigationBody.Name);
             DrawSensorWindow();
         }
     }
