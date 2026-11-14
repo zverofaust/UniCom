@@ -361,8 +361,8 @@ namespace UniCom.Prototype
                 if (i == segments) continue;
                 int t = i * 3;
                 triangles[t] = 0;
-                triangles[t + 1] = i + 2;
-                triangles[t + 2] = i + 1;
+                triangles[t + 1] = i + 1;
+                triangles[t + 2] = i + 2;
             }
             var mesh = new Mesh { name = "90 degree fire arc" };
             mesh.vertices = vertices;
