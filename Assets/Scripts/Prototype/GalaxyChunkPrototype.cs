@@ -15,6 +15,9 @@ namespace UniCom.Prototype
             public float Radius;
             public int SystemIndex;
             public string Name;
+            public Body Parent;
+            public float OrbitRadius;
+            public Color Tint;
         }
 
         public readonly List<Body> Bodies = new List<Body>();
@@ -23,110 +26,150 @@ namespace UniCom.Prototype
         public readonly Rect Bounds = new Rect(-15000f, -15000f, 30000f, 30000f);
         private readonly Transform parent;
         private readonly System.Random rng = new System.Random(631204);
-        private readonly Dictionary<BodyKind, Material> materials = new Dictionary<BodyKind, Material>();
+        private readonly Dictionary<BodyKind, Color> palette = new Dictionary<BodyKind, Color>();
 
         public GalaxyChunkPrototype(Transform parent) { this.parent = parent; }
         private float RandomRange(float min, float max) => min + (float)rng.NextDouble() * (max - min);
 
         public void Generate()
         {
-            // At maximum zoom (orthographic size 75), a 16:9 viewport is ~267 units wide.
-            // Rocky bodies/moons: diameter 266; giants: 532; stars: 1064; stations: 56.
-            MakeMaterial(BodyKind.Star, new Color(1f, 0.75f, 0.18f));
-            MakeMaterial(BodyKind.RockyPlanet, new Color(0.52f, 0.43f, 0.35f));
-            MakeMaterial(BodyKind.GasGiant, new Color(0.74f, 0.48f, 0.29f));
-            MakeMaterial(BodyKind.Moon, new Color(0.60f, 0.62f, 0.66f));
-            MakeMaterial(BodyKind.Station, new Color(0.22f, 0.82f, 0.80f));
+            palette[BodyKind.Star] = new Color(1f, 0.75f, 0.18f);
+            palette[BodyKind.RockyPlanet] = new Color(0.52f, 0.43f, 0.35f);
+            palette[BodyKind.GasGiant] = new Color(0.74f, 0.48f, 0.29f);
+            palette[BodyKind.Moon] = new Color(0.60f, 0.62f, 0.66f);
+            palette[BodyKind.Station] = new Color(0.22f, 0.82f, 0.80f);
 
-            // Ten systems, widely spaced so their outer orbital bands do not overlap.
-            // Coordinates are persistent and independent of player movement.
-            for (int i = 0; i < 10; i++)
+            // Sector 001 is deliberately authored and fixed at the galactic origin.
+            var home = Add(BodyKind.Star, Vector3.zero, 532f, 0, "Sector 001 - UniCom", null);
+            Body secondRocky = null;
+            Body firstGiant = null;
+            for (int p = 0; p < 5; p++)
             {
-                int col = i % 4;
-                int row = i / 4;
-                float x = (col - 1.5f) * 7000f + RandomRange(-350f, 350f);
-                float z = (row - 1f) * 8500f + RandomRange(-350f, 350f);
-                Vector3 center = new Vector3(x, 0f, z);
-                Add(BodyKind.Star, center, 532f, i, "Star " + (i + 1));
+                bool giant = p >= 3;
+                float orbit = 1100f + p * 700f;
+                float angle = (25f + p * 67f) * Mathf.Deg2Rad;
+                Vector3 pos = new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
+                Color? tint = p == 1 ? new Color(0.20f, 0.48f, 0.90f) : (Color?)null;
+                var planet = Add(giant ? BodyKind.GasGiant : BodyKind.RockyPlanet, pos,
+                    giant ? 266f : 133f, 0, "UniCom " + (p + 1), home, tint);
+                if (p == 1) secondRocky = planet;
+                if (p == 3) firstGiant = planet;
+            }
+            var homeMoon = Add(BodyKind.Moon, firstGiant.Position + new Vector3(480f, 0f, 0f),
+                133f, 0, "UniCom Giant I - Moon I", firstGiant);
+            AddStation(secondRocky, 0, "UniCom Orbital Station", 0f);
+            AddStation(homeMoon, 0, "UniCom Moon Station", 100f);
 
+            // Ten additional systems: seeded, spatially distributed in an outer ring.
+            // Star separation and orbital extents are chosen to avoid system overlap.
+            for (int i = 1; i <= 10; i++)
+            {
+                float angle = (i - 1) * Mathf.PI * 2f / 10f + RandomRange(-0.11f, 0.11f);
+                float distance = RandomRange(10500f, 13300f);
+                var center = new Vector3(Mathf.Cos(angle) * distance, 0f, Mathf.Sin(angle) * distance);
+                var star = Add(BodyKind.Star, center, 532f, i, "Sector " + (i + 1).ToString("000"), null);
                 int planetCount = rng.Next(2, 6);
-                var planets = new List<Body>();
                 for (int p = 0; p < planetCount; p++)
                 {
-                    // Interior orbit bands are rocky; the outermost 1-2 are gas giants.
                     bool giant = p >= Mathf.Max(1, planetCount - 2);
-                    float orbit = 1000f + p * 550f + RandomRange(-90f, 90f);
-                    float angle = RandomRange(0f, Mathf.PI * 2f);
-                    var position = center + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
+                    float orbit = 1100f + p * 650f;
+                    float theta = RandomRange(0f, Mathf.PI * 2f);
+                    var pos = center + new Vector3(Mathf.Cos(theta) * orbit, 0f, Mathf.Sin(theta) * orbit);
                     var planet = Add(giant ? BodyKind.GasGiant : BodyKind.RockyPlanet,
-                        position, giant ? 266f : 133f, i,
-                        "System " + (i + 1) + " planet " + (p + 1));
-                    planets.Add(planet);
+                        pos, giant ? 266f : 133f, i, star.Name + " planet " + (p + 1), star);
                     if (!giant) continue;
                     int moons = rng.Next(0, 3);
                     for (int m = 0; m < moons; m++)
                     {
                         float moonOrbit = 480f + m * 350f;
-                        float moonAngle = RandomRange(0f, Mathf.PI * 2f);
-                        var moonPosition = position + new Vector3(
-                            Mathf.Cos(moonAngle) * moonOrbit, 0f,
-                            Mathf.Sin(moonAngle) * moonOrbit);
-                        // Avoid overlaps with the star and other existing bodies.
-                        if (Clearance(moonPosition, 133f, 30f))
-                            Add(BodyKind.Moon, moonPosition, 133f, i,
-                                planet.Name + " moon " + (m + 1));
+                        for (int attempt = 0; attempt < 16; attempt++)
+                        {
+                            float thetaMoon = RandomRange(0f, Mathf.PI * 2f);
+                            var moonPos = pos + new Vector3(Mathf.Cos(thetaMoon) * moonOrbit, 0f,
+                                Mathf.Sin(thetaMoon) * moonOrbit);
+                            if (!Clearance(moonPos, 133f, 20f)) continue;
+                            Add(BodyKind.Moon, moonPos, 133f, i, planet.Name + " moon " + (m + 1), planet);
+                            break;
+                        }
                     }
-                }
-
-                // Exactly three of ten systems host stations; one station each.
-                if (i != 1 && i != 4 && i != 8) continue;
-                var candidates = new List<Body>();
-                foreach (var body in Bodies)
-                    if (body.SystemIndex == i && body.Kind != BodyKind.Star && body.Kind != BodyKind.Station)
-                        candidates.Add(body);
-                for (int attempt = 0; attempt < 30 && candidates.Count > 0; attempt++)
-                {
-                    var host = candidates[rng.Next(candidates.Count)];
-                    float angle = RandomRange(0f, Mathf.PI * 2f);
-                    float orbit = host.Radius + 115f;
-                    var position = host.Position + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
-                    if (!Clearance(position, 28f, 30f)) continue;
-                    Add(BodyKind.Station, position, 28f, i, "Station " + (i + 1));
-                    break;
                 }
             }
 
-            // Begin near the first star, beyond its collision radius and within its system.
-            var first = Stars[0];
-            PlayerStart = first.Position + new Vector3(850f, 0f, 0f);
+            // Exact 4–6 of 10 generated systems get one station (50% +/- 10%).
+            int stationSystems = rng.Next(4, 7);
+            var indices = new List<int>();
+            for (int i = 1; i <= 10; i++) indices.Add(i);
+            for (int i = indices.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                int temp = indices[i]; indices[i] = indices[j]; indices[j] = temp;
+            }
+            for (int i = 0; i < stationSystems; i++)
+            {
+                int system = indices[i];
+                var candidates = new List<Body>();
+                foreach (var body in Bodies)
+                    if (body.SystemIndex == system &&
+                        (body.Kind == BodyKind.RockyPlanet || body.Kind == BodyKind.GasGiant || body.Kind == BodyKind.Moon))
+                        candidates.Add(body);
+                if (candidates.Count == 0) continue;
+                bool placed = false;
+                for (int attempt = 0; attempt < 100 && !placed; attempt++)
+                {
+                    var host = candidates[rng.Next(candidates.Count)];
+                    placed = AddStation(host, system, "Sector " + (system + 1).ToString("000") + " Station",
+                        RandomRange(0f, 360f));
+                }
+            }
+
+            // Spawn on the outskirts of Sector 001, not inside any celestial body.
+            PlayerStart = new Vector3(4300f, 0f, 0f);
             if (!Clearance(PlayerStart, 5f, 10f))
-                PlayerStart = first.Position + new Vector3(0f, 0f, 850f);
+                PlayerStart = new Vector3(0f, 0f, -4300f);
         }
 
-        private void MakeMaterial(BodyKind kind, Color color)
+        private bool AddStation(Body host, int system, string name, float angleDegrees)
         {
+            float angle = angleDegrees * Mathf.Deg2Rad;
+            float orbit = host.Radius + 115f;
+            var pos = host.Position + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
+            if (!Clearance(pos, 28f, 20f)) return false;
+            Add(BodyKind.Station, pos, 28f, system, name, host);
+            return true;
+        }
+
+        private Body Add(BodyKind kind, Vector3 position, float radius, int system, string name,
+            Body parentBody, Color? customTint = null)
+        {
+            Color tint = customTint ?? palette[kind];
+            var body = new Body
+            {
+                Kind = kind, Position = position, Radius = radius, SystemIndex = system,
+                Name = name, Parent = parentBody, Tint = tint,
+                OrbitRadius = parentBody == null ? 0f : Vector3.Distance(position, parentBody.Position)
+            };
+            Bodies.Add(body);
+            if (kind == BodyKind.Star) Stars.Add(body);
+            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            disc.name = name;
+            disc.transform.SetParent(parent);
+            disc.transform.position = position + Vector3.down * 0.12f;
+            disc.transform.localScale = new Vector3(radius * 2f, 0.12f, radius * 2f);
             Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null) shader = Shader.Find("Unlit/Color");
             var material = new Material(shader);
-            material.color = color;
-            materials[kind] = material;
+            material.color = tint;
+            disc.GetComponent<Renderer>().sharedMaterial = material;
+            UnityEngine.Object.Destroy(disc.GetComponent<Collider>());
+            return body;
         }
 
-        private Body Add(BodyKind kind, Vector3 position, float radius, int system, string name)
+        public bool IsInsideSolarSystem(Vector3 position)
         {
-            var body = new Body { Kind = kind, Position = position, Radius = radius, SystemIndex = system, Name = name };
-            Bodies.Add(body);
-            if (kind == BodyKind.Star) Stars.Add(body);
-            var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            sphere.name = name;
-            sphere.transform.SetParent(parent);
-            sphere.transform.position = position + Vector3.down * 0.12f;
-            sphere.transform.localScale = new Vector3(radius * 2f, 0.24f, radius * 2f);
-            sphere.GetComponent<Renderer>().sharedMaterial = materials[kind];
-            // Collision is resolved in the movement controller using 2D circles,
-            // because flattened sphere colliders do not represent these footprints.
-            UnityEngine.Object.Destroy(sphere.GetComponent<Collider>());
-            return body;
+            foreach (var star in Stars)
+                if ((star.Position - position).sqrMagnitude <= 4600f * 4600f)
+                    return true;
+            return false;
         }
 
         private bool Clearance(Vector3 position, float radius, float padding)
@@ -141,7 +184,7 @@ namespace UniCom.Prototype
         {
             output.Clear();
             foreach (var body in Bodies)
-                if ((body.Position - position).sqrMagnitude <= range * range)
+                if ((body.Position - position).sqrMagnitude <= (range + body.Radius) * (range + body.Radius))
                     output.Add(body);
         }
 
