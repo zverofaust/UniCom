@@ -168,11 +168,11 @@ namespace UniCom.Prototype
                 int t = i * 6;
                 int a = i * 2;
                 triangles[t] = a;
-                triangles[t + 1] = a + 2;
-                triangles[t + 2] = a + 1;
+                triangles[t + 1] = a + 1;
+                triangles[t + 2] = a + 2;
                 triangles[t + 3] = a + 1;
-                triangles[t + 4] = a + 2;
-                triangles[t + 5] = a + 3;
+                triangles[t + 4] = a + 3;
+                triangles[t + 5] = a + 2;
             }
             warpBubbleMesh = new Mesh { name = "Relativistic warp envelope" };
             warpBubbleMesh.MarkDynamic();
