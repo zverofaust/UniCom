@@ -19,6 +19,17 @@ namespace UniCom.Prototype
         [SerializeField, Min(1f)] private float maxAngularSpeed = 135f;
         [SerializeField, Min(0f)] private float angularBraking = 360f;
 
+        [Header("Camera and tactical overlay")]
+        [SerializeField, Range(25f, 75f)] private float initialZoom = 45f;
+        [SerializeField, Range(15f, 35f)] private float minimumZoom = 25f;
+        [SerializeField, Range(55f, 100f)] private float maximumZoom = 75f;
+        [SerializeField, Min(1f)] private float zoomStep = 5f;
+        [SerializeField, Min(5f)] private float arcRadius = 28f;
+        [SerializeField, Min(25f)] private float sensorRange = 200f;
+        private readonly MeshRenderer[] arcSectors = new MeshRenderer[4];
+        private Material[] arcMaterials;
+        private int hoveredArc = -1;
+        private Texture2D radarPixel;
         private Transform ship;
         private Camera viewCamera;
         private readonly Transform[] exhaustFlames = new Transform[4];
@@ -49,6 +60,7 @@ namespace UniCom.Prototype
             CreateShip();
             CreateCamera();
             CreateMovementVisuals();
+            CreateFireArcOverlay();
         }
 
         private static Material MakeMaterial(Color color, bool unlit = false)
@@ -180,7 +192,7 @@ namespace UniCom.Prototype
                 viewCamera = cameraObject.AddComponent<Camera>();
             }
             viewCamera.orthographic = true;
-            viewCamera.orthographicSize = 45f;
+            viewCamera.orthographicSize = Mathf.Clamp(initialZoom, minimumZoom, maximumZoom);
             viewCamera.transform.rotation = Quaternion.Euler(65f, 0f, 0f);
             viewCamera.clearFlags = CameraClearFlags.SolidColor;
             viewCamera.backgroundColor = Color.black;
@@ -301,8 +313,157 @@ namespace UniCom.Prototype
         private void Update()
         {
             ReadControls();
+            ReadZoomAndArcHover();
             PositionCamera(false);
             UpdateMovementVisuals();
+        }
+
+        private void ReadZoomAndArcHover()
+        {
+            var mouse = Mouse.current;
+            if (mouse == null) { hoveredArc = -1; return; }
+
+            float scroll = mouse.scroll.ReadValue().y;
+            if (Mathf.Abs(scroll) > 0.01f)
+                viewCamera.orthographicSize = Mathf.Clamp(
+                    viewCamera.orthographicSize - Mathf.Sign(scroll) * zoomStep,
+                    minimumZoom, maximumZoom);
+
+            Ray ray = viewCamera.ScreenPointToRay(mouse.position.ReadValue());
+            var plane = new Plane(Vector3.up, ship.position);
+            if (!plane.Raycast(ray, out float distance))
+            {
+                hoveredArc = -1;
+                return;
+            }
+            Vector3 offset = ray.GetPoint(distance) - ship.position;
+            offset.y = 0f;
+            if (offset.sqrMagnitude < 1f) { hoveredArc = -1; return; }
+            Vector3 local = ship.InverseTransformDirection(offset);
+            float angle = Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
+            hoveredArc = angle >= -45f && angle < 45f ? 0
+                : angle >= 45f && angle < 135f ? 1
+                : angle >= 135f || angle < -135f ? 2 : 3;
+            for (int i = 0; i < arcSectors.Length; i++)
+                arcMaterials[i].color = new Color(0.19f, 0.55f, 0.72f, hoveredArc == i ? 0.16f : 0.025f);
+        }
+
+        private static Mesh CreateSectorMesh(float radius, float centerDegrees)
+        {
+            const int segments = 24;
+            var vertices = new Vector3[segments + 2];
+            var triangles = new int[segments * 3];
+            vertices[0] = new Vector3(0f, 0.06f, 0f);
+            for (int i = 0; i <= segments; i++)
+            {
+                float angle = (centerDegrees - 45f + i * 90f / segments) * Mathf.Deg2Rad;
+                vertices[i + 1] = new Vector3(Mathf.Sin(angle) * radius, 0.06f, Mathf.Cos(angle) * radius);
+                if (i == segments) continue;
+                int t = i * 3;
+                triangles[t] = 0;
+                triangles[t + 1] = i + 2;
+                triangles[t + 2] = i + 1;
+            }
+            var mesh = new Mesh { name = "90 degree fire arc" };
+            mesh.vertices = vertices;
+            mesh.triangles = triangles;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private void CreateFireArcOverlay()
+        {
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+            arcMaterials = new Material[4];
+            string[] names = { "Front", "Right", "Rear", "Left" };
+            for (int i = 0; i < 4; i++)
+            {
+                var sector = new GameObject(names[i] + " firing quadrant");
+                sector.transform.SetParent(ship, false);
+                sector.AddComponent<MeshFilter>().sharedMesh = CreateSectorMesh(arcRadius, i * 90f);
+                var renderer = sector.AddComponent<MeshRenderer>();
+                arcMaterials[i] = new Material(shader);
+                arcMaterials[i].color = new Color(0.19f, 0.55f, 0.72f, 0.025f);
+                renderer.sharedMaterial = arcMaterials[i];
+                arcSectors[i] = renderer;
+            }
+
+            var lineMaterial = MakeMaterial(new Color(0.13f, 0.36f, 0.46f, 0.48f), true);
+            for (int i = 0; i < 4; i++)
+            {
+                float angle = (45f + 90f * i) * Mathf.Deg2Rad;
+                var lineObject = new GameObject("Fire arc diagonal " + i);
+                lineObject.transform.SetParent(ship, false);
+                var line = lineObject.AddComponent<LineRenderer>();
+                line.sharedMaterial = lineMaterial;
+                line.useWorldSpace = false;
+                line.startWidth = line.endWidth = 0.055f;
+                line.positionCount = 2;
+                line.SetPosition(0, new Vector3(Mathf.Sin(angle) * 3.5f, 0.09f, Mathf.Cos(angle) * 3.5f));
+                line.SetPosition(1, new Vector3(Mathf.Sin(angle) * arcRadius, 0.09f, Mathf.Cos(angle) * arcRadius));
+            }
+            for (int ring = 1; ring <= 3; ring++)
+            {
+                var ringObject = new GameObject("Fire arc range ring " + ring);
+                ringObject.transform.SetParent(ship, false);
+                var line = ringObject.AddComponent<LineRenderer>();
+                line.sharedMaterial = lineMaterial;
+                line.useWorldSpace = false;
+                line.loop = true;
+                line.startWidth = line.endWidth = 0.035f;
+                line.positionCount = 96;
+                float radius = arcRadius * ring / 3f;
+                for (int i = 0; i < 96; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / 96f;
+                    line.SetPosition(i, new Vector3(Mathf.Sin(angle) * radius, 0.085f, Mathf.Cos(angle) * radius));
+                }
+            }
+
+            radarPixel = new Texture2D(1, 1);
+            radarPixel.SetPixel(0, 0, Color.white);
+            radarPixel.Apply();
+        }
+
+        private void DrawRadarLine(Rect rect, Color color)
+        {
+            Color previous = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, radarPixel);
+            GUI.color = previous;
+        }
+
+        private void DrawSensorWindow()
+        {
+            const float width = 220f;
+            const float height = 258f;
+            var panel = new Rect(Screen.width - width - 14f, Screen.height - height - 14f, width, height);
+            GUI.Box(panel, "SENSORS  |  LOCAL");
+            var radar = new Rect(panel.x + 16f, panel.y + 28f, 188f, 188f);
+            GUI.Box(radar, GUIContent.none);
+            float cx = radar.center.x;
+            float cy = radar.center.y;
+            Color grid = new Color(0.20f, 0.58f, 0.63f, 0.24f);
+            DrawRadarLine(new Rect(cx - 0.5f, radar.y + 3f, 1f, radar.height - 6f), grid);
+            DrawRadarLine(new Rect(radar.x + 3f, cy - 0.5f, radar.width - 6f, 1f), grid);
+            for (int i = 1; i <= 3; i++)
+            {
+                float r = 88f * i / 3f;
+                // Thin segmented concentric rings, drawn with inexpensive GUI rectangles.
+                for (int segment = 0; segment < 48; segment++)
+                {
+                    float angle = segment * Mathf.PI * 2f / 48f;
+                    float px = cx + Mathf.Cos(angle) * r;
+                    float py = cy + Mathf.Sin(angle) * r;
+                    DrawRadarLine(new Rect(px, py, 2f, 2f), grid);
+                }
+            }
+            // North-up tactical display; player position is fixed at the center.
+            DrawRadarLine(new Rect(cx - 3f, cy - 3f, 6f, 6f), new Color(0.35f, 0.92f, 1f, 1f));
+            GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, width - 24f, 18f),
+                "Range: " + sensorRange.ToString("0") + " u   Contacts: 0");
+            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, width - 24f, 18f), "No sensor contacts");
         }
 
         private void FixedUpdate()
@@ -414,7 +575,8 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(25, 122, 380, 22),
                 string.Format("Speed: {0:0.0} / {1:0.0}   Turn: {2:0} deg/s",
                     velocity.magnitude, maxSpeed, angularVelocity));
-            GUI.Label(new Rect(25, 143, 380, 22), "Mouse reserved for future contextual interactions");
+            GUI.Label(new Rect(25, 143, 380, 22), "Wheel: zoom   Hover: " + (hoveredArc < 0 ? "none" : new[] { "FRONT", "RIGHT", "REAR", "LEFT" }[hoveredArc]));
+            DrawSensorWindow();
         }
     }
 }
