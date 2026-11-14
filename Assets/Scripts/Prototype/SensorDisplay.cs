@@ -8,6 +8,8 @@ namespace UniCom.Prototype
         private Texture2D radarPixel;
         private bool showStarmap;
         private int sensorZoomTier = 1;
+        // Display zoom is independent of the ship's intrinsic sensor detection radius.
+        private const float BaseSensorRange = 10000f;
         private static readonly float[] SensorRanges = { 3000f, 8000f, 15000f };
         private void DrawRadarLine(Rect rect, Color color)
         {
@@ -72,7 +74,7 @@ namespace UniCom.Prototype
             }
             float range = SensorRanges[sensorZoomTier];
             float scale = 76f / range;
-            galaxy.GetContacts(ship.position, range, nearbyContacts);
+            galaxy.GetContacts(ship.position, BaseSensorRange, nearbyContacts);
             // Clip all celestial geometry to the sensor viewport, including large discs.
             HandleSensorSelection(radar, scale);
             GUI.BeginGroup(radar);
@@ -110,6 +112,12 @@ namespace UniCom.Prototype
                 if (body == selectedNavigationBody)
                     DrawRadarCircle(px, py, radius + 4f, new Color(0.30f, 1f, 1f, 0.95f));
             }
+            // The physical detection boundary only appears on the widest zoom.
+            // On closer zoom tiers the full viewport lies within sensor coverage.
+            float sensorRadiusPixels = BaseSensorRange * scale;
+            if (sensorRadiusPixels < Mathf.Min(radar.width, radar.height) * 0.5f)
+                DrawRadarCircle(localCx, localCy, sensorRadiusPixels,
+                    new Color(0.32f, 0.95f, 0.72f, 0.72f));
             DrawNavigationRoute(ship.position, scale, localCx, localCy);
             GUI.EndGroup();
             for (int i = 0; i < 3; i++)
@@ -122,8 +130,8 @@ namespace UniCom.Prototype
             // North-up tactical display; player position is fixed at the center.
             DrawRadarLine(new Rect(cx - 3f, cy - 3f, 6f, 6f), new Color(0.35f, 0.92f, 1f, 1f));
             GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, width - 24f, 18f),
-                "Range: " + SensorRanges[sensorZoomTier].ToString("0") + " u   Contacts: " + nearbyContacts.Count);
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, width - 24f, 18f), nearbyContacts.Count == 0 ? "No sensor contacts" : "Objects within sensor range");
+                "View: " + SensorRanges[sensorZoomTier].ToString("0") + " u  Sensor: 10000 u");
+            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, width - 24f, 18f), "Contacts: " + nearbyContacts.Count + (nearbyContacts.Count == 0 ? " (none detected)" : " detected"));
         }
 
         private void DrawStarmap(Rect panel)
