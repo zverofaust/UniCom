@@ -190,7 +190,13 @@ namespace UniCom.Prototype
 
         private void CreateMovementVisuals()
         {
-            var dotMaterial = MakeMaterial(new Color(0.22f, 0.84f, 1f), true);
+            // Dot order is nearest wingtip to farthest: white-hot, yellow, orange.
+            var dotMaterials = new[]
+            {
+                MakeMaterial(new Color(1f, 0.97f, 0.79f), true),
+                MakeMaterial(new Color(1f, 0.78f, 0.12f), true),
+                MakeMaterial(new Color(1f, 0.32f, 0.045f), true)
+            };
             // Sprites/Default supports vertex tint and transparency for fading contrails.
             Shader trailShader = Shader.Find("Sprites/Default");
             if (trailShader == null) trailShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
@@ -214,12 +220,12 @@ namespace UniCom.Prototype
                 var gradient = new Gradient();
                 gradient.SetKeys(
                     new[] {
-                        new GradientColorKey(new Color(0.22f, 0.84f, 1f), 0f),
-                        new GradientColorKey(new Color(0.12f, 0.46f, 0.78f), 1f)
+                        new GradientColorKey(new Color(0.54f, 0.54f, 0.53f), 0f),
+                        new GradientColorKey(new Color(0.27f, 0.28f, 0.29f), 1f)
                     },
                     new[] {
-                        new GradientAlphaKey(0.65f, 0f),
-                        new GradientAlphaKey(0.45f, 0.35f),
+                        new GradientAlphaKey(0.45f, 0f),
+                        new GradientAlphaKey(0.27f, 0.35f),
                         new GradientAlphaKey(0.0f, 1f)
                     });
                 trail.colorGradient = gradient;
@@ -230,7 +236,7 @@ namespace UniCom.Prototype
                     var visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                     visual.name = "Velocity dot " + (dot + 1);
                     visual.transform.SetParent(transform);
-                    visual.GetComponent<Renderer>().sharedMaterial = dotMaterial;
+                    visual.GetComponent<Renderer>().sharedMaterial = dotMaterials[dot];
                     Destroy(visual.GetComponent<Collider>());
                     velocityDots[wing, dot] = visual.transform;
                     visual.SetActive(false);
@@ -351,7 +357,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(25, 38, 380, 22), "W/S: forward/reverse thrust    Q/E: strafe");
             GUI.Label(new Rect(25, 59, 380, 22), "A/D: rotate    Space: emergency brake");
             GUI.Label(new Rect(25, 80, 380, 22), "Release thrust: assisted deceleration");
-            GUI.Label(new Rect(25, 101, 380, 22), "Six velocity dots + fading wingtip contrails");
+            GUI.Label(new Rect(25, 101, 380, 22), "Warm thrust dots + smoky grey contrails");
             GUI.Label(new Rect(25, 122, 380, 22),
                 string.Format("Speed: {0:0.0} / {1:0.0}   Turn: {2:0} deg/s",
                     velocity.magnitude, maxSpeed, angularVelocity));
