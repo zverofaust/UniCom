@@ -225,10 +225,10 @@ namespace UniCom.Prototype
             // to the hull and point opposite the corresponding acceleration.
             bool[] active =
             {
-                forwardInput > 0f && !brakeInput && !relativisticDriveEngaged,
-                lateralInput > 0f && !brakeInput && !relativisticDriveEngaged, // strafe right -> exhaust to port
-                lateralInput < 0f && !brakeInput && !relativisticDriveEngaged, // strafe left -> exhaust to starboard
-                forwardInput < 0f && !brakeInput && !relativisticDriveEngaged
+                appliedForwardThrust > 0f && appliedConventionalThrust && !relativisticDriveEngaged,
+                appliedLateralThrust > 0f && appliedConventionalThrust && !relativisticDriveEngaged, // strafe right -> exhaust to port
+                appliedLateralThrust < 0f && appliedConventionalThrust && !relativisticDriveEngaged, // strafe left -> exhaust to starboard
+                appliedForwardThrust < 0f && appliedConventionalThrust && !relativisticDriveEngaged
             };
             for (int i = 0; i < exhaustFlames.Length; i++)
             {
