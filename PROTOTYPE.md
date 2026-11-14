@@ -6,7 +6,7 @@ The prototype starts automatically in `Assets/Scenes/SampleScene.unity`. No scen
 
 1. Pull `main` in GitHub Desktop and open the Unity project.
 2. Open `Assets/Scenes/SampleScene.unity` and press Play.
-3. Use **W/S** for forward/reverse thrust, **A/D** for left/right strafing, **Q/E** for counterclockwise/clockwise rotation, and **Space** for emergency braking.
+3. Use **W/S** for forward/reverse thrust, **Q/E** for left/right strafing, **A/D** for counterclockwise/clockwise rotation, and **Space** for emergency braking.
 4. Build speed with W, release it, and observe assisted deceleration. Rotate while moving to see velocity and ship heading diverge. Strafe while rotating to test local-space thrust.
 5. Two cyan trails extend from the wingtips opposite actual velocity, not ship heading. Trail length scales with speed; trails disappear when nearly stationary. The HUD displays speed and rotational speed.
 
@@ -26,3 +26,7 @@ The `SpaceMovementPrototype` component exposes serialized acceleration, speed, b
 ## Known design tradeoff
 
 Assisted deceleration intentionally reduces momentum, unlike fully inertial flight. The system currently brakes only the local movement axis whose input is released; if you rotate while coasting, the assisted braking axes rotate with the ship. This is an initial playtest behavior rather than a finalized flight-assistance model.
+
+## Visual reference dots
+
+A deterministic sparse starfield of 420 small dots is scattered across the 2000 x 2000 black groundplate, in addition to the original larger navigation markers. The dots are static world-space movement references, not distant astronomical stars. They are combined into one mesh for efficient rendering.
