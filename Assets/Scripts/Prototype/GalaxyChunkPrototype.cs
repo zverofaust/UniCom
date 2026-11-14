@@ -23,7 +23,7 @@ namespace UniCom.Prototype
         public readonly List<Body> Bodies = new List<Body>();
         public readonly List<Body> Stars = new List<Body>();
         public Vector3 PlayerStart { get; private set; }
-        public readonly Rect Bounds = new Rect(-15000f, -15000f, 30000f, 30000f);
+        public readonly Rect Bounds = new Rect(-165000f, -165000f, 330000f, 330000f);
         private readonly Transform parent;
         private readonly System.Random rng = new System.Random(631204);
         private readonly Dictionary<BodyKind, Color> palette = new Dictionary<BodyKind, Color>();
@@ -46,7 +46,7 @@ namespace UniCom.Prototype
             for (int p = 0; p < 5; p++)
             {
                 bool giant = p >= 3;
-                float orbit = 1100f + p * 700f;
+                float orbit = (1100f + p * 700f) * 5f;
                 float angle = (25f + p * 67f) * Mathf.Deg2Rad;
                 Vector3 pos = new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
                 Color? tint = p == 1 ? new Color(0.20f, 0.48f, 0.90f) : (Color?)null;
@@ -55,24 +55,45 @@ namespace UniCom.Prototype
                 if (p == 1) secondRocky = planet;
                 if (p == 3) firstGiant = planet;
             }
-            var homeMoon = Add(BodyKind.Moon, firstGiant.Position + new Vector3(480f, 0f, 0f),
+            var homeMoon = Add(BodyKind.Moon, firstGiant.Position + new Vector3(2400f, 0f, 0f),
                 133f, 0, "UniCom Giant I - Moon I", firstGiant);
             AddStation(secondRocky, 0, "UniCom Orbital Station", 0f);
             AddStation(homeMoon, 0, "UniCom Moon Station", 100f);
 
-            // Ten additional systems: seeded, spatially distributed in an outer ring.
-            // Star separation and orbital extents are chosen to avoid system overlap.
-            for (int i = 1; i <= 10; i++)
+            // Twenty seeded stars, scattered freely in the chunk rather than on a ring.
+            // Reject centers closer than 46,000 units so even outer orbital bands stay apart.
+            for (int i = 1; i <= 20; i++)
             {
-                float angle = (i - 1) * Mathf.PI * 2f / 10f + RandomRange(-0.11f, 0.11f);
-                float distance = RandomRange(10500f, 13300f);
-                var center = new Vector3(Mathf.Cos(angle) * distance, 0f, Mathf.Sin(angle) * distance);
+                Vector3 center = Vector3.zero;
+                bool found = false;
+                for (int attempt = 0; attempt < 20000; attempt++)
+                {
+                    center = new Vector3(RandomRange(-135000f, 135000f), 0f,
+                        RandomRange(-135000f, 135000f));
+                    bool clear = true;
+                    foreach (var existing in Stars)
+                    {
+                        if ((existing.Position - center).sqrMagnitude < 46000f * 46000f)
+                        {
+                            clear = false;
+                            break;
+                        }
+                    }
+                    if (!clear) continue;
+                    found = true;
+                    break;
+                }
+                if (!found)
+                {
+                    Debug.LogError("Unable to place all generated star systems without overlap.");
+                    break;
+                }
                 var star = Add(BodyKind.Star, center, 532f, i, "Sector " + (i + 1).ToString("000"), null);
                 int planetCount = rng.Next(2, 6);
                 for (int p = 0; p < planetCount; p++)
                 {
                     bool giant = p >= Mathf.Max(1, planetCount - 2);
-                    float orbit = 1100f + p * 650f;
+                    float orbit = (1100f + p * 650f) * 5f;
                     float theta = RandomRange(0f, Mathf.PI * 2f);
                     var pos = center + new Vector3(Mathf.Cos(theta) * orbit, 0f, Mathf.Sin(theta) * orbit);
                     var planet = Add(giant ? BodyKind.GasGiant : BodyKind.RockyPlanet,
@@ -81,7 +102,7 @@ namespace UniCom.Prototype
                     int moons = rng.Next(0, 3);
                     for (int m = 0; m < moons; m++)
                     {
-                        float moonOrbit = 480f + m * 350f;
+                        float moonOrbit = (480f + m * 350f) * 5f;
                         for (int attempt = 0; attempt < 16; attempt++)
                         {
                             float thetaMoon = RandomRange(0f, Mathf.PI * 2f);
@@ -95,10 +116,10 @@ namespace UniCom.Prototype
                 }
             }
 
-            // Exact 4–6 of 10 generated systems get one station (50% +/- 10%).
-            int stationSystems = rng.Next(4, 7);
+            // Exactly 8–12 of 20 generated systems get one station (50% +/- 10%).
+            int stationSystems = rng.Next(8, 13);
             var indices = new List<int>();
-            for (int i = 1; i <= 10; i++) indices.Add(i);
+            for (int i = 1; i < Stars.Count; i++) indices.Add(i);
             for (int i = indices.Count - 1; i > 0; i--)
             {
                 int j = rng.Next(i + 1);
@@ -123,9 +144,9 @@ namespace UniCom.Prototype
             }
 
             // Spawn on the outskirts of Sector 001, not inside any celestial body.
-            PlayerStart = new Vector3(4300f, 0f, 0f);
+            PlayerStart = new Vector3(21500f, 0f, 0f);
             if (!Clearance(PlayerStart, 5f, 10f))
-                PlayerStart = new Vector3(0f, 0f, -4300f);
+                PlayerStart = new Vector3(0f, 0f, -21500f);
         }
 
         private bool AddStation(Body host, int system, string name, float angleDegrees)
@@ -167,7 +188,7 @@ namespace UniCom.Prototype
         public bool IsInsideSolarSystem(Vector3 position)
         {
             foreach (var star in Stars)
-                if ((star.Position - position).sqrMagnitude <= 4600f * 4600f)
+                if ((star.Position - position).sqrMagnitude <= 23000f * 23000f)
                     return true;
             return false;
         }
