@@ -31,6 +31,9 @@ namespace UniCom.Prototype
         private float lateralInput;
         private float rotationInput;
         private bool brakeInput;
+        private float appliedForwardThrust;
+        private float appliedLateralThrust;
+        private bool appliedConventionalThrust;
         private bool relativisticDriveEngaged;
         private bool relativisticDriveCharging;
         private float relativisticCountdown;
@@ -191,6 +194,7 @@ namespace UniCom.Prototype
             float dt = Time.fixedDeltaTime;
             if (relativisticDriveCharging)
             {
+                appliedConventionalThrust = false;
                 // Brake using conventional ship physics, and allow heading changes.
                 velocity = Vector3.MoveTowards(velocity, Vector3.zero, emergencyBraking * dt);
                 galaxy.ApplyProximityRepulsion(ship.position, ref velocity, dt);
@@ -213,6 +217,7 @@ namespace UniCom.Prototype
                 DisengageRelativisticDrive();
             if (relativisticDriveEngaged)
             {
+                appliedConventionalThrust = false;
                 if (autopilotActive) UpdateAutopilotInputs(dt);
                 float multiplier = galaxy.IsInsideSolarSystem(ship.position) ? 5f : 25f;
                 relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, maxSpeed * multiplier, 220f * dt);
@@ -232,6 +237,11 @@ namespace UniCom.Prototype
             }
 
             if (autopilotActive) UpdateAutopilotInputs(dt);
+            // Snapshot the actual physics-step commands before Update reads the
+            // keyboard again. Visuals must reflect autopilot thrust, not input polling.
+            appliedForwardThrust = forwardInput;
+            appliedLateralThrust = lateralInput;
+            appliedConventionalThrust = !brakeInput;
             // Translation is in the ship's local frame, but velocity persists in world space.
             Vector3 thrust = ship.forward * (forwardInput >= 0f
                 ? forwardInput * forwardAcceleration
@@ -328,7 +338,10 @@ namespace UniCom.Prototype
                             (keyboard.aKey.isPressed ? 1f : 0f);
             brakeInput = keyboard.spaceKey.isPressed;
             if (autopilotActive && HasManualMovementInput())
+            {
                 autopilotActive = false;
+                autoSpeedDeparturePending = false;
+            }
             if (brakeInput && (relativisticDriveEngaged || relativisticDriveCharging))
                 DisengageRelativisticDrive();
         }
