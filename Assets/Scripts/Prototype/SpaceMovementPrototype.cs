@@ -170,7 +170,6 @@ namespace UniCom.Prototype
                 }
             }
             ReadZoomAndArcHover();
-            PositionCamera(false);
             UpdateMovementVisuals();
         }
 
@@ -178,6 +177,12 @@ namespace UniCom.Prototype
 
 
 
+
+        private void LateUpdate()
+        {
+            // Follow after the physics step and all frame movement updates.
+            PositionCamera(true);
+        }
 
         private void FixedUpdate()
         {
@@ -193,6 +198,8 @@ namespace UniCom.Prototype
                 UpdateRotation(dt);
                 return;
             }
+            // Auto-Speed is a persistent departure policy. A gravity well delays
+            // engagement rather than cancelling the request; retry each physics step.
             if (autopilotActive && autoSpeed && !relativisticDriveEngaged &&
                 !relativisticDriveCharging && DestinationOutsideInnerRing() &&
                 !galaxy.IsInGravityWell(ship.position))
