@@ -1,16 +1,28 @@
-# UniCom — Movement prototype 01
+# UniCom — Prototype 02A: Assisted Inertial Flight
 
-This prototype bootstraps automatically when you press Play in the existing `Assets/Scenes/SampleScene.unity`. No scene editing or prefab setup is required.
+The prototype starts automatically in `Assets/Scenes/SampleScene.unity`. No scene editing is required.
 
-## Test
+## Testing
 
-1. Pull `main` in GitHub Desktop, then open the Unity project in Unity 6.3.
+1. Pull `main` in GitHub Desktop and open the Unity project.
 2. Open `Assets/Scenes/SampleScene.unity` and press Play.
-3. You should see a large black groundplate, sparse navigation markers, a light-colored ship with a cyan nose, and a following angled overhead camera.
-4. Left-click on the ground to travel there and stop, facing the direction of travel.
-5. Left-click and drag from the destination toward the desired final heading, then release. The ship travels to the click location and turns to the specified heading.
-6. Hold Shift while issuing commands to queue several waypoints. Right-click to clear queued orders.
+3. Use **W/S** for forward/reverse thrust, **A/D** for left/right strafing, **Q/E** for counterclockwise/clockwise rotation, and **Space** for emergency braking.
+4. Build speed with W, release it, and observe assisted deceleration. Rotate while moving to see velocity and ship heading diverge. Strafe while rotating to test local-space thrust.
+5. The cyan line indicates actual velocity, not ship heading. The HUD displays speed and rotational speed.
 
-This is a **prototype**, not the final movement model: speed and turn rate are fixed, movement is kinematic, the camera follows the ship, and the groundplate is a visual/reference plane rather than a physical space boundary. Drawn freeform paths and multiplayer synchronization are deferred.
+## Current behavior
 
-The prototype uses Unity's installed Input System package (`UnityEngine.InputSystem`). If Unity reports input-related errors, confirm the Input System package is installed and **Active Input Handling** is set to **Input System Package** or **Both** under Project Settings > Player.
+- Acceleration-based movement, with persistent world-space velocity and a maximum speed.
+- Assisted flight automatically brakes local movement axes when their thrust keys are released.
+- Space applies stronger braking.
+- Rotational acceleration, angular velocity and angular braking are simulated.
+- All movement remains in the horizontal XZ plane; the camera follows the ship.
+- Movement is kinematic, not Rigidbody-based. There is no collision response, multiplayer synchronization, or station interaction yet.
+
+## Tuning
+
+The `SpaceMovementPrototype` component exposes serialized acceleration, speed, braking and rotation fields. The component is created at runtime, so select **UniCom Prototype** in the Hierarchy while playing to experiment with values. Changes made during Play mode do not persist.
+
+## Known design tradeoff
+
+Assisted deceleration intentionally reduces momentum, unlike fully inertial flight. The system currently brakes only the local movement axis whose input is released; if you rotate while coasting, the assisted braking axes rotate with the ship. This is an initial playtest behavior rather than a finalized flight-assistance model.
