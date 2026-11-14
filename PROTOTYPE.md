@@ -13,7 +13,7 @@ The prototype starts automatically in `Assets/Scenes/SampleScene.unity`. No scen
 ## Current behavior
 
 - Acceleration-based movement, with persistent world-space velocity and a maximum speed.
-- Assisted flight automatically brakes local movement axes when their thrust keys are released.
+- Assisted flight automatically brakes local movement axes when thrust is released **or** when applied thrust opposes motion on that axis. Opposing thrust and assisted braking combine; once motion reverses, braking disengages on that axis so the ship accelerates normally.
 - Space applies stronger braking.
 - Rotational acceleration, angular velocity and angular braking are simulated.
 - All movement remains in the horizontal XZ plane; the camera follows the ship.
@@ -25,7 +25,7 @@ The `SpaceMovementPrototype` component exposes serialized acceleration, speed, b
 
 ## Known design tradeoff
 
-Assisted deceleration intentionally reduces momentum, unlike fully inertial flight. The system currently brakes only the local movement axis whose input is released; if you rotate while coasting, the assisted braking axes rotate with the ship. This is an initial playtest behavior rather than a finalized flight-assistance model.
+Assisted deceleration intentionally reduces momentum, unlike fully inertial flight. The system brakes a local movement axis when input is released or counter-thrust opposes existing velocity; braking disengages once thrust aligns with motion. If you rotate while coasting, the assisted braking axes rotate with the ship. This is an initial playtest behavior rather than a finalized flight-assistance model.
 
 ## Visual reference dots
 
@@ -38,3 +38,7 @@ Use W to test the rear main flame, S to test the nose reverse flame, and Q/E to 
 ## Thrust visual palette
 
 Each thrust emitter uses a single layered flame mesh with orange outer silhouette, yellow inner layer, and off-white core. The rear main engine is larger than the side and nose maneuvering jets. Forward acceleration is 22 units/s²; reverse and lateral acceleration are each 11 units/s² (50%). Rotational acceleration remains 260 degrees/s² and is independent of translational thrust. The shared translational speed cap remains 45 units/s.
+
+## Counter-thrust verification
+
+Accelerate with W, then compare stopping distance when releasing W versus pressing S. Reversing thrust should stop the ship noticeably faster (initially about 21 versus 10 units/s²). Once the ship starts moving backward, S should accelerate it normally. Repeat with Q/E strafing. Space remains a separate emergency brake.
