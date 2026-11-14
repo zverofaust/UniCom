@@ -110,7 +110,7 @@ namespace UniCom.Prototype
                 arcSectors[i] = renderer;
             }
 
-            var lineMaterial = MakeMaterial(new Color(0.13f, 0.36f, 0.46f, 0.48f), true);
+            var lineMaterial = MakeMaterial(new Color(0.70f, 0.72f, 0.75f, 0.48f), true);
             for (int i = 0; i < 4; i++)
             {
                 float angle = (45f + 90f * i) * Mathf.Deg2Rad;
