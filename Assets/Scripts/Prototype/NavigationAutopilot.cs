@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace UniCom.Prototype
 {
@@ -6,21 +7,43 @@ namespace UniCom.Prototype
     {
         private GalaxyChunkPrototype.Body selectedNavigationBody;
         private bool autopilotActive;
+        private GalaxyChunkPrototype.Body autopilotDestination;
+        private readonly List<Vector3> navigationRoute = new List<Vector3>();
+        private float routeRefreshTimer;
+        private int routeWaypointIndex;
 
         private void SelectNavigationBody(GalaxyChunkPrototype.Body body, bool navigate)
         {
             selectedNavigationBody = body;
-            if (navigate && body != null) autopilotActive = true;
+            if (navigate && body != null)
+            {
+                autopilotDestination = body;
+                autopilotActive = true;
+                routeRefreshTimer = 0f;
+                RebuildNavigationRoute();
+            }
         }
 
         private void UpdateAutopilotInputs(float dt)
         {
-            if (!autopilotActive || selectedNavigationBody == null) return;
-            Vector3 delta = selectedNavigationBody.Position - ship.position;
+            if (!autopilotActive || autopilotDestination == null) return;
+            routeRefreshTimer -= dt;
+            if (routeRefreshTimer <= 0f)
+            {
+                routeRefreshTimer = 2f;
+                RebuildNavigationRoute();
+            }
+            while (routeWaypointIndex < navigationRoute.Count - 1 &&
+                Vector3.Distance(ship.position, navigationRoute[routeWaypointIndex]) < 100f)
+                routeWaypointIndex++;
+            Vector3 waypoint = navigationRoute.Count > 0
+                ? navigationRoute[Mathf.Min(routeWaypointIndex, navigationRoute.Count - 1)]
+                : autopilotDestination.Position;
+            Vector3 delta = waypoint - ship.position;
             delta.y = 0f;
             float distance = delta.magnitude;
             // Celestial surfaces are not traversable: approach the near-side perimeter.
-            float arrivalDistance = selectedNavigationBody.Radius + 18f;
+            float arrivalDistance = routeWaypointIndex >= navigationRoute.Count - 1 ? 0f : 80f;
             float remaining = Mathf.Max(0f, distance - arrivalDistance);
             if (remaining < 4f && velocity.magnitude < 2f && !relativisticDriveEngaged)
             {
@@ -65,6 +88,109 @@ namespace UniCom.Prototype
                 forwardInput = facingTarget ? 1f : 0f;
                 lateralInput = 0f;
                 brakeInput = false;
+            }
+        }
+
+        private static Vector2 XZ(Vector3 p) => new Vector2(p.x, p.z);
+        private static Vector3 World(Vector2 p) => new Vector3(p.x, 0f, p.y);
+
+        private Vector3 ArrivalPoint(GalaxyChunkPrototype.Body body)
+        {
+            Vector3 outward = ship.position - body.Position;
+            outward.y = 0f;
+            if (outward.sqrMagnitude < 1f) outward = Vector3.right;
+            return body.Position + outward.normalized * (body.Radius + 150f);
+        }
+
+        private bool RouteSegmentClear(Vector3 a, Vector3 b, GalaxyChunkPrototype.Body destination)
+        {
+            Vector2 p = XZ(a), q = XZ(b);
+            Vector2 pq = q - p;
+            float len2 = pq.sqrMagnitude;
+            if (len2 < 0.001f) return true;
+            foreach (var obstacle in galaxy.Bodies)
+            {
+                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Station) continue;
+                float safe = obstacle.Radius + (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Star ? 950f : 220f);
+                if (obstacle == destination) safe = obstacle.Radius + 100f;
+                Vector2 center = XZ(obstacle.Position);
+                float t = Mathf.Clamp01(Vector2.Dot(center - p, pq) / len2);
+                // Permit starting inside a clearance envelope, provided the segment moves outward.
+                if ((p - center).sqrMagnitude < safe * safe &&
+                    Vector2.Dot(pq, p - center) >= 0f) continue;
+                if ((center - (p + pq * t)).sqrMagnitude < safe * safe) return false;
+            }
+            return true;
+        }
+
+        private void RebuildNavigationRoute()
+        {
+            navigationRoute.Clear();
+            routeWaypointIndex = 0;
+            if (!autopilotActive || autopilotDestination == null) return;
+            Vector3 start = ship.position;
+            Vector3 goal = ArrivalPoint(autopilotDestination);
+            var nodes = new List<Vector3> { start, goal };
+            // Visibility graph with candidate tangential points around obstacle discs.
+            // Eight directions per object offer coarse but reliable detours.
+            foreach (var obstacle in galaxy.Bodies)
+            {
+                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Station ||
+                    obstacle == autopilotDestination) continue;
+                Vector2 center = XZ(obstacle.Position);
+                Vector2 line = XZ(goal - start);
+                float length2 = line.sqrMagnitude;
+                if (length2 < 1f) continue;
+                float projection = Mathf.Clamp01(Vector2.Dot(center - XZ(start), line) / length2);
+                float distance = Vector2.Distance(center, XZ(start) + line * projection);
+                float clearance = obstacle.Radius + (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Star ? 950f : 220f);
+                if (distance > clearance + 1500f) continue;
+                for (int j = 0; j < 12; j++)
+                {
+                    float theta = j * Mathf.PI * 2f / 12f;
+                    Vector3 point = obstacle.Position +
+                        new Vector3(Mathf.Cos(theta), 0f, Mathf.Sin(theta)) * (clearance + 90f);
+                    nodes.Add(point);
+                }
+            }
+            int n = nodes.Count;
+            var costs = new float[n];
+            var previous = new int[n];
+            var visited = new bool[n];
+            for (int i = 0; i < n; i++) { costs[i] = float.PositiveInfinity; previous[i] = -1; }
+            costs[0] = 0f;
+            for (int step = 0; step < n; step++)
+            {
+                int current = -1;
+                for (int i = 0; i < n; i++)
+                    if (!visited[i] && (current < 0 || costs[i] < costs[current])) current = i;
+                if (current < 0 || float.IsPositiveInfinity(costs[current]) || current == 1) break;
+                visited[current] = true;
+                for (int next = 1; next < n; next++)
+                {
+                    if (visited[next] || !RouteSegmentClear(nodes[current], nodes[next], autopilotDestination)) continue;
+                    float candidate = costs[current] + Vector3.Distance(nodes[current], nodes[next]);
+                    if (candidate >= costs[next]) continue;
+                    costs[next] = candidate;
+                    previous[next] = current;
+                }
+            }
+            if (previous[1] >= 0)
+            {
+                var reversed = new List<Vector3>();
+                for (int node = 1; node > 0; node = previous[node])
+                {
+                    reversed.Add(nodes[node]);
+                    if (previous[node] < 0) break;
+                }
+                for (int i = reversed.Count - 1; i >= 0; i--) navigationRoute.Add(reversed[i]);
+            }
+            else
+            {
+                // No safe route: hold position instead of deliberately flying through an obstacle.
+                autopilotActive = false;
+                forwardInput = lateralInput = rotationInput = 0f;
+                brakeInput = true;
             }
         }
     }
