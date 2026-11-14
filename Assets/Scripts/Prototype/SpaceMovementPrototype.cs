@@ -345,7 +345,7 @@ namespace UniCom.Prototype
                 : angle >= 45f && angle < 135f ? 1
                 : angle >= 135f || angle < -135f ? 2 : 3;
             for (int i = 0; i < arcSectors.Length; i++)
-                arcMaterials[i].color = new Color(0.19f, 0.55f, 0.72f, hoveredArc == i ? 0.16f : 0.025f);
+                arcMaterials[i].color = new Color(0.19f, 0.55f, 0.72f, hoveredArc == i ? 0.025f : 0f);
         }
 
         private static Mesh CreateSectorMesh(float radius, float centerDegrees)
@@ -384,7 +384,7 @@ namespace UniCom.Prototype
                 sector.AddComponent<MeshFilter>().sharedMesh = CreateSectorMesh(arcRadius, i * 90f);
                 var renderer = sector.AddComponent<MeshRenderer>();
                 arcMaterials[i] = new Material(shader);
-                arcMaterials[i].color = new Color(0.19f, 0.55f, 0.72f, 0.025f);
+                arcMaterials[i].color = new Color(0.19f, 0.55f, 0.72f, 0f);
                 renderer.sharedMaterial = arcMaterials[i];
                 arcSectors[i] = renderer;
             }
