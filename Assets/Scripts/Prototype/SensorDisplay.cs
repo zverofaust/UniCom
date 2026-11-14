@@ -74,6 +74,7 @@ namespace UniCom.Prototype
             float scale = 76f / range;
             galaxy.GetContacts(ship.position, range, nearbyContacts);
             // Clip all celestial geometry to the sensor viewport, including large discs.
+            HandleSensorSelection(radar, scale);
             GUI.BeginGroup(radar);
             float localCx = radar.width * 0.5f;
             float localCy = radar.height * 0.5f;
@@ -91,7 +92,6 @@ namespace UniCom.Prototype
                     orbitY + orbitRadius < 0f || orbitY - orbitRadius > radar.height) continue;
                 DrawRadarCircle(orbitX, orbitY, orbitRadius, new Color(0.43f, 0.53f, 0.58f, 0.22f));
             }
-            HandleSensorSelection(radar, scale);
             foreach (var body in galaxy.Bodies)
             {
                 // Major celestial objects remain charted even outside active sensor range.
