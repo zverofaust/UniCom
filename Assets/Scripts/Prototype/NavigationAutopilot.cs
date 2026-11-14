@@ -84,6 +84,12 @@ namespace UniCom.Prototype
                 routeRefreshTimer = 2f;
                 RebuildNavigationRoute();
             }
+            if (navigationRoute.Count == 0)
+            {
+                forwardInput = lateralInput = rotationInput = 0f;
+                brakeInput = true;
+                return;
+            }
             while (routeWaypointIndex < navigationRoute.Count - 1 &&
                 Vector3.Distance(ship.position, navigationRoute[routeWaypointIndex]) < 100f)
                 routeWaypointIndex++;
@@ -238,9 +244,9 @@ namespace UniCom.Prototype
             }
             else
             {
-                // Preserve the requested destination while inside a gravity well.
-                // Avoid silently cancelling Auto-Speed before departure is possible.
-                navigationRoute.Add(goal);
+                // Retain the request, but hold position until a safe route exists.
+                // Do not substitute an unsafe straight-line course.
+                navigationRoute.Clear();
             }
         }
     }
