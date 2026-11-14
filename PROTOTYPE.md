@@ -8,7 +8,7 @@ The prototype starts automatically in `Assets/Scenes/SampleScene.unity`. No scen
 2. Open `Assets/Scenes/SampleScene.unity` and press Play.
 3. Use **W/S** for forward/reverse thrust, **A/D** for left/right strafing, **Q/E** for counterclockwise/clockwise rotation, and **Space** for emergency braking.
 4. Build speed with W, release it, and observe assisted deceleration. Rotate while moving to see velocity and ship heading diverge. Strafe while rotating to test local-space thrust.
-5. The cyan line indicates actual velocity, not ship heading. The HUD displays speed and rotational speed.
+5. Two cyan trails extend from the wingtips opposite actual velocity, not ship heading. Trail length scales with speed; trails disappear when nearly stationary. The HUD displays speed and rotational speed.
 
 ## Current behavior
 
