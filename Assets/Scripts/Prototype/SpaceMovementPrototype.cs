@@ -150,23 +150,23 @@ namespace UniCom.Prototype
         private void Update()
         {
             ReadControls();
-            if (relativisticDriveCharging &&
-                (HasManualMovementInput() || velocity.magnitude > 0.25f ||
-                 Mathf.Abs(angularVelocity) > 0.5f || galaxy.IsInGravityWell(ship.position)))
+            if (relativisticDriveCharging && HasManualTranslationInput())
                 DisengageRelativisticDrive();
             if (relativisticDriveCharging)
             {
-                relativisticCountdown -= Time.deltaTime;
-                if (relativisticCountdown <= 0f)
+                // The countdown runs only after the ship has stopped and the
+                // autopilot (if any) has oriented it onto the first route leg.
+                bool aligned = !autopilotActive || AutopilotAligned();
+                if (aligned && velocity.magnitude < 0.25f && Mathf.Abs(angularVelocity) < 1f &&
+                    !galaxy.IsInGravityWell(ship.position))
                 {
-                    if (galaxy.IsInGravityWell(ship.position) || velocity.magnitude > 0.25f)
+                    relativisticCountdown -= Time.deltaTime;
+                    if (relativisticCountdown <= 0f)
                     {
-                        DisengageRelativisticDrive();
-                        return;
+                        relativisticDriveCharging = false;
+                        relativisticDriveEngaged = true;
+                        relativisticSpeed = 0f;
                     }
-                    relativisticDriveCharging = false;
-                    relativisticDriveEngaged = true;
-                    relativisticSpeed = 0f;
                 }
             }
             ReadZoomAndArcHover();
@@ -182,13 +182,21 @@ namespace UniCom.Prototype
         private void FixedUpdate()
         {
             float dt = Time.fixedDeltaTime;
-            // Spooling locks translation and rotation; no autopilot thrust until engagement.
             if (relativisticDriveCharging)
             {
-                velocity = Vector3.zero;
-                angularVelocity = 0f;
+                // Brake using conventional ship physics, and allow heading changes.
+                velocity = Vector3.MoveTowards(velocity, Vector3.zero, emergencyBraking * dt);
+                galaxy.ApplyProximityRepulsion(ship.position, ref velocity, dt);
+                ship.position = galaxy.ResolveMovement(ship.position,
+                    ship.position + velocity * dt, 1.8f, ref velocity);
+                if (autopilotActive) UpdateAutopilotInputs(dt);
+                UpdateRotation(dt);
                 return;
             }
+            if (autopilotActive && autoSpeed && !relativisticDriveEngaged &&
+                !relativisticDriveCharging && DestinationOutsideInnerRing() &&
+                !galaxy.IsInGravityWell(ship.position))
+                ToggleRelativisticDrive();
             if (relativisticDriveEngaged && galaxy.IsInGravityWell(ship.position))
                 DisengageRelativisticDrive();
             if (relativisticDriveEngaged)
@@ -264,9 +272,7 @@ namespace UniCom.Prototype
                 DisengageRelativisticDrive();
                 return;
             }
-            if (velocity.magnitude > 0.25f || Mathf.Abs(angularVelocity) > 0.5f ||
-                HasManualMovementInput() || galaxy.IsInGravityWell(ship.position))
-                return;
+            if (galaxy.IsInGravityWell(ship.position)) return;
             // A deliberate, stationary five-second spool-up.
             relativisticDriveCharging = true;
             relativisticCountdown = 5f;
@@ -278,6 +284,12 @@ namespace UniCom.Prototype
             relativisticDriveEngaged = false;
             relativisticSpeed = 0f;
             velocity = Vector3.zero;
+        }
+
+        private bool HasManualTranslationInput()
+        {
+            return Mathf.Abs(forwardInput) > 0.01f || Mathf.Abs(lateralInput) > 0.01f ||
+                brakeInput;
         }
 
         private bool HasManualMovementInput()
