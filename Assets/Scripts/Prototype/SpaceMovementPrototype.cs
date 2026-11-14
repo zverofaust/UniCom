@@ -218,8 +218,8 @@ namespace UniCom.Prototype
                         new GradientColorKey(new Color(0.12f, 0.46f, 0.78f), 1f)
                     },
                     new[] {
-                        new GradientAlphaKey(0.0f, 0f),
-                        new GradientAlphaKey(0.55f, 0.18f),
+                        new GradientAlphaKey(0.65f, 0f),
+                        new GradientAlphaKey(0.45f, 0.35f),
                         new GradientAlphaKey(0.0f, 1f)
                     });
                 trail.colorGradient = gradient;
