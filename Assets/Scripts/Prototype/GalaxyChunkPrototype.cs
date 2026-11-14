@@ -213,6 +213,39 @@ namespace UniCom.Prototype
             return false;
         }
 
+        // A gravity well extends to 1.5 times the body's diameter from its center.
+        public bool IsInGravityWell(Vector3 position)
+        {
+            foreach (var body in Bodies)
+            {
+                if (body.Kind == BodyKind.Station) continue;
+                float radius = body.Radius * 3f;
+                if ((body.Position - position).sqrMagnitude <= radius * radius)
+                    return true;
+            }
+            return false;
+        }
+
+        public void ApplyProximityRepulsion(Vector3 position, ref Vector3 velocity, float dt)
+        {
+            foreach (var body in Bodies)
+            {
+                if (body.Kind == BodyKind.Station) continue;
+                Vector3 away = position - body.Position;
+                away.y = 0f;
+                float distance = away.magnitude;
+                // Stars begin pushing ships away before their surface is readily visible.
+                float range = body.Radius + (body.Kind == BodyKind.Star ? 650f : 95f);
+                if (distance >= range || distance < 0.01f) continue;
+                float strength = Mathf.Clamp01((range - distance) / (range - body.Radius));
+                Vector3 outward = away / distance;
+                float inward = Vector3.Dot(velocity, outward);
+                if (inward < 0f)
+                    velocity -= outward * inward * Mathf.Min(1f, (1.5f + strength * 4f) * dt);
+                velocity += outward * (body.Kind == BodyKind.Star ? 35f : 12f) * strength * dt;
+            }
+        }
+
         private bool Clearance(Vector3 position, float radius, float padding)
         {
             foreach (var body in Bodies)
