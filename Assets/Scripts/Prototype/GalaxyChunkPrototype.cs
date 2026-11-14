@@ -37,7 +37,7 @@ namespace UniCom.Prototype
             palette[BodyKind.RockyPlanet] = new Color(0.52f, 0.43f, 0.35f);
             palette[BodyKind.GasGiant] = new Color(0.74f, 0.48f, 0.29f);
             palette[BodyKind.Moon] = new Color(0.60f, 0.62f, 0.66f);
-            palette[BodyKind.Station] = new Color(0.22f, 0.82f, 0.80f);
+            palette[BodyKind.Station] = new Color(0.53f, 0.55f, 0.58f);
 
             // Sector 001 is deliberately authored and fixed at the galactic origin.
             var home = Add(BodyKind.Star, Vector3.zero, 532f, 0, "Sector 001 - UniCom", null);
