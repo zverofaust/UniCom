@@ -8,7 +8,7 @@ The prototype starts automatically in `Assets/Scenes/SampleScene.unity`. No scen
 2. Open `Assets/Scenes/SampleScene.unity` and press Play.
 3. Use **W/S** for forward/reverse thrust, **Q/E** for left/right strafing, **A/D** for counterclockwise/clockwise rotation, and **Space** for emergency braking.
 4. Build speed with W, release it, and observe assisted deceleration. Rotate while moving to see velocity and ship heading diverge. Strafe while rotating to test local-space thrust.
-5. Two cyan trails extend from the wingtips opposite actual velocity, not ship heading. Trail length scales with speed; trails disappear when nearly stationary. The HUD displays speed and rotational speed.
+5. Three cyan velocity dots extend from each wingtip opposite actual velocity, not ship heading. Dot size and spacing scale with speed. Separate wingtip contrails record the actual path traveled and fade after approximately 1.8 seconds. The HUD displays speed and rotational speed.
 
 ## Current behavior
 
@@ -30,3 +30,7 @@ Assisted deceleration intentionally reduces momentum, unlike fully inertial flig
 ## Visual reference dots
 
 A deterministic sparse starfield of 420 small dots is scattered across the 2000 x 2000 black groundplate, in addition to the original larger navigation markers. The dots are static world-space movement references, not distant astronomical stars. They are combined into one mesh for efficient rendering.
+
+## Movement visualization test
+
+Accelerate, strafe, and rotate to compare the six instantaneous velocity dots with the two historical contrails. The dots should remain aligned opposite actual travel while the contrails curve along the path taken by each wingtip. The contrails stop emitting near rest and existing segments dissipate. During Play mode, adjust the prototype component's contrail lifetime, full-speed dot spacing, and full-speed dot diameter to tune the effect.
