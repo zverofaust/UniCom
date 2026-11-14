@@ -6,6 +6,7 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private Texture2D radarPixel;
+        private bool showStarmap;
         private void DrawRadarLine(Rect rect, Color color)
         {
             Color previous = GUI.color;
@@ -19,8 +20,11 @@ namespace UniCom.Prototype
             const float width = 220f;
             const float height = 258f;
             var panel = new Rect(Screen.width - width - 14f, Screen.height - height - 14f, width, height);
-            GUI.Box(panel, "SENSORS  |  LOCAL");
-            var radar = new Rect(panel.x + 16f, panel.y + 28f, 188f, 188f);
+            GUI.Box(panel, "NAVIGATION");
+            if (GUI.Button(new Rect(panel.x + 12f, panel.y + 22f, 94f, 23f), "Sensors")) showStarmap = false;
+            if (GUI.Button(new Rect(panel.x + 114f, panel.y + 22f, 94f, 23f), "Starmap")) showStarmap = true;
+            if (showStarmap) { DrawStarmap(panel); return; }
+            var radar = new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
             GUI.Box(radar, GUIContent.none);
             float cx = radar.center.x;
             float cy = radar.center.y;
@@ -29,7 +33,7 @@ namespace UniCom.Prototype
             DrawRadarLine(new Rect(radar.x + 3f, cy - 0.5f, radar.width - 6f, 1f), grid);
             for (int i = 1; i <= 3; i++)
             {
-                float r = 88f * i / 3f;
+                float r = 78f * i / 3f;
                 // Thin segmented concentric rings, drawn with inexpensive GUI rectangles.
                 for (int segment = 0; segment < 48; segment++)
                 {
@@ -39,11 +43,40 @@ namespace UniCom.Prototype
                     DrawRadarLine(new Rect(px, py, 2f, 2f), grid);
                 }
             }
+            galaxy.GetContacts(ship.position, sensorRange, nearbyContacts);
+            foreach (var contact in nearbyContacts)
+            {
+                Vector3 delta = contact.Position - ship.position;
+                float px = cx + delta.x * 76f / sensorRange;
+                float py = cy - delta.z * 76f / sensorRange;
+                if (!radar.Contains(new Vector2(px, py))) continue;
+                Color tint = contact.Kind == GalaxyChunkPrototype.BodyKind.Station
+                    ? new Color(0.2f, 1f, 0.75f) : new Color(1f, 0.75f, 0.3f);
+                DrawRadarLine(new Rect(px - 2f, py - 2f, 4f, 4f), tint);
+            }
             // North-up tactical display; player position is fixed at the center.
             DrawRadarLine(new Rect(cx - 3f, cy - 3f, 6f, 6f), new Color(0.35f, 0.92f, 1f, 1f));
             GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, width - 24f, 18f),
-                "Range: " + sensorRange.ToString("0") + " u   Contacts: 0");
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, width - 24f, 18f), "No sensor contacts");
+                "Range: " + sensorRange.ToString("0") + " u   Contacts: " + nearbyContacts.Count);
+            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, width - 24f, 18f), nearbyContacts.Count == 0 ? "No sensor contacts" : "Objects within sensor range");
+        }
+
+        private void DrawStarmap(Rect panel)
+        {
+            var map = new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
+            GUI.Box(map, GUIContent.none);
+            Rect bounds = galaxy.Bounds;
+            foreach (var star in galaxy.Stars)
+            {
+                float x = map.x + (star.Position.x - bounds.xMin) / bounds.width * map.width;
+                float y = map.y + (bounds.yMax - star.Position.z) / bounds.height * map.height;
+                DrawRadarLine(new Rect(x - 3f, y - 3f, 6f, 6f), new Color(1f, 0.76f, 0.26f));
+            }
+            float playerX = map.x + (ship.position.x - bounds.xMin) / bounds.width * map.width;
+            float playerY = map.y + (bounds.yMax - ship.position.z) / bounds.height * map.height;
+            DrawRadarLine(new Rect(playerX - 2f, playerY - 2f, 4f, 4f), new Color(0.25f, 1f, 0.92f));
+            GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, 195f, 18f), "10 stars  |  Galactic chunk");
+            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, 195f, 18f), "Gold: star   Cyan: player");
         }
 
         private void OnGUI()
