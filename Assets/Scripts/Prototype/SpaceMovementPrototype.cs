@@ -209,18 +209,19 @@ namespace UniCom.Prototype
                 int start = vertices.Count;
                 float w = widths[layer];
                 float length = lengths[layer];
+                float height = layer * 0.008f;
                 // Local +Z is the exhaust direction. A pointed oval/teardrop silhouette.
-                vertices.Add(new Vector3(-w * 0.55f, 0f, 0f));
-                vertices.Add(new Vector3(w * 0.55f, 0f, 0f));
-                vertices.Add(new Vector3(w, 0f, length * 0.30f));
-                vertices.Add(new Vector3(0f, 0f, length));
-                vertices.Add(new Vector3(-w, 0f, length * 0.30f));
+                vertices.Add(new Vector3(-w * 0.55f, height, 0f));
+                vertices.Add(new Vector3(w * 0.55f, height, 0f));
+                vertices.Add(new Vector3(w, height, length * 0.30f));
+                vertices.Add(new Vector3(0f, height, length));
+                vertices.Add(new Vector3(-w, height, length * 0.30f));
                 for (int j = 0; j < 5; j++) colors.Add(palette[layer]);
                 for (int j = 1; j < 4; j++)
                 {
                     triangles.Add(start);
-                    triangles.Add(start + j);
                     triangles.Add(start + j + 1);
+                    triangles.Add(start + j);
                 }
             }
 
