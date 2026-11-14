@@ -8,8 +8,8 @@ namespace UniCom.Prototype
     {
         [Header("Translation (world units / second²)")]
         [SerializeField, Min(0f)] private float forwardAcceleration = 22f;
-        [SerializeField, Min(0f)] private float reverseAcceleration = 14f;
-        [SerializeField, Min(0f)] private float lateralAcceleration = 13f;
+        [SerializeField, Min(0f)] private float reverseAcceleration = 11f;
+        [SerializeField, Min(0f)] private float lateralAcceleration = 11f;
         [SerializeField, Min(0.1f)] private float maxSpeed = 45f;
         [SerializeField, Min(0f)] private float assistedBraking = 10f;
         [SerializeField, Min(0f)] private float emergencyBraking = 35f;
@@ -21,12 +21,12 @@ namespace UniCom.Prototype
 
         private Transform ship;
         private Camera viewCamera;
-        private readonly Transform[,] velocityDots = new Transform[2, 3];
+        private readonly Transform[] exhaustFlames = new Transform[4];
         private readonly TrailRenderer[] contrails = new TrailRenderer[2];
         [Header("Movement visualization")]
         [SerializeField, Min(0.1f)] private float contrailLifetime = 1.8f;
-        [SerializeField, Min(0.1f)] private float dotSpacingAtFullSpeed = 3.0f;
-        [SerializeField, Min(0.01f)] private float dotDiameterAtFullSpeed = 0.8f;
+        [SerializeField, Min(0.1f)] private float mainFlameLength = 3.2f;
+        [SerializeField, Min(0.01f)] private float auxiliaryFlameLength = 1.4f;
         private Vector3 velocity;
         private float angularVelocity;
         private float forwardInput;
@@ -188,27 +188,91 @@ namespace UniCom.Prototype
             PositionCamera(true);
         }
 
+        // A flame is a single layered, three-tone tapered mesh in the horizontal plane.
+        // Its broad base is at the nozzle; the tip points away from the thrust direction.
+        private static Mesh CreateFlameMesh()
+        {
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var colors = new System.Collections.Generic.List<Color>();
+            var triangles = new System.Collections.Generic.List<int>();
+            Color[] palette =
+            {
+                new Color(1f, 0.34f, 0.04f),  // orange outer flame
+                new Color(1f, 0.78f, 0.10f),  // yellow middle
+                new Color(1f, 0.97f, 0.80f)   // white-hot core
+            };
+            float[] widths = { 0.52f, 0.34f, 0.17f };
+            float[] lengths = { 1f, 0.82f, 0.59f };
+
+            for (int layer = 0; layer < 3; layer++)
+            {
+                int start = vertices.Count;
+                float w = widths[layer];
+                float length = lengths[layer];
+                // Local +Z is the exhaust direction. A pointed oval/teardrop silhouette.
+                vertices.Add(new Vector3(-w * 0.55f, 0f, 0f));
+                vertices.Add(new Vector3(w * 0.55f, 0f, 0f));
+                vertices.Add(new Vector3(w, 0f, length * 0.30f));
+                vertices.Add(new Vector3(0f, 0f, length));
+                vertices.Add(new Vector3(-w, 0f, length * 0.30f));
+                for (int j = 0; j < 5; j++) colors.Add(palette[layer]);
+                for (int j = 1; j < 4; j++)
+                {
+                    triangles.Add(start);
+                    triangles.Add(start + j);
+                    triangles.Add(start + j + 1);
+                }
+            }
+
+            var mesh = new Mesh { name = "Three-tone exhaust flame" };
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         private void CreateMovementVisuals()
         {
-            // Dot order is nearest wingtip to farthest: white-hot, yellow, orange.
-            var dotMaterials = new[]
+            var flameMesh = CreateFlameMesh();
+            Shader flameShader = Shader.Find("Sprites/Default");
+            if (flameShader == null) flameShader = Shader.Find("Universal Render Pipeline/Unlit");
+            var flameMaterial = new Material(flameShader);
+            if (flameMaterial.HasProperty("_BaseColor"))
+                flameMaterial.SetColor("_BaseColor", Color.white);
+
+            // Rear main engine, port and starboard maneuvering jets, and nose reverse jet.
+            // Each emitter's local +Z points outward, opposite its associated thrust.
+            Vector3[] positions =
             {
-                MakeMaterial(new Color(1f, 0.97f, 0.79f), true),
-                MakeMaterial(new Color(1f, 0.78f, 0.12f), true),
-                MakeMaterial(new Color(1f, 0.32f, 0.045f), true)
+                new Vector3(0f, 0.45f, -2.65f),
+                new Vector3(-2.55f, 0.45f, -1f),
+                new Vector3(2.55f, 0.45f, -1f),
+                new Vector3(0f, 0.45f, 2.45f)
             };
-            // Sprites/Default supports vertex tint and transparency for fading contrails.
+            float[] headings = { 180f, -90f, 90f, 0f };
+            string[] names = { "Main forward engine", "Port maneuvering jet", "Starboard maneuvering jet", "Reverse nose jet" };
+            for (int i = 0; i < exhaustFlames.Length; i++)
+            {
+                var flame = new GameObject(names[i]);
+                flame.transform.SetParent(ship, false);
+                flame.transform.localPosition = positions[i];
+                flame.transform.localRotation = Quaternion.Euler(0f, headings[i], 0f);
+                flame.AddComponent<MeshFilter>().sharedMesh = flameMesh;
+                flame.AddComponent<MeshRenderer>().sharedMaterial = flameMaterial;
+                exhaustFlames[i] = flame.transform;
+                flame.SetActive(false);
+            }
+
             Shader trailShader = Shader.Find("Sprites/Default");
             if (trailShader == null) trailShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             var trailMaterial = new Material(trailShader);
-
             for (int wing = 0; wing < 2; wing++)
             {
                 float side = wing == 0 ? -1f : 1f;
-                var emitter = new GameObject(wing == 0 ? "Port trail emitter" : "Starboard trail emitter");
+                var emitter = new GameObject(wing == 0 ? "Port smoke emitter" : "Starboard smoke emitter");
                 emitter.transform.SetParent(ship, false);
                 emitter.transform.localPosition = new Vector3(side * 2.5f, 0.35f, -1f);
-
                 var trail = emitter.AddComponent<TrailRenderer>();
                 trail.sharedMaterial = trailMaterial;
                 trail.time = contrailLifetime;
@@ -226,21 +290,10 @@ namespace UniCom.Prototype
                     new[] {
                         new GradientAlphaKey(0.45f, 0f),
                         new GradientAlphaKey(0.27f, 0.35f),
-                        new GradientAlphaKey(0.0f, 1f)
+                        new GradientAlphaKey(0f, 1f)
                     });
                 trail.colorGradient = gradient;
                 contrails[wing] = trail;
-
-                for (int dot = 0; dot < 3; dot++)
-                {
-                    var visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    visual.name = "Velocity dot " + (dot + 1);
-                    visual.transform.SetParent(transform);
-                    visual.GetComponent<Renderer>().sharedMaterial = dotMaterials[dot];
-                    Destroy(visual.GetComponent<Collider>());
-                    velocityDots[wing, dot] = visual.transform;
-                    visual.SetActive(false);
-                }
             }
         }
 
@@ -320,33 +373,29 @@ namespace UniCom.Prototype
 
         private void UpdateMovementVisuals()
         {
-            float speed = velocity.magnitude;
-            float speedRatio = Mathf.Clamp01(speed / maxSpeed);
-            bool moving = speed > 0.25f;
-            Vector3 oppositeTravel = moving ? -velocity / speed : Vector3.back;
-
-            for (int wing = 0; wing < 2; wing++)
+            // Engine flames show ACTIVE thrust, not velocity. They remain attached
+            // to the hull and point opposite the corresponding acceleration.
+            bool[] active =
             {
-                var trail = contrails[wing];
+                forwardInput > 0f && !brakeInput,
+                lateralInput > 0f && !brakeInput, // strafe right -> exhaust to port
+                lateralInput < 0f && !brakeInput, // strafe left -> exhaust to starboard
+                forwardInput < 0f && !brakeInput
+            };
+            for (int i = 0; i < exhaustFlames.Length; i++)
+            {
+                Transform flame = exhaustFlames[i];
+                flame.gameObject.SetActive(active[i]);
+                if (!active[i]) continue;
+                float length = i == 0 ? mainFlameLength : auxiliaryFlameLength;
+                flame.localScale = new Vector3(1f, 1f, length);
+            }
+
+            bool moving = velocity.sqrMagnitude > 0.0625f;
+            foreach (var trail in contrails)
+            {
                 trail.time = contrailLifetime;
-                // Historical trails record the actual path of each wingtip.
-                // Stop emitting when almost stationary; existing segments still fade.
                 trail.emitting = moving;
-
-                Vector3 origin = trail.transform.position;
-                for (int dot = 0; dot < 3; dot++)
-                {
-                    var visual = velocityDots[wing, dot];
-                    visual.gameObject.SetActive(moving);
-                    if (!moving) continue;
-
-                    float ordinal = dot + 1f;
-                    float spacing = Mathf.Lerp(0.35f, dotSpacingAtFullSpeed, speedRatio);
-                    float diameter = Mathf.Lerp(0.16f, dotDiameterAtFullSpeed, speedRatio)
-                        * (0.70f + dot * 0.15f);
-                    visual.position = origin + oppositeTravel * (ordinal * spacing);
-                    visual.localScale = Vector3.one * diameter;
-                }
             }
         }
 
@@ -357,7 +406,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(25, 38, 380, 22), "W/S: forward/reverse thrust    Q/E: strafe");
             GUI.Label(new Rect(25, 59, 380, 22), "A/D: rotate    Space: emergency brake");
             GUI.Label(new Rect(25, 80, 380, 22), "Release thrust: assisted deceleration");
-            GUI.Label(new Rect(25, 101, 380, 22), "Warm thrust dots + smoky grey contrails");
+            GUI.Label(new Rect(25, 101, 380, 22), "Three-tone thrust flames + smoky contrails");
             GUI.Label(new Rect(25, 122, 380, 22),
                 string.Format("Speed: {0:0.0} / {1:0.0}   Turn: {2:0} deg/s",
                     velocity.magnitude, maxSpeed, angularVelocity));
