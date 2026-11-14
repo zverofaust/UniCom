@@ -40,6 +40,7 @@ namespace UniCom.Prototype
         private void Awake()
         {
             CreateArena();
+            CreateStarfield();
             CreateShip();
             CreateCamera();
             CreateVelocityTrails();
@@ -79,6 +80,57 @@ namespace UniCom.Prototype
                     Destroy(marker.GetComponent<Collider>());
                 }
             }
+        }
+
+        private void CreateStarfield()
+        {
+            // A fixed, deterministic scattering of small ground-plane dots provides
+            // visual parallax as the camera follows the ship. One mesh, one material.
+            const int dotCount = 420;
+            const float fieldHalfExtent = 975f;
+            var random = new System.Random(20261114);
+            var vertices = new Vector3[dotCount * 4];
+            var triangles = new int[dotCount * 6];
+            var colors = new Color[dotCount * 4];
+
+            for (int i = 0; i < dotCount; i++)
+            {
+                float x = (float)(random.NextDouble() * 2.0 - 1.0) * fieldHalfExtent;
+                float z = (float)(random.NextDouble() * 2.0 - 1.0) * fieldHalfExtent;
+                float halfSize = Mathf.Lerp(0.12f, 0.38f, (float)random.NextDouble());
+                float brightness = Mathf.Lerp(0.20f, 0.48f, (float)random.NextDouble());
+                var color = new Color(brightness * 0.78f, brightness * 0.90f, brightness, 1f);
+                int v = i * 4;
+                int t = i * 6;
+                vertices[v] = new Vector3(x - halfSize, 0.005f, z - halfSize);
+                vertices[v + 1] = new Vector3(x - halfSize, 0.005f, z + halfSize);
+                vertices[v + 2] = new Vector3(x + halfSize, 0.005f, z + halfSize);
+                vertices[v + 3] = new Vector3(x + halfSize, 0.005f, z - halfSize);
+                triangles[t] = v;
+                triangles[t + 1] = v + 1;
+                triangles[t + 2] = v + 2;
+                triangles[t + 3] = v;
+                triangles[t + 4] = v + 2;
+                triangles[t + 5] = v + 3;
+                for (int j = 0; j < 4; j++) colors[v + j] = color;
+            }
+
+            var mesh = new Mesh { name = "Sparse starfield dots" };
+            mesh.vertices = vertices;
+            mesh.triangles = triangles;
+            mesh.colors = colors;
+            mesh.RecalculateBounds();
+
+            var starfield = new GameObject("Sparse starfield");
+            starfield.transform.SetParent(transform);
+            starfield.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = starfield.AddComponent<MeshRenderer>();
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
+            var material = new Material(shader);
+            material.SetColor("_BaseColor", Color.white);
+            material.EnableKeyword("_VERTEX_COLOR");
+            renderer.sharedMaterial = material;
         }
 
         private void CreateShip()
@@ -207,10 +259,10 @@ namespace UniCom.Prototype
 
             forwardInput = (keyboard.wKey.isPressed ? 1f : 0f) -
                            (keyboard.sKey.isPressed ? 1f : 0f);
-            lateralInput = (keyboard.dKey.isPressed ? 1f : 0f) -
-                           (keyboard.aKey.isPressed ? 1f : 0f);
-            rotationInput = (keyboard.eKey.isPressed ? 1f : 0f) -
-                            (keyboard.qKey.isPressed ? 1f : 0f);
+            lateralInput = (keyboard.eKey.isPressed ? 1f : 0f) -
+                           (keyboard.qKey.isPressed ? 1f : 0f);
+            rotationInput = (keyboard.dKey.isPressed ? 1f : 0f) -
+                            (keyboard.aKey.isPressed ? 1f : 0f);
             brakeInput = keyboard.spaceKey.isPressed;
         }
 
@@ -244,8 +296,8 @@ namespace UniCom.Prototype
         {
             GUI.color = Color.white;
             GUI.Box(new Rect(12, 12, 405, 163), "UniCom | Assisted Flight Prototype 02A");
-            GUI.Label(new Rect(25, 38, 380, 22), "W/S: forward/reverse thrust    A/D: strafe");
-            GUI.Label(new Rect(25, 59, 380, 22), "Q/E: rotate    Space: emergency brake");
+            GUI.Label(new Rect(25, 38, 380, 22), "W/S: forward/reverse thrust    Q/E: strafe");
+            GUI.Label(new Rect(25, 59, 380, 22), "A/D: rotate    Space: emergency brake");
             GUI.Label(new Rect(25, 80, 380, 22), "Release thrust: assisted deceleration");
             GUI.Label(new Rect(25, 101, 380, 22), "Twin cyan trails: opposite travel direction");
             GUI.Label(new Rect(25, 122, 380, 22),
