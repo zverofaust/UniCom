@@ -321,15 +321,18 @@ namespace UniCom.Prototype
             }
             else
             {
-                velocity += thrust * dt;
-                // Assisted mode: damp only axes for which the player is not requesting thrust.
-                // This preserves deliberate strafing while automatically arresting unwanted drift.
+                // Assisted braking remains active when a thruster opposes existing motion.
+                // Brake first so counter-thrust and assistance add together; once the
+                // axis stops, the same thruster accelerates freely in its new direction.
                 Vector3 localVelocity = ship.InverseTransformDirection(velocity);
-                if (Mathf.Abs(lateralInput) < 0.01f)
+                if (Mathf.Abs(localVelocity.x) > 0f &&
+                    (Mathf.Abs(lateralInput) < 0.01f || localVelocity.x * lateralInput < 0f))
                     localVelocity.x = Mathf.MoveTowards(localVelocity.x, 0f, assistedBraking * dt);
-                if (Mathf.Abs(forwardInput) < 0.01f)
+                if (Mathf.Abs(localVelocity.z) > 0f &&
+                    (Mathf.Abs(forwardInput) < 0.01f || localVelocity.z * forwardInput < 0f))
                     localVelocity.z = Mathf.MoveTowards(localVelocity.z, 0f, assistedBraking * dt);
                 velocity = ship.TransformDirection(localVelocity);
+                velocity += thrust * dt;
             }
 
             velocity.y = 0f;
