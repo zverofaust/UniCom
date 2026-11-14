@@ -8,9 +8,58 @@ namespace UniCom.Prototype
     public sealed class GalaxyChunkPrototype
     {
         public enum BodyKind { Star, RockyPlanet, GasGiant, Moon, Station }
+        public enum StellarType { YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar }
+        public static string StellarTypeName(StellarType type)
+        {
+            switch (type)
+            {
+                case StellarType.YellowG: return "G-TYPE YELLOW STAR";
+                case StellarType.OrangeK: return "K-TYPE ORANGE DWARF";
+                case StellarType.RedM: return "M-TYPE RED DWARF";
+                case StellarType.RedGiant: return "RED GIANT";
+                case StellarType.WhiteDwarf: return "WHITE DWARF";
+                case StellarType.Neutron: return "NEUTRON STAR";
+                case StellarType.Protostar: return "PROTOSTAR";
+                default: return "UNKNOWN STAR";
+            }
+        }
+        private static float StellarRadius(StellarType type)
+        {
+            switch (type)
+            {
+                case StellarType.OrangeK: return 399f;
+                case StellarType.RedM: return 266f;
+                case StellarType.RedGiant: return 798f;
+                case StellarType.WhiteDwarf: return 28f;
+                case StellarType.Neutron: return 28f;
+                case StellarType.Protostar: return 266f;
+                default: return 532f;
+            }
+        }
+        private static Color StellarColor(StellarType type)
+        {
+            switch (type)
+            {
+                case StellarType.OrangeK: return new Color(1f, 0.52f, 0.19f);
+                case StellarType.RedM: return new Color(0.91f, 0.20f, 0.12f);
+                case StellarType.RedGiant: return new Color(1f, 0.29f, 0.16f);
+                case StellarType.WhiteDwarf: return new Color(0.78f, 0.89f, 1f);
+                case StellarType.Neutron: return new Color(0.42f, 0.76f, 1f);
+                case StellarType.Protostar: return new Color(0.86f, 0.40f, 0.66f);
+                default: return new Color(1f, 0.86f, 0.40f);
+            }
+        }
+        private Body AddStar(Vector3 position, int system, string name, StellarType type)
+        {
+            Body star = Add(BodyKind.Star, position, StellarRadius(type), system,
+                name, null, StellarColor(type));
+            star.StarType = type;
+            return star;
+        }
         public sealed class Body
         {
             public BodyKind Kind;
+            public StellarType StarType;
             public Vector3 Position;
             public float Radius;
             public int SystemIndex;
@@ -60,7 +109,7 @@ namespace UniCom.Prototype
             palette[BodyKind.Station] = new Color(0.53f, 0.55f, 0.58f);
 
             // Sector 001 is deliberately authored and fixed at the galactic origin.
-            var home = Add(BodyKind.Star, Vector3.zero, 532f, 0, "UniCom", null);
+            var home = AddStar(Vector3.zero, 0, "UniCom", StellarType.YellowG);
             Body secondRocky = null;
             Body firstGiant = null;
             for (int p = 0; p < 5; p++)
@@ -82,6 +131,22 @@ namespace UniCom.Prototype
 
             // Twenty seeded stars, scattered freely in the chunk rather than on a ring.
             // Reject centers closer than 46,000 units so even outer orbital bands stay apart.
+            // Fixed type counts for this small 21-system prototype.
+            // Separate RNG preserves existing star positions and planet layouts.
+            var stellarTypes = new List<StellarType>();
+            for (int i = 0; i < 11; i++) stellarTypes.Add(StellarType.RedM);
+            for (int i = 0; i < 5; i++) stellarTypes.Add(StellarType.OrangeK);
+            for (int i = 0; i < 2; i++) stellarTypes.Add(StellarType.YellowG);
+            stellarTypes.Add(StellarType.Neutron);
+            stellarTypes.Add(StellarType.Protostar);
+            var stellarRng = new System.Random(631205);
+            for (int i = stellarTypes.Count - 1; i > 0; i--)
+            {
+                int j = stellarRng.Next(i + 1);
+                StellarType temp = stellarTypes[i];
+                stellarTypes[i] = stellarTypes[j];
+                stellarTypes[j] = temp;
+            }
             for (int i = 1; i <= 20; i++)
             {
                 Vector3 center = Vector3.zero;
@@ -108,7 +173,7 @@ namespace UniCom.Prototype
                     Debug.LogError("Unable to place all generated star systems without overlap.");
                     break;
                 }
-                var star = Add(BodyKind.Star, center, 532f, i, GenerateStarName(), null);
+                var star = AddStar(center, i, GenerateStarName(), stellarTypes[i - 1]);
                 int planetCount = rng.Next(2, 6);
                 for (int p = 0; p < planetCount; p++)
                 {
