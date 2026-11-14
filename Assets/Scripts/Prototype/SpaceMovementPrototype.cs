@@ -31,6 +31,10 @@ namespace UniCom.Prototype
         private float lateralInput;
         private float rotationInput;
         private bool brakeInput;
+        private bool relativisticDriveEngaged;
+        private bool relativisticDriveCharging;
+        private float relativisticCountdown;
+        private float relativisticSpeed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Initialize()
@@ -145,6 +149,16 @@ namespace UniCom.Prototype
         private void Update()
         {
             ReadControls();
+            if (relativisticDriveCharging)
+            {
+                relativisticCountdown -= Time.deltaTime;
+                if (relativisticCountdown <= 0f)
+                {
+                    relativisticDriveCharging = false;
+                    relativisticDriveEngaged = true;
+                    relativisticSpeed = 0f;
+                }
+            }
             ReadZoomAndArcHover();
             PositionCamera(false);
             UpdateMovementVisuals();
@@ -158,6 +172,23 @@ namespace UniCom.Prototype
         private void FixedUpdate()
         {
             float dt = Time.fixedDeltaTime;
+            if (relativisticDriveEngaged)
+            {
+                float multiplier = galaxy.IsInsideSolarSystem(ship.position) ? 3f : 10f;
+                relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, maxSpeed * multiplier, 220f * dt);
+                Vector3 driveVelocity = ship.forward * relativisticSpeed;
+                Vector3 next = galaxy.ResolveMovement(ship.position,
+                    ship.position + driveVelocity * dt, 1.8f, ref driveVelocity);
+                if ((next - ship.position).sqrMagnitude < Mathf.Pow(relativisticSpeed * dt * 0.5f, 2f))
+                    DisengageRelativisticDrive();
+                else
+                {
+                    ship.position = next;
+                    velocity = driveVelocity;
+                }
+                UpdateRotation(dt);
+                return;
+            }
 
             // Translation is in the ship's local frame, but velocity persists in world space.
             Vector3 thrust = ship.forward * (forwardInput >= 0f
@@ -189,13 +220,36 @@ namespace UniCom.Prototype
             velocity = Vector3.ClampMagnitude(velocity, maxSpeed);
             ship.position = galaxy.ResolveMovement(ship.position, ship.position + velocity * dt, 1.8f, ref velocity);
 
+            UpdateRotation(dt);
+        }
+
+        private void UpdateRotation(float dt)
+        {
             if (Mathf.Abs(rotationInput) > 0.01f)
                 angularVelocity = Mathf.MoveTowards(angularVelocity,
                     rotationInput * maxAngularSpeed, angularAcceleration * dt);
             else
                 angularVelocity = Mathf.MoveTowards(angularVelocity, 0f, angularBraking * dt);
-
             ship.Rotate(Vector3.up, angularVelocity * dt, Space.World);
+        }
+
+        private void ToggleRelativisticDrive()
+        {
+            if (relativisticDriveEngaged || relativisticDriveCharging)
+            {
+                DisengageRelativisticDrive();
+                return;
+            }
+            relativisticDriveCharging = true;
+            relativisticCountdown = 3f;
+        }
+
+        private void DisengageRelativisticDrive()
+        {
+            relativisticDriveCharging = false;
+            relativisticDriveEngaged = false;
+            relativisticSpeed = 0f;
+            velocity = Vector3.zero;
         }
 
         private void ReadControls()
@@ -215,6 +269,8 @@ namespace UniCom.Prototype
             rotationInput = (keyboard.dKey.isPressed ? 1f : 0f) -
                             (keyboard.aKey.isPressed ? 1f : 0f);
             brakeInput = keyboard.spaceKey.isPressed;
+            if (brakeInput && (relativisticDriveEngaged || relativisticDriveCharging))
+                DisengageRelativisticDrive();
         }
 
 
