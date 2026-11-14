@@ -21,7 +21,7 @@ namespace UniCom.Prototype
 
         private Transform ship;
         private Camera viewCamera;
-        private LineRenderer velocityLine;
+        private readonly LineRenderer[] velocityTrails = new LineRenderer[2];
         private Vector3 velocity;
         private float angularVelocity;
         private float forwardInput;
@@ -42,7 +42,7 @@ namespace UniCom.Prototype
             CreateArena();
             CreateShip();
             CreateCamera();
-            CreateVelocityLine();
+            CreateVelocityTrails();
         }
 
         private static Material MakeMaterial(Color color, bool unlit = false)
@@ -131,23 +131,28 @@ namespace UniCom.Prototype
             PositionCamera(true);
         }
 
-        private void CreateVelocityLine()
+        private void CreateVelocityTrails()
         {
-            var indicator = new GameObject("Velocity vector");
-            indicator.transform.SetParent(transform);
-            velocityLine = indicator.AddComponent<LineRenderer>();
-            velocityLine.sharedMaterial = MakeMaterial(new Color(0.2f, 0.85f, 1f), true);
-            velocityLine.startWidth = 0.18f;
-            velocityLine.endWidth = 0.06f;
-            velocityLine.useWorldSpace = true;
-            velocityLine.positionCount = 2;
+            var trailMaterial = MakeMaterial(new Color(0.2f, 0.85f, 1f), true);
+            for (int i = 0; i < velocityTrails.Length; i++)
+            {
+                var trailObject = new GameObject(i == 0 ? "Port wing velocity trail" : "Starboard wing velocity trail");
+                trailObject.transform.SetParent(transform);
+                var line = trailObject.AddComponent<LineRenderer>();
+                line.sharedMaterial = trailMaterial;
+                line.startWidth = 0.15f;
+                line.endWidth = 0.05f;
+                line.useWorldSpace = true;
+                line.positionCount = 2;
+                velocityTrails[i] = line;
+            }
         }
 
         private void Update()
         {
             ReadControls();
             PositionCamera(false);
-            DrawVelocity();
+            DrawVelocityTrails();
         }
 
         private void FixedUpdate()
@@ -217,12 +222,22 @@ namespace UniCom.Prototype
                 : Vector3.Lerp(viewCamera.transform.position, target, 1f - Mathf.Exp(-4f * Time.deltaTime));
         }
 
-        private void DrawVelocity()
+        private void DrawVelocityTrails()
         {
-            Vector3 start = ship.position + Vector3.up * 0.15f;
-            velocityLine.SetPosition(0, start);
-            velocityLine.SetPosition(1, start + velocity * 0.8f);
-            velocityLine.enabled = velocity.sqrMagnitude > 0.04f;
+            // Trails start at the two wing tips and point opposite actual world-space velocity.
+            // They therefore remain correct while the ship rotates or drifts sideways.
+            bool moving = velocity.sqrMagnitude > 0.04f;
+            for (int i = 0; i < velocityTrails.Length; i++)
+            {
+                var line = velocityTrails[i];
+                line.enabled = moving;
+                if (!moving) continue;
+
+                float side = i == 0 ? -1f : 1f;
+                Vector3 wingTip = ship.TransformPoint(new Vector3(side * 2.5f, 0.35f, -1f));
+                line.SetPosition(0, wingTip);
+                line.SetPosition(1, wingTip - velocity * 0.8f);
+            }
         }
 
         private void OnGUI()
@@ -232,7 +247,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(25, 38, 380, 22), "W/S: forward/reverse thrust    A/D: strafe");
             GUI.Label(new Rect(25, 59, 380, 22), "Q/E: rotate    Space: emergency brake");
             GUI.Label(new Rect(25, 80, 380, 22), "Release thrust: assisted deceleration");
-            GUI.Label(new Rect(25, 101, 380, 22), "Cyan line: current velocity (not heading)");
+            GUI.Label(new Rect(25, 101, 380, 22), "Twin cyan trails: opposite travel direction");
             GUI.Label(new Rect(25, 122, 380, 22),
                 string.Format("Speed: {0:0.0} / {1:0.0}   Turn: {2:0} deg/s",
                     velocity.magnitude, maxSpeed, angularVelocity));
