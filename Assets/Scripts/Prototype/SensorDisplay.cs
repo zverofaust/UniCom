@@ -7,12 +7,39 @@ namespace UniCom.Prototype
     {
         private Texture2D radarPixel;
         private bool showStarmap;
+        private int sensorZoomTier = 1;
+        private static readonly float[] SensorRanges = { 750f, 1500f, 3000f };
         private void DrawRadarLine(Rect rect, Color color)
         {
             Color previous = GUI.color;
             GUI.color = color;
             GUI.DrawTexture(rect, radarPixel);
             GUI.color = previous;
+        }
+
+        private void DrawRadarCircle(float x, float y, float radius, Color tint)
+        {
+            if (radius < 0.5f) return;
+            int segments = Mathf.Clamp(Mathf.CeilToInt(radius * 0.65f), 48, 320);
+            for (int i = 0; i < segments; i++)
+            {
+                float theta = i * Mathf.PI * 2f / segments;
+                float px = x + Mathf.Cos(theta) * radius;
+                float py = y + Mathf.Sin(theta) * radius;
+                DrawRadarLine(new Rect(px, py, 1.5f, 1.5f), tint);
+            }
+        }
+
+        private void DrawRadarDisc(float x, float y, float radius, Color tint)
+        {
+            float top = Mathf.Max(0f, y - radius);
+            float bottom = Mathf.Min(166f, y + radius);
+            for (float py = top; py <= bottom; py += 2f)
+            {
+                float dy = py - y;
+                float halfWidth = Mathf.Sqrt(Mathf.Max(0f, radius * radius - dy * dy));
+                DrawRadarLine(new Rect(x - halfWidth, py, halfWidth * 2f, 2.1f), tint);
+            }
         }
 
         private void DrawSensorWindow()
@@ -43,21 +70,47 @@ namespace UniCom.Prototype
                     DrawRadarLine(new Rect(px, py, 2f, 2f), grid);
                 }
             }
-            galaxy.GetContacts(ship.position, sensorRange, nearbyContacts);
-            foreach (var contact in nearbyContacts)
+            float range = SensorRanges[sensorZoomTier];
+            float scale = 76f / range;
+            galaxy.GetContacts(ship.position, range, nearbyContacts);
+            // Clip all celestial geometry to the sensor viewport, including large discs.
+            GUI.BeginGroup(radar);
+            float localCx = radar.width * 0.5f;
+            float localCy = radar.height * 0.5f;
+            foreach (var body in galaxy.Bodies)
             {
-                Vector3 delta = contact.Position - ship.position;
-                float px = cx + delta.x * 76f / sensorRange;
-                float py = cy - delta.z * 76f / sensorRange;
-                if (!radar.Contains(new Vector2(px, py))) continue;
-                Color tint = contact.Kind == GalaxyChunkPrototype.BodyKind.Station
-                    ? new Color(0.2f, 1f, 0.75f) : new Color(1f, 0.75f, 0.3f);
-                DrawRadarLine(new Rect(px - 2f, py - 2f, 4f, 4f), tint);
+                if (body.Parent == null || body.OrbitRadius <= 0f ||
+                    (body.Kind != GalaxyChunkPrototype.BodyKind.RockyPlanet &&
+                     body.Kind != GalaxyChunkPrototype.BodyKind.GasGiant &&
+                     body.Kind != GalaxyChunkPrototype.BodyKind.Moon)) continue;
+                Vector3 parentDelta = body.Parent.Position - ship.position;
+                float orbitX = localCx + parentDelta.x * scale;
+                float orbitY = localCy - parentDelta.z * scale;
+                float orbitRadius = body.OrbitRadius * scale;
+                if (orbitX + orbitRadius < 0f || orbitX - orbitRadius > radar.width ||
+                    orbitY + orbitRadius < 0f || orbitY - orbitRadius > radar.height) continue;
+                DrawRadarCircle(orbitX, orbitY, orbitRadius, new Color(0.43f, 0.53f, 0.58f, 0.22f));
+            }
+            foreach (var body in nearbyContacts)
+            {
+                Vector3 delta = body.Position - ship.position;
+                float px = localCx + delta.x * scale;
+                float py = localCy - delta.z * scale;
+                float radius = Mathf.Max(1.5f, body.Radius * scale);
+                DrawRadarDisc(px, py, radius, body.Tint);
+            }
+            GUI.EndGroup();
+            for (int i = 0; i < 3; i++)
+            {
+                var buttonRect = new Rect(radar.xMax - 52f + i * 16f, radar.yMax - 19f, 13f, 13f);
+                if (GUI.Button(buttonRect, GUIContent.none)) sensorZoomTier = i;
+                DrawRadarLine(new Rect(buttonRect.x + 3f, buttonRect.y + 3f, 7f, 7f),
+                    i == sensorZoomTier ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
             }
             // North-up tactical display; player position is fixed at the center.
             DrawRadarLine(new Rect(cx - 3f, cy - 3f, 6f, 6f), new Color(0.35f, 0.92f, 1f, 1f));
             GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, width - 24f, 18f),
-                "Range: " + sensorRange.ToString("0") + " u   Contacts: " + nearbyContacts.Count);
+                "Range: " + SensorRanges[sensorZoomTier].ToString("0") + " u   Contacts: " + nearbyContacts.Count);
             GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, width - 24f, 18f), nearbyContacts.Count == 0 ? "No sensor contacts" : "Objects within sensor range");
         }
 
@@ -91,6 +144,15 @@ namespace UniCom.Prototype
                 string.Format("Speed: {0:0.0} / {1:0.0}   Turn: {2:0} deg/s",
                     velocity.magnitude, maxSpeed, angularVelocity));
             GUI.Label(new Rect(25, 143, 380, 22), "Wheel: zoom   Hover: " + (hoveredArc < 0 ? "none" : new[] { "FRONT", "RIGHT", "REAR", "LEFT" }[hoveredArc]));
+            var driveRect = new Rect(12f, 186f, 210f, 32f);
+            string driveLabel = relativisticDriveEngaged ? "RELATIVISTIC: ENGAGED"
+                : relativisticDriveCharging ? "RELATIVISTIC: " + Mathf.CeilToInt(relativisticCountdown)
+                : "ENGAGE RELATIVISTIC DRIVE";
+            if (GUI.Button(driveRect, driveLabel)) ToggleRelativisticDrive();
+            GUI.Label(new Rect(18f, 221f, 310f, 22f),
+                relativisticDriveEngaged ? (galaxy.IsInsideSolarSystem(ship.position)
+                    ? "In-system drive: 3x" : "Deep-space drive: 10x")
+                    : "Space: abort drive / emergency brake");
             DrawSensorWindow();
         }
     }
