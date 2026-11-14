@@ -200,10 +200,13 @@ namespace UniCom.Prototype
             }
             // Auto-Speed is a persistent departure policy. A gravity well delays
             // engagement rather than cancelling the request; retry each physics step.
-            if (autopilotActive && autoSpeed && !relativisticDriveEngaged &&
-                !relativisticDriveCharging && DestinationOutsideInnerRing() &&
-                !galaxy.IsInGravityWell(ship.position))
+            if (autopilotActive && autoSpeed && DestinationOutsideInnerRing())
+                autoSpeedDeparturePending = true;
+            if (autopilotActive && autoSpeed && autoSpeedDeparturePending &&
+                navigationRoute.Count > 0 && !relativisticDriveEngaged &&
+                !relativisticDriveCharging && !galaxy.IsInGravityWell(ship.position))
                 ToggleRelativisticDrive();
+            if (relativisticDriveEngaged) autoSpeedDeparturePending = false;
             if (relativisticDriveEngaged && galaxy.IsInGravityWell(ship.position))
                 DisengageRelativisticDrive();
             if (relativisticDriveEngaged)
