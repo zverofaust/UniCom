@@ -1,0 +1,80 @@
+using UnityEngine;
+
+namespace UniCom.Prototype
+{
+    public sealed partial class SpaceMovementPrototype
+    {
+        private MeshRenderer spaceBackgroundRenderer;
+        private Material spaceBackgroundMaterial;
+        private Mesh spaceBackgroundMesh;
+        private float lastBackgroundZoom = -1f;
+        private float lastBackgroundAspect = -1f;
+
+        private void CreateScrollingBackground()
+        {
+            var catalog = Resources.Load<CelestialArtCatalog>("UniComCelestialArt");
+            Texture2D texture = catalog != null ? catalog.background : null;
+            if (texture == null)
+            {
+                Debug.LogWarning("UniCom: Background.png not found in artwork catalog.");
+                return;
+            }
+
+            // A camera-relative quad stays visible at any world position, including
+            // outside the galaxy. UVs tile and scroll against world-space movement.
+            var background = new GameObject("Infinite Scrolling Star Background");
+            background.transform.SetParent(viewCamera.transform, false);
+            background.transform.localPosition = new Vector3(0f, 0f, 900f);
+            background.transform.localRotation = Quaternion.identity;
+            var filter = background.AddComponent<MeshFilter>();
+            spaceBackgroundMesh = new Mesh { name = "Background Tiling Quad" };
+            spaceBackgroundMesh.vertices = new[]
+            {
+                new Vector3(-1f, -1f, 0f), new Vector3(1f, -1f, 0f),
+                new Vector3(1f, 1f, 0f), new Vector3(-1f, 1f, 0f)
+            };
+            spaceBackgroundMesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            spaceBackgroundMesh.uv = new[]
+            {
+                new Vector2(0f, 0f), new Vector2(1f, 0f),
+                new Vector2(1f, 1f), new Vector2(0f, 1f)
+            };
+            spaceBackgroundMesh.RecalculateBounds();
+            filter.sharedMesh = spaceBackgroundMesh;
+            spaceBackgroundRenderer = background.AddComponent<MeshRenderer>();
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) shader = Shader.Find("Unlit/Texture");
+            spaceBackgroundMaterial = new Material(shader);
+            spaceBackgroundMaterial.mainTexture = texture;
+            spaceBackgroundMaterial.SetColor("_BaseColor", Color.white);
+            spaceBackgroundRenderer.sharedMaterial = spaceBackgroundMaterial;
+            UpdateScrollingBackground();
+        }
+
+        private void UpdateScrollingBackground()
+        {
+            if (spaceBackgroundRenderer == null || viewCamera == null) return;
+            float zoom = viewCamera.orthographicSize;
+            float aspect = viewCamera.aspect;
+            if (!Mathf.Approximately(zoom, lastBackgroundZoom) ||
+                !Mathf.Approximately(aspect, lastBackgroundAspect))
+            {
+                lastBackgroundZoom = zoom;
+                lastBackgroundAspect = aspect;
+                // Quad is in camera coordinates, covering the full orthographic viewport.
+                spaceBackgroundRenderer.transform.localScale =
+                    new Vector3(zoom * aspect, zoom, 1f);
+            }
+            // One full 1920x1440 texture spans 800 world units vertically
+            // at 100% UV scale; repeat UVs for arbitrarily large travel.
+            const float worldTileHeight = 800f;
+            float tileV = (2f * zoom) / worldTileHeight;
+            float tileU = tileV * aspect * 1440f / 1920f;
+            Vector3 p = ship.position;
+            spaceBackgroundMaterial.mainTextureScale = new Vector2(tileU, tileV);
+            spaceBackgroundMaterial.mainTextureOffset =
+                new Vector2(p.x / (worldTileHeight * 1920f / 1440f),
+                    p.z / worldTileHeight);
+        }
+    }
+}
