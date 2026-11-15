@@ -25,6 +25,61 @@ namespace UniCom.Prototype
 
         private readonly System.Collections.Generic.List<GalaxyChunkPrototype.Body> nearbyContacts = new System.Collections.Generic.List<GalaxyChunkPrototype.Body>();
         private GalaxyChunkPrototype galaxy;
+        private bool galaxyStarted;
+        private string galaxySeedText;
+        private string galaxySeedError = "";
+        private void RandomizeGalaxySeed()
+        {
+            galaxySeedText = System.Security.Cryptography.RandomNumberGenerator.GetInt32(
+                int.MinValue, int.MaxValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            galaxySeedError = "";
+        }
+        private void StartGalaxy()
+        {
+            if (galaxyStarted) return;
+            if (!int.TryParse(galaxySeedText, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out int seed))
+            {
+                galaxySeedError = "Enter a whole-number seed between -2147483648 and 2147483647.";
+                return;
+            }
+            galaxySeedError = "";
+            CreateArena();
+            galaxy = new GalaxyChunkPrototype(transform, seed);
+            galaxy.Generate();
+            CreateStarfield();
+            CreateShip();
+            ship.position = galaxy.PlayerStart;
+            CreateCamera();
+            CreateMovementVisuals();
+            CreateFireArcOverlay();
+            galaxyStarted = true;
+        }
+        private void DrawGalaxySetup()
+        {
+            float width = Mathf.Min(440f, Screen.width - 24f);
+            var panel = new Rect((Screen.width - width) * 0.5f,
+                (Screen.height - 210f) * 0.5f, width, 210f);
+            GUI.Box(panel, "UNICOM | GALAXY SETUP");
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 34f, width - 36f, 22f),
+                "Enter a seed to reproduce a galaxy, or generate a new one.");
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 67f, 80f, 22f), "Seed");
+            GUI.SetNextControlName("GalaxySeed");
+            galaxySeedText = GUI.TextField(new Rect(panel.x + 95f, panel.y + 65f,
+                width - 113f, 26f), galaxySeedText ?? "");
+            if (GUI.Button(new Rect(panel.x + 18f, panel.y + 105f,
+                width * 0.47f - 18f, 32f), "RANDOMIZE SEED"))
+                RandomizeGalaxySeed();
+            if (GUI.Button(new Rect(panel.x + width * 0.51f, panel.y + 105f,
+                width * 0.49f - 18f, 32f), "START"))
+                StartGalaxy();
+            if (!string.IsNullOrEmpty(galaxySeedError))
+                GUI.Label(new Rect(panel.x + 18f, panel.y + 148f,
+                    width - 36f, 40f), galaxySeedError);
+            else
+                GUI.Label(new Rect(panel.x + 18f, panel.y + 153f,
+                    width - 36f, 24f), "The UniCom Capital system remains fixed.");
+        }
         private Vector3 velocity;
         private float angularVelocity;
         private float forwardInput;
@@ -50,15 +105,7 @@ namespace UniCom.Prototype
 
         private void Awake()
         {
-            CreateArena();
-            galaxy = new GalaxyChunkPrototype(transform);
-            galaxy.Generate();
-            CreateStarfield();
-            CreateShip();
-            ship.position = galaxy.PlayerStart;
-            CreateCamera();
-            CreateMovementVisuals();
-            CreateFireArcOverlay();
+            RandomizeGalaxySeed();
         }
 
         private static Material MakeMaterial(Color color, bool unlit = false)
@@ -152,6 +199,7 @@ namespace UniCom.Prototype
 
         private void Update()
         {
+            if (!galaxyStarted) return;
             ReadControls();
             if (relativisticDriveCharging && HasManualTranslationInput())
                 DisengageRelativisticDrive();
@@ -182,6 +230,7 @@ namespace UniCom.Prototype
 
         private void LateUpdate()
         {
+            if (!galaxyStarted) return;
             // Follow after the physics step and all frame movement updates.
             PositionCamera(true);
             // Read thrust outputs after FixedUpdate: autopilot writes these inputs in
@@ -191,6 +240,7 @@ namespace UniCom.Prototype
 
         private void FixedUpdate()
         {
+            if (!galaxyStarted) return;
             float dt = Time.fixedDeltaTime;
             if (relativisticDriveCharging)
             {
