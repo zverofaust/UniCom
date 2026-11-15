@@ -48,7 +48,17 @@ public static class CelestialArtCatalogBuilder
             catalog.protostar = SpriteAt("Stars/Protostar.png");
             catalog.blueGiant = SpriteAt("Stars/Blue_Giant.png");
             catalog.shadingMask = SpriteAt("Planets/Shading_Mask.png");
-            catalog.background = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "Background.png");
+            string backgroundPath = Root + "Background.png";
+            var backgroundImporter = AssetImporter.GetAtPath(backgroundPath) as TextureImporter;
+            if (backgroundImporter != null &&
+                (backgroundImporter.wrapMode != TextureWrapMode.Repeat ||
+                 backgroundImporter.textureType != TextureImporterType.Default))
+            {
+                backgroundImporter.textureType = TextureImporterType.Default;
+                backgroundImporter.wrapMode = TextureWrapMode.Repeat;
+                backgroundImporter.SaveAndReimport();
+            }
+            catalog.background = AssetDatabase.LoadAssetAtPath<Texture2D>(backgroundPath);
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
         }
