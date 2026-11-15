@@ -72,19 +72,6 @@ namespace UniCom.Prototype
             Color grid = new Color(0.20f, 0.58f, 0.63f, 0.24f);
             DrawRadarLine(new Rect(cx - 0.5f, radar.y + 3f, 1f, radar.height - 6f), grid);
             DrawRadarLine(new Rect(radar.x + 3f, cy - 0.5f, radar.width - 6f, 1f), grid);
-            /*for (int i = 1; i <= 3; i++)
-            {
-                float r = 78f * i / 3f;
-                // Thin segmented concentric rings, drawn with inexpensive GUI rectangles.
-                for (int segment = 0; segment < 48; segment++)
-                {
-                    float angle = segment * Mathf.PI * 2f / 48f;
-                    float px = cx + Mathf.Cos(angle) * r;
-                    float py = cy + Mathf.Sin(angle) * r;
-                    DrawRadarLine(new Rect(px, py, 2f, 2f), grid);
-                }
-            }
-            */
             float range = SensorRanges[sensorZoomTier];
             float scale = 76f / range;
             galaxy.GetContacts(ship.position, BaseSensorRange, nearbyContacts);
