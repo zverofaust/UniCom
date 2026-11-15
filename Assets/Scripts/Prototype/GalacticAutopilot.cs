@@ -1,0 +1,178 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace UniCom.Prototype
+{
+    public sealed partial class SpaceMovementPrototype
+    {
+        private enum InterstellarRouting { Fastest, FreeFlight, JumpOnly }
+        private InterstellarRouting interstellarRouting = InterstellarRouting.Fastest;
+        private bool galacticAutopilot;
+        private GalaxyChunkPrototype.Body galacticDestination;
+        private readonly List<GalaxyChunkPrototype.Body> galacticGateStops =
+            new List<GalaxyChunkPrototype.Body>();
+        private int galacticStopIndex;
+        private float galacticEtaSeconds;
+
+        private float FlightEta(Vector3 a, Vector3 b)
+        {
+            float distance = Vector3.Distance(a, b);
+            // Approximate the in-system departure/arrival portions separately.
+            float local = 0f;
+            for (int i = 0; i < galaxy.Stars.Count; i++)
+            {
+                Vector3 center = galaxy.Stars[i].Position;
+                float radius = galaxy.SystemRadius(i);
+                Vector3 direction = b - a;
+                float length = direction.magnitude;
+                if (length < 1f) continue;
+                direction /= length;
+                float projection = Vector3.Dot(center - a, direction);
+                float closest2 = (center - (a + direction * projection)).sqrMagnitude;
+                if (closest2 >= radius * radius) continue;
+                float half = Mathf.Sqrt(radius * radius - closest2);
+                float entry = Mathf.Clamp(projection - half, 0f, length);
+                float exit = Mathf.Clamp(projection + half, 0f, length);
+                local += Mathf.Max(0f, exit - entry);
+            }
+            local = Mathf.Min(local, distance);
+            return local / 350f + (distance - local) / 1125f + 8f;
+        }
+
+        private void PlanGalacticRoute(GalaxyChunkPrototype.Body destination)
+        {
+            galacticDestination = destination;
+            galacticAutopilot = destination != null;
+            galacticGateStops.Clear();
+            galacticStopIndex = 0;
+            if (destination == null) return;
+
+            // Nodes: ship, every gate, destination. Edges: physical gate
+            // transit, local flight between gates, and permitted free flight.
+            var gates = new List<GalaxyChunkPrototype.Body>(jumpBridgePairs.Keys);
+            int count = gates.Count + 2;
+            int finish = count - 1;
+            var cost = new float[count];
+            var prev = new int[count];
+            var visited = new bool[count];
+            for (int i = 0; i < count; i++)
+            {
+                cost[i] = float.PositiveInfinity;
+                prev[i] = -1;
+            }
+            cost[0] = 0f;
+            Vector3 Position(int index) =>
+                index == 0 ? ship.position :
+                index == finish ? destination.Position : gates[index - 1].Position;
+            int System(int index) =>
+                index == 0 ? ClosestStarIndex(ship.position) :
+                index == finish ? destination.SystemIndex : gates[index - 1].SystemIndex;
+            for (int step = 0; step < count; step++)
+            {
+                int current = -1;
+                for (int i = 0; i < count; i++)
+                    if (!visited[i] && (current < 0 || cost[i] < cost[current]))
+                        current = i;
+                if (current < 0 || float.IsInfinity(cost[current]) || current == finish) break;
+                visited[current] = true;
+                for (int next = 1; next < count; next++)
+                {
+                    if (visited[next] || next == current) continue;
+                    bool gateLink = current > 0 && current < finish &&
+                        next < finish && jumpBridgePairs[gates[current - 1]] == gates[next - 1];
+                    bool sameSystem = System(current) == System(next);
+                    // Jump-only still permits local flight to and between bridges.
+                    if (!gateLink && !sameSystem &&
+                        (interstellarRouting == InterstellarRouting.JumpOnly ||
+                         next != finish)) continue;
+                    float leg = gateLink ? 2.5f :
+                        sameSystem ? Vector3.Distance(Position(current), Position(next)) / 350f + 8f :
+                        FlightEta(Position(current), Position(next));
+                    if (interstellarRouting == InterstellarRouting.FreeFlight && gateLink) continue;
+                    float candidate = cost[current] + leg;
+                    if (candidate >= cost[next]) continue;
+                    cost[next] = candidate;
+                    prev[next] = current;
+                }
+            }
+            if (float.IsInfinity(cost[finish]))
+            {
+                galacticEtaSeconds = float.PositiveInfinity;
+                galacticAutopilot = false;
+                Debug.LogWarning("UniCom: no jump-only route to " + destination.Name);
+                return;
+            }
+            galacticEtaSeconds = cost[finish];
+            var reverse = new List<GalaxyChunkPrototype.Body>();
+            for (int at = prev[finish]; at > 0; at = prev[at])
+                reverse.Add(gates[at - 1]);
+            reverse.Reverse();
+            // A paired receiving gate is a transit endpoint, not an approach stop.
+            for (int i = 0; i < reverse.Count; i++)
+                if (i == 0 || jumpBridgePairs[reverse[i - 1]] != reverse[i])
+                    galacticGateStops.Add(reverse[i]);
+            SetGalacticLeg();
+        }
+
+        private int ClosestStarIndex(Vector3 point)
+        {
+            int best = 0;
+            float distance = float.PositiveInfinity;
+            for (int i = 0; i < galaxy.Stars.Count; i++)
+            {
+                float d = (point - galaxy.Stars[i].Position).sqrMagnitude;
+                if (d < distance) { distance = d; best = i; }
+            }
+            return best;
+        }
+
+        private void SetGalacticLeg()
+        {
+            if (!galacticAutopilot) return;
+            GalaxyChunkPrototype.Body next = galacticStopIndex < galacticGateStops.Count ?
+                galacticGateStops[galacticStopIndex] : galacticDestination;
+            if (next == null) return;
+            autopilotDestination = next;
+            autopilotPointValid = false;
+            autopilotActive = true;
+            autopilotFinalApproach = false;
+            autoSpeedDeparturePending = true;
+            routeRefreshTimer = 0f;
+            RebuildNavigationRoute();
+        }
+
+        private void UpdateGalacticAutopilot()
+        {
+            if (!galacticAutopilot || jumpTransitActive) return;
+            if (galacticStopIndex < galacticGateStops.Count)
+            {
+                var gate = galacticGateStops[galacticStopIndex];
+                if (Vector3.Distance(ship.position, gate.Position) <=
+                    JumpBridgeActivationRange)
+                {
+                    selectedNavigationBody = gate;
+                    galacticStopIndex++;
+                    ActivateSelectedJumpBridge();
+                }
+            }
+            else if (!autopilotActive)
+            {
+                galacticAutopilot = false;
+            }
+        }
+
+        private void ResumeGalacticAutopilotAfterJump()
+        {
+            if (galacticAutopilot) SetGalacticLeg();
+        }
+
+        private static string FormatGalacticEta(float seconds)
+        {
+            if (float.IsInfinity(seconds)) return "NO ROUTE";
+            int total = Mathf.CeilToInt(seconds);
+            return (total / 3600).ToString("00") + ":" +
+                ((total / 60) % 60).ToString("00") + ":" +
+                (total % 60).ToString("00");
+        }
+    }
+}
