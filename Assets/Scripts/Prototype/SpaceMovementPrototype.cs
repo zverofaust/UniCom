@@ -75,10 +75,11 @@ namespace UniCom.Prototype
                 " links, " + jumpNetwork.ConnectedSystems + " connected systems, " +
                 jumpNetwork.IsolatedSystems + " isolated systems.");
             CreateJumpBridges();
-            CreateStarfield();
+            // The camera-attached repeating background replaces the finite world starfield.
             CreateShip();
             ship.position = galaxy.PlayerStart;
             CreateCamera();
+            CreateScrollingBackground();
             CreateMovementVisuals();
             CreateFireArcOverlay();
             galaxyStarted = true;
@@ -286,6 +287,7 @@ namespace UniCom.Prototype
             if (!galaxyStarted) return;
             // Follow after the physics step and all frame movement updates.
             PositionCamera(true);
+            UpdateScrollingBackground();
             // Read thrust outputs after FixedUpdate: autopilot writes these inputs in
             // the physics step, not during Update.
             UpdateMovementVisuals();
