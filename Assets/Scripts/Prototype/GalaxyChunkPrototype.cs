@@ -121,6 +121,30 @@ namespace UniCom.Prototype
 
         public readonly List<Body> Bodies = new List<Body>();
         public readonly List<Body> Stars = new List<Body>();
+        private readonly List<float> systemRadii = new List<float>();
+        public float SystemRadius(int index) =>
+            index >= 0 && index < systemRadii.Count ? systemRadii[index] : 23000f;
+        public void FinalizeSystemBoundaries()
+        {
+            systemRadii.Clear();
+            for (int i = 0; i < Stars.Count; i++) systemRadii.Add(0f);
+            foreach (var body in Bodies)
+            {
+                if (body.Kind == BodyKind.Station || body.Kind == BodyKind.JumpBridge ||
+                    body.Kind == BodyKind.Star) continue;
+                // Include the full orbital envelope of moons, not just their current position.
+                float extent = body.Radius;
+                Body current = body;
+                while (current.Parent != null)
+                {
+                    extent += current.OrbitRadius;
+                    current = current.Parent;
+                }
+                systemRadii[body.SystemIndex] = Mathf.Max(systemRadii[body.SystemIndex], extent);
+            }
+            for (int i = 0; i < systemRadii.Count; i++)
+                systemRadii[i] = Mathf.Max(Stars[i].Radius, systemRadii[i]) + 5000f;
+        }
         public Vector3 PlayerStart { get; private set; }
         public Rect Bounds { get; }
         public int RequestedStarCount { get; }
@@ -347,8 +371,9 @@ namespace UniCom.Prototype
 
         public bool IsInsideSolarSystem(Vector3 position)
         {
-            foreach (var star in Stars)
-                if ((star.Position - position).sqrMagnitude <= 23000f * 23000f)
+            for (int i = 0; i < Stars.Count; i++)
+                if ((Stars[i].Position - position).sqrMagnitude <=
+                    SystemRadius(i) * SystemRadius(i))
                     return true;
             return false;
         }
