@@ -8,6 +8,18 @@ namespace UniCom.Prototype
         private Texture2D radarPixel;
         private bool showStarmap;
         private int sensorZoomTier = 1;
+        private int starmapZoomTier;
+        // Full-galaxy view plus three progressively closer, ship-centered views.
+        private static readonly float[] StarmapZoomFractions = { 1f, 0.5f, 0.25f, 0.1f };
+        private Rect StarmapViewBounds()
+        {
+            Rect full = galaxy.Bounds;
+            if (starmapZoomTier == 0) return full;
+            float fraction = StarmapZoomFractions[starmapZoomTier];
+            return new Rect(ship.position.x - full.width * fraction * 0.5f,
+                ship.position.z - full.height * fraction * 0.5f,
+                full.width * fraction, full.height * fraction);
+        }
         // Display zoom is independent of the ship's intrinsic sensor detection radius.
         private const float BaseSensorRange = 10000f;
         private static readonly float[] SensorRanges = { 3000f, 8000f, 15000f };
@@ -138,23 +150,22 @@ namespace UniCom.Prototype
         {
             var map = new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
             GUI.Box(map, GUIContent.none);
-            Rect bounds = galaxy.Bounds;
+            Rect bounds = StarmapViewBounds();
             HandleStarmapSelection(map, bounds);
+            GUI.BeginGroup(map);
             foreach (var star in galaxy.Stars)
             {
-                float x = map.x + (star.Position.x - bounds.xMin) / bounds.width * map.width;
-                float y = map.y + (bounds.yMax - star.Position.z) / bounds.height * map.height;
+                float x = (star.Position.x - bounds.xMin) / bounds.width * map.width;
+                float y = (bounds.yMax - star.Position.z) / bounds.height * map.height;
+                if (x < 0f || x > map.width || y < 0f || y > map.height) continue;
                 DrawRadarLine(new Rect(x - 3f, y - 3f, 6f, 6f), star.Tint);
                 if (star == selectedNavigationBody)
                 {
-                    GUI.BeginGroup(map);
-                    DrawRadarCircle(x - map.x, y - map.y, 7f, new Color(0.3f, 1f, 1f));
-                    GUI.EndGroup();
+                    DrawRadarCircle(x, y, 7f, new Color(0.3f, 1f, 1f));
                 }
             }
             if (autopilotActive && HasNavigationTarget)
             {
-                GUI.BeginGroup(map);
                 Vector3 previous = ship.position;
                 foreach (var waypoint in navigationRoute)
                 {
@@ -165,13 +176,24 @@ namespace UniCom.Prototype
                     DrawDashedRoute(new Vector2(ax, ay), new Vector2(bx, by));
                     previous = waypoint;
                 }
-                GUI.EndGroup();
             }
-            float playerX = map.x + (ship.position.x - bounds.xMin) / bounds.width * map.width;
-            float playerY = map.y + (bounds.yMax - ship.position.z) / bounds.height * map.height;
+            float playerX = (ship.position.x - bounds.xMin) / bounds.width * map.width;
+            float playerY = (bounds.yMax - ship.position.z) / bounds.height * map.height;
             DrawRadarLine(new Rect(playerX - 2f, playerY - 2f, 4f, 4f), new Color(0.25f, 1f, 0.92f));
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, 195f, 18f), galaxy.Stars.Count + " stars  |  Galactic chunk");
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, 195f, 18f), "Star colors: stellar type");
+            GUI.EndGroup();
+            for (int i = 0; i < StarmapZoomFractions.Length; i++)
+            {
+                var button = new Rect(map.xMax - 68f + i * 16f, map.yMax - 19f, 13f, 13f);
+                if (GUI.Button(button, GUIContent.none)) starmapZoomTier = i;
+                DrawRadarLine(new Rect(button.x + 3f, button.y + 3f, 7f, 7f),
+                    i == starmapZoomTier ? new Color(0.28f, 0.96f, 1f)
+                        : new Color(0.25f, 0.39f, 0.43f));
+            }
+            GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, 195f, 18f),
+                galaxy.Stars.Count + " stars  |  View: " +
+                Mathf.RoundToInt(StarmapZoomFractions[starmapZoomTier] * 100f) + "%");
+            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, 195f, 18f),
+                starmapZoomTier == 0 ? "Full galaxy" : "Centered on ship");
         }
 
         private void DrawNavigationRoute(Vector3 origin, float scale, float cx, float cy)
