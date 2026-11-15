@@ -25,6 +25,7 @@ namespace UniCom.Prototype
 
         private void SelectNavigationBody(GalaxyChunkPrototype.Body body, bool navigate)
         {
+            if (navigate) galacticAutopilot = false;
             selectedNavigationBody = body;
             if (navigate && body != null)
             {
@@ -40,6 +41,7 @@ namespace UniCom.Prototype
 
         private void NavigateToPoint(Vector3 point)
         {
+            galacticAutopilot = false;
             autopilotDestination = null;
             autopilotPoint = point;
             autopilotPointValid = true;
