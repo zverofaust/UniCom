@@ -66,10 +66,9 @@ namespace UniCom.Prototype
         public float MidsOuterRadius => RingBoundary(2);
         public float RingBoundary(int ring)
         {
-            float inner = FirstSectorRadius / SectorOuterRadius;
-            float fraction = inner * inner + (1f - inner * inner) *
-                Mathf.Clamp(ring, 0, 3) / 3f;
-            return SectorOuterRadius * Mathf.Sqrt(fraction);
+            // Equal radial thickness for Core, Mids, and Rim (not equal area).
+            return Mathf.Lerp(FirstSectorRadius, SectorOuterRadius,
+                Mathf.Clamp(ring, 0, 3) / 3f);
         }
         public GalacticRegion GetRegion(Vector3 position)
         {
