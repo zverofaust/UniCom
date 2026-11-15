@@ -432,7 +432,7 @@ namespace UniCom.Prototype
                     // PNG mask's unrotated illuminated direction is local +Y.
                     float bearing = Mathf.Atan2(towardStar.x, towardStar.z) *
                         Mathf.Rad2Deg;
-                    shade.transform.localRotation = Quaternion.Euler(0f, 0f, -bearing);
+                    shade.transform.localRotation = Quaternion.Euler(0f, 0f, 180f - bearing);
                 }
             }
             else
