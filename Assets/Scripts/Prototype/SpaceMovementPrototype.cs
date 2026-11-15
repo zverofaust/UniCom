@@ -38,6 +38,15 @@ namespace UniCom.Prototype
                 int.MinValue, int.MaxValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
             galaxySeedError = "";
         }
+        private void RandomizeGalaxySetup()
+        {
+            RandomizeGalaxySeed();
+            galaxyStarCountText = GalaxyStarPresets[
+                System.Security.Cryptography.RandomNumberGenerator.GetInt32(GalaxyStarPresets.Length)]
+                .ToString(System.Globalization.CultureInfo.InvariantCulture);
+            jumpConnectionDensity =
+                System.Security.Cryptography.RandomNumberGenerator.GetInt32(101);
+        }
         private void StartGalaxy()
         {
             if (galaxyStarted) return;
@@ -110,15 +119,15 @@ namespace UniCom.Prototype
                 "Lower = more isolated systems; higher = more links and loops.");
             float buttonWidth = (width - 42f) * 0.5f;
             if (GUI.Button(new Rect(panel.x + 18f, panel.y + 253f,
-                buttonWidth, 34f), "RANDOMIZE SEED"))
-                RandomizeGalaxySeed();
-            if (GUI.Button(new Rect(panel.x + 24f + buttonWidth, panel.y + 192f,
+                buttonWidth, 34f), "RANDOMIZE SETUP"))
+                RandomizeGalaxySetup();
+            if (GUI.Button(new Rect(panel.x + 24f + buttonWidth, panel.y + 253f,
                 buttonWidth, 34f), "START"))
                 StartGalaxy();
             GUI.Label(new Rect(panel.x + 18f, panel.y + 300f,
                 width - 36f, 40f),
                 !string.IsNullOrEmpty(galaxySeedError) ? galaxySeedError :
-                "The UniCom Capital system remains fixed.\nSave both seed and system count to reproduce this galaxy.");
+                "The UniCom Capital system remains fixed.\nSave seed, system count, and connectivity to reproduce this galaxy.");
         }
         private Vector3 velocity;
         private float angularVelocity;
