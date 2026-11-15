@@ -192,7 +192,7 @@ namespace UniCom.Prototype
             GUI.EndGroup();
             for (int i = 0; i < StarmapZoomFractions.Length; i++)
             {
-                var button = new Rect(map.xMax - 68f + i * 16f, map.yMax - 19f, 13f, 13f);
+                var button = new Rect(map.xMax + 3f, map.y + 7f + i * 20f, 13f, 13f);
                 if (GUI.Button(button, GUIContent.none)) starmapZoomTier = i;
                 DrawRadarLine(new Rect(button.x + 3f, button.y + 3f, 7f, 7f),
                     i == starmapZoomTier ? new Color(0.28f, 0.96f, 1f)
