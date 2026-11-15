@@ -55,7 +55,7 @@ namespace UniCom.Prototype
         private Body AddStar(Vector3 position, int system, string name, StellarType type)
         {
             Body star = Add(BodyKind.Star, position, StellarRadius(type), system,
-                name, null, StellarColor(type));
+                name, null, StellarColor(type), type);
             star.StarType = type;
             return star;
         }
@@ -365,12 +365,12 @@ namespace UniCom.Prototype
         }
 
         private Body Add(BodyKind kind, Vector3 position, float radius, int system, string name,
-            Body parentBody, Color? customTint = null)
+            Body parentBody, Color? customTint = null, StellarType stellarType = StellarType.YellowG)
         {
             Color tint = customTint ?? palette[kind];
             var body = new Body
             {
-                Kind = kind, Position = position, Radius = radius, SystemIndex = system,
+                Kind = kind, StarType = stellarType, Position = position, Radius = radius, SystemIndex = system,
                 Name = name, Parent = parentBody, Tint = tint,
                 OrbitRadius = parentBody == null ? 0f : Vector3.Distance(position, parentBody.Position)
             };
@@ -418,7 +418,7 @@ namespace UniCom.Prototype
                 {
                     var shade = new GameObject("Stellar Shading");
                     shade.transform.SetParent(visual.transform, false);
-                    shade.transform.localPosition = new Vector3(0f, 0f, -0.02f);
+                    shade.transform.localPosition = new Vector3(0f, 0f, 0.02f);
                     var shadeRenderer = shade.AddComponent<SpriteRenderer>();
                     shadeRenderer.sprite = artCatalog.shadingMask;
                     shadeRenderer.sortingOrder = 1;
