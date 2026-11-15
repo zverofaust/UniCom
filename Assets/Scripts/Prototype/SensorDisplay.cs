@@ -72,7 +72,7 @@ namespace UniCom.Prototype
             Color grid = new Color(0.20f, 0.58f, 0.63f, 0.24f);
             DrawRadarLine(new Rect(cx - 0.5f, radar.y + 3f, 1f, radar.height - 6f), grid);
             DrawRadarLine(new Rect(radar.x + 3f, cy - 0.5f, radar.width - 6f, 1f), grid);
-            for (int i = 1; i <= 3; i++)
+            /*for (int i = 1; i <= 3; i++)
             {
                 float r = 78f * i / 3f;
                 // Thin segmented concentric rings, drawn with inexpensive GUI rectangles.
@@ -84,6 +84,7 @@ namespace UniCom.Prototype
                     DrawRadarLine(new Rect(px, py, 2f, 2f), grid);
                 }
             }
+            */
             float range = SensorRanges[sensorZoomTier];
             float scale = 76f / range;
             galaxy.GetContacts(ship.position, BaseSensorRange, nearbyContacts);
@@ -127,8 +128,8 @@ namespace UniCom.Prototype
             // The physical detection boundary only appears on the widest zoom.
             // On closer zoom tiers the full viewport lies within sensor coverage.
             float sensorRadiusPixels = BaseSensorRange * scale;
-            if (sensorRadiusPixels < Mathf.Min(radar.width, radar.height) * 0.5f)
-                DrawRadarCircle(localCx, localCy, sensorRadiusPixels,
+            DrawRadarCircle(localCx, localCy,
+                Mathf.Min(sensorRadiusPixels, Mathf.Min(radar.width, radar.height) * 0.5f - 4f),
                     new Color(0.32f, 0.95f, 0.72f, 0.72f));
             DrawNavigationRoute(ship.position, scale, localCx, localCy);
             GUI.EndGroup();
@@ -153,7 +154,7 @@ namespace UniCom.Prototype
             Rect bounds = StarmapViewBounds();
             HandleStarmapSelection(map, bounds);
             GUI.BeginGroup(map);
-            if (starmapZoomTier > 0 && jumpNetwork != null)
+            if (jumpNetwork != null)
             {
                 Color linkColor = new Color(0.48f, 0.52f, 0.55f, 0.52f);
                 foreach (var link in jumpNetwork.Connections)
@@ -218,16 +219,34 @@ namespace UniCom.Prototype
 
         private void DrawStarmapConnection(Vector2 a, Vector2 b, Color color)
         {
-            Vector2 delta = b - a;
-            float length = delta.magnitude;
-            if (length < 0.01f) return;
-            Matrix4x4 previousMatrix = GUI.matrix;
-            Color previousColor = GUI.color;
-            GUI.color = color;
-            GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, a);
-            GUI.DrawTexture(new Rect(a.x, a.y - 0.5f, length, 1f), radarPixel);
-            GUI.matrix = previousMatrix;
-            GUI.color = previousColor;
+            // Clip the line segment to the map rectangle before drawing.
+            // Rotating a GUI texture inside a clipped GUI group can truncate
+            // diagonals unexpectedly, so draw unrotated pixel segments instead.
+            Vector2 d = b - a;
+            float start = 0f, end = 1f;
+            float[] p = { -d.x, d.x, -d.y, d.y };
+            float[] q = { a.x, 188f - a.x, a.y, 166f - a.y };
+            for (int i = 0; i < 4; i++)
+            {
+                if (Mathf.Abs(p[i]) < 0.00001f)
+                {
+                    if (q[i] < 0f) return;
+                    continue;
+                }
+                float t = q[i] / p[i];
+                if (p[i] < 0f) start = Mathf.Max(start, t);
+                else end = Mathf.Min(end, t);
+                if (start > end) return;
+            }
+            Vector2 from = a + d * start;
+            Vector2 to = a + d * end;
+            float length = Vector2.Distance(from, to);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(length));
+            for (int i = 0; i <= steps; i++)
+            {
+                Vector2 point = Vector2.Lerp(from, to, i / (float)steps);
+                DrawRadarLine(new Rect(point.x, point.y, 1.5f, 1.5f), color);
+            }
         }
 
         private void DrawNavigationRoute(Vector3 origin, float scale, float cx, float cy)
