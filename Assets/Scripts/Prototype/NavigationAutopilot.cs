@@ -87,7 +87,7 @@ namespace UniCom.Prototype
             // Transition to sublight before the final destination. Once entered,
             // do not let Auto-Speed re-spool the drive during approach.
             if (!autopilotFinalApproach &&
-                Vector3.Distance(ship.position, NavigationGoal) <= 1250f)
+                Vector3.Distance(ship.position, NavigationGoal) <= 750f)
             {
                 autopilotFinalApproach = true;
                 autoSpeedDeparturePending = false;
