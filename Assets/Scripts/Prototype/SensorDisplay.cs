@@ -10,7 +10,7 @@ namespace UniCom.Prototype
         private int sensorZoomTier = 1;
         private int starmapZoomTier;
         // Full-galaxy view plus three progressively closer, ship-centered views.
-        private static readonly float[] StarmapZoomFractions = { 1f, 0.5f, 0.25f, 0.1f };
+        private static readonly float[] StarmapZoomFractions = { 1f, 0.4f, 0.15f };
         private Rect StarmapViewBounds()
         {
             Rect full = galaxy.Bounds;
@@ -153,6 +153,26 @@ namespace UniCom.Prototype
             Rect bounds = StarmapViewBounds();
             HandleStarmapSelection(map, bounds);
             GUI.BeginGroup(map);
+            if (starmapZoomTier > 0 && jumpNetwork != null)
+            {
+                Color linkColor = new Color(0.48f, 0.52f, 0.55f, 0.52f);
+                foreach (var link in jumpNetwork.Connections)
+                {
+                    Vector3 from = galaxy.Stars[link.From].Position;
+                    Vector3 to = galaxy.Stars[link.To].Position;
+                    Vector2 a = new Vector2(
+                        (from.x - bounds.xMin) / bounds.width * map.width,
+                        (bounds.yMax - from.z) / bounds.height * map.height);
+                    Vector2 b = new Vector2(
+                        (to.x - bounds.xMin) / bounds.width * map.width,
+                        (bounds.yMax - to.z) / bounds.height * map.height);
+                    // Avoid rendering edges entirely outside one side of the viewport.
+                    if ((a.x < 0 && b.x < 0) || (a.x > map.width && b.x > map.width) ||
+                        (a.y < 0 && b.y < 0) || (a.y > map.height && b.y > map.height))
+                        continue;
+                    DrawStarmapConnection(a, b, linkColor);
+                }
+            }
             foreach (var star in galaxy.Stars)
             {
                 float x = (star.Position.x - bounds.xMin) / bounds.width * map.width;
@@ -194,6 +214,20 @@ namespace UniCom.Prototype
                 Mathf.RoundToInt(StarmapZoomFractions[starmapZoomTier] * 100f) + "%");
             GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, 195f, 18f),
                 starmapZoomTier == 0 ? "Full galaxy" : "Centered on ship");
+        }
+
+        private void DrawStarmapConnection(Vector2 a, Vector2 b, Color color)
+        {
+            Vector2 delta = b - a;
+            float length = delta.magnitude;
+            if (length < 0.01f) return;
+            Matrix4x4 previousMatrix = GUI.matrix;
+            Color previousColor = GUI.color;
+            GUI.color = color;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, a);
+            GUI.DrawTexture(new Rect(a.x, a.y - 0.5f, length, 1f), radarPixel);
+            GUI.matrix = previousMatrix;
+            GUI.color = previousColor;
         }
 
         private void DrawNavigationRoute(Vector3 origin, float scale, float cx, float cy)
