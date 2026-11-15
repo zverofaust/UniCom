@@ -8,12 +8,13 @@ namespace UniCom.Prototype
     public sealed class GalaxyChunkPrototype
     {
         public enum BodyKind { Star, RockyPlanet, GasGiant, Moon, Station, JumpBridge }
-        public enum StellarType { YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar }
+        public enum StellarType { YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar, BlueGiant }
         public static string StellarTypeName(StellarType type)
         {
             switch (type)
             {
                 case StellarType.YellowG: return "G-TYPE YELLOW STAR";
+                case StellarType.BlueGiant: return "BLUE GIANT";
                 case StellarType.OrangeK: return "K-TYPE ORANGE DWARF";
                 case StellarType.RedM: return "M-TYPE RED DWARF";
                 case StellarType.RedGiant: return "RED GIANT";
@@ -27,6 +28,7 @@ namespace UniCom.Prototype
         {
             switch (type)
             {
+                case StellarType.BlueGiant: return 1064f;
                 case StellarType.OrangeK: return 399f;
                 case StellarType.RedM: return 266f;
                 case StellarType.RedGiant: return 798f;
@@ -40,6 +42,7 @@ namespace UniCom.Prototype
         {
             switch (type)
             {
+                case StellarType.BlueGiant: return new Color(0.55f, 0.72f, 1f);
                 case StellarType.OrangeK: return new Color(1f, 0.52f, 0.19f);
                 case StellarType.RedM: return new Color(0.91f, 0.20f, 0.12f);
                 case StellarType.RedGiant: return new Color(1f, 0.29f, 0.16f);
@@ -103,6 +106,7 @@ namespace UniCom.Prototype
         {
             public BodyKind Kind;
             public StellarType StarType;
+            public char PlanetClass;
             public Vector3 Position;
             public float Radius;
             public int SystemIndex;
@@ -150,6 +154,7 @@ namespace UniCom.Prototype
         public int RequestedStarCount { get; }
         private const float MinimumStarSeparation = 69000f;
         private readonly Transform parent;
+        private CelestialArtCatalog artCatalog;
         // A fresh seed for every new galaxy. Persist GalaxySeed with the
         // eventual multiplayer world save to reconstruct that same galaxy.
         public int GalaxySeed { get; }
@@ -201,6 +206,9 @@ namespace UniCom.Prototype
             palette[BodyKind.Moon] = new Color(0.60f, 0.62f, 0.66f);
             palette[BodyKind.Station] = new Color(0.53f, 0.55f, 0.58f);
 
+            artCatalog = Resources.Load<CelestialArtCatalog>("UniComCelestialArt");
+            if (artCatalog == null)
+                Debug.LogWarning("UniCom: celestial artwork catalog unavailable; using colored discs.");
             // Sector 001 is deliberately authored and fixed at the galactic origin.
             var home = AddStar(Vector3.zero, 0, "UniCom", StellarType.YellowG);
             Body secondRocky = null;
@@ -266,7 +274,8 @@ namespace UniCom.Prototype
                     : stellarRoll < 0.925 ? StellarType.RedGiant
                     : stellarRoll < 0.95 ? StellarType.WhiteDwarf
                     : stellarRoll < 0.975 ? StellarType.Neutron
-                    : StellarType.Protostar;
+                    : stellarRoll < 0.995 ? StellarType.Protostar
+                    : StellarType.BlueGiant;
                 var star = AddStar(center, i, GenerateStarName(), type);
                 int planetCount = rng.Next(2, 6);
                 for (int p = 0; p < planetCount; p++)
@@ -343,6 +352,18 @@ namespace UniCom.Prototype
             return true;
         }
 
+        private static int StableArtHash(int system, string name, int salt)
+        {
+            unchecked
+            {
+                uint hash = 2166136261u;
+                hash = (hash ^ (uint)system) * 16777619u;
+                hash = (hash ^ (uint)salt) * 16777619u;
+                foreach (char c in name) hash = (hash ^ c) * 16777619u;
+                return (int)hash;
+            }
+        }
+
         private Body Add(BodyKind kind, Vector3 position, float radius, int system, string name,
             Body parentBody, Color? customTint = null)
         {
@@ -355,17 +376,78 @@ namespace UniCom.Prototype
             };
             Bodies.Add(body);
             if (kind == BodyKind.Star) Stars.Add(body);
-            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            disc.name = name;
-            disc.transform.SetParent(parent);
-            disc.transform.position = position + Vector3.down * 0.12f;
-            disc.transform.localScale = new Vector3(radius * 2f, 0.12f, radius * 2f);
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null) shader = Shader.Find("Unlit/Color");
-            var material = new Material(shader);
-            material.color = tint;
-            disc.GetComponent<Renderer>().sharedMaterial = material;
-            UnityEngine.Object.Destroy(disc.GetComponent<Collider>());
+            // Deterministic classification and sprite choice do not consume the
+            // galaxy-layout RNG; art changes cannot alter orbital generation.
+            if (kind == BodyKind.RockyPlanet || kind == BodyKind.GasGiant ||
+                kind == BodyKind.Moon)
+            {
+                const string classes = "DHKLMOY";
+                int classHash = StableArtHash(system, name, 17);
+                body.PlanetClass = kind == BodyKind.GasGiant ? 'J' :
+                    classes[(int)((uint)classHash % (uint)classes.Length)];
+            }
+            Sprite artwork = null;
+            if (artCatalog != null)
+            {
+                if (kind == BodyKind.Star) artwork = artCatalog.Star(body.StarType);
+                else if (kind == BodyKind.RockyPlanet || kind == BodyKind.GasGiant ||
+                    kind == BodyKind.Moon)
+                {
+                    Sprite[] pool = artCatalog.PlanetPool(body.PlanetClass);
+                    if (pool != null && pool.Length > 0)
+                        artwork = pool[(int)((uint)StableArtHash(system, name, 31) %
+                            (uint)pool.Length)];
+                }
+            }
+            if (artwork != null)
+            {
+                var visual = new GameObject(name + " Artwork");
+                visual.transform.SetParent(parent);
+                visual.transform.position = position + Vector3.up * 0.03f;
+                // SpriteRenderer faces the angled overhead camera; local up
+                // points toward the top of the screen and galactic +Z.
+                visual.transform.rotation = Quaternion.Euler(65f, 0f, 0f) *
+                    Quaternion.Euler(0f, 180f, 0f);
+                float scale = 2f * radius / Mathf.Max(0.01f,
+                    Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y));
+                visual.transform.localScale = Vector3.one * scale;
+                var renderer = visual.AddComponent<SpriteRenderer>();
+                renderer.sprite = artwork;
+                renderer.color = Color.white;
+                if (kind != BodyKind.Star && artCatalog.shadingMask != null)
+                {
+                    var shade = new GameObject("Stellar Shading");
+                    shade.transform.SetParent(visual.transform, false);
+                    shade.transform.localPosition = new Vector3(0f, 0f, -0.02f);
+                    var shadeRenderer = shade.AddComponent<SpriteRenderer>();
+                    shadeRenderer.sprite = artCatalog.shadingMask;
+                    shadeRenderer.sortingOrder = 1;
+                    float maskSize = Mathf.Max(0.01f,
+                        Mathf.Max(artCatalog.shadingMask.bounds.size.x,
+                            artCatalog.shadingMask.bounds.size.y));
+                    shade.transform.localScale = Vector3.one *
+                        (Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y) / maskSize);
+                    Vector3 towardStar = Stars[system].Position - position;
+                    // PNG mask's unrotated illuminated direction is local +Y.
+                    float bearing = Mathf.Atan2(towardStar.x, towardStar.z) *
+                        Mathf.Rad2Deg;
+                    shade.transform.localRotation = Quaternion.Euler(0f, 0f, -bearing);
+                }
+            }
+            else
+            {
+                var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                disc.name = name;
+                disc.transform.SetParent(parent);
+                disc.transform.position = position + Vector3.down * 0.12f;
+                disc.transform.localScale = new Vector3(radius * 2f, 0.12f, radius * 2f);
+                Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (shader == null) shader = Shader.Find("Unlit/Color");
+                var material = new Material(shader);
+                material.color = tint;
+                disc.GetComponent<Renderer>().sharedMaterial = material;
+                UnityEngine.Object.Destroy(disc.GetComponent<Collider>());
+            }
             return body;
         }
 
