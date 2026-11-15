@@ -99,6 +99,8 @@ namespace UniCom.Prototype
             {
                 galacticEtaSeconds = float.PositiveInfinity;
                 galacticAutopilot = false;
+                autopilotActive = false;
+                autoSpeedDeparturePending = false;
                 Debug.LogWarning("UniCom: no jump-only route to " + destination.Name);
                 return;
             }
