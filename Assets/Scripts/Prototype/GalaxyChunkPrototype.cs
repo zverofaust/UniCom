@@ -177,7 +177,7 @@ namespace UniCom.Prototype
             for (int p = 0; p < 5; p++)
             {
                 bool giant = p >= 3;
-                float orbit = (1100f + p * 700f) * 5f;
+                float orbit = (1100f + p * 800f) * 5f;
                 float angle = (25f + p * 67f) * Mathf.Deg2Rad;
                 Vector3 pos = new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
                 Color? tint = p == 1 ? new Color(0.20f, 0.48f, 0.90f) : (Color?)null;
@@ -186,7 +186,7 @@ namespace UniCom.Prototype
                 if (p == 1) secondRocky = planet;
                 if (p == 3) firstGiant = planet;
             }
-            var homeMoon = Add(BodyKind.Moon, firstGiant.Position + new Vector3(2400f, 0f, 0f),
+            var homeMoon = Add(BodyKind.Moon, firstGiant.Position + new Vector3(1200f, 0f, 0f),
                 133f, 0, "UniCom IV-b", firstGiant);
             AddStation(secondRocky, 0, "UniCom III Station", 0f);
             AddStation(homeMoon, 0, "UniCom IV-b Station", 100f);
@@ -238,7 +238,7 @@ namespace UniCom.Prototype
                 for (int p = 0; p < planetCount; p++)
                 {
                     bool giant = p >= Mathf.Max(1, planetCount - 2);
-                    float orbit = (1100f + p * 650f) * 5f;
+                    float orbit = (1100f + p * 750f) * 5f;
                     float theta = RandomRange(0f, Mathf.PI * 2f);
                     var pos = center + new Vector3(Mathf.Cos(theta) * orbit, 0f, Mathf.Sin(theta) * orbit);
                     var planet = Add(giant ? BodyKind.GasGiant : BodyKind.RockyPlanet,
@@ -247,7 +247,7 @@ namespace UniCom.Prototype
                     int moons = rng.Next(0, 3);
                     for (int m = 0; m < moons; m++)
                     {
-                        float moonOrbit = (480f + m * 350f) * 5f;
+                        float moonOrbit = (480f + m * 350f) * 2.5f;
                         for (int attempt = 0; attempt < 16; attempt++)
                         {
                             float thetaMoon = RandomRange(0f, Mathf.PI * 2f);
