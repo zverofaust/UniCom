@@ -73,6 +73,7 @@ namespace UniCom.Prototype
             Debug.Log("UniCom jump network: " + jumpNetwork.Connections.Count +
                 " links, " + jumpNetwork.ConnectedSystems + " connected systems, " +
                 jumpNetwork.IsolatedSystems + " isolated systems.");
+            CreateJumpBridges();
             CreateStarfield();
             CreateShip();
             ship.position = galaxy.PlayerStart;
@@ -249,6 +250,7 @@ namespace UniCom.Prototype
         private void Update()
         {
             if (!galaxyStarted) return;
+            if (jumpTransitActive) return;
             ReadControls();
             if (relativisticDriveCharging && HasManualTranslationInput())
                 DisengageRelativisticDrive();
@@ -291,6 +293,11 @@ namespace UniCom.Prototype
         {
             if (!galaxyStarted) return;
             float dt = Time.fixedDeltaTime;
+            if (jumpTransitActive)
+            {
+                UpdateJumpTransit(dt);
+                return;
+            }
             if (relativisticDriveCharging)
             {
                 appliedConventionalThrust = false;
