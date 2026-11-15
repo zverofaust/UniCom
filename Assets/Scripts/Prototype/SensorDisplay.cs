@@ -405,16 +405,19 @@ namespace UniCom.Prototype
             {
                 GUI.Label(new Rect(navigationX, navigationY - 258f, navigationWidth, 20f),
                     "GALACTIC ROUTING");
-                string[] modes = { "FASTEST", "FREE FLIGHT", "GATES ONLY" };
-                for (int i = 0; i < 3; i++)
+                string routingLabel = interstellarRouting == InterstellarRouting.Fastest ?
+                    "FASTEST" : interstellarRouting == InterstellarRouting.JumpOnly ?
+                    "GATES ONLY" : "NO GATES";
+                if (GUI.Button(new Rect(navigationX, navigationY - 237f,
+                    navigationWidth, 24f), "ROUTING: " + routingLabel))
                 {
-                    var mode = (InterstellarRouting)i;
-                    var rect = new Rect(navigationX + i * 74f, navigationY - 237f, 72f, 24f);
-                    bool active = interstellarRouting == mode;
-                    if (GUI.Button(rect, active ? "[" + modes[i] + "]" : modes[i]))
-                    {
-                        interstellarRouting = mode;
-                        if (galacticDestination != null) PlanGalacticRoute(galacticDestination);
+                    interstellarRouting = interstellarRouting == InterstellarRouting.Fastest ?
+                        InterstellarRouting.JumpOnly :
+                        interstellarRouting == InterstellarRouting.JumpOnly ?
+                        InterstellarRouting.FreeFlight : InterstellarRouting.Fastest;
+                    if (galacticDestination != null) PlanGalacticRoute(galacticDestination);
+                }
+                if (galacticDestination != null) PlanGalacticRoute(galacticDestination);
                     }
                 }
                 if (galacticDestination != null)
@@ -439,7 +442,7 @@ namespace UniCom.Prototype
                 else
                 {
                     GUI.enabled = false;
-                    GUI.Button(jumpButton, "JUMP BRIDGE: APPROACH TO 1000 U");
+                    GUI.Button(jumpButton, "JUMP BRIDGE: APPROACH TO 200 U");
                     GUI.enabled = true;
                 }
             }
@@ -486,7 +489,7 @@ namespace UniCom.Prototype
                     GUI.Label(new Rect(info.x + 10f, info.y + 93f, infoWidth - 20f, 20f),
                         "DISTANCE: " + Mathf.RoundToInt(
                             Vector3.Distance(ship.position, selectedNavigationBody.Position)) +
-                        " / 1000 U", detailStyle);
+                        " / 200 U", detailStyle);
                 }
                 if (isStar)
                 {
