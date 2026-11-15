@@ -119,6 +119,7 @@ namespace UniCom.Prototype
             DisengageRelativisticDrive();
             autopilotActive = false;
             autoSpeedDeparturePending = false;
+            autopilotFinalApproach = false;
             velocity = Vector3.zero;
             angularVelocity = 0f;
             jumpTransitTimer = JumpBridgeTransitSeconds;
