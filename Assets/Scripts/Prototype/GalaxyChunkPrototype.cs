@@ -131,22 +131,12 @@ namespace UniCom.Prototype
 
             // Twenty seeded stars, scattered freely in the chunk rather than on a ring.
             // Reject centers closer than 46,000 units so even outer orbital bands stay apart.
-            // Fixed type counts for this small 21-system prototype.
-            // Separate RNG preserves existing star positions and planet layouts.
-            var stellarTypes = new List<StellarType>();
-            for (int i = 0; i < 11; i++) stellarTypes.Add(StellarType.RedM);
-            for (int i = 0; i < 5; i++) stellarTypes.Add(StellarType.OrangeK);
-            for (int i = 0; i < 2; i++) stellarTypes.Add(StellarType.YellowG);
-            stellarTypes.Add(StellarType.Neutron);
-            stellarTypes.Add(StellarType.Protostar);
+            // Independent seeded stellar rolls preserve the existing layout RNG.
+            // 90% main sequence: M 55%, K 25%, G 10%.
+            // Four rare classifications each have a 2.5% probability.
+            // The fixed home star is deliberately G-type; generated systems
+            // follow these probabilities independently rather than fixed quotas.
             var stellarRng = new System.Random(631205);
-            for (int i = stellarTypes.Count - 1; i > 0; i--)
-            {
-                int j = stellarRng.Next(i + 1);
-                StellarType temp = stellarTypes[i];
-                stellarTypes[i] = stellarTypes[j];
-                stellarTypes[j] = temp;
-            }
             for (int i = 1; i <= 20; i++)
             {
                 Vector3 center = Vector3.zero;
@@ -173,7 +163,15 @@ namespace UniCom.Prototype
                     Debug.LogError("Unable to place all generated star systems without overlap.");
                     break;
                 }
-                var star = AddStar(center, i, GenerateStarName(), stellarTypes[i - 1]);
+                double stellarRoll = stellarRng.NextDouble();
+                StellarType type = stellarRoll < 0.55 ? StellarType.RedM
+                    : stellarRoll < 0.80 ? StellarType.OrangeK
+                    : stellarRoll < 0.90 ? StellarType.YellowG
+                    : stellarRoll < 0.925 ? StellarType.RedGiant
+                    : stellarRoll < 0.95 ? StellarType.WhiteDwarf
+                    : stellarRoll < 0.975 ? StellarType.Neutron
+                    : StellarType.Protostar;
+                var star = AddStar(center, i, GenerateStarName(), type);
                 int planetCount = rng.Next(2, 6);
                 for (int p = 0; p < planetCount; p++)
                 {
