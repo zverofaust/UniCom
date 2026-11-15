@@ -145,6 +145,8 @@ namespace UniCom.Prototype
         private bool relativisticDriveCharging;
         private float relativisticCountdown;
         private float relativisticSpeed;
+        private bool relativisticDecelerating;
+        private const float RelativisticExitDeceleration = 700f;
         [SerializeField, Range(0.01f, 0.5f)] private float relativisticTurnMultiplier = 0.08f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -309,6 +311,29 @@ namespace UniCom.Prototype
                 UpdateRotation(dt);
                 return;
             }
+            // Preserve momentum while transitioning from relativistic to normal
+            // flight. A separate coast phase prevents the normal-speed clamp
+            // from producing an instantaneous stop.
+            if (relativisticDecelerating)
+            {
+                appliedConventionalThrust = false;
+                float speed = Mathf.MoveTowards(velocity.magnitude, maxSpeed,
+                    RelativisticExitDeceleration * dt);
+                velocity = velocity.sqrMagnitude > 0.0001f
+                    ? velocity.normalized * speed : Vector3.zero;
+                Vector3 nextVelocity = velocity;
+                ship.position = galaxy.ResolveMovement(ship.position,
+                    ship.position + velocity * dt, 1.8f, ref nextVelocity);
+                velocity = nextVelocity;
+                if (velocity.magnitude <= maxSpeed + 0.01f)
+                {
+                    velocity = Vector3.ClampMagnitude(velocity, maxSpeed);
+                    relativisticDecelerating = false;
+                }
+                if (autopilotActive) UpdateAutopilotInputs(dt);
+                UpdateRotation(dt);
+                return;
+            }
             // Auto-Speed is a persistent departure policy. A gravity well delays
             // engagement rather than cancelling the request; retry each physics step.
             if (autopilotActive && (autoSpeed || galacticAutopilot) && DestinationOutsideInnerRing())
@@ -399,7 +424,7 @@ namespace UniCom.Prototype
                 DisengageRelativisticDrive();
                 return;
             }
-            if (galaxy.IsInGravityWell(ship.position)) return;
+            if (galaxy.IsInGravityWell(ship.position) || relativisticDecelerating) return;
             // A deliberate, stationary five-second spool-up.
             relativisticDriveCharging = true;
             relativisticCountdown = 5f;
@@ -407,10 +432,15 @@ namespace UniCom.Prototype
 
         private void DisengageRelativisticDrive()
         {
+            bool wasEngaged = relativisticDriveEngaged;
             relativisticDriveCharging = false;
             relativisticDriveEngaged = false;
             relativisticSpeed = 0f;
-            velocity = Vector3.zero;
+            // A cancelled spool never creates momentum. An active drive hands
+            // off its existing velocity to a controlled sublight deceleration.
+            relativisticDecelerating = wasEngaged && velocity.magnitude > maxSpeed;
+            if (!relativisticDecelerating && !wasEngaged)
+                velocity = Vector3.zero;
         }
 
         private bool HasManualTranslationInput()
