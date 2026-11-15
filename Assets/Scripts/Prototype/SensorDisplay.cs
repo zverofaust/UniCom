@@ -395,12 +395,13 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(25, 80, 380, 22), "Release thrust: assisted deceleration");
             GUI.Label(new Rect(25, 101, 380, 22), "Three-tone thrust flames + smoky contrails");
             GUI.Label(new Rect(25, 122, 380, 22),
-                string.Format("Speed: {0:0.0} / {1:0.0}   Turn: {2:0} deg/s",
-                    velocity.magnitude, maxSpeed, angularVelocity));
+                string.Format("Turn: {0:0} deg/s", angularVelocity));
             GUI.Label(new Rect(25, 143, 380, 22), "Wheel: zoom   Hover: " + (hoveredArc < 0 ? "none" : new[] { "FRONT", "RIGHT", "REAR", "LEFT" }[hoveredArc]));
             const float navigationWidth = 220f;
             float navigationX = Screen.width - navigationWidth - 14f;
             float navigationY = Screen.height - 258f - 14f;
+            GUI.Box(new Rect(navigationX, navigationY - 314f, navigationWidth, 28f),
+                string.Format("SPEED: {0:0.0} U/S", velocity.magnitude));
             if (showStarmap)
             {
                 GUI.Label(new Rect(navigationX, navigationY - 258f, navigationWidth, 20f),
@@ -439,7 +440,7 @@ namespace UniCom.Prototype
                 else
                 {
                     GUI.enabled = false;
-                    GUI.Button(jumpButton, "JUMP BRIDGE: APPROACH TO 200 U");
+                    GUI.Button(jumpButton, "JUMP BRIDGE: APPROACH TO 50 U");
                     GUI.enabled = true;
                 }
             }
