@@ -281,6 +281,11 @@ namespace UniCom.Prototype
 
         private void OnGUI()
         {
+            if (!galaxyStarted)
+            {
+                DrawGalaxySetup();
+                return;
+            }
             GUI.color = Color.white;
             GUI.Box(new Rect(12, 12, 405, 163), "UniCom | Assisted Flight Prototype 02A");
             GUI.Label(new Rect(25, 38, 380, 22), "W/S: forward/reverse thrust    Q/E: strafe");
