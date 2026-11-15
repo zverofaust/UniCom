@@ -26,7 +26,7 @@ namespace UniCom.Prototype
         private readonly System.Collections.Generic.List<GalaxyChunkPrototype.Body> nearbyContacts = new System.Collections.Generic.List<GalaxyChunkPrototype.Body>();
         private GalaxyChunkPrototype galaxy;
         private JumpNetworkPrototype jumpNetwork;
-        private float jumpConnectionDensity = 50f;
+        private float jumpConnectionDensity = 90f;
         private bool galaxyStarted;
         private string galaxySeedText;
         private string galaxyStarCountText = "25";
