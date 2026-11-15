@@ -54,8 +54,8 @@ namespace UniCom.Prototype
                 return;
             }
             galaxySeedError = "";
-            CreateArena();
             galaxy = new GalaxyChunkPrototype(transform, seed, starCount);
+            CreateArena();
             galaxy.Generate();
             CreateStarfield();
             CreateShip();
