@@ -7,7 +7,7 @@ namespace UniCom.Prototype
     /// <summary>Deterministic, single-chunk galaxy data and simple circular collision.</summary>
     public sealed class GalaxyChunkPrototype
     {
-        public enum BodyKind { Star, RockyPlanet, GasGiant, Moon, Station }
+        public enum BodyKind { Star, RockyPlanet, GasGiant, Moon, Station, JumpBridge }
         public enum StellarType { YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar }
         public static string StellarTypeName(StellarType type)
         {
@@ -110,6 +110,13 @@ namespace UniCom.Prototype
             public Body Parent;
             public float OrbitRadius;
             public Color Tint;
+        }
+
+        public Body AddJumpBridge(Vector3 position, int system, string name)
+        {
+            // A navigational structure, not a celestial obstacle.
+            return Add(BodyKind.JumpBridge, position, 75f, system, name, null,
+                new Color(0.25f, 0.90f, 1f));
         }
 
         public readonly List<Body> Bodies = new List<Body>();
@@ -351,7 +358,7 @@ namespace UniCom.Prototype
         {
             foreach (var body in Bodies)
             {
-                if (body.Kind == BodyKind.Station) continue;
+                if (body.Kind == BodyKind.Station || body.Kind == BodyKind.JumpBridge) continue;
                 float radius = body.Radius * 3f;
                 if ((body.Position - position).sqrMagnitude <= radius * radius)
                     return true;
@@ -401,6 +408,7 @@ namespace UniCom.Prototype
             Vector3 displacement = to - from;
             foreach (var body in Bodies)
             {
+                if (body.Kind == BodyKind.JumpBridge) continue;
                 float radius = body.Radius + shipRadius;
                 Vector2 origin = new Vector2(from.x - body.Position.x, from.z - body.Position.z);
                 Vector2 motion = new Vector2(displacement.x, displacement.z);
