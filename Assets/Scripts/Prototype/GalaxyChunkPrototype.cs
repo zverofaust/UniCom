@@ -74,7 +74,10 @@ namespace UniCom.Prototype
         public Vector3 PlayerStart { get; private set; }
         public readonly Rect Bounds = new Rect(-247500f, -247500f, 495000f, 495000f);
         private readonly Transform parent;
-        private readonly System.Random rng = new System.Random(631204);
+        // A fresh seed for every new galaxy. Persist GalaxySeed with the
+        // eventual multiplayer world save to reconstruct that same galaxy.
+        public int GalaxySeed { get; }
+        private readonly System.Random rng;
         private readonly HashSet<string> usedStarNames = new HashSet<string>();
         private static readonly string[] StarPrefixes = { "Al", "Bel", "Can", "Den", "Eri", "Hyd", "Ith", "Kal", "Lyr", "Mer", "Nor", "Ori", "Pha", "Rhe", "Ser", "Tal", "Vel", "Xan", "Zer", "Ald", "Cor", "Dra", "Fen", "Hel", "Pra" };
         private static readonly string[] StarSuffixes = { "ara", "ion", "is", "os", "eth", "ora", "en", "ius", "ax", "eon", "aris", "eron", "ila", "or", "yra" };
@@ -97,11 +100,18 @@ namespace UniCom.Prototype
         }
         private readonly Dictionary<BodyKind, Color> palette = new Dictionary<BodyKind, Color>();
 
-        public GalaxyChunkPrototype(Transform parent) { this.parent = parent; }
+        public GalaxyChunkPrototype(Transform parent, int? seed = null)
+        {
+            this.parent = parent;
+            GalaxySeed = seed ?? System.Security.Cryptography.RandomNumberGenerator.GetInt32(
+                int.MinValue, int.MaxValue);
+            rng = new System.Random(GalaxySeed);
+        }
         private float RandomRange(float min, float max) => min + (float)rng.NextDouble() * (max - min);
 
         public void Generate()
         {
+            Debug.Log("UniCom galaxy seed: " + GalaxySeed);
             palette[BodyKind.Star] = new Color(1f, 0.75f, 0.18f);
             palette[BodyKind.RockyPlanet] = new Color(0.52f, 0.43f, 0.35f);
             palette[BodyKind.GasGiant] = new Color(0.74f, 0.48f, 0.29f);
@@ -136,7 +146,7 @@ namespace UniCom.Prototype
             // Four rare classifications each have a 2.5% probability.
             // The fixed home star is deliberately G-type; generated systems
             // follow these probabilities independently rather than fixed quotas.
-            var stellarRng = new System.Random(631205);
+            var stellarRng = new System.Random(unchecked(GalaxySeed ^ 0x51A7E11));
             for (int i = 1; i <= 20; i++)
             {
                 Vector3 center = Vector3.zero;
