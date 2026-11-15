@@ -65,9 +65,9 @@ namespace UniCom.Prototype
                 spaceBackgroundRenderer.transform.localScale =
                     new Vector3(zoom * aspect, zoom, 1f);
             }
-            // One full 1920x1440 texture spans 800 world units vertically
+            // One full 1920x1440 texture spans 240 world units vertically
             // at 100% UV scale; repeat UVs for arbitrarily large travel.
-            const float worldTileHeight = 800f;
+            const float worldTileHeight = 240f;
             float tileV = (2f * zoom) / worldTileHeight;
             float tileU = tileV * aspect * 1440f / 1920f;
             Vector3 p = ship.position;
