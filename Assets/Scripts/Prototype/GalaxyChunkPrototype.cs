@@ -115,7 +115,7 @@ namespace UniCom.Prototype
         public Body AddJumpBridge(Vector3 position, int system, string name)
         {
             // A navigational structure, not a celestial obstacle.
-            return Add(BodyKind.JumpBridge, position, 75f, system, name, null,
+            return Add(BodyKind.JumpBridge, position, 8f, system, name, null,
                 new Color(0.25f, 0.90f, 1f));
         }
 
