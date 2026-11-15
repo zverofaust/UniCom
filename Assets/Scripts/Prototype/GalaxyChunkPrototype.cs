@@ -58,11 +58,10 @@ namespace UniCom.Prototype
         }
         public enum GalacticRegion { FirstSector, Core, Mids, Rim }
         public const int SectorsPerRing = 12;
-        // The maximum star-placement radius is the distance to a corner of
-        // the seeded placement square. Boundaries are stable for a given size.
-        public float SectorOuterRadius => Bounds.width * (202500f / 247500f) *
-            0.5f * Mathf.Sqrt(2f);
-        public float FirstSectorRadius => SectorOuterRadius * 0.13f;
+        // The circular star-placement disc is centered on UniCom Prime.
+        // Sector 001 fits within the minimum interstellar separation.
+        public float SectorOuterRadius { get; }
+        public float FirstSectorRadius => 30000f;
         public float CoreOuterRadius => RingBoundary(1);
         public float MidsOuterRadius => RingBoundary(2);
         public float RingBoundary(int ring)
@@ -151,9 +150,11 @@ namespace UniCom.Prototype
         {
             this.parent = parent;
             RequestedStarCount = Mathf.Clamp(starCount, 1, 999);
-            // Maintain approximately the original system density as population grows.
-            // The placement square occupies 405/495 of the charted bounds.
-            float extent = 247500f * Mathf.Sqrt(Mathf.Max(1f, RequestedStarCount / 21f));
+            // Preserve the original square's placement area as a circular disc,
+            // scaling with star count while maintaining comparable system density.
+            SectorOuterRadius = 202500f * Mathf.Sqrt(4f / Mathf.PI) *
+                Mathf.Sqrt(Mathf.Max(1f, RequestedStarCount / 21f));
+            float extent = SectorOuterRadius * 1.12f;
             Bounds = new Rect(-extent, -extent, extent * 2f, extent * 2f);
             GalaxySeed = seed ?? System.Security.Cryptography.RandomNumberGenerator.GetInt32(
                 int.MinValue, int.MaxValue);
@@ -205,8 +206,11 @@ namespace UniCom.Prototype
                 bool found = false;
                 for (int attempt = 0; attempt < 20000; attempt++)
                 {
-                    center = new Vector3(RandomRange(Bounds.xMin * (202500f / 247500f), Bounds.xMax * (202500f / 247500f)), 0f,
-                        RandomRange(Bounds.yMin * (202500f / 247500f), Bounds.yMax * (202500f / 247500f)));
+                    // Uniform sampling by area (sqrt of radial random value).
+                    float angle = RandomRange(0f, Mathf.PI * 2f);
+                    float radius = SectorOuterRadius * Mathf.Sqrt(RandomRange(0f, 1f));
+                    center = new Vector3(Mathf.Cos(angle) * radius, 0f,
+                        Mathf.Sin(angle) * radius);
                     bool clear = true;
                     foreach (var existing in Stars)
                     {
