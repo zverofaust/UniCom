@@ -5,7 +5,8 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private const float JumpBridgeOrbit = 30000f;
+        private const float JumpBridgeBoundaryInset = 1500f;
+        private const float MinimumBridgeSeparation = 500f;
         private const float JumpBridgeActivationRange = 1000f;
         private const float JumpBridgeArrivalOffset = 450f;
         private const float JumpBridgeTransitSeconds = 2.5f;
@@ -28,9 +29,11 @@ namespace UniCom.Prototype
                 direction.y = 0f;
                 if (direction.sqrMagnitude < 1f) continue;
                 direction.Normalize();
-                var from = galaxy.AddJumpBridge(fromStar.Position + direction * JumpBridgeOrbit,
+                Vector3 fromPosition = FindBridgePosition(connection.From, direction);
+                Vector3 toPosition = FindBridgePosition(connection.To, -direction);
+                var from = galaxy.AddJumpBridge(fromPosition,
                     connection.From, "Jump Bridge to " + toStar.Name);
-                var to = galaxy.AddJumpBridge(toStar.Position - direction * JumpBridgeOrbit,
+                var to = galaxy.AddJumpBridge(toPosition,
                     connection.To, "Jump Bridge to " + fromStar.Name);
                 jumpBridgePairs.Add(from, to);
                 jumpBridgePairs.Add(to, from);
@@ -38,6 +41,37 @@ namespace UniCom.Prototype
                 CreateJumpBridgeVisual(to, -direction);
             }
             Debug.Log("UniCom: created " + jumpBridgePairs.Count + " physical Jump Bridges.");
+        }
+
+        private Vector3 FindBridgePosition(int systemIndex, Vector3 preferredDirection)
+        {
+            Vector3 center = galaxy.Stars[systemIndex].Position;
+            float radius = Mathf.Max(1000f, galaxy.SystemRadius(systemIndex) -
+                JumpBridgeBoundaryInset);
+            // Prefer the destination bearing; rotate alternate candidates to
+            // prevent nearby outgoing connections from producing overlapping gates.
+            for (int step = 0; step <= 72; step++)
+            {
+                int signedStep = step == 0 ? 0 : (step % 2 == 1 ?
+                    (step + 1) / 2 : -step / 2);
+                Vector3 direction = Quaternion.Euler(0f, signedStep * 5f, 0f) *
+                    preferredDirection;
+                Vector3 candidate = center + direction * radius;
+                bool clear = true;
+                foreach (var gate in jumpBridgePairs.Keys)
+                {
+                    if (gate.SystemIndex != systemIndex) continue;
+                    if (Vector3.Distance(candidate, gate.Position) < MinimumBridgeSeparation)
+                    {
+                        clear = false;
+                        break;
+                    }
+                }
+                if (clear) return candidate;
+            }
+            Debug.LogWarning("UniCom: crowded jump bridge placement in " +
+                galaxy.Stars[systemIndex].Name);
+            return center + preferredDirection * radius;
         }
 
         private void CreateJumpBridgeVisual(GalaxyChunkPrototype.Body gate, Vector3 direction)
