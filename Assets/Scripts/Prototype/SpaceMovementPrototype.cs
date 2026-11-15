@@ -253,6 +253,7 @@ namespace UniCom.Prototype
             if (!galaxyStarted) return;
             if (jumpTransitActive) return;
             ReadControls();
+            UpdateGalacticAutopilot();
             if (relativisticDriveCharging && HasManualTranslationInput())
                 DisengageRelativisticDrive();
             if (relativisticDriveCharging)
@@ -313,9 +314,9 @@ namespace UniCom.Prototype
             }
             // Auto-Speed is a persistent departure policy. A gravity well delays
             // engagement rather than cancelling the request; retry each physics step.
-            if (autopilotActive && autoSpeed && DestinationOutsideInnerRing())
+            if (autopilotActive && (autoSpeed || galacticAutopilot) && DestinationOutsideInnerRing())
                 autoSpeedDeparturePending = true;
-            if (autopilotActive && autoSpeed && autoSpeedDeparturePending &&
+            if (autopilotActive && (autoSpeed || galacticAutopilot) && autoSpeedDeparturePending &&
                 navigationRoute.Count > 0 && !relativisticDriveEngaged &&
                 !relativisticDriveCharging && !galaxy.IsInGravityWell(ship.position))
                 ToggleRelativisticDrive();
@@ -447,6 +448,7 @@ namespace UniCom.Prototype
             if (autopilotActive && HasManualMovementInput())
             {
                 autopilotActive = false;
+                galacticAutopilot = false;
                 autoSpeedDeparturePending = false;
             }
             if (brakeInput && (relativisticDriveEngaged || relativisticDriveCharging))
