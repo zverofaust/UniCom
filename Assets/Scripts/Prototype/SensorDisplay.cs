@@ -467,10 +467,11 @@ namespace UniCom.Prototype
                 GUI.Box(info, "OBJECT INFORMATION");
                 string classification = isBridge ? "JUMP BRIDGE" : isStar
                     ? GalaxyChunkPrototype.StellarTypeName(selectedNavigationBody.StarType)
-                    : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet
-                    ? "ROCKY PLANET" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.GasGiant
-                    ? "GAS GIANT" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon
-                    ? "NATURAL SATELLITE" : "SPACE STATION";
+                    : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
+                      selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
+                      selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon
+                    ? GalaxyChunkPrototype.PlanetClassName(selectedNavigationBody.PlanetClass)
+                    : "SPACE STATION";
                 GUIStyle detailStyle = new GUIStyle(GUI.skin.label);
                 detailStyle.fontSize = 10;
                 detailStyle.wordWrap = false;
