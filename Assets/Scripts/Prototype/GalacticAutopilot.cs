@@ -13,6 +13,7 @@ namespace UniCom.Prototype
             new List<GalaxyChunkPrototype.Body>();
         private int galacticStopIndex;
         private float galacticEtaSeconds;
+        private float galacticEtaRefresh;
 
         private float FlightEta(Vector3 a, Vector3 b)
         {
@@ -114,6 +115,7 @@ namespace UniCom.Prototype
                 if (i == 0 || jumpBridgePairs[reverse[i - 1]] != reverse[i])
                     galacticGateStops.Add(reverse[i]);
             SetGalacticLeg();
+            RefreshGalacticEta();
         }
 
         private int ClosestStarIndex(Vector3 point)
@@ -145,7 +147,14 @@ namespace UniCom.Prototype
 
         private void UpdateGalacticAutopilot()
         {
-            if (!galacticAutopilot || jumpTransitActive) return;
+            if (!galacticAutopilot) return;
+            galacticEtaRefresh -= Time.deltaTime;
+            if (galacticEtaRefresh <= 0f)
+            {
+                galacticEtaRefresh = 0.25f;
+                RefreshGalacticEta();
+            }
+            if (jumpTransitActive) return;
             if (galacticStopIndex < galacticGateStops.Count)
             {
                 var gate = galacticGateStops[galacticStopIndex];
@@ -161,6 +170,37 @@ namespace UniCom.Prototype
             {
                 galacticAutopilot = false;
             }
+        }
+
+        private void RefreshGalacticEta()
+        {
+            if (galacticDestination == null || !galacticAutopilot) return;
+            if (jumpTransitActive)
+            {
+                float remaining = Mathf.Max(0f, jumpTransitTimer);
+                Vector3 origin = jumpTransitDestination.Position +
+                    jumpTransitHeading * JumpBridgeArrivalOffset;
+                for (int i = galacticStopIndex; i < galacticGateStops.Count; i++)
+                {
+                    var gate = galacticGateStops[i];
+                    remaining += FlightEta(origin, gate.Position) + JumpBridgeTransitSeconds;
+                    origin = jumpBridgePairs[gate].Position;
+                }
+                galacticEtaSeconds = remaining + FlightEta(origin, galacticDestination.Position);
+                return;
+            }
+            Vector3 position = ship.position;
+            float estimate = 0f;
+            for (int i = galacticStopIndex; i < galacticGateStops.Count; i++)
+            {
+                var gate = galacticGateStops[i];
+                estimate += FlightEta(position, gate.Position) + JumpBridgeTransitSeconds;
+                position = jumpBridgePairs[gate].Position;
+            }
+            galacticEtaSeconds = estimate + FlightEta(position, galacticDestination.Position);
+            // Use current drive state to reflect remaining spool-up time.
+            if (relativisticDriveCharging)
+                galacticEtaSeconds += Mathf.Max(0f, relativisticCountdown);
         }
 
         private void ResumeGalacticAutopilotAfterJump()
