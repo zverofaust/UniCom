@@ -33,7 +33,7 @@ namespace UniCom.Prototype
                 new Vector3(-1f, -1f, 0f), new Vector3(1f, -1f, 0f),
                 new Vector3(1f, 1f, 0f), new Vector3(-1f, 1f, 0f)
             };
-            spaceBackgroundMesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            spaceBackgroundMesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
             spaceBackgroundMesh.uv = new[]
             {
                 new Vector2(0f, 0f), new Vector2(1f, 0f),
