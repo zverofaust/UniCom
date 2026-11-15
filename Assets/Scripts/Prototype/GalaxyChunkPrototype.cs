@@ -72,7 +72,9 @@ namespace UniCom.Prototype
         public readonly List<Body> Bodies = new List<Body>();
         public readonly List<Body> Stars = new List<Body>();
         public Vector3 PlayerStart { get; private set; }
-        public readonly Rect Bounds = new Rect(-247500f, -247500f, 495000f, 495000f);
+        public Rect Bounds { get; }
+        public int RequestedStarCount { get; }
+        private const float MinimumStarSeparation = 69000f;
         private readonly Transform parent;
         // A fresh seed for every new galaxy. Persist GalaxySeed with the
         // eventual multiplayer world save to reconstruct that same galaxy.
@@ -100,9 +102,14 @@ namespace UniCom.Prototype
         }
         private readonly Dictionary<BodyKind, Color> palette = new Dictionary<BodyKind, Color>();
 
-        public GalaxyChunkPrototype(Transform parent, int? seed = null)
+        public GalaxyChunkPrototype(Transform parent, int? seed = null, int starCount = 21)
         {
             this.parent = parent;
+            RequestedStarCount = Mathf.Clamp(starCount, 1, 999);
+            // Maintain approximately the original system density as population grows.
+            // The placement square occupies 405/495 of the charted bounds.
+            float extent = 247500f * Mathf.Sqrt(Mathf.Max(1f, RequestedStarCount / 21f));
+            Bounds = new Rect(-extent, -extent, extent * 2f, extent * 2f);
             GalaxySeed = seed ?? System.Security.Cryptography.RandomNumberGenerator.GetInt32(
                 int.MinValue, int.MaxValue);
             rng = new System.Random(GalaxySeed);
@@ -139,26 +146,26 @@ namespace UniCom.Prototype
             AddStation(secondRocky, 0, "UniCom III Station", 0f);
             AddStation(homeMoon, 0, "UniCom IV-b Station", 100f);
 
-            // Twenty seeded stars, scattered freely in the chunk rather than on a ring.
-            // Reject centers closer than 46,000 units so even outer orbital bands stay apart.
+            // Generate the requested number of systems, including the authored capital.
+            // Keep the minimum spacing while expanding the galactic bounds.
             // Independent seeded stellar rolls preserve the existing layout RNG.
             // 90% main sequence: M 55%, K 25%, G 10%.
             // Four rare classifications each have a 2.5% probability.
             // The fixed home star is deliberately G-type; generated systems
             // follow these probabilities independently rather than fixed quotas.
             var stellarRng = new System.Random(unchecked(GalaxySeed ^ 0x51A7E11));
-            for (int i = 1; i <= 20; i++)
+            for (int i = 1; i < RequestedStarCount; i++)
             {
                 Vector3 center = Vector3.zero;
                 bool found = false;
                 for (int attempt = 0; attempt < 20000; attempt++)
                 {
-                    center = new Vector3(RandomRange(-202500f, 202500f), 0f,
-                        RandomRange(-202500f, 202500f));
+                    center = new Vector3(RandomRange(Bounds.xMin * (202500f / 247500f), Bounds.xMax * (202500f / 247500f)), 0f,
+                        RandomRange(Bounds.yMin * (202500f / 247500f), Bounds.yMax * (202500f / 247500f)));
                     bool clear = true;
                     foreach (var existing in Stars)
                     {
-                        if ((existing.Position - center).sqrMagnitude < 69000f * 69000f)
+                        if ((existing.Position - center).sqrMagnitude < MinimumStarSeparation * MinimumStarSeparation)
                         {
                             clear = false;
                             break;
@@ -209,8 +216,11 @@ namespace UniCom.Prototype
                 }
             }
 
-            // Exactly 8–12 of 20 generated systems get one station (50% +/- 10%).
-            int stationSystems = rng.Next(8, 13);
+            // Approximately 40–60% of generated systems receive a station.
+            int generatedSystems = Stars.Count - 1;
+            int stationSystems = generatedSystems == 0 ? 0 :
+                rng.Next(Mathf.CeilToInt(generatedSystems * 0.4f),
+                    Mathf.FloorToInt(generatedSystems * 0.6f) + 1);
             var indices = new List<int>();
             for (int i = 1; i < Stars.Count; i++) indices.Add(i);
             for (int i = indices.Count - 1; i > 0; i--)
@@ -218,7 +228,7 @@ namespace UniCom.Prototype
                 int j = rng.Next(i + 1);
                 int temp = indices[i]; indices[i] = indices[j]; indices[j] = temp;
             }
-            for (int i = 0; i < stationSystems; i++)
+            for (int i = 0; i < stationSystems && i < indices.Count; i++)
             {
                 int system = indices[i];
                 var candidates = new List<Body>();
@@ -236,6 +246,8 @@ namespace UniCom.Prototype
                 }
             }
 
+            Debug.Log("UniCom generated " + Stars.Count + " / " +
+                RequestedStarCount + " requested star systems.");
             // Spawn on the outskirts of Sector 001, not inside any celestial body.
             PlayerStart = new Vector3(21500f, 0f, 0f);
             if (!Clearance(PlayerStart, 5f, 10f))
