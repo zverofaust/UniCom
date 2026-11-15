@@ -72,24 +72,43 @@ namespace UniCom.Prototype
             // Minimum spanning tree: all gate-enabled systems belong to one usable
             // network, without requiring every star to have a gate.
             var included = new bool[stars.Count];
+            var bestDistance = new float[stars.Count];
+            var bestParent = new int[stars.Count];
+            for (int i = 0; i < stars.Count; i++)
+            {
+                bestDistance[i] = float.PositiveInfinity;
+                bestParent[i] = -1;
+            }
             included[0] = true;
+            foreach (int b in active)
+            {
+                if (b == 0) continue;
+                bestDistance[b] = (stars[0].Position - stars[b].Position).sqrMagnitude;
+                bestParent[b] = 0;
+            }
             for (int n = 1; n < active.Count; n++)
             {
-                int bestA = -1, bestB = -1;
-                float bestDist = float.PositiveInfinity;
-                foreach (int a in active)
-                {
-                    if (!included[a]) continue;
-                    foreach (int b in active)
+                int next = -1;
+                float distance = float.PositiveInfinity;
+                foreach (int b in active)
+                    if (!included[b] && bestDistance[b] < distance)
                     {
-                        if (included[b]) continue;
-                        float d = (stars[a].Position - stars[b].Position).sqrMagnitude;
-                        if (d < bestDist) { bestDist = d; bestA = a; bestB = b; }
+                        next = b;
+                        distance = bestDistance[b];
+                    }
+                if (next < 0) break;
+                AddEdge(bestParent[next], next);
+                included[next] = true;
+                foreach (int b in active)
+                {
+                    if (included[b]) continue;
+                    float d = (stars[next].Position - stars[b].Position).sqrMagnitude;
+                    if (d < bestDistance[b])
+                    {
+                        bestDistance[b] = d;
+                        bestParent[b] = next;
                     }
                 }
-                if (bestB < 0) break;
-                AddEdge(bestA, bestB);
-                included[bestB] = true;
             }
 
             // Local alternate routes create loops, shortcuts, and chokepoints.
