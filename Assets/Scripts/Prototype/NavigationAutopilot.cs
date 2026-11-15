@@ -172,7 +172,11 @@ namespace UniCom.Prototype
             Vector3 outward = ship.position - body.Position;
             outward.y = 0f;
             if (outward.sqrMagnitude < 1f) outward = Vector3.right;
-            return body.Position + outward.normalized * (body.Radius + 150f);
+            // Gates need an arrival point inside their 200-unit activation radius.
+            // Other bodies are approached to approximately 200 units beyond the surface.
+            float offset = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ?
+                150f : body.Radius + 200f;
+            return body.Position + outward.normalized * offset;
         }
 
         private bool RouteSegmentClear(Vector3 a, Vector3 b, GalaxyChunkPrototype.Body destination)
