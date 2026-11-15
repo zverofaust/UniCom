@@ -144,10 +144,10 @@ namespace UniCom.Prototype
         private void CreateArena()
         {
             var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            ground.name = "Black Groundplate (495000 x 495000)";
+            ground.name = "Black Groundplate";
             ground.transform.SetParent(transform);
             ground.transform.position = new Vector3(0f, -0.55f, 0f);
-            ground.transform.localScale = new Vector3(495000f, 1f, 495000f);
+            ground.transform.localScale = new Vector3(galaxy.Bounds.width, 1f, galaxy.Bounds.height);
             ground.GetComponent<Renderer>().sharedMaterial = MakeMaterial(Color.black, true);
 
             // Sparse reference markers make motion and scale readable against the black field.
@@ -173,7 +173,7 @@ namespace UniCom.Prototype
             // A fixed, deterministic scattering of small ground-plane dots provides
             // visual parallax as the camera follows the ship. One mesh, one material.
             const int dotCount = 12000;
-            const float fieldHalfExtent = 240000f;
+            float fieldHalfExtent = galaxy.Bounds.width * 0.485f;
             var random = new System.Random(20261114);
             var vertices = new Vector3[dotCount * 4];
             var triangles = new int[dotCount * 6];
