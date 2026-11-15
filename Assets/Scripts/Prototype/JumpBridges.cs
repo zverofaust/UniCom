@@ -7,7 +7,7 @@ namespace UniCom.Prototype
     {
         private const float JumpBridgeBoundaryInset = 1500f;
         private const float MinimumBridgeSeparation = 500f;
-        private const float JumpBridgeActivationRange = 1000f;
+        private const float JumpBridgeActivationRange = 200f;
         private const float JumpBridgeArrivalOffset = 450f;
         private const float JumpBridgeTransitSeconds = 2.5f;
         private readonly Dictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body>
@@ -88,15 +88,15 @@ namespace UniCom.Prototype
                 var pylon = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 pylon.name = "Jump Bridge Pylon";
                 pylon.transform.SetParent(root.transform, false);
-                pylon.transform.localPosition = new Vector3(side * 48f, 8f, 0f);
-                pylon.transform.localScale = new Vector3(12f, 16f, 16f);
+                pylon.transform.localPosition = new Vector3(side * 7f, 2f, 0f);
+                pylon.transform.localScale = new Vector3(2f, 4f, 3f);
                 pylon.GetComponent<Renderer>().sharedMaterial = shell;
                 Object.Destroy(pylon.GetComponent<Collider>());
                 var beacon = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 beacon.name = "Bridge Beacon";
                 beacon.transform.SetParent(root.transform, false);
-                beacon.transform.localPosition = new Vector3(side * 48f, 19f, 0f);
-                beacon.transform.localScale = Vector3.one * 12f;
+                beacon.transform.localPosition = new Vector3(side * 7f, 5f, 0f);
+                beacon.transform.localScale = Vector3.one * 2.5f;
                 beacon.GetComponent<Renderer>().sharedMaterial = glow;
                 Object.Destroy(beacon.GetComponent<Collider>());
             }
