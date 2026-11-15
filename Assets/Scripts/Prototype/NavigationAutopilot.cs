@@ -12,6 +12,7 @@ namespace UniCom.Prototype
         private bool autopilotPointValid;
         private bool autoSpeed;
         private bool autoSpeedDeparturePending;
+        private bool autopilotFinalApproach;
         private string DestinationLabel => autopilotDestination != null ? autopilotDestination.Name :
             autopilotPointValid ? "WAYPOINT (" + Mathf.RoundToInt(autopilotPoint.x) + ", " +
                 Mathf.RoundToInt(autopilotPoint.z) + ")" : "NONE";
@@ -30,6 +31,7 @@ namespace UniCom.Prototype
                 autopilotDestination = body;
                 autopilotPointValid = false;
                 autopilotActive = true;
+                autopilotFinalApproach = false;
                 autoSpeedDeparturePending = autoSpeed && DestinationOutsideInnerRing();
                 routeRefreshTimer = 0f;
                 RebuildNavigationRoute();
@@ -42,6 +44,7 @@ namespace UniCom.Prototype
             autopilotPoint = point;
             autopilotPointValid = true;
             autopilotActive = true;
+            autopilotFinalApproach = false;
             autoSpeedDeparturePending = autoSpeed && DestinationOutsideInnerRing();
             routeRefreshTimer = 0f;
             RebuildNavigationRoute();
@@ -49,7 +52,7 @@ namespace UniCom.Prototype
 
         private void ToggleAutopilot()
         {
-            if (autopilotActive) { autopilotActive = false; return; }
+            if (autopilotActive) { autopilotActive = false; autopilotFinalApproach = false; return; }
             if (!HasNavigationTarget && selectedNavigationBody != null)
                 autopilotDestination = selectedNavigationBody;
             if (!HasNavigationTarget) return;
@@ -72,12 +75,23 @@ namespace UniCom.Prototype
         {
             if (!HasNavigationTarget) return false;
             // Inner ring is one third of the selected sensor tier.
-            return Vector3.Distance(ship.position, NavigationGoal) > SensorRanges[sensorZoomTier] / 3f;
+            return !autopilotFinalApproach &&
+                Vector3.Distance(ship.position, NavigationGoal) > SensorRanges[sensorZoomTier] / 3f;
         }
 
         private void UpdateAutopilotInputs(float dt)
         {
             if (!autopilotActive || !HasNavigationTarget) return;
+            // Transition to sublight before the final destination. Once entered,
+            // do not let Auto-Speed re-spool the drive during approach.
+            if (!autopilotFinalApproach &&
+                Vector3.Distance(ship.position, NavigationGoal) <= 2500f)
+            {
+                autopilotFinalApproach = true;
+                autoSpeedDeparturePending = false;
+                if (relativisticDriveEngaged || relativisticDriveCharging)
+                    DisengageRelativisticDrive();
+            }
             routeRefreshTimer -= dt;
             if (routeRefreshTimer <= 0f)
             {
@@ -198,6 +212,7 @@ namespace UniCom.Prototype
             foreach (var obstacle in galaxy.Bodies)
             {
                 if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Station ||
+                    obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ||
                     obstacle == autopilotDestination) continue;
                 Vector2 center = XZ(obstacle.Position);
                 Vector2 line = XZ(goal - start);
