@@ -7,8 +7,8 @@ namespace UniCom.Prototype
     {
         private const float JumpBridgeBoundaryInset = 1500f;
         private const float MinimumBridgeSeparation = 500f;
-        private const float JumpBridgeActivationRange = 200f;
-        private const float JumpBridgeArrivalOffset = 450f;
+        private const float JumpBridgeActivationRange = 50f;
+        private const float JumpBridgeArrivalOffset = 100f;
         private const float JumpBridgeTransitSeconds = 2.5f;
         private readonly Dictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body>
             jumpBridgePairs = new Dictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body>();
