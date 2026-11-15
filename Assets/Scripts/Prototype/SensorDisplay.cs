@@ -7,6 +7,7 @@ namespace UniCom.Prototype
     {
         private Texture2D radarPixel;
         private bool showStarmap;
+        private bool showSectorGrid = true;
         private int sensorZoomTier = 1;
         private int starmapZoomTier;
         // Full-galaxy view plus three progressively closer, ship-centered views.
@@ -112,17 +113,16 @@ namespace UniCom.Prototype
                 if (body == selectedNavigationBody)
                     DrawRadarCircle(px, py, radius + 4f, new Color(0.30f, 1f, 1f, 0.95f));
             }
-            // The physical detection boundary only appears on the widest zoom.
-            // On closer zoom tiers the full viewport lies within sensor coverage.
+            // Draw the true physical range at this zoom. The GUI group clips
+            // the circle naturally; close zooms may show no boundary at all.
             float sensorRadiusPixels = BaseSensorRange * scale;
-            DrawRadarCircle(localCx, localCy,
-                Mathf.Min(sensorRadiusPixels, Mathf.Min(radar.width, radar.height) * 0.5f - 4f),
-                    new Color(0.32f, 0.95f, 0.72f, 0.72f));
+            DrawRadarCircle(localCx, localCy, sensorRadiusPixels,
+                new Color(0.32f, 0.95f, 0.72f, 0.72f));
             DrawNavigationRoute(ship.position, scale, localCx, localCy);
             GUI.EndGroup();
             for (int i = 0; i < 3; i++)
             {
-                var buttonRect = new Rect(radar.xMax - 52f + i * 16f, radar.yMax - 19f, 13f, 13f);
+                var buttonRect = new Rect(radar.xMax + 3f, radar.y + 7f + i * 20f, 13f, 13f);
                 if (GUI.Button(buttonRect, GUIContent.none)) sensorZoomTier = i;
                 DrawRadarLine(new Rect(buttonRect.x + 3f, buttonRect.y + 3f, 7f, 7f),
                     i == sensorZoomTier ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
@@ -141,7 +141,6 @@ namespace UniCom.Prototype
             Rect bounds = StarmapViewBounds();
             HandleStarmapSelection(map, bounds);
             GUI.BeginGroup(map);
-            DrawSectorGrid(map, bounds);
             if (jumpNetwork != null)
             {
                 Color linkColor = new Color(0.48f, 0.52f, 0.55f, 0.52f);
@@ -173,6 +172,7 @@ namespace UniCom.Prototype
                     DrawRadarCircle(x, y, 7f, new Color(0.3f, 1f, 1f));
                 }
             }
+            if (showSectorGrid) DrawSectorGrid(map, bounds);
             if (autopilotActive && HasNavigationTarget)
             {
                 Vector3 previous = ship.position;
@@ -198,6 +198,9 @@ namespace UniCom.Prototype
                     i == starmapZoomTier ? new Color(0.28f, 0.96f, 1f)
                         : new Color(0.25f, 0.39f, 0.43f));
             }
+            var sectorsButton = new Rect(map.xMax + 2f, map.yMax - 29f, 15f, 22f);
+            if (GUI.Button(sectorsButton, showSectorGrid ? "S" : "s"))
+                showSectorGrid = !showSectorGrid;
             GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, 195f, 18f),
                 galaxy.Stars.Count + " stars  |  View: " +
                 Mathf.RoundToInt(StarmapZoomFractions[starmapZoomTier] * 100f) + "%");
@@ -207,7 +210,7 @@ namespace UniCom.Prototype
 
         private void DrawSectorGrid(Rect map, Rect bounds)
         {
-            Color gridColor = new Color(0.32f, 0.46f, 0.56f, 0.26f);
+            Color gridColor = new Color(0.43f, 0.75f, 0.85f, 0.78f);
             float scaleX = map.width / bounds.width;
             float scaleY = map.height / bounds.height;
             Vector2 center = new Vector2(-bounds.xMin * scaleX,
