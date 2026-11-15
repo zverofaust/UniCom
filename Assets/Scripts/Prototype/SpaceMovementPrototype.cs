@@ -27,6 +27,8 @@ namespace UniCom.Prototype
         private GalaxyChunkPrototype galaxy;
         private bool galaxyStarted;
         private string galaxySeedText;
+        private string galaxyStarCountText = "25";
+        private static readonly int[] GalaxyStarPresets = { 25, 50, 100, 250, 500, 999 };
         private string galaxySeedError = "";
         private void RandomizeGalaxySeed()
         {
@@ -43,9 +45,17 @@ namespace UniCom.Prototype
                 galaxySeedError = "Enter a whole-number seed between -2147483648 and 2147483647.";
                 return;
             }
+            if (!int.TryParse(galaxyStarCountText,
+                System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out int starCount) ||
+                starCount < 1 || starCount > 999)
+            {
+                galaxySeedError = "Star systems must be a whole number from 1 to 999.";
+                return;
+            }
             galaxySeedError = "";
             CreateArena();
-            galaxy = new GalaxyChunkPrototype(transform, seed);
+            galaxy = new GalaxyChunkPrototype(transform, seed, starCount);
             galaxy.Generate();
             CreateStarfield();
             CreateShip();
@@ -57,28 +67,42 @@ namespace UniCom.Prototype
         }
         private void DrawGalaxySetup()
         {
-            float width = Mathf.Min(440f, Screen.width - 24f);
+            float width = Mathf.Min(480f, Screen.width - 24f);
+            float height = 292f;
             var panel = new Rect((Screen.width - width) * 0.5f,
-                (Screen.height - 210f) * 0.5f, width, 210f);
+                (Screen.height - height) * 0.5f, width, height);
             GUI.Box(panel, "UNICOM | GALAXY SETUP");
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 34f, width - 36f, 22f),
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 32f, width - 36f, 22f),
                 "Enter a seed to reproduce a galaxy, or generate a new one.");
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 67f, 80f, 22f), "Seed");
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 65f, 100f, 22f), "Seed");
             GUI.SetNextControlName("GalaxySeed");
-            galaxySeedText = GUI.TextField(new Rect(panel.x + 95f, panel.y + 65f,
-                width - 113f, 26f), galaxySeedText ?? "");
-            if (GUI.Button(new Rect(panel.x + 18f, panel.y + 105f,
-                width * 0.47f - 18f, 32f), "RANDOMIZE SEED"))
+            galaxySeedText = GUI.TextField(new Rect(panel.x + 125f, panel.y + 63f,
+                width - 143f, 26f), galaxySeedText ?? "");
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 104f, 105f, 22f), "Star systems");
+            GUI.SetNextControlName("GalaxyStarCount");
+            galaxyStarCountText = GUI.TextField(new Rect(panel.x + 125f, panel.y + 101f,
+                110f, 26f), galaxyStarCountText ?? "");
+            GUI.Label(new Rect(panel.x + 245f, panel.y + 104f, width - 263f, 22f),
+                "1-999 (includes Capital)");
+            float presetWidth = (width - 36f - 5f * 5f) / 6f;
+            for (int i = 0; i < GalaxyStarPresets.Length; i++)
+            {
+                int preset = GalaxyStarPresets[i];
+                if (GUI.Button(new Rect(panel.x + 18f + i * (presetWidth + 5f),
+                    panel.y + 143f, presetWidth, 28f), preset.ToString()))
+                    galaxyStarCountText = preset.ToString();
+            }
+            float buttonWidth = (width - 42f) * 0.5f;
+            if (GUI.Button(new Rect(panel.x + 18f, panel.y + 192f,
+                buttonWidth, 34f), "RANDOMIZE SEED"))
                 RandomizeGalaxySeed();
-            if (GUI.Button(new Rect(panel.x + width * 0.51f, panel.y + 105f,
-                width * 0.49f - 18f, 32f), "START"))
+            if (GUI.Button(new Rect(panel.x + 24f + buttonWidth, panel.y + 192f,
+                buttonWidth, 34f), "START"))
                 StartGalaxy();
-            if (!string.IsNullOrEmpty(galaxySeedError))
-                GUI.Label(new Rect(panel.x + 18f, panel.y + 148f,
-                    width - 36f, 40f), galaxySeedError);
-            else
-                GUI.Label(new Rect(panel.x + 18f, panel.y + 153f,
-                    width - 36f, 24f), "The UniCom Capital system remains fixed.");
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 239f,
+                width - 36f, 40f),
+                !string.IsNullOrEmpty(galaxySeedError) ? galaxySeedError :
+                "The UniCom Capital system remains fixed.\nSave both seed and system count to reproduce this galaxy.");
         }
         private Vector3 velocity;
         private float angularVelocity;
