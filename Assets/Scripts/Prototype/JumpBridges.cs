@@ -167,6 +167,7 @@ namespace UniCom.Prototype
             jumpTransitActive = false;
             jumpTransitDestination = null;
             if (jumpTransitEffect != null) jumpTransitEffect.gameObject.SetActive(false);
+            ResumeGalacticAutopilotAfterJump();
             foreach (var trail in contrails)
                 if (trail != null) trail.Clear();
         }
