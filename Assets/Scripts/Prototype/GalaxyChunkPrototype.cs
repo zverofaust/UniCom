@@ -24,6 +24,21 @@ namespace UniCom.Prototype
                 default: return "UNKNOWN STAR";
             }
         }
+        public static string PlanetClassName(char type)
+        {
+            switch (type)
+            {
+                case 'D': return "CLASS-D BARREN PLANET";
+                case 'H': return "CLASS-H DESERT PLANET";
+                case 'J': return "CLASS-J GAS GIANT";
+                case 'K': return "CLASS-K TERRAFORMABLE PLANET";
+                case 'L': return "CLASS-L MARGINAL PLANET";
+                case 'M': return "CLASS-M TEMPERATE PLANET";
+                case 'O': return "CLASS-O OCEANIC PLANET";
+                case 'Y': return "CLASS-Y DEMON PLANET";
+                default: return "UNCLASSIFIED PLANET";
+            }
+        }
         private static float StellarRadius(StellarType type)
         {
             switch (type)
