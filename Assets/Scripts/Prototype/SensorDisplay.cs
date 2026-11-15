@@ -98,7 +98,8 @@ namespace UniCom.Prototype
             foreach (var body in galaxy.Bodies)
             {
                 // Major celestial objects remain charted even outside active sensor range.
-                bool major = body.Kind == GalaxyChunkPrototype.BodyKind.Star ||
+                bool major = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.Star ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
@@ -403,7 +404,24 @@ namespace UniCom.Prototype
             string driveLabel = relativisticDriveEngaged ? "RELATIVISTIC DRIVE: ON"
                 : relativisticDriveCharging ? "RELATIVISTIC DRIVE: " + Mathf.CeilToInt(relativisticCountdown)
                 : "ENGAGE RELATIVISTIC DRIVE";
-            if (GUI.Button(driveRect, driveLabel)) ToggleRelativisticDrive();
+            if (GUI.Button(driveRect, driveLabel) && !jumpTransitActive)
+                ToggleRelativisticDrive();
+            if (selectedNavigationBody != null &&
+                jumpBridgePairs.ContainsKey(selectedNavigationBody))
+            {
+                var jumpButton = new Rect(navigationX, navigationY - 175f, navigationWidth, 30f);
+                if (SelectedJumpBridgeInRange)
+                {
+                    if (GUI.Button(jumpButton, "ACTIVATE JUMP BRIDGE"))
+                        ActivateSelectedJumpBridge();
+                }
+                else
+                {
+                    GUI.enabled = false;
+                    GUI.Button(jumpButton, "JUMP BRIDGE: APPROACH TO 1000 U");
+                    GUI.enabled = true;
+                }
+            }
             GUI.Label(new Rect(navigationX + 4f, navigationY - 107f, navigationWidth - 8f, 20f),
                 autopilotActive ? "AUTOPILOT ENGAGED" : "AUTOPILOT DISENGAGED");
             GUI.Label(new Rect(navigationX + 4f, navigationY - 87f, navigationWidth - 8f, 40f),
@@ -418,11 +436,12 @@ namespace UniCom.Prototype
             {
                 const float infoWidth = 290f;
                 bool isStar = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star;
-                float infoHeight = isStar ? 130f : 94f;
+                bool isBridge = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge;
+                float infoHeight = isStar || isBridge ? 130f : 94f;
                 var info = new Rect(navigationX - infoWidth - 12f,
                     Screen.height - infoHeight - 14f, infoWidth, infoHeight);
                 GUI.Box(info, "OBJECT INFORMATION");
-                string classification = isStar
+                string classification = isBridge ? "JUMP BRIDGE" : isStar
                     ? GalaxyChunkPrototype.StellarTypeName(selectedNavigationBody.StarType)
                     : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet
                     ? "ROCKY PLANET" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.GasGiant
@@ -435,6 +454,16 @@ namespace UniCom.Prototype
                     "SELECTED: " + selectedNavigationBody.Name, detailStyle);
                 GUI.Label(new Rect(info.x + 10f, info.y + 49f, infoWidth - 20f, 20f),
                     "CLASSIFICATION: " + classification, detailStyle);
+                if (isBridge && jumpBridgePairs.ContainsKey(selectedNavigationBody))
+                {
+                    var destination = jumpBridgePairs[selectedNavigationBody];
+                    GUI.Label(new Rect(info.x + 10f, info.y + 71f, infoWidth - 20f, 20f),
+                        "DESTINATION: " + galaxy.Stars[destination.SystemIndex].Name, detailStyle);
+                    GUI.Label(new Rect(info.x + 10f, info.y + 93f, infoWidth - 20f, 20f),
+                        "DISTANCE: " + Mathf.RoundToInt(
+                            Vector3.Distance(ship.position, selectedNavigationBody.Position)) +
+                        " / 1000 U", detailStyle);
+                }
                 if (isStar)
                 {
                     GUI.Label(new Rect(info.x + 10f, info.y + 71f, infoWidth - 20f, 20f),
