@@ -167,7 +167,8 @@ namespace UniCom.Prototype
             if (len2 < 0.001f) return true;
             foreach (var obstacle in galaxy.Bodies)
             {
-                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Station) continue;
+                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Station ||
+                    obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
                 float safe = obstacle.Radius + (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Star ? 950f : 220f);
                 if (obstacle == destination) safe = obstacle.Radius + 100f;
                 Vector2 center = XZ(obstacle.Position);
