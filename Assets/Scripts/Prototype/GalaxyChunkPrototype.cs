@@ -56,6 +56,51 @@ namespace UniCom.Prototype
             star.StarType = type;
             return star;
         }
+        public enum GalacticRegion { FirstSector, Core, Mids, Rim }
+        public const int SectorsPerRing = 12;
+        // The maximum star-placement radius is the distance to a corner of
+        // the seeded placement square. Boundaries are stable for a given size.
+        public float SectorOuterRadius => Bounds.width * (202500f / 247500f) *
+            0.5f * Mathf.Sqrt(2f);
+        public float FirstSectorRadius => SectorOuterRadius * 0.13f;
+        public float CoreOuterRadius => RingBoundary(1);
+        public float MidsOuterRadius => RingBoundary(2);
+        public float RingBoundary(int ring)
+        {
+            float inner = FirstSectorRadius / SectorOuterRadius;
+            float fraction = inner * inner + (1f - inner * inner) *
+                Mathf.Clamp(ring, 0, 3) / 3f;
+            return SectorOuterRadius * Mathf.Sqrt(fraction);
+        }
+        public GalacticRegion GetRegion(Vector3 position)
+        {
+            float radius = new Vector2(position.x, position.z).magnitude;
+            if (radius <= FirstSectorRadius) return GalacticRegion.FirstSector;
+            if (radius <= CoreOuterRadius) return GalacticRegion.Core;
+            if (radius <= MidsOuterRadius) return GalacticRegion.Mids;
+            return GalacticRegion.Rim;
+        }
+        public int GetSector(Vector3 position)
+        {
+            GalacticRegion region = GetRegion(position);
+            if (region == GalacticRegion.FirstSector) return 1;
+            // Clockwise from galactic north (+Z).
+            float angle = Mathf.Atan2(position.x, position.z);
+            if (angle < 0f) angle += Mathf.PI * 2f;
+            int wedge = Mathf.Min(SectorsPerRing - 1,
+                Mathf.FloorToInt(angle / (Mathf.PI * 2f / SectorsPerRing)));
+            return 2 + ((int)region - 1) * SectorsPerRing + wedge;
+        }
+        public static string RegionName(GalacticRegion region)
+        {
+            switch (region)
+            {
+                case GalacticRegion.FirstSector: return "FIRST SECTOR";
+                case GalacticRegion.Core: return "THE CORE";
+                case GalacticRegion.Mids: return "THE MIDS";
+                default: return "THE RIM";
+            }
+        }
         public sealed class Body
         {
             public BodyKind Kind;
