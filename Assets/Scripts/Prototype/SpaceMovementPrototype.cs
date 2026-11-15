@@ -349,6 +349,7 @@ namespace UniCom.Prototype
             {
                 appliedConventionalThrust = false;
                 if (autopilotActive) UpdateAutopilotInputs(dt);
+                if (!relativisticDriveEngaged) return;
                 float multiplier = galaxy.IsInsideSolarSystem(ship.position) ? (350f / maxSpeed) : 25f;
                 relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, maxSpeed * multiplier, 220f * dt);
                 Vector3 driveVelocity = ship.forward * relativisticSpeed;
