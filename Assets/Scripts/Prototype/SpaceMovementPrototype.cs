@@ -171,13 +171,8 @@ namespace UniCom.Prototype
 
         private void CreateArena()
         {
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            ground.name = "Black Groundplate";
-            ground.transform.SetParent(transform);
-            ground.transform.position = new Vector3(0f, -0.55f, 0f);
-            ground.transform.localScale = new Vector3(galaxy.Bounds.width, 1f, galaxy.Bounds.height);
-            ground.GetComponent<Renderer>().sharedMaterial = MakeMaterial(Color.black, true);
-
+            // No opaque groundplate: it would hide the camera's background
+            // and clip billboard sprites where they cross the ground plane.
             // Sparse reference markers make motion and scale readable against the black field.
             var markerMaterial = MakeMaterial(new Color(0.12f, 0.20f, 0.26f), true);
             for (int x = -4; x <= 4; x++)
