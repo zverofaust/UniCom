@@ -395,12 +395,12 @@ namespace UniCom.Prototype
         {
             foreach (var body in Bodies)
             {
-                if (body.Kind == BodyKind.Station) continue;
+                if (body.Kind == BodyKind.Station || body.Kind == BodyKind.JumpBridge) continue;
                 Vector3 away = position - body.Position;
                 away.y = 0f;
                 float distance = away.magnitude;
                 // Stars begin pushing ships away before their surface is readily visible.
-                float range = body.Radius + (body.Kind == BodyKind.Star ? 650f : 95f);
+                float range = body.Radius + (body.Kind == BodyKind.Star ? 325f : 47.5f);
                 if (distance >= range || distance < 0.01f) continue;
                 float strength = Mathf.Clamp01((range - distance) / (range - body.Radius));
                 Vector3 outward = away / distance;
