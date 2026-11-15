@@ -25,6 +25,8 @@ namespace UniCom.Prototype
 
         private readonly System.Collections.Generic.List<GalaxyChunkPrototype.Body> nearbyContacts = new System.Collections.Generic.List<GalaxyChunkPrototype.Body>();
         private GalaxyChunkPrototype galaxy;
+        private JumpNetworkPrototype jumpNetwork;
+        private float jumpConnectionDensity = 50f;
         private bool galaxyStarted;
         private string galaxySeedText;
         private string galaxyStarCountText = "25";
@@ -57,6 +59,11 @@ namespace UniCom.Prototype
             galaxy = new GalaxyChunkPrototype(transform, seed, starCount);
             CreateArena();
             galaxy.Generate();
+            jumpNetwork = new JumpNetworkPrototype(galaxy.Stars, seed,
+                Mathf.RoundToInt(jumpConnectionDensity));
+            Debug.Log("UniCom jump network: " + jumpNetwork.Connections.Count +
+                " links, " + jumpNetwork.ConnectedSystems + " connected systems, " +
+                jumpNetwork.IsolatedSystems + " isolated systems.");
             CreateStarfield();
             CreateShip();
             ship.position = galaxy.PlayerStart;
@@ -68,7 +75,7 @@ namespace UniCom.Prototype
         private void DrawGalaxySetup()
         {
             float width = Mathf.Min(480f, Screen.width - 24f);
-            float height = 292f;
+            float height = 355f;
             var panel = new Rect((Screen.width - width) * 0.5f,
                 (Screen.height - height) * 0.5f, width, height);
             GUI.Box(panel, "UNICOM | GALAXY SETUP");
@@ -92,14 +99,23 @@ namespace UniCom.Prototype
                     panel.y + 143f, presetWidth, 28f), preset.ToString()))
                     galaxyStarCountText = preset.ToString();
             }
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 188f, 155f, 22f),
+                "Jump connectivity");
+            jumpConnectionDensity = GUI.HorizontalSlider(
+                new Rect(panel.x + 155f, panel.y + 196f, width - 250f, 18f),
+                jumpConnectionDensity, 0f, 100f);
+            GUI.Label(new Rect(panel.x + width - 85f, panel.y + 188f, 70f, 22f),
+                Mathf.RoundToInt(jumpConnectionDensity) + "%");
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 216f, width - 36f, 20f),
+                "Lower = more isolated systems; higher = more links and loops.");
             float buttonWidth = (width - 42f) * 0.5f;
-            if (GUI.Button(new Rect(panel.x + 18f, panel.y + 192f,
+            if (GUI.Button(new Rect(panel.x + 18f, panel.y + 253f,
                 buttonWidth, 34f), "RANDOMIZE SEED"))
                 RandomizeGalaxySeed();
             if (GUI.Button(new Rect(panel.x + 24f + buttonWidth, panel.y + 192f,
                 buttonWidth, 34f), "START"))
                 StartGalaxy();
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 239f,
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 300f,
                 width - 36f, 40f),
                 !string.IsNullOrEmpty(galaxySeedError) ? galaxySeedError :
                 "The UniCom Capital system remains fixed.\nSave both seed and system count to reproduce this galaxy.");
