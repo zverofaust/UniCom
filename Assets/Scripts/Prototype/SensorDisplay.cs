@@ -141,6 +141,7 @@ namespace UniCom.Prototype
             Rect bounds = StarmapViewBounds();
             HandleStarmapSelection(map, bounds);
             GUI.BeginGroup(map);
+            DrawSectorGrid(map, bounds);
             if (jumpNetwork != null)
             {
                 Color linkColor = new Color(0.48f, 0.52f, 0.55f, 0.52f);
@@ -202,6 +203,40 @@ namespace UniCom.Prototype
                 Mathf.RoundToInt(StarmapZoomFractions[starmapZoomTier] * 100f) + "%");
             GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, 195f, 18f),
                 starmapZoomTier == 0 ? "Full galaxy" : "Centered on ship");
+        }
+
+        private void DrawSectorGrid(Rect map, Rect bounds)
+        {
+            Color gridColor = new Color(0.32f, 0.46f, 0.56f, 0.26f);
+            float scaleX = map.width / bounds.width;
+            float scaleY = map.height / bounds.height;
+            Vector2 center = new Vector2(-bounds.xMin * scaleX,
+                bounds.yMax * scaleY);
+            float[] radii = {
+                galaxy.FirstSectorRadius, galaxy.CoreOuterRadius,
+                galaxy.MidsOuterRadius, galaxy.SectorOuterRadius
+            };
+            foreach (float radius in radii)
+            {
+                const int segments = 120;
+                Vector2 previous = new Vector2(center.x + radius * scaleX, center.y);
+                for (int i = 1; i <= segments; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / segments;
+                    Vector2 next = new Vector2(center.x + Mathf.Cos(angle) * radius * scaleX,
+                        center.y - Mathf.Sin(angle) * radius * scaleY);
+                    DrawStarmapConnection(previous, next, gridColor);
+                    previous = next;
+                }
+            }
+            for (int i = 0; i < GalaxyChunkPrototype.SectorsPerRing; i++)
+            {
+                float angle = i * Mathf.PI * 2f / GalaxyChunkPrototype.SectorsPerRing;
+                Vector2 direction = new Vector2(Mathf.Sin(angle) * scaleX,
+                    -Mathf.Cos(angle) * scaleY);
+                DrawStarmapConnection(center + direction * galaxy.FirstSectorRadius,
+                    center + direction * galaxy.SectorOuterRadius, gridColor);
+            }
         }
 
         private void DrawStarmapConnection(Vector2 a, Vector2 b, Color color)
@@ -378,19 +413,34 @@ namespace UniCom.Prototype
                 autoSpeed, "Auto-Speed");
             if (selectedNavigationBody != null)
             {
-                const float infoWidth = 280f;
-                var info = new Rect(navigationX - infoWidth - 12f, Screen.height - 108f, infoWidth, 94f);
+                const float infoWidth = 290f;
+                bool isStar = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star;
+                float infoHeight = isStar ? 130f : 94f;
+                var info = new Rect(navigationX - infoWidth - 12f,
+                    Screen.height - infoHeight - 14f, infoWidth, infoHeight);
                 GUI.Box(info, "OBJECT INFORMATION");
-                GUI.Label(new Rect(info.x + 10f, info.y + 27f, infoWidth - 20f, 22f),
-                    "SELECTED: " + selectedNavigationBody.Name);
-                string classification = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star
+                string classification = isStar
                     ? GalaxyChunkPrototype.StellarTypeName(selectedNavigationBody.StarType)
                     : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet
                     ? "ROCKY PLANET" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.GasGiant
                     ? "GAS GIANT" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon
                     ? "NATURAL SATELLITE" : "SPACE STATION";
-                GUI.Label(new Rect(info.x + 10f, info.y + 51f, infoWidth - 20f, 22f),
-                    "CLASSIFICATION: " + classification);
+                GUIStyle detailStyle = new GUIStyle(GUI.skin.label);
+                detailStyle.fontSize = 10;
+                detailStyle.wordWrap = false;
+                GUI.Label(new Rect(info.x + 10f, info.y + 27f, infoWidth - 20f, 20f),
+                    "SELECTED: " + selectedNavigationBody.Name, detailStyle);
+                GUI.Label(new Rect(info.x + 10f, info.y + 49f, infoWidth - 20f, 20f),
+                    "CLASSIFICATION: " + classification, detailStyle);
+                if (isStar)
+                {
+                    GUI.Label(new Rect(info.x + 10f, info.y + 71f, infoWidth - 20f, 20f),
+                        "SECTOR: " + galaxy.GetSector(selectedNavigationBody.Position).ToString("000"),
+                        detailStyle);
+                    GUI.Label(new Rect(info.x + 10f, info.y + 93f, infoWidth - 20f, 20f),
+                        "RING: " + GalaxyChunkPrototype.RegionName(
+                            galaxy.GetRegion(selectedNavigationBody.Position)), detailStyle);
+                }
             }
             DrawSensorWindow();
         }
