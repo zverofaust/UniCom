@@ -352,11 +352,12 @@ namespace UniCom.Prototype
             return true;
         }
 
-        private static int StableArtHash(int system, string name, int salt)
+        private int StableArtHash(int system, string name, int salt)
         {
             unchecked
             {
                 uint hash = 2166136261u;
+                hash = (hash ^ (uint)GalaxySeed) * 16777619u;
                 hash = (hash ^ (uint)system) * 16777619u;
                 hash = (hash ^ (uint)salt) * 16777619u;
                 foreach (char c in name) hash = (hash ^ c) * 16777619u;
