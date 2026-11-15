@@ -417,9 +417,6 @@ namespace UniCom.Prototype
                         InterstellarRouting.FreeFlight : InterstellarRouting.Fastest;
                     if (galacticDestination != null) PlanGalacticRoute(galacticDestination);
                 }
-                if (galacticDestination != null) PlanGalacticRoute(galacticDestination);
-                    }
-                }
                 if (galacticDestination != null)
                     GUI.Label(new Rect(navigationX, navigationY - 210f, navigationWidth, 20f),
                         "EST. ETA: " + FormatGalacticEta(galacticEtaSeconds));
