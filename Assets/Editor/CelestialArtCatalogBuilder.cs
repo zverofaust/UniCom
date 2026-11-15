@@ -48,6 +48,7 @@ public static class CelestialArtCatalogBuilder
             catalog.protostar = SpriteAt("Stars/Protostar.png");
             catalog.blueGiant = SpriteAt("Stars/Blue_Giant.png");
             catalog.shadingMask = SpriteAt("Planets/Shading_Mask.png");
+            catalog.background = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "Background.png");
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
         }
