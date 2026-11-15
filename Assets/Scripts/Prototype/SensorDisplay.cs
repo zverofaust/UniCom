@@ -376,7 +376,8 @@ namespace UniCom.Prototype
                 }
                 return;
             }
-            SelectNavigationBody(nearest, e.clickCount >= 2);
+            selectedNavigationBody = nearest;
+            if (e.clickCount >= 2) PlanGalacticRoute(nearest);
             e.Use();
         }
 
@@ -400,6 +401,26 @@ namespace UniCom.Prototype
             const float navigationWidth = 220f;
             float navigationX = Screen.width - navigationWidth - 14f;
             float navigationY = Screen.height - 258f - 14f;
+            if (showStarmap)
+            {
+                GUI.Label(new Rect(navigationX, navigationY - 258f, navigationWidth, 20f),
+                    "GALACTIC ROUTING");
+                string[] modes = { "FASTEST", "FREE FLIGHT", "GATES ONLY" };
+                for (int i = 0; i < 3; i++)
+                {
+                    var mode = (InterstellarRouting)i;
+                    var rect = new Rect(navigationX + i * 74f, navigationY - 237f, 72f, 24f);
+                    bool active = interstellarRouting == mode;
+                    if (GUI.Button(rect, active ? "[" + modes[i] + "]" : modes[i]))
+                    {
+                        interstellarRouting = mode;
+                        if (galacticDestination != null) PlanGalacticRoute(galacticDestination);
+                    }
+                }
+                if (galacticDestination != null)
+                    GUI.Label(new Rect(navigationX, navigationY - 210f, navigationWidth, 20f),
+                        "EST. ETA: " + FormatGalacticEta(galacticEtaSeconds));
+            }
             var driveRect = new Rect(navigationX, navigationY - 140f, navigationWidth, 30f);
             string driveLabel = relativisticDriveEngaged ? "RELATIVISTIC DRIVE: ON"
                 : relativisticDriveCharging ? "RELATIVISTIC DRIVE: " + Mathf.CeilToInt(relativisticCountdown)
@@ -429,7 +450,10 @@ namespace UniCom.Prototype
                     ? "DESTINATION: " + DestinationLabel : "DESTINATION: NONE");
             if (GUI.Button(new Rect(navigationX, navigationY - 49f, 128f, 27f),
                 autopilotActive ? "STOP AUTOPILOT" : "AUTOPILOT"))
+            {
+                galacticAutopilot = false;
                 ToggleAutopilot();
+            }
             autoSpeed = GUI.Toggle(new Rect(navigationX + 136f, navigationY - 46f, 84f, 23f),
                 autoSpeed, "Auto-Speed");
             if (selectedNavigationBody != null)
