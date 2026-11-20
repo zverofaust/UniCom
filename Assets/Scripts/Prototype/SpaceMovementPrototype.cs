@@ -39,9 +39,14 @@ namespace UniCom.Prototype
             assistedBraking = definition.assistedBrakingThrust / currentShipMass;
             emergencyBraking = definition.brakingThrust / currentShipMass;
             maxSpeed = Mathf.Max(0.1f, definition.maxSpeed);
-            angularAcceleration = definition.angularAcceleration;
-            maxAngularSpeed = definition.maxTurnRate;
-            angularBraking = definition.angularBraking;
+            // Approximate rotational inertia without a full rigid-body mass distribution.
+            // Larger/heavier hulls take longer to start and stop turning.
+            float turnFactor = Mathf.Sqrt(50f / currentShipMass) *
+                (5f / Mathf.Max(0.1f, definition.visualLength));
+            angularAcceleration = definition.angularAcceleration * turnFactor;
+            maxAngularSpeed = definition.maxTurnRate *
+                Mathf.Sqrt(5f / Mathf.Max(0.1f, definition.visualLength));
+            angularBraking = definition.angularBraking * turnFactor;
         }
         
         [SerializeField, Min(0f)] private float forwardAcceleration = 22f;
