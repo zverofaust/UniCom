@@ -6,7 +6,37 @@ namespace UniCom.Prototype
     /// <summary>Self-contained first playable movement test. Loads into the template scene without manual setup.</summary>
     public sealed partial class SpaceMovementPrototype : MonoBehaviour
     {
-        [Header("Translation (world units / second²)")]
+        [Header("Translation (thrust / current mass)")]
+        [SerializeField, Min(0.1f)] private float currentShipMass = 50f;
+        private bool useSoftSpeedLimit;
+        private float SoftSpeedFactor(float speed)
+        {
+            return Mathf.Clamp01(1f - speed / Mathf.Max(0.1f, maxSpeed));
+        }
+        private float EffectiveAcceleration(float referenceAcceleration)
+        {
+            // Existing values are reference acceleration at 50 mass units.
+            return referenceAcceleration * 50f / Mathf.Max(0.1f, currentShipMass);
+        }
+        public void SetSpeedMode(bool soft) => useSoftSpeedLimit = soft;
+        public bool SoftSpeedMode => useSoftSpeedLimit;
+        public float ShipSpeed => velocity.magnitude;
+        public float ShipMass => currentShipMass;
+        private void ApplyShipDefinition(ShipDefinition definition)
+        {
+            if (definition == null) return;
+            currentShipMass = Mathf.Max(0.1f, definition.mass);
+            forwardAcceleration = definition.forwardThrust / currentShipMass;
+            reverseAcceleration = definition.reverseThrust / currentShipMass;
+            lateralAcceleration = definition.lateralThrust / currentShipMass;
+            assistedBraking = definition.assistedBrakingThrust / currentShipMass;
+            emergencyBraking = definition.brakingThrust / currentShipMass;
+            maxSpeed = Mathf.Max(0.1f, definition.maxSpeed);
+            angularAcceleration = definition.angularAcceleration;
+            maxAngularSpeed = definition.maxTurnRate;
+            angularBraking = definition.angularBraking;
+        }
+        
         [SerializeField, Min(0f)] private float forwardAcceleration = 22f;
         [SerializeField, Min(0f)] private float reverseAcceleration = 11f;
         [SerializeField, Min(0f)] private float lateralAcceleration = 11f;
@@ -396,12 +426,12 @@ namespace UniCom.Prototype
                     (Mathf.Abs(forwardInput) < 0.01f || localVelocity.z * forwardInput < 0f))
                     localVelocity.z = Mathf.MoveTowards(localVelocity.z, 0f, assistedBraking * dt);
                 velocity = ship.TransformDirection(localVelocity);
-                velocity += thrust * dt;
+                velocity += thrust * (useSoftSpeedLimit ? SoftSpeedFactor(velocity.magnitude) : 1f) * dt;
             }
 
             velocity.y = 0f;
             galaxy.ApplyProximityRepulsion(ship.position, ref velocity, dt);
-            velocity = Vector3.ClampMagnitude(velocity, maxSpeed);
+            if (!useSoftSpeedLimit) velocity = Vector3.ClampMagnitude(velocity, maxSpeed);
             ship.position = galaxy.ResolveMovement(ship.position, ship.position + velocity * dt, 1.8f, ref velocity);
 
             UpdateRotation(dt);
