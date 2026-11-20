@@ -23,29 +23,16 @@ namespace UniCom.Prototype
             ship = root.transform;
             ship.position = Vector3.zero;
 
-            var hull = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            hull.name = "Hull";
-            hull.transform.SetParent(ship);
-            hull.transform.localPosition = new Vector3(0f, 0.5f, -0.5f);
-            hull.transform.localScale = new Vector3(2.4f, 0.65f, 4f);
-            hull.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.55f, 0.68f, 0.78f));
+            // 2D sprites are drawn on the XZ flight plane. Original PNG +Y points to local +Z.
+            var visual = new GameObject("Ship Sprite");
+            visual.transform.SetParent(ship, false);
+            visual.transform.localPosition = new Vector3(0f, 0.7f, 0f);
+            visual.transform.localRotation = Quaternion.Euler(-90f, 0f, 180f);
+            var renderer = visual.AddComponent<SpriteRenderer>();
+            renderer.sortingOrder = 20;
+            var controller = root.AddComponent<ShipSpriteRuntime>();
+            controller.Initialize(this, renderer);
 
-            var nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            nose.name = "Forward indicator (+Z)";
-            nose.transform.SetParent(ship);
-            nose.transform.localPosition = new Vector3(0f, 0.5f, 1.75f);
-            nose.transform.localScale = new Vector3(0.9f, 0.7f, 1.2f);
-            nose.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.15f, 0.85f, 1f));
-
-            foreach (var side in new[] { -1f, 1f })
-            {
-                var wing = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                wing.name = "Wing";
-                wing.transform.SetParent(ship);
-                wing.transform.localPosition = new Vector3(side * 1.75f, 0.35f, -1f);
-                wing.transform.localScale = new Vector3(1.6f, 0.25f, 1.6f);
-                wing.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.25f, 0.40f, 0.52f));
-            }
         }
 
         private static Mesh CreateFlameMesh()
