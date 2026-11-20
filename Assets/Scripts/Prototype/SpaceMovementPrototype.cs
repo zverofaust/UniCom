@@ -9,14 +9,21 @@ namespace UniCom.Prototype
         [Header("Translation (thrust / current mass)")]
         [SerializeField, Min(0.1f)] private float currentShipMass = 50f;
         private bool useSoftSpeedLimit;
+        private ShipDefinition activeShipDefinition;
+        public void ConfigureShip(ShipDefinition definition)
+        {
+            activeShipDefinition = definition;
+            ApplyShipDefinition(definition);
+        }
+        public void SetCargoMass(float mass)
+        {
+            if (activeShipDefinition == null) return;
+            activeShipDefinition.cargoMass = Mathf.Max(0f, mass);
+            ApplyShipDefinition(activeShipDefinition);
+        }
         private float SoftSpeedFactor(float speed)
         {
             return Mathf.Clamp01(1f - speed / Mathf.Max(0.1f, maxSpeed));
-        }
-        private float EffectiveAcceleration(float referenceAcceleration)
-        {
-            // Existing values are reference acceleration at 50 mass units.
-            return referenceAcceleration * 50f / Mathf.Max(0.1f, currentShipMass);
         }
         public void SetSpeedMode(bool soft) => useSoftSpeedLimit = soft;
         public bool SoftSpeedMode => useSoftSpeedLimit;
@@ -25,7 +32,7 @@ namespace UniCom.Prototype
         private void ApplyShipDefinition(ShipDefinition definition)
         {
             if (definition == null) return;
-            currentShipMass = Mathf.Max(0.1f, definition.mass);
+            currentShipMass = definition.CurrentMass;
             forwardAcceleration = definition.forwardThrust / currentShipMass;
             reverseAcceleration = definition.reverseThrust / currentShipMass;
             lateralAcceleration = definition.lateralThrust / currentShipMass;
@@ -380,7 +387,9 @@ namespace UniCom.Prototype
                 appliedConventionalThrust = false;
                 if (autopilotActive) UpdateAutopilotInputs(dt);
                 if (!relativisticDriveEngaged) return;
-                float multiplier = galaxy.IsInsideSolarSystem(ship.position) ? (350f / maxSpeed) : 25f;
+                float multiplier = galaxy.IsInsideSolarSystem(ship.position)
+                    ? ((activeShipDefinition != null ? activeShipDefinition.rdInSystemSpeed : 350f) / maxSpeed)
+                    : (activeShipDefinition != null ? activeShipDefinition.rdInterstellarMultiplier : 25f);
                 relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, maxSpeed * multiplier, 220f * dt);
                 Vector3 driveVelocity = ship.forward * relativisticSpeed;
                 Vector3 next = galaxy.ResolveMovement(ship.position,
@@ -458,7 +467,7 @@ namespace UniCom.Prototype
             if (galaxy.IsInGravityWell(ship.position) || relativisticDecelerating) return;
             // A deliberate, stationary five-second spool-up.
             relativisticDriveCharging = true;
-            relativisticCountdown = 5f;
+            relativisticCountdown = activeShipDefinition != null ? activeShipDefinition.rdSpoolTime : 5f;
         }
 
         private void DisengageRelativisticDrive()
