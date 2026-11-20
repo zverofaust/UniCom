@@ -33,11 +33,16 @@ namespace UniCom.Prototype
         {
             if (definition == null) return;
             currentShipMass = definition.CurrentMass;
-            forwardAcceleration = definition.forwardThrust / currentShipMass;
-            reverseAcceleration = definition.reverseThrust / currentShipMass;
-            lateralAcceleration = definition.lateralThrust / currentShipMass;
-            assistedBraking = definition.assistedBrakingThrust / currentShipMass;
-            emergencyBraking = definition.brakingThrust / currentShipMass;
+            // Shared linear handling: use the Axiom's baseline acceleration and braking
+            // for every class. Keep each ship's own mass, rotation, speed and other stats.
+            // The Axiom is resolved through ShipDefs so later Axiom tuning applies to all.
+            ShipDefinition axiom = ShipDefinition.Resolve("shuttle_axiom");
+            float referenceMass = axiom.CurrentMass;
+            forwardAcceleration = axiom.forwardThrust / referenceMass;
+            reverseAcceleration = axiom.reverseThrust / referenceMass;
+            lateralAcceleration = axiom.lateralThrust / referenceMass;
+            assistedBraking = axiom.assistedBrakingThrust / referenceMass;
+            emergencyBraking = axiom.brakingThrust / referenceMass;
             maxSpeed = Mathf.Max(0.1f, definition.maxSpeed);
             // Approximate rotational inertia without a full rigid-body mass distribution.
             // Larger/heavier hulls take longer to start and stop turning.
