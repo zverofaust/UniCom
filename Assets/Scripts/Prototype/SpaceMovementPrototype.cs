@@ -41,8 +41,15 @@ namespace UniCom.Prototype
             forwardAcceleration = axiom.forwardThrust / referenceMass;
             reverseAcceleration = axiom.reverseThrust / referenceMass;
             lateralAcceleration = axiom.lateralThrust / referenceMass;
-            assistedBraking = axiom.assistedBrakingThrust / referenceMass;
-            emergencyBraking = axiom.brakingThrust / referenceMass;
+            // Stronger damping removes excess drift, with a deliberately gentle
+            // mass penalty: large ships still stop a little more slowly.
+            // Unlike thrust, these values do not alter acceleration.
+            float stoppingScale = Mathf.Clamp(
+                Mathf.Pow(referenceMass / currentShipMass, 0.12f), 0.75f, 1.15f);
+            assistedBraking = axiom.assistedBrakingThrust / referenceMass *
+                naturalBrakingMultiplier * stoppingScale;
+            emergencyBraking = axiom.brakingThrust / referenceMass *
+                controlledBrakingMultiplier * stoppingScale;
             maxSpeed = Mathf.Max(0.1f, definition.maxSpeed);
             // Approximate rotational inertia without a full rigid-body mass distribution.
             // Larger/heavier hulls take longer to start and stop turning.
@@ -58,6 +65,9 @@ namespace UniCom.Prototype
         [SerializeField, Min(0f)] private float reverseAcceleration = 11f;
         [SerializeField, Min(0f)] private float lateralAcceleration = 11f;
         [SerializeField, Min(0.1f)] private float maxSpeed = 45f;
+        [Header("Stopping response (shared, mildly mass-scaled)")]
+        [SerializeField, Min(0f)] private float naturalBrakingMultiplier = 2f;
+        [SerializeField, Min(0f)] private float controlledBrakingMultiplier = 1.6f;
         [SerializeField, Min(0f)] private float assistedBraking = 10f;
         [SerializeField, Min(0f)] private float emergencyBraking = 35f;
 
