@@ -14,6 +14,15 @@ namespace UniCom.Prototype
         private ShipDefinition definition;
         private ShipDurability durability;
         private bool showRoster;
+        // Initial playable roster. Other class definitions remain available for future use.
+        private static readonly string[] PlayableShipIds =
+        {
+            "shuttle_frankfurt", "cutter_meerkat", "merchant_estmarch",
+            "transport_pellion", "freighter_startrotter", "corvette_bulwark",
+            "frigate_falcon", "cruiser_carrack", "battlecruiser_spartan",
+            "dreadnought_dreadnought"
+        };
+
         public static bool RosterExpanded { get; private set; }
 
         public void Initialize(SpaceMovementPrototype owner, SpriteRenderer renderer)
@@ -23,9 +32,10 @@ namespace UniCom.Prototype
             if (durability == null) durability = gameObject.AddComponent<ShipDurability>();
             spriteRenderer = renderer;
             sprites = Resources.LoadAll<Sprite>("Ships")
-                .OrderBy(s => s.name, StringComparer.Ordinal).ToArray();
-            int axiom = Array.FindIndex(sprites, s => s.name == "ship_shuttle_axiom");
-            Select(axiom >= 0 ? axiom : 0);
+                .Where(s => Array.Exists(PlayableShipIds, id => s.name == "ship_" + id))
+                .OrderBy(s => Array.IndexOf(PlayableShipIds, s.name.Substring(5))).ToArray();
+            int frankfurt = Array.FindIndex(sprites, s => s.name == "ship_shuttle_frankfurt");
+            Select(frankfurt >= 0 ? frankfurt : 0);
             if (sprites.Length == 0)
                 Debug.LogWarning("UniCom: no ship sprites found. Copy PNGs into Assets/Resources/Ships and set Texture Type=Sprite.");
         }
