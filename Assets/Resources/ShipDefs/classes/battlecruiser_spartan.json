@@ -1,3 +1,6 @@
 {
-  "displayName": "Spartan"
+  "displayName": "Spartan",
+  "hull": 1805,
+  "armour": 1055,
+  "shields": 1155
 }
