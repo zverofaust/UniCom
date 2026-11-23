@@ -138,11 +138,7 @@ namespace UniCom.Prototype
             if (next == null) return;
             autopilotDestination = next;
             autopilotPointValid = false;
-            autopilotActive = true;
-            autopilotFinalApproach = false;
-            autoSpeedDeparturePending = true;
-            routeRefreshTimer = 0f;
-            RebuildNavigationRoute();
+            RetargetAutopilot();
         }
 
         private void UpdateGalacticAutopilot()
