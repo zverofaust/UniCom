@@ -389,14 +389,6 @@ namespace UniCom.Prototype
                 return;
             }
             GUI.color = Color.white;
-            GUI.Box(new Rect(12, 12, 405, 163), "UniCom | Assisted Flight Prototype 02A");
-            GUI.Label(new Rect(25, 38, 380, 22), "W/S: forward/reverse thrust    Q/E: strafe");
-            GUI.Label(new Rect(25, 59, 380, 22), "A/D: rotate    Space: emergency brake");
-            GUI.Label(new Rect(25, 80, 380, 22), "Release thrust: assisted deceleration");
-            GUI.Label(new Rect(25, 101, 380, 22), "Three-tone thrust flames + smoky contrails");
-            GUI.Label(new Rect(25, 122, 380, 22),
-                string.Format("Turn: {0:0} deg/s", angularVelocity));
-            GUI.Label(new Rect(25, 143, 380, 22), "Wheel: zoom   Hover: " + (hoveredArc < 0 ? "none" : new[] { "FRONT", "RIGHT", "REAR", "LEFT" }[hoveredArc]));
             const float navigationWidth = 220f;
             float navigationX = Screen.width - navigationWidth - 14f;
             float navigationY = Screen.height - 258f - 14f;
