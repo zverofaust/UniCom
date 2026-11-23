@@ -58,7 +58,7 @@ namespace UniCom.Prototype
 
         private void OnGUI()
         {
-            if (flight == null) return;
+            if (flight == null || !flight.DevtoolsVisible) return;
             const float x = 14f, y = 14f;
             GUI.Box(new Rect(x, y, 230f, showRoster ? 396f : 146f), "SHIP TESTING");
             if (sprites.Length == 0)
