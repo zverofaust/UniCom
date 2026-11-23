@@ -1,3 +1,6 @@
 {
-  "displayName": "Meerkat"
+  "displayName": "Meerkat",
+  "hull": 155,
+  "armour": 55,
+  "shields": 75
 }
