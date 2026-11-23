@@ -22,6 +22,32 @@ namespace UniCom.Prototype
         private float routeRefreshTimer;
         private int routeWaypointIndex;
 
+        // Small corrections can be steered at FTL; larger turns require a
+        // sublight realignment before the drive may be engaged again.
+        private const float FtlCourseCorrectionAngle = 12f;
+        private const float FtlEngageAngle = 3f;
+        private bool autopilotFtlRealignment;
+
+        private void RetargetAutopilot()
+        {
+            autopilotActive = true;
+            autopilotFinalApproach = false;
+            autoSpeedDeparturePending = DestinationOutsideInnerRing();
+            routeRefreshTimer = 0f;
+            RebuildNavigationRoute();
+            if (!relativisticDriveEngaged && !relativisticDriveCharging) return;
+            Vector3 heading = navigationRoute.Count > 0
+                ? navigationRoute[0] - ship.position : NavigationGoal - ship.position;
+            heading.y = 0f;
+            float deviation = heading.sqrMagnitude > 0.01f
+                ? Mathf.Abs(Vector3.SignedAngle(ship.forward, heading, Vector3.up)) : 0f;
+            if (deviation > FtlCourseCorrectionAngle || !DestinationOutsideInnerRing())
+            {
+                autopilotFtlRealignment = true;
+                DisengageRelativisticDrive();
+            }
+        }
+
         private void SelectNavigationBody(GalaxyChunkPrototype.Body body, bool navigate)
         {
             if (navigate) galacticAutopilot = false;
@@ -30,11 +56,7 @@ namespace UniCom.Prototype
             {
                 autopilotDestination = body;
                 autopilotPointValid = false;
-                autopilotActive = true;
-                autopilotFinalApproach = false;
-                autoSpeedDeparturePending = DestinationOutsideInnerRing();
-                routeRefreshTimer = 0f;
-                RebuildNavigationRoute();
+                RetargetAutopilot();
             }
         }
 
@@ -44,11 +66,7 @@ namespace UniCom.Prototype
             autopilotDestination = null;
             autopilotPoint = point;
             autopilotPointValid = true;
-            autopilotActive = true;
-            autopilotFinalApproach = false;
-            autoSpeedDeparturePending = DestinationOutsideInnerRing();
-            routeRefreshTimer = 0f;
-            RebuildNavigationRoute();
+            RetargetAutopilot();
         }
 
         private void ToggleAutopilot()
@@ -57,10 +75,7 @@ namespace UniCom.Prototype
             if (!HasNavigationTarget && selectedNavigationBody != null)
                 autopilotDestination = selectedNavigationBody;
             if (!HasNavigationTarget) return;
-            autopilotActive = true;
-            autoSpeedDeparturePending = DestinationOutsideInnerRing();
-            routeRefreshTimer = 0f;
-            RebuildNavigationRoute();
+            RetargetAutopilot();
         }
 
         private bool AutopilotAligned()
@@ -83,8 +98,7 @@ namespace UniCom.Prototype
         private void UpdateAutopilotInputs(float dt)
         {
             if (!autopilotActive || !HasNavigationTarget) return;
-            // Transition to sublight before the final destination. Once entered,
-            // do not let Auto-Speed re-spool the drive during approach.
+            // Transition to sublight for final approach; do not re-spool.
             if (!autopilotFinalApproach &&
                 Vector3.Distance(ship.position, NavigationGoal) <= 500f)
             {
