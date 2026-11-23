@@ -316,9 +316,19 @@ namespace UniCom.Prototype
                     relativisticCountdown -= Time.deltaTime;
                     if (relativisticCountdown <= 0f)
                     {
-                        relativisticDriveCharging = false;
-                        relativisticDriveEngaged = true;
-                        relativisticSpeed = velocity.magnitude;
+                        // A manual spool is unrestricted. Autopilot-initiated
+                        // spools must still be aligned when the countdown ends.
+                        if (autopilotActive && !AutopilotAlignedForFtl())
+                        {
+                            relativisticDriveCharging = false;
+                            autoSpeedDeparturePending = DestinationOutsideInnerRing();
+                        }
+                        else
+                        {
+                            relativisticDriveCharging = false;
+                            relativisticDriveEngaged = true;
+                            relativisticSpeed = velocity.magnitude;
+                        }
                     }
                 }
             }
