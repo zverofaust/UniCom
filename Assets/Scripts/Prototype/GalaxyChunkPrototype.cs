@@ -126,6 +126,10 @@ namespace UniCom.Prototype
             public int ColonyLevel;
             public Transform ArtworkVisual;
             public Sprite ArtworkSprite;
+            public SpriteRenderer ShadowRenderer;
+            public SpriteRenderer ColonyLightsRenderer;
+            public Material ColonySurfaceMaterial;
+            public Material ColonyLightsMaterial;
             public Vector3 Position;
             public float Radius;
             public int SystemIndex;
@@ -377,55 +381,112 @@ namespace UniCom.Prototype
             }
         }
 
+        // Runtime-only development controls. These deliberately do not regenerate
+        // stations, change the galaxy seed, or affect future economic simulation.
+        public void SetPlanetBiome(Body body, char planetClass)
+        {
+            if (body == null || (body.Kind != BodyKind.RockyPlanet &&
+                body.Kind != BodyKind.Moon) || artCatalog == null) return;
+            Sprite[] pool = artCatalog.PlanetPool(planetClass);
+            if (pool == null || pool.Length == 0) return;
+            body.PlanetClass = planetClass;
+            Sprite sprite = pool[(int)((uint)StableArtHash(body.SystemIndex, body.Name, 31) %
+                (uint)pool.Length)];
+            if (body.ArtworkVisual == null) return;
+            var renderer = body.ArtworkVisual.GetComponent<SpriteRenderer>();
+            if (renderer == null) return;
+            body.ArtworkSprite = sprite;
+            renderer.sprite = sprite;
+            float size = Mathf.Max(0.01f, Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y));
+            body.ArtworkVisual.localScale = Vector3.one * (2f * body.Radius / size);
+            if (body.ShadowRenderer != null && artCatalog.shadingMask != null)
+            {
+                float maskSize = Mathf.Max(0.01f, Mathf.Max(
+                    artCatalog.shadingMask.bounds.size.x, artCatalog.shadingMask.bounds.size.y));
+                body.ShadowRenderer.transform.localScale = Vector3.one * (size / maskSize);
+            }
+            if (body.ColonyLightsRenderer != null)
+                body.ColonyLightsRenderer.sprite = sprite;
+        }
+
+        public void SetColonyLevel(Body body, int level)
+        {
+            if (body == null || (body.Kind != BodyKind.RockyPlanet &&
+                body.Kind != BodyKind.Moon)) return;
+            body.ColonyLevel = Mathf.Clamp(level, 0, 5);
+            CreateColonyOverlays(body);
+        }
+
+        public void SetNightShadows(bool enabled)
+        {
+            foreach (var body in Bodies)
+                if (body.ShadowRenderer != null)
+                    body.ShadowRenderer.enabled = enabled;
+        }
+
         private void CreateColonyOverlays(Body body)
         {
-            if (body.ColonyLevel <= 0 || body.ArtworkVisual == null ||
-                body.ArtworkSprite == null || artCatalog == null ||
-                artCatalog.colonyLevels == null) return;
-
-            Shader overlayShader = Shader.Find("UniCom/Planet Colony Overlay");
-            if (overlayShader == null)
-            {
-                Debug.LogError("Missing UniCom/Planet Colony Overlay shader.");
-                return;
-            }
+            if (body.ArtworkVisual == null || body.ArtworkSprite == null ||
+                artCatalog == null || artCatalog.colonyLevels == null) return;
             var planetRenderer = body.ArtworkVisual.GetComponent<SpriteRenderer>();
             if (planetRenderer == null) return;
-            var surfaceMaterial = new Material(overlayShader);
-            surfaceMaterial.SetFloat("_ColonyCount", body.ColonyLevel);
-            for (int level = 1; level <= 5; level++)
+            if (body.ColonyLevel == 0)
             {
-                Sprite overlay = level <= artCatalog.colonyLevels.Length
-                    ? artCatalog.colonyLevels[level - 1] : null;
-                if (overlay != null)
-                    surfaceMaterial.SetTexture("_Colony" + level, overlay.texture);
-            }
-            // The planet sprite is composited with all cumulative colony layers
-            // in one pass. The existing stellar shading still renders above it.
-            planetRenderer.sharedMaterial = surfaceMaterial;
-
-            Shader lightsShader = Shader.Find("UniCom/Colony Night Lights");
-            if (lightsShader == null)
-            {
-                Debug.LogWarning("Missing UniCom/Colony Night Lights shader.");
+                planetRenderer.sharedMaterial = null;
+                if (body.ColonyLightsRenderer != null)
+                    body.ColonyLightsRenderer.enabled = false;
                 return;
             }
-            var lights = new GameObject("Colony Night Lights");
-            lights.transform.SetParent(body.ArtworkVisual, false);
-            lights.transform.localPosition = new Vector3(0f, 0f, -0.01f);
-            var lightsRenderer = lights.AddComponent<SpriteRenderer>();
-            lightsRenderer.sprite = body.ArtworkSprite;
-            lightsRenderer.sortingOrder = planetRenderer.sortingOrder + 2;
-            var lightsMaterial = new Material(lightsShader);
-            lightsMaterial.SetFloat("_ColonyCount", body.ColonyLevel);
+
+            if (body.ColonySurfaceMaterial == null)
+            {
+                Shader shader = Shader.Find("UniCom/Planet Colony Overlay");
+                if (shader == null)
+                {
+                    Debug.LogError("Missing UniCom/Planet Colony Overlay shader.");
+                    return;
+                }
+                body.ColonySurfaceMaterial = new Material(shader);
+            }
+            body.ColonySurfaceMaterial.SetFloat("_ColonyCount", body.ColonyLevel);
             for (int level = 1; level <= 5; level++)
             {
                 Sprite overlay = level <= artCatalog.colonyLevels.Length
                     ? artCatalog.colonyLevels[level - 1] : null;
                 if (overlay != null)
-                    lightsMaterial.SetTexture("_Colony" + level, overlay.texture);
+                    body.ColonySurfaceMaterial.SetTexture("_Colony" + level, overlay.texture);
             }
-            lightsRenderer.sharedMaterial = lightsMaterial;
+            planetRenderer.sharedMaterial = body.ColonySurfaceMaterial;
+
+            if (body.ColonyLightsMaterial == null)
+            {
+                Shader shader = Shader.Find("UniCom/Colony Night Lights");
+                if (shader == null)
+                {
+                    Debug.LogWarning("Missing UniCom/Colony Night Lights shader.");
+                    return;
+                }
+                body.ColonyLightsMaterial = new Material(shader);
+            }
+            body.ColonyLightsMaterial.SetFloat("_ColonyCount", body.ColonyLevel);
+            for (int level = 1; level <= 5; level++)
+            {
+                Sprite overlay = level <= artCatalog.colonyLevels.Length
+                    ? artCatalog.colonyLevels[level - 1] : null;
+                if (overlay != null)
+                    body.ColonyLightsMaterial.SetTexture("_Colony" + level, overlay.texture);
+            }
+            if (body.ColonyLightsRenderer == null)
+            {
+                var lights = new GameObject("Colony Night Lights");
+                lights.transform.SetParent(body.ArtworkVisual, false);
+                lights.transform.localPosition = new Vector3(0f, 0f, -0.01f);
+                body.ColonyLightsRenderer = lights.AddComponent<SpriteRenderer>();
+                body.ColonyLightsRenderer.sortingOrder = planetRenderer.sortingOrder + 2;
+            }
+            body.ColonyLightsRenderer.sprite = body.ArtworkSprite;
+            body.ColonyLightsRenderer.sharedMaterial = body.ColonyLightsMaterial;
+            body.ColonyLightsRenderer.enabled = true;
         }
 
         private int RollColonyLevel(Body body)
@@ -544,6 +605,7 @@ namespace UniCom.Prototype
                     shade.transform.SetParent(visual.transform, false);
                     shade.transform.localPosition = new Vector3(0f, 0f, 0.02f);
                     var shadeRenderer = shade.AddComponent<SpriteRenderer>();
+                    body.ShadowRenderer = shadeRenderer;
                     shadeRenderer.sprite = artCatalog.shadingMask;
                     Shader multiplyShader = Shader.Find("UniCom/Planet Shading Multiply");
                     if (multiplyShader != null)
