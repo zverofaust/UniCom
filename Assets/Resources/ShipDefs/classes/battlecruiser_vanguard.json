@@ -1,3 +1,6 @@
 {
-  "displayName": "Vanguard"
+  "displayName": "Vanguard",
+  "hull": 1710,
+  "armour": 1040,
+  "shields": 1270
 }
