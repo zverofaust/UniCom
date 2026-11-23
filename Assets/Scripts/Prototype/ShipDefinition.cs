@@ -50,7 +50,8 @@ namespace UniCom.Prototype
             var classAsset = Resources.Load<TextAsset>("ShipDefs/classes/" + id);
             if (classAsset != null) JsonUtility.FromJsonOverwrite(classAsset.text, def);
             def.id = id;
-            def.shipType = type;
+            // Legacy asset ID stays dreadnought_dreadnought; the role is Battleship.
+            def.shipType = type == "dreadnought" ? "battleship" : type;
             if (classAsset == null) def.displayName = parts.Length > 1 ? ToTitle(id.Substring(type.Length + 1)) : ToTitle(id);
             def.sprite = "ship_" + id;
             return def;
