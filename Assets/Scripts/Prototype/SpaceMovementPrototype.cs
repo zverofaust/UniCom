@@ -51,7 +51,9 @@ namespace UniCom.Prototype
             angularAcceleration = definition.angularAcceleration * turnFactor;
             maxAngularSpeed = definition.maxTurnRate *
                 Mathf.Sqrt(5f / Mathf.Max(0.1f, definition.visualLength));
-            angularBraking = definition.angularBraking * turnFactor;
+            // Braking is deliberately less mass-sensitive than turn acceleration.
+            // Heavy ships still turn slowly but shed angular momentum promptly.
+            angularBraking = definition.angularBraking * Mathf.Max(0.85f, turnFactor) * 1.8f;
         }
         
         [SerializeField, Min(0f)] private float forwardAcceleration = 22f;
@@ -301,6 +303,7 @@ namespace UniCom.Prototype
             if (!galaxyStarted) return;
             if (jumpTransitActive) return;
             ReadControls();
+            HandleWorldNavigationInput();
             UpdateGalacticAutopilot();
             if (relativisticDriveCharging)
             {
@@ -374,10 +377,16 @@ namespace UniCom.Prototype
             // Gravity wells delay engagement; final approach cancels the request.
             if (autopilotActive && DestinationOutsideInnerRing())
                 autoSpeedDeparturePending = true;
+            // Autopilot must face its next route leg before starting FTL.
+            // Manual drive activation deliberately remains unrestricted.
             if (autopilotActive && DestinationOutsideInnerRing() && autoSpeedDeparturePending &&
                 navigationRoute.Count > 0 && !relativisticDriveEngaged &&
-                !relativisticDriveCharging && !galaxy.IsInGravityWell(ship.position))
+                !relativisticDriveCharging && !galaxy.IsInGravityWell(ship.position) &&
+                AutopilotAlignedForFtl())
+            {
+                autopilotFtlRealignment = false;
                 ToggleRelativisticDrive();
+            }
             if (relativisticDriveEngaged) autoSpeedDeparturePending = false;
             if (relativisticDriveEngaged && galaxy.IsInGravityWell(ship.position))
                 DisengageRelativisticDrive();
