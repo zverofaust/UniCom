@@ -454,7 +454,10 @@ namespace UniCom.Prototype
                 const float infoWidth = 290f;
                 bool isStar = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star;
                 bool isBridge = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge;
-                float infoHeight = isStar || isBridge ? 130f : 94f;
+                bool isPlanet = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
+                    selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
+                    selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon;
+                float infoHeight = isStar || isBridge ? 130f : isPlanet ? 116f : 94f;
                 var info = new Rect(navigationX - infoWidth - 12f,
                     Screen.height - infoHeight - 14f, infoWidth, infoHeight);
                 GUI.Box(info, "OBJECT INFORMATION");
@@ -472,6 +475,14 @@ namespace UniCom.Prototype
                     "SELECTED: " + selectedNavigationBody.Name, detailStyle);
                 GUI.Label(new Rect(info.x + 10f, info.y + 49f, infoWidth - 20f, 20f),
                     "CLASSIFICATION: " + classification, detailStyle);
+                if (isPlanet)
+                {
+                    int colonyLevel = selectedNavigationBody.ColonyLevel;
+                    string colonyStatus = colonyLevel == 0 ? "Uncolonized" :
+                        "Level " + colonyLevel + " Colony";
+                    GUI.Label(new Rect(info.x + 10f, info.y + 71f, infoWidth - 20f, 20f),
+                        "COLONY STATUS: " + colonyStatus, detailStyle);
+                }
                 if (isBridge && jumpBridgePairs.ContainsKey(selectedNavigationBody))
                 {
                     var destination = jumpBridgePairs[selectedNavigationBody];
