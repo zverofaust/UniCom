@@ -348,7 +348,7 @@ namespace UniCom.Prototype
                 bool placed = false;
                 for (int attempt = 0; attempt < 72 && !placed; attempt++)
                     placed = AddStation(colony, colony.SystemIndex,
-                        colony.Name + " Station", initialAngle + attempt * 137.50776f);
+                        colony.Name + " Station", initialAngle + attempt * 137.50776f, (attempt / 24) * 110f);
                 if (!placed)
                     Debug.LogWarning("Could not place station around " + colony.Name);
             }
@@ -406,10 +406,11 @@ namespace UniCom.Prototype
             return 0;
         }
 
-        private bool AddStation(Body host, int system, string name, float angleDegrees)
+        private bool AddStation(Body host, int system, string name, float angleDegrees,
+            float extraOrbit = 0f)
         {
             float angle = angleDegrees * Mathf.Deg2Rad;
-            float orbit = host.Radius + 115f;
+            float orbit = host.Radius + 115f + extraOrbit;
             var pos = host.Position + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
             if (!Clearance(pos, 28f, 20f)) return false;
             Add(BodyKind.Station, pos, 28f, system, name, host);
