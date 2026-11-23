@@ -403,6 +403,19 @@ namespace UniCom.Prototype
                     classes[(int)((uint)classHash % (uint)classes.Length)];
             }
             Sprite artwork = null;
+            if (kind == BodyKind.Station)
+            {
+                // Station appearances are interchangeable across all station roles.
+                // A stable hash keeps each station's appearance consistent per galaxy seed.
+                Sprite[] stationSprites = Resources.LoadAll<Sprite>("Stations");
+                if (stationSprites.Length > 0)
+                {
+                    System.Array.Sort(stationSprites,
+                        (a, b) => string.CompareOrdinal(a.name, b.name));
+                    artwork = stationSprites[(int)((uint)StableArtHash(system, name, 53) %
+                        (uint)stationSprites.Length)];
+                }
+            }
             if (artCatalog != null)
             {
                 if (kind == BodyKind.Star) artwork = artCatalog.Star(body.StarType);
@@ -430,7 +443,8 @@ namespace UniCom.Prototype
                 var renderer = visual.AddComponent<SpriteRenderer>();
                 renderer.sprite = artwork;
                 renderer.color = Color.white;
-                if (kind != BodyKind.Star && artCatalog.shadingMask != null)
+                if (kind != BodyKind.Star && kind != BodyKind.Station &&
+                    artCatalog != null && artCatalog.shadingMask != null)
                 {
                     var shade = new GameObject("Stellar Shading");
                     shade.transform.SetParent(visual.transform, false);
