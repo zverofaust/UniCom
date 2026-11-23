@@ -1,3 +1,6 @@
 {
-  "displayName": "Hannibal"
+  "displayName": "Hannibal",
+  "hull": 620,
+  "armour": 330,
+  "shields": 375
 }
