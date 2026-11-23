@@ -8,7 +8,6 @@ namespace UniCom.Prototype
     {
         [Header("Translation (thrust / current mass)")]
         [SerializeField, Min(0.1f)] private float currentShipMass = 50f;
-        private bool useSoftSpeedLimit = false; // Hard Limit is the fixed flight policy.
         private ShipDefinition activeShipDefinition;
         public void ConfigureShip(ShipDefinition definition)
         {
@@ -21,12 +20,6 @@ namespace UniCom.Prototype
             activeShipDefinition.cargoMass = Mathf.Max(0f, mass);
             ApplyShipDefinition(activeShipDefinition);
         }
-        private float SoftSpeedFactor(float speed)
-        {
-            return Mathf.Clamp01(1f - speed / Mathf.Max(0.1f, maxSpeed));
-        }
-        // Hard Limit is fixed; the former runtime speed-mode toggle has been retired.
-        public bool SoftSpeedMode => useSoftSpeedLimit;
         public float ShipSpeed => velocity.magnitude;
         public float ShipMass => currentShipMass;
         private void ApplyShipDefinition(ShipDefinition definition)
@@ -441,12 +434,12 @@ namespace UniCom.Prototype
                     (Mathf.Abs(forwardInput) < 0.01f || localVelocity.z * forwardInput < 0f))
                     localVelocity.z = Mathf.MoveTowards(localVelocity.z, 0f, assistedBraking * dt);
                 velocity = ship.TransformDirection(localVelocity);
-                velocity += thrust * (useSoftSpeedLimit ? SoftSpeedFactor(velocity.magnitude) : 1f) * dt;
+                velocity += thrust * dt;
             }
 
             velocity.y = 0f;
             galaxy.ApplyProximityRepulsion(ship.position, ref velocity, dt);
-            if (!useSoftSpeedLimit) velocity = Vector3.ClampMagnitude(velocity, maxSpeed);
+            velocity = Vector3.ClampMagnitude(velocity, maxSpeed);
             ship.position = galaxy.ResolveMovement(ship.position, ship.position + velocity * dt, 1.8f, ref velocity);
 
             UpdateRotation(dt);
