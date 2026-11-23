@@ -8,7 +8,7 @@ namespace UniCom.Prototype
     {
         [Header("Translation (thrust / current mass)")]
         [SerializeField, Min(0.1f)] private float currentShipMass = 50f;
-        private bool useSoftSpeedLimit;
+        private bool useSoftSpeedLimit = false; // Hard Limit is the fixed flight policy.
         private ShipDefinition activeShipDefinition;
         public void ConfigureShip(ShipDefinition definition)
         {
@@ -25,7 +25,7 @@ namespace UniCom.Prototype
         {
             return Mathf.Clamp01(1f - speed / Mathf.Max(0.1f, maxSpeed));
         }
-        public void SetSpeedMode(bool soft) => useSoftSpeedLimit = soft;
+        // Hard Limit is fixed; the former runtime speed-mode toggle has been retired.
         public bool SoftSpeedMode => useSoftSpeedLimit;
         public float ShipSpeed => velocity.magnitude;
         public float ShipMass => currentShipMass;
@@ -309,22 +309,20 @@ namespace UniCom.Prototype
             if (jumpTransitActive) return;
             ReadControls();
             UpdateGalacticAutopilot();
-            if (relativisticDriveCharging && HasManualTranslationInput())
-                DisengageRelativisticDrive();
             if (relativisticDriveCharging)
             {
-                // The countdown runs only after the ship has stopped and the
-                // autopilot (if any) has oriented it onto the first route leg.
-                bool aligned = !autopilotActive || AutopilotAligned();
-                if (aligned && velocity.magnitude < 0.25f && Mathf.Abs(angularVelocity) < 1f &&
-                    !galaxy.IsInGravityWell(ship.position))
+                // Spool runs while sublight flight remains fully controllable.
+                // Gravity wells still prevent RD engagement.
+                if (galaxy.IsInGravityWell(ship.position))
+                    DisengageRelativisticDrive();
+                else
                 {
                     relativisticCountdown -= Time.deltaTime;
                     if (relativisticCountdown <= 0f)
                     {
                         relativisticDriveCharging = false;
                         relativisticDriveEngaged = true;
-                        relativisticSpeed = 0f;
+                        relativisticSpeed = velocity.magnitude;
                     }
                 }
             }
@@ -354,18 +352,6 @@ namespace UniCom.Prototype
             if (jumpTransitActive)
             {
                 UpdateJumpTransit(dt);
-                return;
-            }
-            if (relativisticDriveCharging)
-            {
-                appliedConventionalThrust = false;
-                // Brake using conventional ship physics, and allow heading changes.
-                velocity = Vector3.MoveTowards(velocity, Vector3.zero, emergencyBraking * dt);
-                galaxy.ApplyProximityRepulsion(ship.position, ref velocity, dt);
-                ship.position = galaxy.ResolveMovement(ship.position,
-                    ship.position + velocity * dt, 1.8f, ref velocity);
-                if (autopilotActive) UpdateAutopilotInputs(dt);
-                UpdateRotation(dt);
                 return;
             }
             // Preserve momentum while transitioning from relativistic to normal
@@ -485,7 +471,7 @@ namespace UniCom.Prototype
                 return;
             }
             if (galaxy.IsInGravityWell(ship.position) || relativisticDecelerating) return;
-            // A deliberate, stationary five-second spool-up.
+            // Spool immediately without requiring a stop; normal flight continues.
             relativisticDriveCharging = true;
             relativisticCountdown = activeShipDefinition != null ? activeShipDefinition.rdSpoolTime : 5f;
         }
@@ -499,8 +485,7 @@ namespace UniCom.Prototype
             // A cancelled spool never creates momentum. An active drive hands
             // off its existing velocity to a controlled sublight deceleration.
             relativisticDecelerating = wasEngaged && velocity.magnitude > maxSpeed;
-            if (!relativisticDecelerating && !wasEngaged)
-                velocity = Vector3.zero;
+            // Cancelling a spool retains the current conventional-flight velocity.
         }
 
         private bool HasManualTranslationInput()
@@ -538,7 +523,7 @@ namespace UniCom.Prototype
                 galacticAutopilot = false;
                 autoSpeedDeparturePending = false;
             }
-            if (brakeInput && (relativisticDriveEngaged || relativisticDriveCharging))
+            if (brakeInput && relativisticDriveEngaged)
                 DisengageRelativisticDrive();
         }
 
