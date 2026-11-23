@@ -510,6 +510,7 @@ namespace UniCom.Prototype
         }
         private bool developmentNightShadows = true;
         private bool devtoolsVisible;
+        public bool DevtoolsVisible => devtoolsVisible;
         private static readonly char[] DevelopmentBiomes = { 'D', 'H', 'K', 'L', 'M', 'O', 'Y' };
         private static readonly string[] DevelopmentBiomeLabels =
             { "D Barren", "H Desert", "K Terra.", "L Marg.", "M Temp.", "O Ocean", "Y Demon" };
