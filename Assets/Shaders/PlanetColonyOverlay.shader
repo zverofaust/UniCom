@@ -9,6 +9,7 @@ Shader "UniCom/Planet Colony Overlay"
         _Colony4 ("Colony Level 4", 2D) = "gray" {}
         _Colony5 ("Colony Level 5", 2D) = "gray" {}
         _ColonyCount ("Colony Level", Range(0,5)) = 0
+        _OverlayStrength ("Overlay Strength", Range(0,1)) = 0.55
         _Color ("Tint", Color) = (1,1,1,1)
     }
     SubShader
@@ -27,7 +28,7 @@ Shader "UniCom/Planet Colony Overlay"
             #include "UnityCG.cginc"
             sampler2D _MainTex, _Colony1, _Colony2, _Colony3, _Colony4, _Colony5;
             fixed4 _Color;
-            float _ColonyCount;
+            float _ColonyCount, _OverlayStrength;
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
             v2f vert(appdata v)
@@ -42,10 +43,21 @@ Shader "UniCom/Planet Colony Overlay"
             {
                 // Photoshop Overlay: multiply below mid-grey, screen above.
                 // Blend the result using the overlay PNG's original alpha.
+                // Photoshop-style Overlay operates on display-encoded RGB.
+                // Unity samples sRGB textures as linear in Linear projects.
+                #ifndef UNITY_COLORSPACE_GAMMA
+                baseRgb = LinearToGammaSpace(baseRgb);
+                layer.rgb = LinearToGammaSpace(layer.rgb);
+                #endif
                 fixed3 result = lerp(2.0 * baseRgb * layer.rgb,
                     1.0 - 2.0 * (1.0 - baseRgb) * (1.0 - layer.rgb),
                     step(0.5, baseRgb));
-                return lerp(baseRgb, saturate(result), layer.a);
+                fixed3 blended = lerp(baseRgb, saturate(result),
+                    saturate(layer.a * _OverlayStrength));
+                #ifndef UNITY_COLORSPACE_GAMMA
+                blended = GammaToLinearSpace(blended);
+                #endif
+                return blended;
             }
             fixed4 frag(v2f i) : SV_Target
             {
