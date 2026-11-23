@@ -72,9 +72,12 @@ namespace UniCom.Prototype
             float tileU = tileV * aspect * 1440f / 1920f;
             Vector3 p = ship.position;
             spaceBackgroundMaterial.mainTextureScale = new Vector2(tileU, tileV);
+            // UV scale changes around the mesh's lower-left UV origin by default.
+            // Subtract half the visible UV span so the ship/camera centre remains
+            // fixed when zooming, while world-position scrolling stays unchanged.
             spaceBackgroundMaterial.mainTextureOffset =
-                new Vector2(p.x / (worldTileHeight * 1920f / 1440f),
-                    p.z / worldTileHeight);
+                new Vector2(p.x / (worldTileHeight * 1920f / 1440f) - tileU * 0.5f,
+                    p.z / worldTileHeight - tileV * 0.5f);
         }
     }
 }
