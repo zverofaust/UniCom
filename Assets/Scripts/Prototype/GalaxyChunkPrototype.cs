@@ -122,6 +122,8 @@ namespace UniCom.Prototype
             public BodyKind Kind;
             public StellarType StarType;
             public char PlanetClass;
+            // 0 = uncolonized; 1-5 = development level. Station.Parent references this body.
+            public int ColonyLevel;
             public Vector3 Position;
             public float Radius;
             public int SystemIndex;
@@ -236,14 +238,12 @@ namespace UniCom.Prototype
                 Vector3 pos = new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
                 Color? tint = p == 1 ? new Color(0.20f, 0.48f, 0.90f) : (Color?)null;
                 var planet = Add(giant ? BodyKind.GasGiant : BodyKind.RockyPlanet, pos,
-                    giant ? 266f : 133f, 0, "UniCom " + Roman(p + 1), home, tint);
+                    giant ? 266f : 133f, 0, p == 1 ? "UniCom Prime" : "UniCom " + Roman(p + 1), home, tint);
                 if (p == 1) secondRocky = planet;
                 if (p == 3) firstGiant = planet;
             }
             var homeMoon = Add(BodyKind.Moon, firstGiant.Position + new Vector3(1200f, 0f, 0f),
                 133f, 0, "UniCom IV-b", firstGiant);
-            AddStation(secondRocky, 0, "UniCom III Station", 0f);
-            AddStation(homeMoon, 0, "UniCom IV-b Station", 100f);
 
             // Generate the requested number of systems, including the authored capital.
             // Keep the minimum spacing while expanding the galactic bounds.
@@ -319,34 +319,35 @@ namespace UniCom.Prototype
                 }
             }
 
-            // Approximately 40–60% of generated systems receive a station.
-            int generatedSystems = Stars.Count - 1;
-            int stationSystems = generatedSystems == 0 ? 0 :
-                rng.Next(Mathf.CeilToInt(generatedSystems * 0.4f),
-                    Mathf.FloorToInt(generatedSystems * 0.6f) + 1);
-            var indices = new List<int>();
-            for (int i = 1; i < Stars.Count; i++) indices.Add(i);
-            for (int i = indices.Count - 1; i > 0; i--)
+            // Colonies are generated independently of the galaxy-layout RNG.
+            // The existing First Sector/Core/Mids/Rim boundaries are reused.
+            // Stations are generated AFTER all colony levels are assigned.
+            foreach (var body in Bodies)
             {
-                int j = rng.Next(i + 1);
-                int temp = indices[i]; indices[i] = indices[j]; indices[j] = temp;
+                if (body.Kind != BodyKind.RockyPlanet && body.Kind != BodyKind.Moon)
+                    continue;
+                body.ColonyLevel = body == secondRocky ? 5 : RollColonyLevel(body);
             }
-            for (int i = 0; i < stationSystems && i < indices.Count; i++)
+
+            // Every colony rolls its own station chance. Multiple stations in a
+            // system are valid; the station's Parent is the economic colony.
+            var colonies = new List<Body>();
+            foreach (var body in Bodies)
+                if (body.ColonyLevel > 0) colonies.Add(body);
+            foreach (var colony in colonies)
             {
-                int system = indices[i];
-                var candidates = new List<Body>();
-                foreach (var body in Bodies)
-                    if (body.SystemIndex == system &&
-                        (body.Kind == BodyKind.RockyPlanet || body.Kind == BodyKind.GasGiant || body.Kind == BodyKind.Moon))
-                        candidates.Add(body);
-                if (candidates.Count == 0) continue;
+                int chance = colony.ColonyLevel >= 3 ? 100 :
+                    colony.ColonyLevel == 2 ? 50 : 25;
+                int roll = (int)((uint)StableArtHash(colony.SystemIndex, colony.Name, 73) % 100u);
+                if (roll >= chance) continue;
+                // Sample different orbital bearings to avoid nearby moons/planets.
+                float initialAngle = (uint)StableArtHash(colony.SystemIndex, colony.Name, 79) % 360u;
                 bool placed = false;
-                for (int attempt = 0; attempt < 100 && !placed; attempt++)
-                {
-                    var host = candidates[rng.Next(candidates.Count)];
-                    placed = AddStation(host, system, Stars[system].Name + " Station",
-                        RandomRange(0f, 360f));
-                }
+                for (int attempt = 0; attempt < 72 && !placed; attempt++)
+                    placed = AddStation(colony, colony.SystemIndex,
+                        colony.Name + " Station", initialAngle + attempt * 137.50776f);
+                if (!placed)
+                    Debug.LogWarning("Could not place station around " + colony.Name);
             }
 
             Debug.Log("UniCom generated " + Stars.Count + " / " +
@@ -355,6 +356,26 @@ namespace UniCom.Prototype
             PlayerStart = new Vector3(21500f, 0f, 0f);
             if (!Clearance(PlayerStart, 5f, 10f))
                 PlayerStart = new Vector3(0f, 0f, -21500f);
+        }
+
+        private int RollColonyLevel(Body body)
+        {
+            GalacticRegion region = GetRegion(Stars[body.SystemIndex].Position);
+            // Probabilities: Uncolonized, L1, L2, L3, L4, L5.
+            // First Sector uses the developed Core distribution.
+            int[] weights = region == GalacticRegion.Rim
+                ? new[] { 45, 30, 20, 5, 0, 0 }
+                : region == GalacticRegion.Mids
+                    ? new[] { 20, 25, 25, 20, 8, 2 }
+                    : new[] { 5, 10, 15, 30, 25, 15 };
+            int roll = (int)((uint)StableArtHash(body.SystemIndex, body.Name, 67) % 100u);
+            int cumulative = 0;
+            for (int level = 0; level < weights.Length; level++)
+            {
+                cumulative += weights[level];
+                if (roll < cumulative) return level;
+            }
+            return 0;
         }
 
         private bool AddStation(Body host, int system, string name, float angleDegrees)
@@ -443,6 +464,28 @@ namespace UniCom.Prototype
                 var renderer = visual.AddComponent<SpriteRenderer>();
                 renderer.sprite = artwork;
                 renderer.color = Color.white;
+                if (body.ColonyLevel > 0 && artCatalog != null &&
+                    artCatalog.colonyLevels != null)
+                {
+                    // Layer order: planet, multiplicative night shadow, then all
+                    // colony levels up to the colony's current development.
+                    for (int level = 1; level <= body.ColonyLevel &&
+                        level <= artCatalog.colonyLevels.Length; level++)
+                    {
+                        Sprite overlay = artCatalog.colonyLevels[level - 1];
+                        if (overlay == null) continue;
+                        var layer = new GameObject("Colony Level " + level);
+                        layer.transform.SetParent(visual.transform, false);
+                        layer.transform.localPosition = new Vector3(0f, 0f, -0.01f * level);
+                        float overlaySize = Mathf.Max(0.01f,
+                            Mathf.Max(overlay.bounds.size.x, overlay.bounds.size.y));
+                        layer.transform.localScale = Vector3.one *
+                            (Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y) / overlaySize);
+                        var layerRenderer = layer.AddComponent<SpriteRenderer>();
+                        layerRenderer.sprite = overlay;
+                        layerRenderer.sortingOrder = renderer.sortingOrder + 1 + level;
+                    }
+                }
                 if (kind != BodyKind.Star && kind != BodyKind.Station &&
                     artCatalog != null && artCatalog.shadingMask != null)
                 {
