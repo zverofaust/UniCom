@@ -1,3 +1,6 @@
 {
-  "displayName": "Carrack"
+  "displayName": "Carrack",
+  "hull": 1025,
+  "armour": 605,
+  "shields": 665
 }
