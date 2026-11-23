@@ -1,3 +1,6 @@
 {
-  "displayName": "Imperial"
+  "displayName": "Imperial",
+  "hull": 625,
+  "armour": 330,
+  "shields": 375
 }
