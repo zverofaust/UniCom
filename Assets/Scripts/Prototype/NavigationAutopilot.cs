@@ -139,6 +139,15 @@ namespace UniCom.Prototype
             Vector3 delta = waypoint - ship.position;
             delta.y = 0f;
             float distance = delta.magnitude;
+            if ((relativisticDriveEngaged || relativisticDriveCharging) &&
+                distance > 0.01f &&
+                Mathf.Abs(Vector3.SignedAngle(ship.forward, delta, Vector3.up)) >
+                    FtlCourseCorrectionAngle)
+            {
+                autopilotFtlRealignment = true;
+                DisengageRelativisticDrive();
+                autoSpeedDeparturePending = DestinationOutsideInnerRing();
+            }
             // Celestial surfaces are not traversable: approach the near-side perimeter.
             float arrivalDistance = routeWaypointIndex >= navigationRoute.Count - 1 ? 0f : 80f;
             float remaining = Mathf.Max(0f, distance - arrivalDistance);
