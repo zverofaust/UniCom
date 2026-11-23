@@ -1,3 +1,6 @@
 {
-  "displayName": "Pellion"
+  "displayName": "Pellion",
+  "hull": 315,
+  "armour": 90,
+  "shields": 95
 }
