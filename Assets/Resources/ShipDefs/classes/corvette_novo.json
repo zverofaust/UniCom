@@ -1,3 +1,6 @@
 {
-  "displayName": "Novo"
+  "displayName": "Novo",
+  "hull": 325,
+  "armour": 180,
+  "shields": 200
 }
