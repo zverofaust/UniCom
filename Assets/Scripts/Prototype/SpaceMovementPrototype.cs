@@ -370,9 +370,9 @@ namespace UniCom.Prototype
                 UpdateRotation(dt);
                 return;
             }
-            // Auto-Speed is a persistent departure policy. A gravity well delays
-            // engagement rather than cancelling the request; retry each physics step.
-            if (autopilotActive && DestinationOutsideInnerRing() && DestinationOutsideInnerRing())
+            // Automatically request FTL when the remaining destination is over 500 units.
+            // Gravity wells delay engagement; final approach cancels the request.
+            if (autopilotActive && DestinationOutsideInnerRing())
                 autoSpeedDeparturePending = true;
             if (autopilotActive && DestinationOutsideInnerRing() && autoSpeedDeparturePending &&
                 navigationRoute.Count > 0 && !relativisticDriveEngaged &&
