@@ -10,7 +10,6 @@ namespace UniCom.Prototype
         private GalaxyChunkPrototype.Body autopilotDestination;
         private Vector3 autopilotPoint;
         private bool autopilotPointValid;
-        private bool autoSpeed;
         private bool autoSpeedDeparturePending;
         private bool autopilotFinalApproach;
         private string DestinationLabel => autopilotDestination != null ? autopilotDestination.Name :
@@ -33,7 +32,7 @@ namespace UniCom.Prototype
                 autopilotPointValid = false;
                 autopilotActive = true;
                 autopilotFinalApproach = false;
-                autoSpeedDeparturePending = autoSpeed && DestinationOutsideInnerRing();
+                autoSpeedDeparturePending = DestinationOutsideInnerRing();
                 routeRefreshTimer = 0f;
                 RebuildNavigationRoute();
             }
@@ -47,7 +46,7 @@ namespace UniCom.Prototype
             autopilotPointValid = true;
             autopilotActive = true;
             autopilotFinalApproach = false;
-            autoSpeedDeparturePending = autoSpeed && DestinationOutsideInnerRing();
+            autoSpeedDeparturePending = DestinationOutsideInnerRing();
             routeRefreshTimer = 0f;
             RebuildNavigationRoute();
         }
@@ -59,7 +58,7 @@ namespace UniCom.Prototype
                 autopilotDestination = selectedNavigationBody;
             if (!HasNavigationTarget) return;
             autopilotActive = true;
-            autoSpeedDeparturePending = autoSpeed && DestinationOutsideInnerRing();
+            autoSpeedDeparturePending = DestinationOutsideInnerRing();
             routeRefreshTimer = 0f;
             RebuildNavigationRoute();
         }
@@ -78,7 +77,7 @@ namespace UniCom.Prototype
             if (!HasNavigationTarget) return false;
             // Inner ring is one third of the selected sensor tier.
             return !autopilotFinalApproach &&
-                Vector3.Distance(ship.position, NavigationGoal) > SensorRanges[sensorZoomTier] / 3f;
+                Vector3.Distance(ship.position, NavigationGoal) > 500f;
         }
 
         private void UpdateAutopilotInputs(float dt)
@@ -87,7 +86,7 @@ namespace UniCom.Prototype
             // Transition to sublight before the final destination. Once entered,
             // do not let Auto-Speed re-spool the drive during approach.
             if (!autopilotFinalApproach &&
-                Vector3.Distance(ship.position, NavigationGoal) <= 750f)
+                Vector3.Distance(ship.position, NavigationGoal) <= 500f)
             {
                 autopilotFinalApproach = true;
                 autoSpeedDeparturePending = false;
