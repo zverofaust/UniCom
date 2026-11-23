@@ -48,18 +48,6 @@ namespace UniCom.Prototype
         private void OnGUI()
         {
             if (flight == null) return;
-            float navX = Screen.width - 234f;
-            float navY = Screen.height - 350f;
-            GUI.Box(new Rect(navX, navY, 220f, 76f), "SPEED MODE");
-            if (GUI.Button(new Rect(navX + 10f, navY + 24f, 98f, 25f),
-                    flight.SoftSpeedMode ? "Hard Limit" : "[Hard Limit]"))
-                flight.SetSpeedMode(false);
-            if (GUI.Button(new Rect(navX + 112f, navY + 24f, 98f, 25f),
-                    flight.SoftSpeedMode ? "[Soft Limit]" : "Soft Limit"))
-                flight.SetSpeedMode(true);
-            GUI.Label(new Rect(navX + 10f, navY + 52f, 200f, 20f),
-                "Speed " + flight.ShipSpeed.ToString("0.0") + "  Mass " + flight.ShipMass.ToString("0.0"));
-
             const float x = 14f, y = 14f;
             GUI.Box(new Rect(x, y, 230f, showRoster ? 396f : 146f), "SHIP TESTING");
             if (sprites.Length == 0)
