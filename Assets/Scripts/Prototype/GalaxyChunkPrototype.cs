@@ -124,6 +124,8 @@ namespace UniCom.Prototype
             public char PlanetClass;
             // 0 = uncolonized; 1-5 = development level. Station.Parent references this body.
             public int ColonyLevel;
+            public Transform ArtworkVisual;
+            public Sprite ArtworkSprite;
             public Vector3 Position;
             public float Radius;
             public int SystemIndex;
@@ -327,6 +329,7 @@ namespace UniCom.Prototype
                 if (body.Kind != BodyKind.RockyPlanet && body.Kind != BodyKind.Moon)
                     continue;
                 body.ColonyLevel = body == secondRocky ? 5 : RollColonyLevel(body);
+                CreateColonyOverlays(body);
             }
 
             // Every colony rolls its own station chance. Multiple stations in a
@@ -356,6 +359,31 @@ namespace UniCom.Prototype
             PlayerStart = new Vector3(21500f, 0f, 0f);
             if (!Clearance(PlayerStart, 5f, 10f))
                 PlayerStart = new Vector3(0f, 0f, -21500f);
+        }
+
+        private void CreateColonyOverlays(Body body)
+        {
+            if (body.ColonyLevel <= 0 || body.ArtworkVisual == null ||
+                body.ArtworkSprite == null || artCatalog == null ||
+                artCatalog.colonyLevels == null) return;
+            float artworkSize = Mathf.Max(body.ArtworkSprite.bounds.size.x,
+                body.ArtworkSprite.bounds.size.y);
+            for (int level = 1; level <= body.ColonyLevel &&
+                level <= artCatalog.colonyLevels.Length; level++)
+            {
+                Sprite overlay = artCatalog.colonyLevels[level - 1];
+                if (overlay == null) continue;
+                var layer = new GameObject("Colony Level " + level);
+                layer.transform.SetParent(body.ArtworkVisual, false);
+                layer.transform.localPosition = new Vector3(0f, 0f, -0.01f * level);
+                float overlaySize = Mathf.Max(0.01f,
+                    Mathf.Max(overlay.bounds.size.x, overlay.bounds.size.y));
+                layer.transform.localScale = Vector3.one * (artworkSize / overlaySize);
+                var layerRenderer = layer.AddComponent<SpriteRenderer>();
+                layerRenderer.sprite = overlay;
+                // Render after the planetary shadow (order 1).
+                layerRenderer.sortingOrder = 1 + level;
+            }
         }
 
         private int RollColonyLevel(Body body)
@@ -461,31 +489,11 @@ namespace UniCom.Prototype
                 float scale = 2f * radius / Mathf.Max(0.01f,
                     Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y));
                 visual.transform.localScale = Vector3.one * scale;
+                body.ArtworkVisual = visual.transform;
+                body.ArtworkSprite = artwork;
                 var renderer = visual.AddComponent<SpriteRenderer>();
                 renderer.sprite = artwork;
                 renderer.color = Color.white;
-                if (body.ColonyLevel > 0 && artCatalog != null &&
-                    artCatalog.colonyLevels != null)
-                {
-                    // Layer order: planet, multiplicative night shadow, then all
-                    // colony levels up to the colony's current development.
-                    for (int level = 1; level <= body.ColonyLevel &&
-                        level <= artCatalog.colonyLevels.Length; level++)
-                    {
-                        Sprite overlay = artCatalog.colonyLevels[level - 1];
-                        if (overlay == null) continue;
-                        var layer = new GameObject("Colony Level " + level);
-                        layer.transform.SetParent(visual.transform, false);
-                        layer.transform.localPosition = new Vector3(0f, 0f, -0.01f * level);
-                        float overlaySize = Mathf.Max(0.01f,
-                            Mathf.Max(overlay.bounds.size.x, overlay.bounds.size.y));
-                        layer.transform.localScale = Vector3.one *
-                            (Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y) / overlaySize);
-                        var layerRenderer = layer.AddComponent<SpriteRenderer>();
-                        layerRenderer.sprite = overlay;
-                        layerRenderer.sortingOrder = renderer.sortingOrder + 1 + level;
-                    }
-                }
                 if (kind != BodyKind.Star && kind != BodyKind.Station &&
                     artCatalog != null && artCatalog.shadingMask != null)
                 {
