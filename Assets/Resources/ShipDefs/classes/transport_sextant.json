@@ -1,3 +1,6 @@
 {
-  "displayName": "Sextant"
+  "displayName": "Sextant",
+  "hull": 340,
+  "armour": 100,
+  "shields": 105
 }
