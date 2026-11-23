@@ -503,7 +503,49 @@ namespace UniCom.Prototype
                             galaxy.GetRegion(selectedNavigationBody.Position)), detailStyle);
                 }
             }
+            DrawPlanetDevelopmentTools();
             DrawSensorWindow();
+        }
+        private bool developmentNightShadows = true;
+        private static readonly char[] DevelopmentBiomes = { 'D', 'H', 'K', 'L', 'M', 'O', 'Y' };
+        private static readonly string[] DevelopmentBiomeLabels =
+            { "D Barren", "H Desert", "K Terra.", "L Marg.", "M Temp.", "O Ocean", "Y Demon" };
+
+        private void DrawPlanetDevelopmentTools()
+        {
+            if (galaxy == null || selectedNavigationBody == null) return;
+            var body = selectedNavigationBody;
+            if (body.Kind != GalaxyChunkPrototype.BodyKind.RockyPlanet &&
+                body.Kind != GalaxyChunkPrototype.BodyKind.Moon) return;
+
+            const float x = 14f, width = 230f;
+            float y = ShipSpriteRuntime.RosterExpanded ? 424f : 174f;
+            GUI.Box(new Rect(x, y, width, 214f), "PLANET DEVELOPMENT");
+            GUI.Label(new Rect(x + 10f, y + 23f, width - 20f, 20f),
+                body.Name);
+            GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 18f), "Biome");
+            int selectedBiome = System.Array.IndexOf(DevelopmentBiomes, body.PlanetClass);
+            int chosenBiome = GUI.SelectionGrid(new Rect(x + 10f, y + 65f, width - 20f, 49f),
+                selectedBiome, DevelopmentBiomeLabels, 4);
+            if (chosenBiome >= 0 && chosenBiome < DevelopmentBiomes.Length &&
+                chosenBiome != selectedBiome)
+                galaxy.SetPlanetBiome(body, DevelopmentBiomes[chosenBiome]);
+
+            GUI.Label(new Rect(x + 10f, y + 121f, width - 20f, 18f),
+                "Colony Level: " + body.ColonyLevel);
+            int chosenLevel = GUI.SelectionGrid(new Rect(x + 10f, y + 141f, width - 20f, 25f),
+                body.ColonyLevel, new[] { "0", "1", "2", "3", "4", "5" }, 6);
+            if (chosenLevel >= 0 && chosenLevel <= 5 &&
+                chosenLevel != body.ColonyLevel)
+                galaxy.SetColonyLevel(body, chosenLevel);
+
+            bool shadows = GUI.Toggle(new Rect(x + 10f, y + 179f, width - 20f, 22f),
+                developmentNightShadows, "Night Shadows");
+            if (shadows != developmentNightShadows)
+            {
+                developmentNightShadows = shadows;
+                galaxy.SetNightShadows(shadows);
+            }
         }
     }
 }
