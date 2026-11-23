@@ -122,6 +122,7 @@ namespace UniCom.Prototype
             public BodyKind Kind;
             public StellarType StarType;
             public char PlanetClass;
+            public int StationVisualType;
             // 0 = uncolonized; 1-5 = development level. Station.Parent references this body.
             public int ColonyLevel;
             public Transform ArtworkVisual;
@@ -383,6 +384,31 @@ namespace UniCom.Prototype
 
         // Runtime-only development controls. These deliberately do not regenerate
         // stations, change the galaxy seed, or affect future economic simulation.
+        public string[] StationVisualNames()
+        {
+            Sprite[] sprites = Resources.LoadAll<Sprite>("Stations");
+            System.Array.Sort(sprites, (a, b) => string.CompareOrdinal(a.name, b.name));
+            var names = new string[sprites.Length];
+            for (int i = 0; i < sprites.Length; i++) names[i] = sprites[i].name.Replace('_', ' ');
+            return names;
+        }
+
+        public void SetStationVisualType(Body body, int index)
+        {
+            if (body == null || body.Kind != BodyKind.Station) return;
+            Sprite[] sprites = Resources.LoadAll<Sprite>("Stations");
+            System.Array.Sort(sprites, (a, b) => string.CompareOrdinal(a.name, b.name));
+            if (index < 0 || index >= sprites.Length || body.ArtworkVisual == null) return;
+            var renderer = body.ArtworkVisual.GetComponent<SpriteRenderer>();
+            if (renderer == null) return;
+            body.StationVisualType = index;
+            body.ArtworkSprite = sprites[index];
+            renderer.sprite = sprites[index];
+            float size = Mathf.Max(0.01f, Mathf.Max(sprites[index].bounds.size.x,
+                sprites[index].bounds.size.y));
+            body.ArtworkVisual.localScale = Vector3.one * (2f * body.Radius / size);
+        }
+
         public void SetPlanetBiome(Body body, char planetClass)
         {
             if (body == null || (body.Kind != BodyKind.RockyPlanet &&
@@ -424,8 +450,8 @@ namespace UniCom.Prototype
                     body.ShadowRenderer.enabled = enabled;
         }
 
-        private float colonyOverlayStrength = 0.55f;
-        private float colonyEmissionStrength = 0.15f;
+        private float colonyOverlayStrength = 0.80f;
+        private float colonyEmissionStrength = 0.30f;
         public float ColonyOverlayStrength => colonyOverlayStrength;
         public float ColonyEmissionStrength => colonyEmissionStrength;
 
@@ -580,8 +606,9 @@ namespace UniCom.Prototype
                 {
                     System.Array.Sort(stationSprites,
                         (a, b) => string.CompareOrdinal(a.name, b.name));
-                    artwork = stationSprites[(int)((uint)StableArtHash(system, name, 53) %
-                        (uint)stationSprites.Length)];
+                    body.StationVisualType = (int)((uint)StableArtHash(system, name, 53) %
+                        (uint)stationSprites.Length);
+                    artwork = stationSprites[body.StationVisualType];
                 }
             }
             if (artCatalog != null)
