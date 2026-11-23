@@ -355,10 +355,26 @@ namespace UniCom.Prototype
 
             Debug.Log("UniCom generated " + Stars.Count + " / " +
                 RequestedStarCount + " requested star systems.");
-            // Spawn on the outskirts of Sector 001, not inside any celestial body.
-            PlayerStart = new Vector3(21500f, 0f, 0f);
-            if (!Clearance(PlayerStart, 5f, 10f))
-                PlayerStart = new Vector3(0f, 0f, -21500f);
+            // Begin near UniCom Prime rather than on the system outskirts.
+            // Try positions around its orbit until one clears nearby bodies/stations.
+            const float spawnRadius = 420f;
+            bool spawnFound = false;
+            for (int attempt = 0; attempt < 72 && !spawnFound; attempt++)
+            {
+                float angle = (45f + attempt * 137.50776f) * Mathf.Deg2Rad;
+                Vector3 candidate = secondRocky.Position +
+                    new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * spawnRadius;
+                if (!Clearance(candidate, 5f, 20f)) continue;
+                PlayerStart = candidate;
+                spawnFound = true;
+            }
+            if (!spawnFound)
+            {
+                Debug.LogWarning("No clear spawn near UniCom Prime; using safe Sector 001 fallback.");
+                PlayerStart = new Vector3(21500f, 0f, 0f);
+                if (!Clearance(PlayerStart, 5f, 10f))
+                    PlayerStart = new Vector3(0f, 0f, -21500f);
+            }
         }
 
         private void CreateColonyOverlays(Body body)
