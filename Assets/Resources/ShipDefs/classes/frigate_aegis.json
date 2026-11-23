@@ -1,3 +1,6 @@
 {
-  "displayName": "Aegis"
+  "displayName": "Aegis",
+  "hull": 590,
+  "armour": 365,
+  "shields": 460
 }
