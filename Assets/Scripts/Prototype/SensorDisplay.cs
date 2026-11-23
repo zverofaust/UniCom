@@ -421,7 +421,16 @@ namespace UniCom.Prototype
                 : relativisticDriveCharging ? "RELATIVISTIC DRIVE: " + Mathf.CeilToInt(relativisticCountdown)
                 : "ENGAGE RELATIVISTIC DRIVE";
             if (GUI.Button(driveRect, driveLabel) && !jumpTransitActive)
+            {
+                if (autopilotActive && (relativisticDriveEngaged || relativisticDriveCharging))
+                {
+                    autopilotActive = false;
+                    galacticAutopilot = false;
+                    autoSpeedDeparturePending = false;
+                    autopilotFtlRealignment = false;
+                }
                 ToggleRelativisticDrive();
+            }
             if (selectedNavigationBody != null &&
                 jumpBridgePairs.ContainsKey(selectedNavigationBody))
             {
@@ -506,7 +515,7 @@ namespace UniCom.Prototype
             }
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawSensorWindow();
-            HandleWorldDoubleClick();
+
         }
         private bool developmentNightShadows = true;
         private bool devtoolsVisible;
@@ -585,26 +594,54 @@ namespace UniCom.Prototype
                 galaxy.SetStationVisualType(station, chosen);
         }
 
-        private void HandleWorldDoubleClick()
+        private float lastWorldClickTime = -10f;
+        private Vector2 lastWorldClickPosition;
+        private const float WorldDoubleClickWindow = 0.35f;
+        private const float WorldDoubleClickTolerance = 24f;
+
+        // Process clicks in Update, not IMGUI: IMGUI clickCount and event consumption
+        // can differ between layouts and can silently discard clicks.
+        private void HandleWorldNavigationInput()
         {
-            Event e = Event.current;
-            if (e.type != EventType.MouseDown || e.button != 0 || e.clickCount < 2 ||
+            var mouse = Mouse.current;
+            if (mouse == null || !mouse.leftButton.wasPressedThisFrame ||
                 viewCamera == null || ship == null) return;
-            Vector2 mouse = e.mousePosition;
-            // Keep all existing GUI interactions, including navigation and test panels.
-            if (mouse.x >= Screen.width - 540f && mouse.y >= Screen.height - 600f) return;
-            if (mouse.x >= Screen.width - 125f && mouse.y <= 45f) return;
-            if (devtoolsVisible && mouse.x <= 255f && mouse.y <=
-                (ShipSpriteRuntime.RosterExpanded ? 735f : 485f)) return;
-            if (devtoolsVisible && mouse.x <= 255f) return;
-            Ray ray = viewCamera.ScreenPointToRay(
-                new Vector3(mouse.x, Screen.height - mouse.y, 0f));
+            Vector2 position = mouse.position.ReadValue();
+            Vector2 gui = new Vector2(position.x, Screen.height - position.y);
+            bool blocked = gui.x >= Screen.width - 246f &&
+                gui.y >= Screen.height - 620f;
+            blocked |= gui.x >= Screen.width - 540f &&
+                gui.y >= Screen.height - 150f;
+            blocked |= gui.x >= Screen.width - 125f && gui.y <= 45f;
+            if (devtoolsVisible)
+            {
+                blocked |= gui.x >= 14f && gui.x <= 244f &&
+                    gui.y >= 14f && gui.y <= (ShipSpriteRuntime.RosterExpanded ? 410f : 160f);
+                if (selectedNavigationBody != null)
+                    blocked |= gui.x >= 14f && gui.x <= 244f &&
+                        gui.y >= (ShipSpriteRuntime.RosterExpanded ? 424f : 174f) &&
+                        gui.y <= (ShipSpriteRuntime.RosterExpanded ? 735f : 485f);
+            }
+            // Double-clicking the world is unavailable at FTL speed.
+            if (blocked || relativisticDriveEngaged || relativisticDriveCharging ||
+                relativisticDecelerating)
+            {
+                lastWorldClickTime = -10f;
+                return;
+            }
+            float now = Time.unscaledTime;
+            bool doubleClick = now - lastWorldClickTime <= WorldDoubleClickWindow &&
+                Vector2.Distance(position, lastWorldClickPosition) <= WorldDoubleClickTolerance;
+            lastWorldClickTime = now;
+            lastWorldClickPosition = position;
+            if (!doubleClick) return;
+            lastWorldClickTime = -10f;
+
+            Ray ray = viewCamera.ScreenPointToRay(position);
             var plane = new Plane(Vector3.up, ship.position);
             if (!plane.Raycast(ray, out float distance)) return;
             Vector3 point = ray.GetPoint(distance);
             point.y = ship.position.y;
-            // A world-space double-click is a free-space waypoint, not a
-            // celestial-object selection. Avoid sending the ship into a body.
             foreach (var body in galaxy.Bodies)
             {
                 if (body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
@@ -614,7 +651,7 @@ namespace UniCom.Prototype
             }
             selectedNavigationBody = null;
             NavigateToPoint(point);
-            e.Use();
         }
+
     }
 }
