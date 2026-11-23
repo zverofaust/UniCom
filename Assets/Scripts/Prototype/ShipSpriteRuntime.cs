@@ -14,6 +14,7 @@ namespace UniCom.Prototype
         private ShipDefinition definition;
         private ShipDurability durability;
         private bool showRoster;
+        public static bool RosterExpanded { get; private set; }
 
         public void Initialize(SpaceMovementPrototype owner, SpriteRenderer renderer)
         {
@@ -60,7 +61,10 @@ namespace UniCom.Prototype
             if (GUI.Button(new Rect(x + 10f, y + 49f, 62f, 25f), "Prev")) Select(index - 1);
             if (GUI.Button(new Rect(x + 78f, y + 49f, 62f, 25f), "Next")) Select(index + 1);
             if (GUI.Button(new Rect(x + 146f, y + 49f, 74f, 25f), "Roster"))
+            {
                 showRoster = !showRoster;
+                RosterExpanded = showRoster;
+            }
             GUI.Label(new Rect(x + 10f, y + 82f, 210f, 20f),
                 "Hull " + durability.Hull.ToString("0") + "/" + durability.MaxHull.ToString("0") +
                 "   Armour " + durability.Armour.ToString("0") + "/" + durability.MaxArmour.ToString("0"));
