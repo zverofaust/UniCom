@@ -188,10 +188,27 @@ namespace UniCom.Prototype
             }
             warpBubble.gameObject.SetActive(true);
             float fraction = Mathf.Clamp01(relativisticSpeed / (maxSpeed * 25f));
-            float length = Mathf.Lerp(8f, 55f, fraction);
-            float width = Mathf.Lerp(4.3f, 7f, fraction);
-            float front = 5f;
-            float rear = -length;
+            // Fit the envelope to the selected ship's displayed sprite dimensions.
+            // The art can be HD without affecting its physical world-space size.
+            float hullLength = activeShipDefinition != null ?
+                activeShipDefinition.visualLength : 5f;
+            float hullWidth = hullLength * 0.7f;
+            var spriteRuntime = ship.GetComponentInChildren<ShipSpriteRuntime>();
+            if (spriteRuntime != null)
+            {
+                var spriteRenderer = spriteRuntime.GetComponentInChildren<SpriteRenderer>();
+                if (spriteRenderer != null && spriteRenderer.sprite != null)
+                {
+                    Vector2 bounds = spriteRenderer.sprite.bounds.size;
+                    float scale = spriteRenderer.transform.localScale.x;
+                    hullWidth = Mathf.Max(1f, bounds.x * scale);
+                }
+            }
+            float halfWidth = Mathf.Max(hullWidth * 0.65f, 2.15f);
+            float width = halfWidth + Mathf.Lerp(0.8f, 2.7f, fraction);
+            float front = Mathf.Max(5f, hullLength * 0.7f);
+            float rear = -Mathf.Max(hullLength * 1.1f + 4f,
+                Mathf.Lerp(8f, 55f, fraction));
             // A closed, softly tapered oblong: ship sits near the forward cap.
             for (int i = 0; i <= WarpSegments; i++)
             {
