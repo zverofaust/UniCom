@@ -389,6 +389,8 @@ namespace UniCom.Prototype
                 return;
             }
             GUI.color = Color.white;
+            var devToggleRect = new Rect(Screen.width - 114f, 12f, 100f, 26f);
+            devtoolsVisible = GUI.Toggle(devToggleRect, devtoolsVisible, "Devtools", "Button");
             const float navigationWidth = 220f;
             float navigationX = Screen.width - navigationWidth - 14f;
             float navigationY = Screen.height - 258f - 14f;
@@ -447,8 +449,7 @@ namespace UniCom.Prototype
                 galacticAutopilot = false;
                 ToggleAutopilot();
             }
-            autoSpeed = GUI.Toggle(new Rect(navigationX + 136f, navigationY - 46f, 84f, 23f),
-                autoSpeed, "Auto-Speed");
+
             if (selectedNavigationBody != null)
             {
                 const float infoWidth = 290f;
@@ -503,10 +504,12 @@ namespace UniCom.Prototype
                             galaxy.GetRegion(selectedNavigationBody.Position)), detailStyle);
                 }
             }
-            DrawPlanetDevelopmentTools();
+            if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawSensorWindow();
+            HandleWorldDoubleClick();
         }
         private bool developmentNightShadows = true;
+        private bool devtoolsVisible;
         private static readonly char[] DevelopmentBiomes = { 'D', 'H', 'K', 'L', 'M', 'O', 'Y' };
         private static readonly string[] DevelopmentBiomeLabels =
             { "D Barren", "H Desert", "K Terra.", "L Marg.", "M Temp.", "O Ocean", "Y Demon" };
@@ -515,6 +518,11 @@ namespace UniCom.Prototype
         {
             if (galaxy == null || selectedNavigationBody == null) return;
             var body = selectedNavigationBody;
+            if (body.Kind == GalaxyChunkPrototype.BodyKind.Station)
+            {
+                DrawStationDevelopmentTools(body);
+                return;
+            }
             if (body.Kind != GalaxyChunkPrototype.BodyKind.RockyPlanet &&
                 body.Kind != GalaxyChunkPrototype.BodyKind.Moon) return;
 
@@ -558,6 +566,54 @@ namespace UniCom.Prototype
                 developmentNightShadows = shadows;
                 galaxy.SetNightShadows(shadows);
             }
+        }
+        private void DrawStationDevelopmentTools(GalaxyChunkPrototype.Body station)
+        {
+            const float x = 14f, width = 230f;
+            float y = ShipSpriteRuntime.RosterExpanded ? 424f : 174f;
+            string[] options = galaxy.StationVisualNames();
+            float height = 76f + Mathf.Ceil(options.Length / 2f) * 28f;
+            GUI.Box(new Rect(x, y, width, height), "STATION DEVELOPMENT");
+            GUI.Label(new Rect(x + 10f, y + 24f, width - 20f, 22f), station.Name);
+            GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 20f), "Station Type (visual)");
+            if (options.Length == 0) return;
+            int chosen = GUI.SelectionGrid(new Rect(x + 10f, y + 69f,
+                width - 20f, Mathf.Ceil(options.Length / 2f) * 28f),
+                station.StationVisualType, options, 2);
+            if (chosen != station.StationVisualType && chosen >= 0)
+                galaxy.SetStationVisualType(station, chosen);
+        }
+
+        private void HandleWorldDoubleClick()
+        {
+            Event e = Event.current;
+            if (e.type != EventType.MouseDown || e.button != 0 || e.clickCount < 2 ||
+                viewCamera == null || ship == null) return;
+            Vector2 mouse = e.mousePosition;
+            // Keep all existing GUI interactions, including navigation and test panels.
+            if (mouse.x >= Screen.width - 540f && mouse.y >= Screen.height - 600f) return;
+            if (mouse.x >= Screen.width - 125f && mouse.y <= 45f) return;
+            if (devtoolsVisible && mouse.x <= 255f && mouse.y <=
+                (ShipSpriteRuntime.RosterExpanded ? 735f : 485f)) return;
+            if (devtoolsVisible && mouse.x <= 255f) return;
+            Ray ray = viewCamera.ScreenPointToRay(
+                new Vector3(mouse.x, Screen.height - mouse.y, 0f));
+            var plane = new Plane(Vector3.up, ship.position);
+            if (!plane.Raycast(ray, out float distance)) return;
+            Vector3 point = ray.GetPoint(distance);
+            point.y = ship.position.y;
+            // A world-space double-click is a free-space waypoint, not a
+            // celestial-object selection. Avoid sending the ship into a body.
+            foreach (var body in galaxy.Bodies)
+            {
+                if (body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                if (Vector3.Distance(point, body.Position) < body.Radius + 20f)
+                    return;
+            }
+            selectedNavigationBody = null;
+            NavigateToPoint(point);
+            e.Use();
         }
     }
 }
