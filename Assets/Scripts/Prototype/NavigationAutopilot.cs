@@ -87,6 +87,17 @@ namespace UniCom.Prototype
                  Mathf.Abs(angularVelocity) < 1f);
         }
 
+        private bool AutopilotAlignedForFtl()
+        {
+            if (navigationRoute.Count == 0 || ship == null) return false;
+            Vector3 delta = navigationRoute[Mathf.Min(routeWaypointIndex,
+                navigationRoute.Count - 1)] - ship.position;
+            delta.y = 0f;
+            if (delta.sqrMagnitude < 1f) return false;
+            return Mathf.Abs(Vector3.SignedAngle(ship.forward, delta, Vector3.up)) <=
+                FtlEngageAngle && Mathf.Abs(angularVelocity) < 2f;
+        }
+
         private bool DestinationOutsideInnerRing()
         {
             if (!HasNavigationTarget) return false;
