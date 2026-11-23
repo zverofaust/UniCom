@@ -1,3 +1,6 @@
 {
-  "displayName": "Startrotter"
+  "displayName": "Startrotter",
+  "hull": 555,
+  "armour": 150,
+  "shields": 130
 }
