@@ -424,20 +424,33 @@ namespace UniCom.Prototype
                     body.ShadowRenderer.enabled = enabled;
         }
 
+        private float colonyOverlayStrength = 0.55f;
+        private float colonyEmissionStrength = 0.15f;
+        public float ColonyOverlayStrength => colonyOverlayStrength;
+        public float ColonyEmissionStrength => colonyEmissionStrength;
+
+        public void SetColonyBlendSettings(float overlayStrength, float emissionStrength)
+        {
+            colonyOverlayStrength = Mathf.Clamp01(overlayStrength);
+            colonyEmissionStrength = Mathf.Clamp01(emissionStrength);
+            foreach (var body in Bodies)
+            {
+                if (body.ColonySurfaceMaterial != null)
+                    body.ColonySurfaceMaterial.SetFloat("_OverlayStrength", colonyOverlayStrength);
+                if (body.ColonyLightsMaterial != null)
+                    body.ColonyLightsMaterial.SetFloat("_LightStrength", colonyEmissionStrength);
+                if (body.ColonyLightsRenderer != null)
+                    body.ColonyLightsRenderer.enabled =
+                        body.ColonyLevel > 0 && colonyEmissionStrength > 0f;
+            }
+        }
+
         private void CreateColonyOverlays(Body body)
         {
             if (body.ArtworkVisual == null || body.ArtworkSprite == null ||
                 artCatalog == null || artCatalog.colonyLevels == null) return;
             var planetRenderer = body.ArtworkVisual.GetComponent<SpriteRenderer>();
             if (planetRenderer == null) return;
-            if (body.ColonyLevel == 0)
-            {
-                planetRenderer.sharedMaterial = null;
-                if (body.ColonyLightsRenderer != null)
-                    body.ColonyLightsRenderer.enabled = false;
-                return;
-            }
-
             if (body.ColonySurfaceMaterial == null)
             {
                 Shader shader = Shader.Find("UniCom/Planet Colony Overlay");
@@ -449,6 +462,7 @@ namespace UniCom.Prototype
                 body.ColonySurfaceMaterial = new Material(shader);
             }
             body.ColonySurfaceMaterial.SetFloat("_ColonyCount", body.ColonyLevel);
+            body.ColonySurfaceMaterial.SetFloat("_OverlayStrength", colonyOverlayStrength);
             for (int level = 1; level <= 5; level++)
             {
                 Sprite overlay = level <= artCatalog.colonyLevels.Length
@@ -469,6 +483,7 @@ namespace UniCom.Prototype
                 body.ColonyLightsMaterial = new Material(shader);
             }
             body.ColonyLightsMaterial.SetFloat("_ColonyCount", body.ColonyLevel);
+            body.ColonyLightsMaterial.SetFloat("_LightStrength", colonyEmissionStrength);
             for (int level = 1; level <= 5; level++)
             {
                 Sprite overlay = level <= artCatalog.colonyLevels.Length
@@ -486,7 +501,7 @@ namespace UniCom.Prototype
             }
             body.ColonyLightsRenderer.sprite = body.ArtworkSprite;
             body.ColonyLightsRenderer.sharedMaterial = body.ColonyLightsMaterial;
-            body.ColonyLightsRenderer.enabled = true;
+            body.ColonyLightsRenderer.enabled = body.ColonyLevel > 0 && colonyEmissionStrength > 0f;
         }
 
         private int RollColonyLevel(Body body)
