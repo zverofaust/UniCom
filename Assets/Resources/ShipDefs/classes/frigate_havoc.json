@@ -1,3 +1,6 @@
 {
-  "displayName": "Havoc"
+  "displayName": "Havoc",
+  "hull": 580,
+  "armour": 310,
+  "shields": 350
 }
