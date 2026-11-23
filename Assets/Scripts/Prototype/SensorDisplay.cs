@@ -520,7 +520,7 @@ namespace UniCom.Prototype
 
             const float x = 14f, width = 230f;
             float y = ShipSpriteRuntime.RosterExpanded ? 424f : 174f;
-            GUI.Box(new Rect(x, y, width, 214f), "PLANET DEVELOPMENT");
+            GUI.Box(new Rect(x, y, width, 290f), "PLANET DEVELOPMENT");
             GUI.Label(new Rect(x + 10f, y + 23f, width - 20f, 20f),
                 body.Name);
             GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 18f), "Biome");
@@ -539,7 +539,19 @@ namespace UniCom.Prototype
                 chosenLevel != body.ColonyLevel)
                 galaxy.SetColonyLevel(body, chosenLevel);
 
-            bool shadows = GUI.Toggle(new Rect(x + 10f, y + 179f, width - 20f, 22f),
+            GUI.Label(new Rect(x + 10f, y + 173f, width - 20f, 20f),
+                "Overlay Strength: " + Mathf.RoundToInt(galaxy.ColonyOverlayStrength * 100f) + "%");
+            float overlay = GUI.HorizontalSlider(new Rect(x + 10f, y + 196f, width - 20f, 18f),
+                galaxy.ColonyOverlayStrength, 0f, 1f);
+            GUI.Label(new Rect(x + 10f, y + 215f, width - 20f, 20f),
+                "City Light Emission: " + Mathf.RoundToInt(galaxy.ColonyEmissionStrength * 100f) + "%");
+            float emission = GUI.HorizontalSlider(new Rect(x + 10f, y + 238f, width - 20f, 18f),
+                galaxy.ColonyEmissionStrength, 0f, 1f);
+            if (!Mathf.Approximately(overlay, galaxy.ColonyOverlayStrength) ||
+                !Mathf.Approximately(emission, galaxy.ColonyEmissionStrength))
+                galaxy.SetColonyBlendSettings(overlay, emission);
+
+            bool shadows = GUI.Toggle(new Rect(x + 10f, y + 260f, width - 20f, 22f),
                 developmentNightShadows, "Night Shadows");
             if (shadows != developmentNightShadows)
             {
