@@ -437,17 +437,25 @@ namespace UniCom.Prototype
                     shade.transform.localPosition = new Vector3(0f, 0f, 0.02f);
                     var shadeRenderer = shade.AddComponent<SpriteRenderer>();
                     shadeRenderer.sprite = artCatalog.shadingMask;
-                    shadeRenderer.sortingOrder = 1;
+                    Shader multiplyShader = Shader.Find("UniCom/Planet Shading Multiply");
+                    if (multiplyShader != null)
+                        shadeRenderer.sharedMaterial = new Material(multiplyShader);
+                    else
+                        Debug.LogError("Missing UniCom/Planet Shading Multiply shader; planetary lighting disabled.");
+                    shadeRenderer.enabled = multiplyShader != null;
+                    shadeRenderer.sortingOrder = renderer.sortingOrder + 1;
                     float maskSize = Mathf.Max(0.01f,
                         Mathf.Max(artCatalog.shadingMask.bounds.size.x,
                             artCatalog.shadingMask.bounds.size.y));
                     shade.transform.localScale = Vector3.one *
                         (Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y) / maskSize);
                     Vector3 towardStar = Stars[system].Position - position;
-                    // PNG mask's unrotated illuminated direction is local +Y.
-                    float bearing = Mathf.Atan2(towardStar.x, towardStar.z) *
-                        Mathf.Rad2Deg;
-                    shade.transform.localRotation = Quaternion.Euler(0f, 0f, 180f - bearing);
+                    // Convert the world-space light vector to the artwork plane.
+                    // This accounts for the artwork's X tilt and 180-degree Y flip.
+                    Vector3 localLight = visual.transform.InverseTransformDirection(towardStar);
+                    float lightAngle = Mathf.Atan2(localLight.x, localLight.y) * Mathf.Rad2Deg;
+                    // The mask's bright hemisphere points up (+Y) at zero rotation.
+                    shade.transform.localRotation = Quaternion.Euler(0f, 0f, -lightAngle);
                 }
             }
             else
