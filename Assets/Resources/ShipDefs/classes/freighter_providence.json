@@ -1,3 +1,6 @@
 {
-  "displayName": "Providence"
+  "displayName": "Providence",
+  "hull": 490,
+  "armour": 135,
+  "shields": 115
 }
