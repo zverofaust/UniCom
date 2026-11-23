@@ -37,6 +37,8 @@ namespace UniCom.Prototype
         public void ApplyDamage(float amount)
         {
             if (definition == null || amount <= 0f || IsDestroyed) return;
+            // Any incoming hit postpones shield regeneration, even after collapse.
+            lastShieldHitTime = Time.time;
             float remaining = amount;
             if (Shields > 0f)
             {
