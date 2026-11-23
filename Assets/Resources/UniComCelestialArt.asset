@@ -149,4 +149,10 @@ MonoBehaviour:
   protostar: {fileID: 21300000, guid: 9793f1a750bf4804cb20a168773a4969, type: 3}
   blueGiant: {fileID: 21300000, guid: 40efc28e66ae21c42a6c393ea8330de0, type: 3}
   shadingMask: {fileID: 21300000, guid: 7803e941671dca84da998f92595eb65d, type: 3}
+  colonyLevels:
+  - {fileID: 21300000, guid: 4cd9ee53b70c57e4f8a2d61b876dfada, type: 3}
+  - {fileID: 21300000, guid: d58634e1be27ae9439ee647cd7efd6d5, type: 3}
+  - {fileID: 21300000, guid: 4b3c582a9a17eb4428ae39997af0672c, type: 3}
+  - {fileID: 21300000, guid: 1692fc5aa9cbd50409b689e9ad6bf8e1, type: 3}
+  - {fileID: 21300000, guid: 0334d22fd2eac0e4b8360afa4699f7d5, type: 3}
   background: {fileID: 2800000, guid: b37b728c906ce2b49a192cff52d5d7fd, type: 3}
