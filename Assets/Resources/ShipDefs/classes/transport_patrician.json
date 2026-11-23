@@ -1,3 +1,6 @@
 {
-  "displayName": "Patrician"
+  "displayName": "Patrician",
+  "hull": 335,
+  "armour": 95,
+  "shields": 100
 }
