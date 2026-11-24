@@ -470,7 +470,6 @@ namespace UniCom.Prototype
                 string.Format("SPEED: {0:0.0} U/S", velocity.magnitude));
             float starmapPanelY = Screen.height - 258f - 14f;
             {
-            {
                 GUI.Label(new Rect(14f, starmapPanelY - 258f, navigationWidth, 20f),
                     "GALACTIC ROUTING");
                 string routingLabel = interstellarRouting == InterstellarRouting.Fastest ?
