@@ -377,7 +377,13 @@ namespace UniCom.Prototype
             {
                 if (body.Kind != BodyKind.RockyPlanet && body.Kind != BodyKind.Moon)
                     continue;
-                body.ColonyLevel = body == secondRocky ? 5 : RollColonyLevel(body);
+                // Independently halve ordinary colony establishment while retaining
+                // each region's existing development-level distribution.
+                // A separate hash salt avoids correlating establishment with level.
+                bool establishesColony = ((uint)StableArtHash(
+                    body.SystemIndex, body.Name, 101) % 100u) < 50u;
+                body.ColonyLevel = body == secondRocky ? 5 :
+                    establishesColony ? RollColonyLevel(body) : 0;
                 CreateColonyOverlays(body);
             }
 
