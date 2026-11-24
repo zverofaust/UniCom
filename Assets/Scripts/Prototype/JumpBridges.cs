@@ -123,6 +123,73 @@ namespace UniCom.Prototype
             gate.ArtworkSprite = artwork;
         }
 
+        private GalaxyChunkPrototype.Body pendingInteractionBody;
+        private bool pendingStationDock;
+        private GalaxyChunkPrototype.Body dockedStation;
+        private const float StationDockRange = 50f;
+
+        private void RequestObjectInteraction(GalaxyChunkPrototype.Body target)
+        {
+            if (target == null || jumpTransitActive) return;
+            bool isGate = jumpBridgePairs.ContainsKey(target);
+            bool isStation = target.Kind == GalaxyChunkPrototype.BodyKind.Station;
+            if (!isGate && !isStation) return;
+            pendingInteractionBody = target;
+            pendingStationDock = isStation;
+            dockedStation = null;
+            selectedNavigationBody = target;
+            if (Vector3.Distance(ship.position, target.Position) <=
+                (isGate ? JumpBridgeActivationRange : StationDockRange))
+            {
+                CompletePendingInteraction();
+                return;
+            }
+            // Use the existing cross-system routing for distant map selections.
+            if (galaxy.Stars.Count > 0 && galacticAutopilot &&
+                galacticDestination != null)
+                galacticAutopilot = false;
+            SelectNavigationBody(target, true);
+        }
+
+        private void CompletePendingInteraction()
+        {
+            var target = pendingInteractionBody;
+            if (target == null) return;
+            bool dock = pendingStationDock;
+            pendingInteractionBody = null;
+            pendingStationDock = false;
+            if (dock)
+            {
+                dockedStation = target;
+                autopilotActive = false;
+                velocity = Vector3.zero;
+                Debug.Log("UniCom: arrived at " + target.Name +
+                    ". Station services and docking UI are not implemented yet.");
+            }
+            else
+            {
+                selectedNavigationBody = target;
+                ActivateSelectedJumpBridge();
+            }
+        }
+
+        private void UpdatePendingObjectInteraction()
+        {
+            if (pendingInteractionBody == null || jumpTransitActive || ship == null) return;
+            if (autopilotDestination != pendingInteractionBody ||
+                (!autopilotActive && Vector3.Distance(ship.position,
+                    pendingInteractionBody.Position) >
+                    (pendingStationDock ? StationDockRange : JumpBridgeActivationRange)))
+            {
+                pendingInteractionBody = null;
+                pendingStationDock = false;
+                return;
+            }
+            if (Vector3.Distance(ship.position, pendingInteractionBody.Position) <=
+                (pendingStationDock ? StationDockRange : JumpBridgeActivationRange))
+                CompletePendingInteraction();
+        }
+
         private bool SelectedJumpBridgeInRange =>
             !jumpTransitActive && selectedNavigationBody != null &&
             jumpBridgePairs.ContainsKey(selectedNavigationBody) &&
