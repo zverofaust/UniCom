@@ -358,6 +358,28 @@ namespace UniCom.Prototype
                     Debug.LogWarning("Could not place station around " + colony.Name);
             }
 
+            // Summarize actual generated bodies after station placement, not
+            // probabilistic targets. Level 0 is uncolonized and excluded.
+            int[] colonyCounts = new int[6];
+            int stationCount = 0;
+            foreach (var body in Bodies)
+            {
+                if (body.Kind == BodyKind.Station)
+                    stationCount++;
+                else if ((body.Kind == BodyKind.RockyPlanet ||
+                          body.Kind == BodyKind.Moon) &&
+                         body.ColonyLevel >= 1 && body.ColonyLevel <= 5)
+                    colonyCounts[body.ColonyLevel]++;
+            }
+            int totalColonies = 0;
+            for (int level = 1; level <= 5; level++)
+                totalColonies += colonyCounts[level];
+            Debug.Log(string.Format(
+                "UniCom generation summary | Stations: {0} | Colonies: {1} " +
+                "(L1: {2}, L2: {3}, L3: {4}, L4: {5}, L5: {6})",
+                stationCount, totalColonies, colonyCounts[1], colonyCounts[2],
+                colonyCounts[3], colonyCounts[4], colonyCounts[5]));
+
             Debug.Log("UniCom generated " + Stars.Count + " / " +
                 RequestedStarCount + " requested star systems.");
             // Begin near UniCom Prime rather than on the system outskirts.
