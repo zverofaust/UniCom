@@ -491,7 +491,7 @@ namespace UniCom.Prototype
             string driveLabel = relativisticDriveEngaged ? "RELATIVISTIC DRIVE: ON"
                 : relativisticDriveCharging ? "RELATIVISTIC DRIVE: " + Mathf.CeilToInt(relativisticCountdown)
                 : "ENGAGE RELATIVISTIC DRIVE";
-            if (GUI.Button(driveRect, driveLabel) && !jumpTransitActive)
+            if (GUI.Button(driveRect, driveLabel) && !jumpTransitActive && !IsDocked)
             {
                 if (autopilotActive && (relativisticDriveEngaged || relativisticDriveCharging))
                 {
@@ -788,7 +788,7 @@ namespace UniCom.Prototype
             if (clickedBody != null)
             {
                 SelectNavigationBody(clickedBody, doubleClick && !relativisticDriveEngaged &&
-                    !relativisticDecelerating && !IsDocked);
+                    !relativisticDecelerating);
                 if (doubleClick) lastWorldClickTime = -10f;
                 return;
             }
