@@ -11,6 +11,7 @@ namespace UniCom.Prototype
         private int sensorZoomTier = 1;
         private int starmapZoomTier = 1;
         private bool sensorExpanded;
+        private bool selectionFromSensors;
         private bool starmapExpanded;
         private float expandedStarmapZoom = 0.4f;
         private Vector2 starmapClipSize = new Vector2(188f, 166f);
@@ -492,6 +493,7 @@ namespace UniCom.Prototype
                 nearest = body;
                 best = dist;
             }
+            selectionFromSensors = true;
             if (nearest == null)
             {
                 selectedNavigationBody = null;
@@ -533,6 +535,7 @@ namespace UniCom.Prototype
                 best = dist;
                 nearest = star;
             }
+            selectionFromSensors = false;
             if (nearest == null)
             {
                 selectedNavigationBody = null;
@@ -768,10 +771,10 @@ namespace UniCom.Prototype
             if (selectedNavigationBody != null)
             {
                 float infoWidth = 290f;
-                float infoHeight = SelectedInfoHeight(selectedNavigationBody, false);
+                float infoHeight = SelectedInfoHeight(selectedNavigationBody, selectionFromSensors);
                 var info = new Rect(navigationX - infoWidth - 12f,
                     Screen.height - infoHeight - 14f, infoWidth, infoHeight);
-                DrawSelectedObjectInfo(info, false);
+                DrawSelectedObjectInfo(info, selectionFromSensors);
             }
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawSensorWindow();
