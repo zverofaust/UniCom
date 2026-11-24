@@ -301,7 +301,12 @@ namespace UniCom.Prototype
         private void Update()
         {
             if (!galaxyStarted) return;
-            if (jumpTransitActive || IsDocked) return;
+            if (jumpTransitActive) return;
+            if (IsDocked)
+            {
+                if (dockingWindowMinimized) HandleWorldNavigationInput();
+                return;
+            }
             ReadControls();
             HandleWorldNavigationInput();
             UpdateGalacticAutopilot();
