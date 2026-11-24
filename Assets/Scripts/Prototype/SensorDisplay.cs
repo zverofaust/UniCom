@@ -541,15 +541,18 @@ namespace UniCom.Prototype
                       selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon
                     ? GalaxyChunkPrototype.PlanetClassName(selectedNavigationBody.PlanetClass)
                     : "SPACE STATION";
-                if (selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station)
+                bool unityStation = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station &&
+                    selectedNavigationBody.Name == "Unity Station" && selectedNavigationBody.SystemIndex == 0;
+                if (selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station && !unityStation)
                     classification = GalaxyChunkPrototype.StationArchetypeNames[(int)selectedNavigationBody.StationType].ToUpperInvariant();
                 GUIStyle detailStyle = new GUIStyle(GUI.skin.label);
                 detailStyle.fontSize = 10;
                 detailStyle.wordWrap = false;
                 GUI.Label(new Rect(info.x + 10f, info.y + 27f, infoWidth - 20f, 20f),
                     "SELECTED: " + selectedNavigationBody.Name, detailStyle);
-                GUI.Label(new Rect(info.x + 10f, info.y + 49f, infoWidth - 20f, 20f),
-                    "CLASSIFICATION: " + classification, detailStyle);
+                if (!unityStation)
+                    GUI.Label(new Rect(info.x + 10f, info.y + 49f, infoWidth - 20f, 20f),
+                        "CLASSIFICATION: " + classification, detailStyle);
                 if (isPlanet)
                 {
                     int colonyLevel = selectedNavigationBody.ColonyLevel;
