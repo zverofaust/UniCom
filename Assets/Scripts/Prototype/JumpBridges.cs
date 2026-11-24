@@ -130,7 +130,7 @@ namespace UniCom.Prototype
 
         private void RequestObjectInteraction(GalaxyChunkPrototype.Body target)
         {
-            if (target == null || jumpTransitActive) return;
+            if (target == null || jumpTransitActive || IsDocked) return;
             bool isGate = jumpBridgePairs.ContainsKey(target);
             bool isStation = target.Kind == GalaxyChunkPrototype.BodyKind.Station;
             if (!isGate && !isStation) return;
