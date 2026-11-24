@@ -736,7 +736,7 @@ namespace UniCom.Prototype
                         gui.y <= (ShipSpriteRuntime.RosterExpanded ? 735f : 485f);
             }
             // Double-clicking the world is unavailable at FTL speed.
-            if (blocked || relativisticDriveEngaged || relativisticDecelerating)
+            if (blocked)
             {
                 lastWorldClickTime = -10f;
                 return;
@@ -756,6 +756,9 @@ namespace UniCom.Prototype
             }
             if (!doubleClick) return;
             lastWorldClickTime = -10f;
+            // Object inspection remains available at FTL, but world-space
+            // waypoint assignment remains restricted to sublight flight.
+            if (relativisticDriveEngaged || relativisticDecelerating) return;
 
             Ray ray = viewCamera.ScreenPointToRay(position);
             var plane = new Plane(Vector3.up, ship.position);
