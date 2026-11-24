@@ -468,14 +468,15 @@ namespace UniCom.Prototype
             float navigationY = Screen.height - 258f - 14f;
             GUI.Box(new Rect(navigationX, navigationY - 314f, navigationWidth, 28f),
                 string.Format("SPEED: {0:0.0} U/S", velocity.magnitude));
-            if (true)
+            float starmapPanelY = Screen.height - 258f - 14f;
             {
-                GUI.Label(new Rect(navigationX, navigationY - 258f, navigationWidth, 20f),
+            {
+                GUI.Label(new Rect(14f, starmapPanelY - 258f, navigationWidth, 20f),
                     "GALACTIC ROUTING");
                 string routingLabel = interstellarRouting == InterstellarRouting.Fastest ?
                     "FASTEST" : interstellarRouting == InterstellarRouting.JumpOnly ?
                     "GATES ONLY" : "NO GATES";
-                if (GUI.Button(new Rect(navigationX, navigationY - 237f,
+                if (GUI.Button(new Rect(14f, starmapPanelY - 237f,
                     navigationWidth, 24f), "ROUTING: " + routingLabel))
                 {
                     interstellarRouting = interstellarRouting == InterstellarRouting.Fastest ?
@@ -485,7 +486,7 @@ namespace UniCom.Prototype
                     if (galacticDestination != null) PlanGalacticRoute(galacticDestination);
                 }
                 if (galacticDestination != null)
-                    GUI.Label(new Rect(navigationX, navigationY - 210f, navigationWidth, 20f),
+                    GUI.Label(new Rect(14f, starmapPanelY - 210f, navigationWidth, 20f),
                         "EST. ETA: " + FormatGalacticEta(galacticEtaSeconds));
             }
             var driveRect = new Rect(navigationX, navigationY - 140f, navigationWidth, 30f);
@@ -589,7 +590,7 @@ namespace UniCom.Prototype
             }
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawSensorWindow();
-            var starmapPanel = new Rect(14f, Screen.height - 258f - 14f, 220f, 258f);
+            var starmapPanel = new Rect(14f, starmapPanelY, 220f, 258f);
             GUI.Box(starmapPanel, "STARMAP");
             DrawStarmap(starmapPanel);
             DrawWorldSelectionIndicator();
