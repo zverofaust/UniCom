@@ -139,24 +139,16 @@ namespace UniCom.Prototype
             GalacticRegion region = GetRegion(position);
             if (region == GalacticRegion.FirstSector) return 1;
 
-            // Clockwise wedges from galactic north (+Z), numbered inward to outward
-            // within each region. Core: 12; Mids: 24; Rim: 36 sectors.
+            // Angular subdivisions, clockwise from galactic north (+Z).
+            // Core: 12 wedges; Mids: 24 wedges; Rim: 36 wedges.
+            int wedges = SectorsPerRing * (int)region;
             float angle = Mathf.Atan2(position.x, position.z);
             if (angle < 0f) angle += Mathf.PI * 2f;
-            int wedge = Mathf.Min(SectorsPerRing - 1,
-                Mathf.FloorToInt(angle / (Mathf.PI * 2f / SectorsPerRing)));
-            float radius = new Vector2(position.x, position.z).magnitude;
-            if (region == GalacticRegion.Core) return 2 + wedge;
-
-            float inner = region == GalacticRegion.Mids ?
-                CoreOuterRadius : MidsOuterRadius;
-            float outer = region == GalacticRegion.Mids ?
-                MidsOuterRadius : SectorOuterRadius;
-            int bands = region == GalacticRegion.Mids ? 2 : 3;
-            int band = Mathf.Clamp(Mathf.FloorToInt(
-                (radius - inner) / (outer - inner) * bands), 0, bands - 1);
-            int offset = region == GalacticRegion.Mids ? 14 : 38;
-            return offset + band * SectorsPerRing + wedge;
+            int wedge = Mathf.Min(wedges - 1,
+                Mathf.FloorToInt(angle / (Mathf.PI * 2f / wedges)));
+            int offset = region == GalacticRegion.Core ? 2 :
+                region == GalacticRegion.Mids ? 14 : 38;
+            return offset + wedge;
         }
         public static string RegionName(GalacticRegion region)
         {
