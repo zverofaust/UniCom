@@ -308,6 +308,34 @@ namespace UniCom.Prototype
             }
         }
 
+        private void TeleportTo(Vector3 destination)
+        {
+            if (ship == null || galaxy == null || jumpTransitActive) return;
+            // Teleport is an instantaneous development action, not a drive event.
+            autopilotActive = false;
+            galacticAutopilot = false;
+            autoSpeedDeparturePending = false;
+            autopilotFinalApproach = false;
+            autopilotFtlRealignment = false;
+            navigationRoute.Clear();
+            routeWaypointIndex = 0;
+            autopilotDestination = null;
+            autopilotPointValid = false;
+            autopilotBodyArrivalValid = false;
+            relativisticDriveEngaged = false;
+            relativisticDriveCharging = false;
+            relativisticDecelerating = false;
+            relativisticSpeed = 0f;
+            relativisticCountdown = 0f;
+            velocity = Vector3.zero;
+            angularVelocity = 0f;
+            forwardInput = lateralInput = rotationInput = 0f;
+            brakeInput = false;
+            destination.y = ship.position.y;
+            ship.position = destination;
+            PositionCamera(true);
+        }
+
         private void HandleSensorSelection(Rect radar, float scale)
         {
             Event e = Event.current;
@@ -337,12 +365,18 @@ namespace UniCom.Prototype
                         (local.x - radar.width * 0.5f) / scale, 0f,
                         -(local.y - radar.height * 0.5f) / scale);
                     selectedNavigationBody = null;
-                    NavigateToPoint(point);
+                    if (teleportEnabled) TeleportTo(point);
+                    else NavigateToPoint(point);
                     e.Use();
                 }
                 return;
             }
-            SelectNavigationBody(nearest, e.clickCount >= 2);
+            if (teleportEnabled && e.clickCount >= 2)
+            {
+                selectedNavigationBody = nearest;
+                TeleportTo(ArrivalPoint(nearest));
+            }
+            else SelectNavigationBody(nearest, e.clickCount >= 2);
             e.Use();
         }
 
@@ -377,7 +411,11 @@ namespace UniCom.Prototype
                 return;
             }
             selectedNavigationBody = nearest;
-            if (e.clickCount >= 2) PlanGalacticRoute(nearest);
+            if (e.clickCount >= 2)
+            {
+                if (teleportEnabled) TeleportTo(ArrivalPoint(nearest));
+                else PlanGalacticRoute(nearest);
+            }
             e.Use();
         }
 
@@ -391,6 +429,11 @@ namespace UniCom.Prototype
             GUI.color = Color.white;
             var devToggleRect = new Rect(Screen.width - 114f, 12f, 100f, 26f);
             devtoolsVisible = GUI.Toggle(devToggleRect, devtoolsVisible, "Devtools", "Button");
+            if (devtoolsVisible)
+                teleportEnabled = GUI.Toggle(new Rect(Screen.width - 240f, 12f, 116f, 26f),
+                    teleportEnabled, "Teleport", "Button");
+            else
+                teleportEnabled = false;
             const float navigationWidth = 220f;
             float navigationX = Screen.width - navigationWidth - 14f;
             float navigationY = Screen.height - 258f - 14f;
@@ -519,6 +562,7 @@ namespace UniCom.Prototype
         }
         private bool developmentNightShadows = true;
         private bool devtoolsVisible;
+        private bool teleportEnabled;
         public bool DevtoolsVisible => devtoolsVisible;
         private static readonly char[] DevelopmentBiomes = { 'D', 'H', 'K', 'L', 'M', 'O', 'Y' };
         private static readonly string[] DevelopmentBiomeLabels =
