@@ -32,7 +32,7 @@ namespace UniCom.Prototype
 
         // Display zoom is independent of the ship's intrinsic sensor detection radius.
         private const float BaseSensorRange = 10000f;
-        private static readonly float[] SensorRanges = { 3000f, 8000f, 15000f };
+        private static readonly float[] SensorRanges = { 3000f, 8000f, 20000f };
         private void DrawRadarLine(Rect rect, Color color)
         {
             Color previous = GUI.color;
@@ -141,6 +141,7 @@ namespace UniCom.Prototype
                 if (starmapExpanded) sensorExpanded = false;
             }
             DrawStarmap(panel);
+            if (starmapExpanded) DrawExpandedSelection(panel, false);
         }
 
         private void DrawSensorWindow()
@@ -224,6 +225,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 39f, width - 24f, 18f),
                 "View: " + SensorRanges[sensorZoomTier].ToString("0") + " u  Sensor: 10000 u");
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 21f, width - 24f, 18f), "Contacts: " + nearbyContacts.Count + (nearbyContacts.Count == 0 ? " (none detected)" : " detected"));
+            if (sensorExpanded) DrawExpandedSelection(panel, true);
         }
 
         private Rect ExpandedMapViewport(Rect panel, float footerHeight)
@@ -323,14 +325,14 @@ namespace UniCom.Prototype
                 showSectorGrid = !showSectorGrid;
             float controlWidth = starmapExpanded ?
                 panel.width * 0.75f - 30f : panel.width - 24f;
-            if (selectedNavigationBody != null &&
+            if (starmapExpanded && selectedNavigationBody != null &&
                 selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star)
             {
                 if (GUI.Button(new Rect(panel.x + 12f, panel.yMax - 56f,
                     controlWidth, 25f), "ENGAGE AUTOPILOT"))
                     PlanGalacticRoute(selectedNavigationBody);
             }
-            else
+            else if (starmapExpanded)
                 GUI.Label(new Rect(panel.x + 12f, panel.yMax - 56f,
                     controlWidth, 25f), "Select a star system");
             float zoom = starmapExpanded ? expandedStarmapZoom :
@@ -534,21 +536,144 @@ namespace UniCom.Prototype
             if (nearest == null)
             {
                 selectedNavigationBody = null;
-                if (e.clickCount >= 2)
-                {
-                    Vector3 point = new Vector3(
-                        bounds.xMin + (e.mousePosition.x - map.x) / map.width * bounds.width,
-                        0f,
-                        bounds.yMax - (e.mousePosition.y - map.y) / map.height * bounds.height);
-                    NavigateToPoint(point);
-                    e.Use();
-                }
+                e.Use();
+                return;
+            }
+            if (teleportEnabled && e.clickCount >= 2 && !IsDocked)
+            {
+                selectedNavigationBody = nearest;
+                // Teleport to the selected system's arrival area, not its star surface.
+                TeleportTo(ArrivalPoint(nearest));
                 e.Use();
                 return;
             }
             // The starmap selects systems; autopilot is engaged by its button.
             selectedNavigationBody = nearest;
             e.Use();
+        }
+
+        private float SelectedInfoHeight(GalaxyChunkPrototype.Body body, bool showDistance)
+        {
+            if (body == null) return 70f;
+            bool star = body.Kind == GalaxyChunkPrototype.BodyKind.Star;
+            bool bridge = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge;
+            bool planet = body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
+                body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
+                body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
+            return (star ? 148f : bridge ? 112f : planet ? 90f : 70f) +
+                (showDistance && !bridge ? 23f : 0f);
+        }
+
+        private void EngageSelectedAutopilot()
+        {
+            if (selectedNavigationBody == null) return;
+            pendingInteractionBody = null;
+            pendingStationDock = false;
+            if (selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star)
+                PlanGalacticRoute(selectedNavigationBody);
+            else
+                PlanGalacticRoute(selectedNavigationBody);
+        }
+
+        private void DrawSelectedObjectInfo(Rect info, bool showDistance)
+        {
+            var body = selectedNavigationBody;
+            if (body == null) return;
+            DrawNavigationBackground(info);
+            GUI.Box(info, body.Name);
+            bool star = body.Kind == GalaxyChunkPrototype.BodyKind.Star;
+            bool bridge = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge;
+            bool planet = body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
+                body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
+                body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
+            bool unity = body.Kind == GalaxyChunkPrototype.BodyKind.Station &&
+                body.Name == "Unity Station" && body.SystemIndex == 0;
+            string classification = bridge ? "JUMP BRIDGE" : star ?
+                GalaxyChunkPrototype.StellarTypeName(body.StarType) : planet ?
+                GalaxyChunkPrototype.PlanetClassName(body.PlanetClass) : "SPACE STATION";
+            if (body.Kind == GalaxyChunkPrototype.BodyKind.Station && !unity)
+                classification = GalaxyChunkPrototype.StationArchetypeNames[
+                    (int)body.StationType].ToUpperInvariant();
+            var style = new GUIStyle(GUI.skin.label);
+            style.fontSize = 10;
+            style.wordWrap = false;
+            float y = info.y + 30f;
+            if (!unity)
+            {
+                GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
+                    "CLASSIFICATION: " + classification, style);
+                y += 22f;
+            }
+            if (planet)
+            {
+                GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
+                    "COLONY STATUS: " + (body.ColonyLevel == 0 ? "Uncolonized" :
+                    "Level " + body.ColonyLevel + " Colony"), style);
+                y += 22f;
+            }
+            if (bridge && jumpBridgePairs.ContainsKey(body))
+            {
+                var destination = jumpBridgePairs[body];
+                GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
+                    "DESTINATION: " + galaxy.Stars[destination.SystemIndex].Name, style);
+                y += 22f;
+            }
+            if (star)
+            {
+                GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
+                    "SECTOR: " + galaxy.GetSector(body.Position).ToString("000"), style);
+                y += 22f;
+                GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
+                    "RING: " + GalaxyChunkPrototype.RegionName(
+                        galaxy.GetRegion(body.Position)), style);
+                y += 22f;
+                GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
+                    "JUMPS: " + JumpDistanceToSystem(body.SystemIndex), style);
+                y += 22f;
+            }
+            if (showDistance || bridge)
+                GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
+                    "DISTANCE: " + Mathf.RoundToInt(
+                        Vector3.Distance(ship.position, body.Position)) + " U", style);
+        }
+
+        private void DrawSelectionActions(Rect rect)
+        {
+            if (selectedNavigationBody == null) return;
+            bool interact = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ||
+                jumpBridgePairs.ContainsKey(selectedNavigationBody);
+            float width = interact ? (rect.width - 7f) * 0.5f : rect.width;
+            if (GUI.Button(new Rect(rect.x, rect.y, width, rect.height),
+                "ENGAGE AUTOPILOT"))
+                EngageSelectedAutopilot();
+            if (interact)
+            {
+                string label = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ?
+                    "DOCK AT STATION" : "JUMP TO " + galaxy.Stars[
+                        jumpBridgePairs[selectedNavigationBody].SystemIndex].Name.ToUpperInvariant();
+                if (GUI.Button(new Rect(rect.x + width + 7f, rect.y,
+                    width, rect.height), label))
+                    RequestObjectInteraction(selectedNavigationBody);
+            }
+        }
+
+        private void DrawExpandedSelection(Rect panel, bool sensors)
+        {
+            float x = panel.x + panel.width * 0.75f + 8f;
+            float width = panel.xMax - x - 14f;
+            var column = new Rect(x, panel.y + 44f, width, panel.height - 62f);
+            GUI.Box(column, "SELECTED OBJECT");
+            if (selectedNavigationBody == null)
+            {
+                GUI.Label(new Rect(x + 12f, column.y + 36f, width - 24f, 24f),
+                    "No object selected");
+                return;
+            }
+            float infoHeight = SelectedInfoHeight(selectedNavigationBody, sensors);
+            var info = new Rect(x + 9f, column.y + 36f, width - 18f, infoHeight);
+            DrawSelectedObjectInfo(info, sensors);
+            DrawSelectionActions(new Rect(x + 9f, info.yMax + 10f,
+                width - 18f, 30f));
         }
 
         private void OnGUI()
@@ -561,6 +686,12 @@ namespace UniCom.Prototype
             GUI.color = Color.white;
             if (sensorExpanded || starmapExpanded)
             {
+                var devToggleRect = new Rect(Screen.width - 114f, 12f, 100f, 26f);
+                devtoolsVisible = GUI.Toggle(devToggleRect, devtoolsVisible, "Devtools", "Button");
+                if (devtoolsVisible)
+                    teleportEnabled = GUI.Toggle(new Rect(Screen.width - 240f, 12f, 116f, 26f),
+                        teleportEnabled, "Teleport", "Button");
+                else teleportEnabled = false;
                 if (sensorExpanded) DrawSensorWindow();
                 else DrawStarmapWindow();
                 if (IsDocked) DrawDockingWindow();
@@ -632,79 +763,11 @@ namespace UniCom.Prototype
 
             if (selectedNavigationBody != null)
             {
-                const float infoWidth = 290f;
-                bool isStar = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star;
-                bool isBridge = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge;
-                bool isPlanet = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
-                    selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
-                    selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon;
-                float infoHeight = isStar ? 148f : isBridge ? 112f : isPlanet ? 90f : 70f;
+                float infoWidth = 290f;
+                float infoHeight = SelectedInfoHeight(selectedNavigationBody, false);
                 var info = new Rect(navigationX - infoWidth - 12f,
                     Screen.height - infoHeight - 14f, infoWidth, infoHeight);
-                DrawNavigationBackground(info);
-                GUI.Box(info, selectedNavigationBody.Name);
-                string classification = isBridge ? "JUMP BRIDGE" : isStar
-                    ? GalaxyChunkPrototype.StellarTypeName(selectedNavigationBody.StarType)
-                    : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
-                      selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
-                      selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon
-                    ? GalaxyChunkPrototype.PlanetClassName(selectedNavigationBody.PlanetClass)
-                    : "SPACE STATION";
-                bool unityStation = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station &&
-                    selectedNavigationBody.Name == "Unity Station" && selectedNavigationBody.SystemIndex == 0;
-                if (selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station && !unityStation)
-                    classification = GalaxyChunkPrototype.StationArchetypeNames[(int)selectedNavigationBody.StationType].ToUpperInvariant();
-                GUIStyle detailStyle = new GUIStyle(GUI.skin.label);
-                detailStyle.fontSize = 10;
-                detailStyle.wordWrap = false;
-
-                if (!unityStation)
-                    GUI.Label(new Rect(info.x + 10f, info.y + 30f, infoWidth - 20f, 20f),
-                        "CLASSIFICATION: " + classification, detailStyle);
-                if (isPlanet)
-                {
-                    int colonyLevel = selectedNavigationBody.ColonyLevel;
-                    string colonyStatus = colonyLevel == 0 ? "Uncolonized" :
-                        "Level " + colonyLevel + " Colony";
-                    GUI.Label(new Rect(info.x + 10f, info.y + 52f, infoWidth - 20f, 20f),
-                        "COLONY STATUS: " + colonyStatus, detailStyle);
-                }
-                if (isBridge && jumpBridgePairs.ContainsKey(selectedNavigationBody))
-                {
-                    var destination = jumpBridgePairs[selectedNavigationBody];
-                    GUI.Label(new Rect(info.x + 10f, info.y + 52f, infoWidth - 20f, 20f),
-                        "DESTINATION: " + galaxy.Stars[destination.SystemIndex].Name, detailStyle);
-                    GUI.Label(new Rect(info.x + 10f, info.y + 74f, infoWidth - 20f, 20f),
-                        "DISTANCE: " + Mathf.RoundToInt(
-                            Vector3.Distance(ship.position, selectedNavigationBody.Position)) +
-                        " / 200 U", detailStyle);
-                }
-                if (isStar)
-                {
-                    GUI.Label(new Rect(info.x + 10f, info.y + 72f, infoWidth - 20f, 20f),
-                        "SECTOR: " + galaxy.GetSector(selectedNavigationBody.Position).ToString("000"),
-                        detailStyle);
-                    GUI.Label(new Rect(info.x + 10f, info.y + 94f, infoWidth - 20f, 20f),
-                        "RING: " + GalaxyChunkPrototype.RegionName(
-                            galaxy.GetRegion(selectedNavigationBody.Position)), detailStyle);
-                    GUI.Label(new Rect(info.x + 10f, info.y + 116f, infoWidth - 20f, 20f),
-                        "JUMPS: " + JumpDistanceToSystem(
-                            selectedNavigationBody.SystemIndex), detailStyle);
-                }
-                bool stationInteraction = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station;
-                bool gateInteraction = isBridge && jumpBridgePairs.ContainsKey(selectedNavigationBody);
-                if (stationInteraction || gateInteraction)
-                {
-                    // Attached interaction strip; additional actions can share the row.
-                    var actionBar = new Rect(info.x, info.y - 37f, info.width, 37f);
-                    GUI.Box(actionBar, GUIContent.none);
-                    string actionLabel = stationInteraction ? "DOCK AT STATION" :
-                        "JUMP TO " + galaxy.Stars[
-                            jumpBridgePairs[selectedNavigationBody].SystemIndex].Name.ToUpperInvariant();
-                    if (GUI.Button(new Rect(actionBar.x + 8f, actionBar.y + 4f,
-                        actionBar.width - 16f, 29f), actionLabel))
-                        RequestObjectInteraction(selectedNavigationBody);
-                }
+                DrawSelectedObjectInfo(info, false);
             }
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawSensorWindow();
