@@ -9,7 +9,9 @@ namespace UniCom.Prototype
         private bool showStarmap;
         private bool showSectorGrid = true;
         private int sensorZoomTier = 1;
-        private int starmapZoomTier;
+        private int starmapZoomTier = 1;
+        private bool sensorExpanded;
+        private bool starmapExpanded;
         // Full-galaxy view plus three progressively closer, ship-centered views.
         private static readonly float[] StarmapZoomFractions = { 1f, 0.4f, 0.15f };
         private Rect StarmapViewBounds()
@@ -77,13 +79,51 @@ namespace UniCom.Prototype
             GUI.color = previous;
         }
 
+        private Rect ExpandedNavigationRect()
+        {
+            return new Rect(18f, 18f, Screen.width - 36f, Screen.height - 36f);
+        }
+
+        private static void DrawNavigationBackground(Rect panel)
+        {
+            Color old = GUI.color;
+            GUI.color = new Color(0.055f, 0.075f, 0.095f, 0.97f);
+            GUI.DrawTexture(panel, Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
+        private void DrawStarmapWindow()
+        {
+            Rect panel = starmapExpanded ? ExpandedNavigationRect() :
+                new Rect(14f, Screen.height - 272f, 220f, 258f);
+            DrawNavigationBackground(panel);
+            GUI.Box(panel, "STARMAP");
+            if (GUI.Button(new Rect(panel.xMax - 34f, panel.y + 5f, 27f, 24f),
+                starmapExpanded ? "-" : "+"))
+            {
+                starmapExpanded = !starmapExpanded;
+                if (starmapExpanded) sensorExpanded = false;
+            }
+            DrawStarmap(panel);
+        }
+
         private void DrawSensorWindow()
         {
-            const float width = 220f;
-            const float height = 258f;
-            var panel = new Rect(Screen.width - width - 14f, Screen.height - height - 14f, width, height);
+            var panel = sensorExpanded ? ExpandedNavigationRect() :
+                new Rect(Screen.width - 234f, Screen.height - 272f, 220f, 258f);
+            float width = panel.width;
+            DrawNavigationBackground(panel);
             GUI.Box(panel, "SENSORS");
-            var radar = new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
+            if (GUI.Button(new Rect(panel.xMax - 34f, panel.y + 5f, 27f, 24f),
+                sensorExpanded ? "-" : "+"))
+            {
+                sensorExpanded = !sensorExpanded;
+                if (sensorExpanded) starmapExpanded = false;
+            }
+            var radar = sensorExpanded ?
+                new Rect(panel.x + 22f, panel.y + 40f, panel.width - 60f,
+                    panel.height - 95f) :
+                new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
             GUI.Box(radar, GUIContent.none);
             float cx = radar.center.x;
             float cy = radar.center.y;
@@ -91,7 +131,7 @@ namespace UniCom.Prototype
             DrawRadarLine(new Rect(cx - 0.5f, radar.y + 3f, 1f, radar.height - 6f), grid);
             DrawRadarLine(new Rect(radar.x + 3f, cy - 0.5f, radar.width - 6f, 1f), grid);
             float range = SensorRanges[sensorZoomTier];
-            float scale = 76f / range;
+            float scale = Mathf.Min(radar.width, radar.height) * 0.455f / range;
             galaxy.GetContacts(ship.position, BaseSensorRange, nearbyContacts);
             // Clip all celestial geometry to the sensor viewport, including large discs.
             HandleSensorSelection(radar, scale);
@@ -147,14 +187,17 @@ namespace UniCom.Prototype
             }
             // North-up tactical display; player position is fixed at the center.
             DrawRadarLine(new Rect(cx - 3f, cy - 3f, 6f, 6f), new Color(0.35f, 0.92f, 1f, 1f));
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, width - 24f, 18f),
+            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 39f, width - 24f, 18f),
                 "View: " + SensorRanges[sensorZoomTier].ToString("0") + " u  Sensor: 10000 u");
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, width - 24f, 18f), "Contacts: " + nearbyContacts.Count + (nearbyContacts.Count == 0 ? " (none detected)" : " detected"));
+            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 21f, width - 24f, 18f), "Contacts: " + nearbyContacts.Count + (nearbyContacts.Count == 0 ? " (none detected)" : " detected"));
         }
 
         private void DrawStarmap(Rect panel)
         {
-            var map = new Rect(panel.x + 16f, panel.y + 30f, 188f, 166f);
+            var map = starmapExpanded ?
+                new Rect(panel.x + 22f, panel.y + 40f, panel.width - 60f,
+                    panel.height - 115f) :
+                new Rect(panel.x + 16f, panel.y + 30f, 188f, 166f);
             GUI.Box(map, GUIContent.none);
             Rect bounds = StarmapViewBounds();
             HandleStarmapSelection(map, bounds);
@@ -222,14 +265,14 @@ namespace UniCom.Prototype
             if (selectedNavigationBody != null &&
                 selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star)
             {
-                if (GUI.Button(new Rect(panel.x + 12f, panel.y + 202f,
+                if (GUI.Button(new Rect(panel.x + 12f, panel.yMax - 56f,
                     panel.width - 24f, 25f), "ENGAGE AUTOPILOT"))
                     PlanGalacticRoute(selectedNavigationBody);
             }
             else
                 GUI.Label(new Rect(panel.x + 12f, panel.y + 202f,
                     panel.width - 24f, 25f), "Select a star system");
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 233f, 195f, 18f),
+            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 25f, panel.width - 28f, 18f),
                 "View: " + Mathf.RoundToInt(
                     StarmapZoomFractions[starmapZoomTier] * 100f) + "%");
         }
@@ -451,6 +494,13 @@ namespace UniCom.Prototype
                 return;
             }
             GUI.color = Color.white;
+            if (sensorExpanded || starmapExpanded)
+            {
+                if (sensorExpanded) DrawSensorWindow();
+                else DrawStarmapWindow();
+                if (IsDocked) DrawDockingWindow();
+                return;
+            }
             if (IsDocked && !dockingWindowMinimized)
             {
                 DrawDockingWindow();
@@ -523,9 +573,10 @@ namespace UniCom.Prototype
                 bool isPlanet = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
                     selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
                     selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon;
-                float infoHeight = isStar || isBridge ? 112f : isPlanet ? 90f : 70f;
+                float infoHeight = isStar ? 148f : isBridge ? 112f : isPlanet ? 90f : 70f;
                 var info = new Rect(navigationX - infoWidth - 12f,
                     Screen.height - infoHeight - 14f, infoWidth, infoHeight);
+                DrawNavigationBackground(info);
                 GUI.Box(info, selectedNavigationBody.Name);
                 string classification = isBridge ? "JUMP BRIDGE" : isStar
                     ? GalaxyChunkPrototype.StellarTypeName(selectedNavigationBody.StarType)
@@ -565,12 +616,15 @@ namespace UniCom.Prototype
                 }
                 if (isStar)
                 {
-                    GUI.Label(new Rect(info.x + 10f, info.y + 71f, infoWidth - 20f, 20f),
+                    GUI.Label(new Rect(info.x + 10f, info.y + 72f, infoWidth - 20f, 20f),
                         "SECTOR: " + galaxy.GetSector(selectedNavigationBody.Position).ToString("000"),
                         detailStyle);
-                    GUI.Label(new Rect(info.x + 10f, info.y + 74f, infoWidth - 20f, 20f),
+                    GUI.Label(new Rect(info.x + 10f, info.y + 94f, infoWidth - 20f, 20f),
                         "RING: " + GalaxyChunkPrototype.RegionName(
                             galaxy.GetRegion(selectedNavigationBody.Position)), detailStyle);
+                    GUI.Label(new Rect(info.x + 10f, info.y + 116f, infoWidth - 20f, 20f),
+                        "JUMPS: " + JumpDistanceToSystem(
+                            selectedNavigationBody.SystemIndex), detailStyle);
                 }
                 bool stationInteraction = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station;
                 bool gateInteraction = isBridge && jumpBridgePairs.ContainsKey(selectedNavigationBody);
@@ -589,9 +643,7 @@ namespace UniCom.Prototype
             }
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawSensorWindow();
-            var starmapPanel = new Rect(14f, starmapPanelY, 220f, 258f);
-            GUI.Box(starmapPanel, "STARMAP");
-            DrawStarmap(starmapPanel);
+            DrawStarmapWindow();
             DrawWorldSelectionIndicator();
             if (IsDocked) DrawDockingWindow();
 
