@@ -10,6 +10,8 @@ namespace UniCom.Prototype
         private GalaxyChunkPrototype.Body autopilotDestination;
         private Vector3 autopilotPoint;
         private bool autopilotPointValid;
+        private Vector3 autopilotBodyArrivalPoint;
+        private bool autopilotBodyArrivalValid;
         private bool autoSpeedDeparturePending;
         private bool autopilotFinalApproach;
         private string DestinationLabel => autopilotDestination != null ? autopilotDestination.Name :
@@ -17,7 +19,7 @@ namespace UniCom.Prototype
                 Mathf.RoundToInt(autopilotPoint.z) + ")" : "NONE";
         private bool HasNavigationTarget => autopilotDestination != null || autopilotPointValid;
         private Vector3 NavigationGoal => autopilotDestination != null ?
-            ArrivalPoint(autopilotDestination) : autopilotPoint;
+            (autopilotBodyArrivalValid ? autopilotBodyArrivalPoint : ArrivalPoint(autopilotDestination)) : autopilotPoint;
         private readonly List<Vector3> navigationRoute = new List<Vector3>();
         private float routeRefreshTimer;
         private int routeWaypointIndex;
@@ -57,6 +59,8 @@ namespace UniCom.Prototype
             if (navigate && body != null)
             {
                 autopilotDestination = body;
+                autopilotBodyArrivalPoint = ArrivalPoint(body);
+                autopilotBodyArrivalValid = true;
                 autopilotPointValid = false;
                 RetargetAutopilot();
             }
@@ -66,6 +70,7 @@ namespace UniCom.Prototype
         {
             galacticAutopilot = false;
             autopilotDestination = null;
+            autopilotBodyArrivalValid = false;
             autopilotPoint = point;
             autopilotPointValid = true;
             RetargetAutopilot();
@@ -75,7 +80,11 @@ namespace UniCom.Prototype
         {
             if (autopilotActive) { autopilotActive = false; autopilotFinalApproach = false; return; }
             if (!HasNavigationTarget && selectedNavigationBody != null)
+            {
                 autopilotDestination = selectedNavigationBody;
+                autopilotBodyArrivalPoint = ArrivalPoint(selectedNavigationBody);
+                autopilotBodyArrivalValid = true;
+            }
             if (!HasNavigationTarget) return;
             RetargetAutopilot();
         }
@@ -208,10 +217,11 @@ namespace UniCom.Prototype
             Vector3 outward = ship.position - body.Position;
             outward.y = 0f;
             if (outward.sqrMagnitude < 1f) outward = Vector3.right;
-            // Gates need an arrival point inside their 200-unit activation radius.
-            // Other bodies are approached to approximately 200 units beyond the surface.
-            float offset = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ?
-                150f : body.Radius + (body.Kind == GalaxyChunkPrototype.BodyKind.Star ? 350f : 200f);
+            // Approach close to the actual object, not 200 units short of it.
+            // Stars retain a larger exclusion margin for their repulsion field.
+            float offset = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 35f :
+                body.Radius + (body.Kind == GalaxyChunkPrototype.BodyKind.Star ? 350f :
+                body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ? 45f : 20f);
             return body.Position + outward.normalized * offset;
         }
 
@@ -316,7 +326,8 @@ namespace UniCom.Prototype
                 // A periodic replan must not erase a route that was already valid.
                 // This is particularly important when the drive drops out at a
                 // gravity-well boundary and sublight navigation takes over.
-                if (previousRoute.Count > 0)
+                if (previousRoute.Count > 0 && previousWaypoint < previousRoute.Count &&
+                    RouteSegmentClear(start, previousRoute[previousWaypoint], autopilotDestination))
                 {
                     navigationRoute.AddRange(previousRoute);
                     routeWaypointIndex = Mathf.Clamp(previousWaypoint, 0, navigationRoute.Count - 1);
