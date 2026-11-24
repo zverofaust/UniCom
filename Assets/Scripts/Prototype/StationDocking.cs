@@ -177,7 +177,7 @@ namespace UniCom.Prototype
                 StationOwnerName(dockedStation), ownerStyle);
 
             if (!dockingWindowMinimized &&
-                GUI.Button(new Rect(outer.x + 8f, outer.y + 8f, 25f, 25f), "-"))
+                GUI.Button(new Rect(outer.xMax - 34f, outer.y + 8f, 25f, 25f), "-"))
                 dockingWindowMinimized = true;
             else if (dockingWindowMinimized &&
                 GUI.Button(new Rect(outer.xMax - 34f, outer.y + 8f, 25f, 25f), "+"))
