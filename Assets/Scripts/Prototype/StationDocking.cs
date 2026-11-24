@@ -77,6 +77,35 @@ namespace UniCom.Prototype
             brakeInput = false;
         }
 
+        private static string StationLogoName(GalaxyChunkPrototype.Body station)
+        {
+            if (station.Name == "Unity Station" && station.SystemIndex == 0)
+                return "Logo_Unicom";
+            switch (station.StationType)
+            {
+                case GalaxyChunkPrototype.StationArchetype.MiningStation:
+                    return "Logo_Station_Blackrock";
+                case GalaxyChunkPrototype.StationArchetype.VolatileExtractionPlant:
+                    return "Logo_Station_Volatiles";
+                case GalaxyChunkPrototype.StationArchetype.ManufacturingFacility:
+                    return "Logo_Station_Manufacturing";
+                case GalaxyChunkPrototype.StationArchetype.HighTechManufacturingFacility:
+                    return "Logo_Station_Hightech";
+                case GalaxyChunkPrototype.StationArchetype.FuelRefinery:
+                    return "Logo_Station_Fuel";
+                case GalaxyChunkPrototype.StationArchetype.AgriculturalStation:
+                    return "Logo_Station_Agriculture";
+                case GalaxyChunkPrototype.StationArchetype.Shipyard:
+                    return "Logo_Station_Shipyard";
+                case GalaxyChunkPrototype.StationArchetype.ResearchOutpost:
+                    return "Logo_Station_Research";
+                case GalaxyChunkPrototype.StationArchetype.CommercialHub:
+                    return "Logo_Station_Commercial";
+                default:
+                    return "Logo_Unicom";
+            }
+        }
+
         private void DrawDockingWindow()
         {
             if (!IsDocked) return;
@@ -88,12 +117,15 @@ namespace UniCom.Prototype
             float headerHeight = 94f;
             GUI.Box(new Rect(outer.x + 8f, outer.y + 8f, width - 16f, headerHeight), GUIContent.none);
             var portrait = new Rect(outer.x + 18f, outer.y + 17f, 76f, 76f);
-            GUI.Box(portrait, "PORTRAIT");
-            // Future station boss art can be added under Resources/StationBosses.
-            Sprite boss = Resources.Load<Sprite>("StationBosses/" + dockedStation.Name.Replace(" ", "_"));
-            if (boss != null)
-                GUI.DrawTexture(new Rect(portrait.x + 3f, portrait.y + 3f, 70f, 70f),
-                    boss.texture, ScaleMode.ScaleToFit, true);
+            GUI.Box(portrait, GUIContent.none);
+            string logoName = StationLogoName(dockedStation);
+            Texture2D logo = Resources.Load<Texture2D>("StationLogos/" + logoName);
+            if (logo != null)
+                GUI.DrawTexture(new Rect(portrait.x + 4f, portrait.y + 4f, 68f, 68f),
+                    logo, ScaleMode.ScaleToFit, true);
+            else
+                GUI.Label(new Rect(portrait.x + 4f, portrait.y + 26f, 68f, 24f),
+                    "NO LOGO");
             var headerStyle = new GUIStyle(GUI.skin.label);
             headerStyle.fontSize = 20;
             headerStyle.fontStyle = FontStyle.Bold;
