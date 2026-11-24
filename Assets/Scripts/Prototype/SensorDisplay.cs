@@ -79,6 +79,35 @@ namespace UniCom.Prototype
             GUI.color = previous;
         }
 
+        private string JumpDistanceToSystem(int destinationSystem)
+        {
+            if (galaxy == null || jumpNetwork == null ||
+                destinationSystem < 0 || destinationSystem >= galaxy.Stars.Count)
+                return "UNKNOWN";
+            int origin = ClosestStarIndex(ship.position);
+            if (origin == destinationSystem) return "0";
+            var distances = new int[galaxy.Stars.Count];
+            for (int i = 0; i < distances.Length; i++) distances[i] = -1;
+            var queue = new System.Collections.Generic.Queue<int>();
+            distances[origin] = 0;
+            queue.Enqueue(origin);
+            while (queue.Count > 0)
+            {
+                int current = queue.Dequeue();
+                foreach (var link in jumpNetwork.Connections)
+                {
+                    int adjacent = link.From == current ? link.To :
+                        link.To == current ? link.From : -1;
+                    if (adjacent < 0 || distances[adjacent] >= 0) continue;
+                    distances[adjacent] = distances[current] + 1;
+                    if (adjacent == destinationSystem)
+                        return distances[adjacent].ToString();
+                    queue.Enqueue(adjacent);
+                }
+            }
+            return "NO GATE ROUTE";
+        }
+
         private Rect ExpandedNavigationRect()
         {
             return new Rect(18f, 18f, Screen.width - 36f, Screen.height - 36f);
@@ -820,6 +849,8 @@ namespace UniCom.Prototype
             blocked |= gui.x >= Screen.width - (devtoolsVisible ? 245f : 125f) && gui.y <= 45f;
             blocked |= gui.x >= 14f && gui.x <= 234f &&
                 gui.y >= Screen.height - 272f;
+            blocked |= (sensorExpanded || starmapExpanded) &&
+                ExpandedNavigationRect().Contains(gui);
             if (IsDocked && DockingWindowRect().Contains(gui))
                 blocked = true;
             if (devtoolsVisible)
