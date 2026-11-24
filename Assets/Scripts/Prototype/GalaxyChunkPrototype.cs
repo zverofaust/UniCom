@@ -8,6 +8,44 @@ namespace UniCom.Prototype
     public sealed class GalaxyChunkPrototype
     {
         public enum BodyKind { Star, RockyPlanet, GasGiant, Moon, Station, JumpBridge }
+        public enum StationArchetype
+        {
+            MiningStation, VolatileExtractionPlant, ManufacturingFacility,
+            HighTechManufacturingFacility, FuelRefinery, AgriculturalStation,
+            Shipyard, ResearchOutpost, CommercialHub
+        }
+
+        public static readonly string[] StationArchetypeNames =
+        {
+            "Mining Station", "Volatile Extraction Plant", "Manufacturing Facility",
+            "High-Tech Manufacturing Facility", "Fuel Refinery", "Agricultural Station",
+            "Shipyard", "Research Outpost", "Commercial Hub"
+        };
+
+        private StationArchetype ChooseStationArchetype(Body host)
+        {
+            // Weighted selection: exclusions are absolute, preferences influence
+            // likelihood without excluding otherwise valid station types.
+            int[] weights = { 10, 10, 10, 10, 10, 10, 10, 10, 10 };
+            char planetClass = host.PlanetClass;
+            bool gasMoon = host.Kind == BodyKind.Moon && host.Parent != null &&
+                host.Parent.Kind == BodyKind.GasGiant;
+            if (planetClass == 'L' || planetClass == 'O') weights[0] = 0;
+            else if (planetClass == 'M') weights[0] = 3;
+            if (gasMoon || planetClass == 'O') weights[1] = 30;
+            if (gasMoon || planetClass == 'L' || planetClass == 'O') weights[4] = 25;
+            weights[5] = planetClass == 'M' || planetClass == 'O' ? 40 : 2;
+            int total = 0;
+            foreach (int weight in weights) total += weight;
+            int roll = (int)((uint)StableArtHash(host.SystemIndex, host.Name, 97) % (uint)total);
+            for (int i = 0; i < weights.Length; i++)
+            {
+                if (roll < weights[i]) return (StationArchetype)i;
+                roll -= weights[i];
+            }
+            return StationArchetype.CommercialHub;
+        }
+
         public enum StellarType { YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar, BlueGiant }
         public static string StellarTypeName(StellarType type)
         {
@@ -123,6 +161,7 @@ namespace UniCom.Prototype
             public StellarType StarType;
             public char PlanetClass;
             public int StationVisualType;
+            public StationArchetype StationType;
             // 0 = uncolonized; 1-5 = development level. Station.Parent references this body.
             public int ColonyLevel;
             public Transform ArtworkVisual;
@@ -380,6 +419,16 @@ namespace UniCom.Prototype
                 stationCount, totalColonies, colonyCounts[1], colonyCounts[2],
                 colonyCounts[3], colonyCounts[4], colonyCounts[5]));
 
+            int[] stationTypes = new int[StationArchetypeNames.Length];
+            foreach (var body in Bodies)
+                if (body.Kind == BodyKind.Station)
+                    stationTypes[(int)body.StationType]++;
+            var stationReport = new System.Text.StringBuilder("UniCom station archetypes:");
+            for (int i = 0; i < stationTypes.Length; i++)
+                stationReport.Append(" | ").Append(StationArchetypeNames[i])
+                    .Append(": ").Append(stationTypes[i]);
+            Debug.Log(stationReport.ToString());
+
             Debug.Log("UniCom generated " + Stars.Count + " / " +
                 RequestedStarCount + " requested star systems.");
             // Begin near UniCom Prime rather than on the system outskirts.
@@ -579,7 +628,8 @@ namespace UniCom.Prototype
             float orbit = host.Radius + 115f + extraOrbit;
             var pos = host.Position + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
             if (!Clearance(pos, 28f, 20f)) return false;
-            Add(BodyKind.Station, pos, 28f, system, name, host);
+            Body station = Add(BodyKind.Station, pos, 28f, system, name, host);
+            station.StationType = ChooseStationArchetype(host);
             return true;
         }
 
