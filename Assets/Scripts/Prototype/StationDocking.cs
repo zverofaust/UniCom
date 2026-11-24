@@ -154,7 +154,7 @@ namespace UniCom.Prototype
             GUI.Box(outer, GUIContent.none);
             float headerHeight = 94f;
             GUI.Box(new Rect(outer.x + 8f, outer.y + 8f, width - 16f, headerHeight), GUIContent.none);
-            var portrait = new Rect(outer.x + 18f, outer.y + 17f, 76f, 76f);
+            var portrait = new Rect(outer.x + 38f, outer.y + 17f, 76f, 76f);
             GUI.Box(portrait, GUIContent.none);
             string logoName = StationLogoName(dockedStation);
             Texture2D logo = Resources.Load<Texture2D>("StationLogos/" + logoName);
