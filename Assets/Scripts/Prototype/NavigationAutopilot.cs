@@ -33,6 +33,8 @@ namespace UniCom.Prototype
             autopilotActive = true;
             autopilotFinalApproach = false;
             autoSpeedDeparturePending = DestinationOutsideInnerRing();
+            navigationRoute.Clear();
+            routeWaypointIndex = 0;
             routeRefreshTimer = 0f;
             RebuildNavigationRoute();
             if (!relativisticDriveEngaged && !relativisticDriveCharging) return;
@@ -149,9 +151,9 @@ namespace UniCom.Prototype
                 autoSpeedDeparturePending = DestinationOutsideInnerRing();
             }
             // Celestial surfaces are not traversable: approach the near-side perimeter.
-            float arrivalDistance = routeWaypointIndex >= navigationRoute.Count - 1 ? 0f : 80f;
+            float arrivalDistance = 0f;
             float remaining = Mathf.Max(0f, distance - arrivalDistance);
-            if (remaining < 4f && velocity.magnitude < 2f && !relativisticDriveEngaged)
+            if (Vector3.Distance(ship.position, NavigationGoal) < 4f && velocity.magnitude < 2f && !relativisticDriveEngaged)
             {
                 autopilotActive = false;
                 forwardInput = lateralInput = rotationInput = 0f;
@@ -162,9 +164,9 @@ namespace UniCom.Prototype
             float angle = Vector3.SignedAngle(ship.forward, delta.normalized, Vector3.up);
             float turnScale = relativisticDriveEngaged ? relativisticTurnMultiplier : 1f;
             float effectiveAngularAcceleration = Mathf.Max(0.1f, angularAcceleration * turnScale);
-            float stoppingAngle = angularVelocity * angularVelocity / (2f * effectiveAngularAcceleration);
+            float stoppingAngle = angularVelocity * angularVelocity / (2f * Mathf.Max(0.1f, angularBraking));
             float desiredTurn = Mathf.Abs(angle) > stoppingAngle + 1.5f ? Mathf.Sign(angle)
-                : Mathf.Abs(angularVelocity) > 0.5f ? -Mathf.Sign(angularVelocity) : 0f;
+                : 0f;
             rotationInput = Mathf.Abs(angle) < 1f && Mathf.Abs(angularVelocity) < 2f ? 0f : desiredTurn;
 
             // In relativistic flight the drive sets translation; navigation only steers.
@@ -180,7 +182,7 @@ namespace UniCom.Prototype
             float deceleration = assistedBraking + reverseAcceleration;
             float stoppingDistance = Mathf.Max(0f, closingSpeed * closingSpeed / (2f * deceleration));
             bool facingTarget = Mathf.Abs(angle) < 12f;
-            if (remaining <= stoppingDistance + 18f)
+            if (closingSpeed > 1f && remaining <= stoppingDistance + 4f)
             {
                 // Counterthrust in the ship's local frame; existing flight physics
                 // remains responsible for acceleration and deceleration.
@@ -193,7 +195,8 @@ namespace UniCom.Prototype
             {
                 forwardInput = facingTarget ? 1f : 0f;
                 lateralInput = 0f;
-                brakeInput = false;
+                brakeInput = remaining < 4f;
+                if (brakeInput) forwardInput = 0f;
             }
         }
 
@@ -208,8 +211,14 @@ namespace UniCom.Prototype
             // Gates need an arrival point inside their 200-unit activation radius.
             // Other bodies are approached to approximately 200 units beyond the surface.
             float offset = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ?
-                150f : body.Radius + 200f;
+                150f : body.Radius + (body.Kind == GalaxyChunkPrototype.BodyKind.Star ? 350f : 200f);
             return body.Position + outward.normalized * offset;
+        }
+
+        // Gravity wells affect drive eligibility, never sublight route clearance.
+        private static float NavigationClearance(GalaxyChunkPrototype.Body body)
+        {
+            return body.Radius + 5f;
         }
 
         private bool RouteSegmentClear(Vector3 a, Vector3 b, GalaxyChunkPrototype.Body destination)
@@ -220,10 +229,8 @@ namespace UniCom.Prototype
             if (len2 < 0.001f) return true;
             foreach (var obstacle in galaxy.Bodies)
             {
-                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Station ||
-                    obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
-                float safe = obstacle.Radius + (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Star ? 950f : 220f);
-                if (obstacle == destination) safe = obstacle.Radius + 100f;
+                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                float safe = NavigationClearance(obstacle);
                 Vector2 center = XZ(obstacle.Position);
                 float t = Mathf.Clamp01(Vector2.Dot(center - p, pq) / len2);
                 // Permit starting inside a clearance envelope, provided the segment moves outward.
@@ -245,21 +252,24 @@ namespace UniCom.Prototype
             if (!autopilotActive || !HasNavigationTarget) return;
             Vector3 start = ship.position;
             Vector3 goal = NavigationGoal;
+            if (RouteSegmentClear(start, goal, autopilotDestination))
+            {
+                navigationRoute.Add(goal);
+                return;
+            }
             var nodes = new List<Vector3> { start, goal };
             // Visibility graph with candidate tangential points around obstacle discs.
             // Eight directions per object offer coarse but reliable detours.
             foreach (var obstacle in galaxy.Bodies)
             {
-                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Station ||
-                    obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ||
-                    obstacle == autopilotDestination) continue;
+                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
                 Vector2 center = XZ(obstacle.Position);
                 Vector2 line = XZ(goal - start);
                 float length2 = line.sqrMagnitude;
                 if (length2 < 1f) continue;
                 float projection = Mathf.Clamp01(Vector2.Dot(center - XZ(start), line) / length2);
                 float distance = Vector2.Distance(center, XZ(start) + line * projection);
-                float clearance = obstacle.Radius + (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Star ? 950f : 220f);
+                float clearance = NavigationClearance(obstacle);
                 if (distance > clearance + 1500f) continue;
                 for (int j = 0; j < 12; j++)
                 {
