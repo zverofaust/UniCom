@@ -12,17 +12,24 @@ namespace UniCom.Prototype
         private int starmapZoomTier = 1;
         private bool sensorExpanded;
         private bool starmapExpanded;
+        private float expandedStarmapZoom = 0.4f;
+        private Vector2 starmapClipSize = new Vector2(188f, 166f);
         // Full-galaxy view plus three progressively closer, ship-centered views.
         private static readonly float[] StarmapZoomFractions = { 1f, 0.4f, 0.15f };
         private Rect StarmapViewBounds()
         {
             Rect full = galaxy.Bounds;
-            if (starmapZoomTier == 0) return full;
-            float fraction = StarmapZoomFractions[starmapZoomTier];
-            return new Rect(ship.position.x - full.width * fraction * 0.5f,
-                ship.position.z - full.height * fraction * 0.5f,
-                full.width * fraction, full.height * fraction);
+            float fraction = starmapExpanded ? expandedStarmapZoom :
+                StarmapZoomFractions[starmapZoomTier];
+            // Preserve identical world units per pixel on both axes.
+            // The galaxy is circular, not an ellipse, regardless of viewport shape.
+            float span = Mathf.Max(full.width, full.height) * fraction;
+            Vector2 center = fraction >= 0.999f ? full.center :
+                new Vector2(ship.position.x, ship.position.z);
+            return new Rect(center.x - span * 0.5f,
+                center.y - span * 0.5f, span, span);
         }
+
         // Display zoom is independent of the ship's intrinsic sensor detection radius.
         private const float BaseSensorRange = 10000f;
         private static readonly float[] SensorRanges = { 3000f, 8000f, 15000f };
@@ -149,9 +156,7 @@ namespace UniCom.Prototype
                 sensorExpanded = !sensorExpanded;
                 if (sensorExpanded) starmapExpanded = false;
             }
-            var radar = sensorExpanded ?
-                new Rect(panel.x + 22f, panel.y + 40f, panel.width - 60f,
-                    panel.height - 95f) :
+            var radar = sensorExpanded ? ExpandedMapViewport(panel, 55f) :
                 new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
             GUI.Box(radar, GUIContent.none);
             float cx = radar.center.x;
@@ -221,14 +226,36 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 21f, width - 24f, 18f), "Contacts: " + nearbyContacts.Count + (nearbyContacts.Count == 0 ? " (none detected)" : " detected"));
         }
 
+        private Rect ExpandedMapViewport(Rect panel, float footerHeight)
+        {
+            // Reserve the rightmost quarter of the panel for future object details.
+            float leftWidth = panel.width * 0.75f;
+            float availableWidth = Mathf.Max(60f, leftWidth - 54f);
+            float availableHeight = Mathf.Max(60f, panel.height - footerHeight - 46f);
+            float side = Mathf.Min(availableWidth, availableHeight);
+            return new Rect(panel.x + 20f + (availableWidth - side) * 0.5f,
+                panel.y + 39f + (availableHeight - side) * 0.5f, side, side);
+        }
+
+        private void HandleExpandedStarmapZoom(Rect map)
+        {
+            Event e = Event.current;
+            if (!starmapExpanded || e.type != EventType.ScrollWheel ||
+                !map.Contains(e.mousePosition)) return;
+            float previous = expandedStarmapZoom;
+            expandedStarmapZoom = Mathf.Clamp(
+                previous * Mathf.Pow(1.12f, e.delta.y), 0.08f, 1f);
+            e.Use();
+        }
+
         private void DrawStarmap(Rect panel)
         {
-            var map = starmapExpanded ?
-                new Rect(panel.x + 22f, panel.y + 40f, panel.width - 60f,
-                    panel.height - 115f) :
+            var map = starmapExpanded ? ExpandedMapViewport(panel, 75f) :
                 new Rect(panel.x + 16f, panel.y + 30f, 188f, 166f);
             GUI.Box(map, GUIContent.none);
+            HandleExpandedStarmapZoom(map);
             Rect bounds = StarmapViewBounds();
+            starmapClipSize = map.size;
             HandleStarmapSelection(map, bounds);
             GUI.BeginGroup(map);
             if (jumpNetwork != null)
@@ -280,13 +307,16 @@ namespace UniCom.Prototype
             float playerY = (bounds.yMax - ship.position.z) / bounds.height * map.height;
             DrawRadarLine(new Rect(playerX - 2f, playerY - 2f, 4f, 4f), new Color(0.25f, 1f, 0.92f));
             GUI.EndGroup();
-            for (int i = 0; i < StarmapZoomFractions.Length; i++)
+            if (!starmapExpanded)
             {
-                var button = new Rect(map.xMax + 3f, map.y + 7f + i * 20f, 13f, 13f);
-                if (GUI.Button(button, GUIContent.none)) starmapZoomTier = i;
-                DrawRadarLine(new Rect(button.x + 3f, button.y + 3f, 7f, 7f),
-                    i == starmapZoomTier ? new Color(0.28f, 0.96f, 1f)
-                        : new Color(0.25f, 0.39f, 0.43f));
+                for (int i = 0; i < StarmapZoomFractions.Length; i++)
+                {
+                    var button = new Rect(map.xMax + 3f, map.y + 7f + i * 20f, 13f, 13f);
+                    if (GUI.Button(button, GUIContent.none)) starmapZoomTier = i;
+                    DrawRadarLine(new Rect(button.x + 3f, button.y + 3f, 7f, 7f),
+                        i == starmapZoomTier ? new Color(0.28f, 0.96f, 1f)
+                            : new Color(0.25f, 0.39f, 0.43f));
+                }
             }
             var sectorsButton = new Rect(map.xMax + 2f, map.yMax - 29f, 15f, 22f);
             if (GUI.Button(sectorsButton, showSectorGrid ? "S" : "s"))
@@ -348,7 +378,7 @@ namespace UniCom.Prototype
             Vector2 d = b - a;
             float start = 0f, end = 1f;
             float[] p = { -d.x, d.x, -d.y, d.y };
-            float[] q = { a.x, 188f - a.x, a.y, 166f - a.y };
+            float[] q = { a.x, starmapClipSize.x - a.x, a.y, starmapClipSize.y - a.y };
             for (int i = 0; i < 4; i++)
             {
                 if (Mathf.Abs(p[i]) < 0.00001f)
