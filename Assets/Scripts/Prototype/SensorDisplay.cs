@@ -321,19 +321,25 @@ namespace UniCom.Prototype
             var sectorsButton = new Rect(map.xMax + 2f, map.yMax - 29f, 15f, 22f);
             if (GUI.Button(sectorsButton, showSectorGrid ? "S" : "s"))
                 showSectorGrid = !showSectorGrid;
+            float controlWidth = starmapExpanded ?
+                panel.width * 0.75f - 30f : panel.width - 24f;
             if (selectedNavigationBody != null &&
                 selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star)
             {
                 if (GUI.Button(new Rect(panel.x + 12f, panel.yMax - 56f,
-                    panel.width - 24f, 25f), "ENGAGE AUTOPILOT"))
+                    controlWidth, 25f), "ENGAGE AUTOPILOT"))
                     PlanGalacticRoute(selectedNavigationBody);
             }
             else
                 GUI.Label(new Rect(panel.x + 12f, panel.yMax - 56f,
-                    panel.width - 24f, 25f), "Select a star system");
-            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 25f, panel.width - 28f, 18f),
-                "View: " + Mathf.RoundToInt(
-                    StarmapZoomFractions[starmapZoomTier] * 100f) + "%");
+                    controlWidth, 25f), "Select a star system");
+            float zoom = starmapExpanded ? expandedStarmapZoom :
+                StarmapZoomFractions[starmapZoomTier];
+            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 25f,
+                controlWidth, 18f),
+                "View: " + Mathf.RoundToInt(zoom * 100f) + "%" +
+                (starmapExpanded ? "  |  Mousewheel to zoom" : ""));
+
         }
 
         private void DrawSectorGrid(Rect map, Rect bounds)
