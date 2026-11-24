@@ -301,7 +301,7 @@ namespace UniCom.Prototype
         private void Update()
         {
             if (!galaxyStarted) return;
-            if (jumpTransitActive) return;
+            if (jumpTransitActive || IsDocked) return;
             ReadControls();
             HandleWorldNavigationInput();
             UpdateGalacticAutopilot();
@@ -354,8 +354,14 @@ namespace UniCom.Prototype
         private void FixedUpdate()
         {
             if (!galaxyStarted) return;
+            if (IsDocked)
+            {
+                MaintainDockedShip();
+                return;
+            }
             float dt = Time.fixedDeltaTime;
             UpdatePendingObjectInteraction();
+            if (IsDocked) return;
             if (jumpTransitActive)
             {
                 UpdateJumpTransit(dt);
