@@ -792,7 +792,7 @@ namespace UniCom.Prototype
                     shade.transform.localRotation = Quaternion.Euler(0f, 0f, -lightAngle);
                 }
             }
-            else
+            else if (kind != BodyKind.JumpBridge)
             {
                 var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 disc.name = name;
