@@ -521,6 +521,8 @@ namespace UniCom.Prototype
                       selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon
                     ? GalaxyChunkPrototype.PlanetClassName(selectedNavigationBody.PlanetClass)
                     : "SPACE STATION";
+                if (selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station)
+                    classification = GalaxyChunkPrototype.StationArchetypeNames[(int)selectedNavigationBody.StationType].ToUpperInvariant();
                 GUIStyle detailStyle = new GUIStyle(GUI.skin.label);
                 detailStyle.fontSize = 10;
                 detailStyle.wordWrap = false;
@@ -558,6 +560,7 @@ namespace UniCom.Prototype
             }
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawSensorWindow();
+            DrawWorldSelectionIndicator();
 
         }
         private bool developmentNightShadows = true;
@@ -638,6 +641,52 @@ namespace UniCom.Prototype
                 galaxy.SetStationVisualType(station, chosen);
         }
 
+        private void DrawWorldSelectionIndicator()
+        {
+            if (selectedNavigationBody == null || viewCamera == null) return;
+            Vector3 projected = viewCamera.WorldToScreenPoint(selectedNavigationBody.Position);
+            if (projected.z <= 0f) return;
+            float x = projected.x;
+            float y = Screen.height - projected.y;
+            float worldRadius = selectedNavigationBody.Radius;
+            Vector3 edge = viewCamera.WorldToScreenPoint(
+                selectedNavigationBody.Position + viewCamera.transform.right * worldRadius);
+            float half = Mathf.Clamp(Mathf.Abs(edge.x - x) + 8f, 12f, 400f);
+            if (x + half < 0f || x - half > Screen.width ||
+                y + half < 0f || y - half > Screen.height) return;
+            float left = x - half, right = x + half, top = y - half, bottom = y + half;
+            float arm = Mathf.Clamp(half * 0.28f, 6f, 18f);
+            Color white = new Color(1f, 1f, 1f, 0.92f);
+            DrawRadarLine(new Rect(left, top, arm, 2f), white);
+            DrawRadarLine(new Rect(left, top, 2f, arm), white);
+            DrawRadarLine(new Rect(right - arm, top, arm, 2f), white);
+            DrawRadarLine(new Rect(right - 2f, top, 2f, arm), white);
+            DrawRadarLine(new Rect(left, bottom - 2f, arm, 2f), white);
+            DrawRadarLine(new Rect(left, bottom - arm, 2f, arm), white);
+            DrawRadarLine(new Rect(right - arm, bottom - 2f, arm, 2f), white);
+            DrawRadarLine(new Rect(right - 2f, bottom - arm, 2f, arm), white);
+        }
+
+        private GalaxyChunkPrototype.Body WorldBodyAt(Vector2 screenPosition)
+        {
+            GalaxyChunkPrototype.Body bestBody = null;
+            float bestDepth = float.PositiveInfinity;
+            foreach (var body in galaxy.Bodies)
+            {
+                Vector3 center = viewCamera.WorldToScreenPoint(body.Position);
+                if (center.z <= 0f) continue;
+                Vector3 edge = viewCamera.WorldToScreenPoint(
+                    body.Position + viewCamera.transform.right * body.Radius);
+                float radius = Mathf.Max(7f, Mathf.Abs(edge.x - center.x));
+                if (Vector2.Distance(screenPosition, new Vector2(center.x, center.y)) > radius)
+                    continue;
+                if (center.z >= bestDepth) continue;
+                bestBody = body;
+                bestDepth = center.z;
+            }
+            return bestBody;
+        }
+
         private float lastWorldClickTime = -10f;
         private Vector2 lastWorldClickPosition;
         private const float WorldDoubleClickWindow = 0.5f;
@@ -677,6 +726,14 @@ namespace UniCom.Prototype
                 Vector2.Distance(position, lastWorldClickPosition) <= WorldDoubleClickTolerance;
             lastWorldClickTime = now;
             lastWorldClickPosition = position;
+            GalaxyChunkPrototype.Body clickedBody = WorldBodyAt(position);
+            if (clickedBody != null)
+            {
+                SelectNavigationBody(clickedBody, doubleClick && !relativisticDriveEngaged &&
+                    !relativisticDecelerating);
+                if (doubleClick) lastWorldClickTime = -10f;
+                return;
+            }
             if (!doubleClick) return;
             lastWorldClickTime = -10f;
 
