@@ -136,7 +136,7 @@ namespace UniCom.Prototype
             if (!isGate && !isStation) return;
             pendingInteractionBody = target;
             pendingStationDock = isStation;
-            dockedStation = null;
+            if (dockedStation != null) return;
             selectedNavigationBody = target;
             if (Vector3.Distance(ship.position, target.Position) <=
                 (isGate ? JumpBridgeActivationRange : StationDockRange))
@@ -157,11 +157,7 @@ namespace UniCom.Prototype
             pendingStationDock = false;
             if (dock)
             {
-                dockedStation = target;
-                autopilotActive = false;
-                velocity = Vector3.zero;
-                Debug.Log("UniCom: arrived at " + target.Name +
-                    ". Station services and docking UI are not implemented yet.");
+                EnterStationDock(target);
             }
             else
             {
