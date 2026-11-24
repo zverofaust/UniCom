@@ -494,22 +494,6 @@ namespace UniCom.Prototype
                 }
                 ToggleRelativisticDrive();
             }
-            if (selectedNavigationBody != null &&
-                jumpBridgePairs.ContainsKey(selectedNavigationBody))
-            {
-                var jumpButton = new Rect(navigationX, navigationY - 175f, navigationWidth, 30f);
-                if (SelectedJumpBridgeInRange)
-                {
-                    if (GUI.Button(jumpButton, "ACTIVATE JUMP BRIDGE"))
-                        ActivateSelectedJumpBridge();
-                }
-                else
-                {
-                    GUI.enabled = false;
-                    GUI.Button(jumpButton, "JUMP BRIDGE: APPROACH TO 50 U");
-                    GUI.enabled = true;
-                }
-            }
             GUI.Label(new Rect(navigationX + 4f, navigationY - 107f, navigationWidth - 8f, 20f),
                 autopilotActive ? "AUTOPILOT ENGAGED" : "AUTOPILOT DISENGAGED");
             GUI.Label(new Rect(navigationX + 4f, navigationY - 87f, navigationWidth - 8f, 40f),
@@ -533,7 +517,7 @@ namespace UniCom.Prototype
                 float infoHeight = isStar || isBridge ? 130f : isPlanet ? 116f : 94f;
                 var info = new Rect(navigationX - infoWidth - 12f,
                     Screen.height - infoHeight - 14f, infoWidth, infoHeight);
-                GUI.Box(info, "OBJECT INFORMATION");
+                GUI.Box(info, selectedNavigationBody.Name);
                 string classification = isBridge ? "JUMP BRIDGE" : isStar
                     ? GalaxyChunkPrototype.StellarTypeName(selectedNavigationBody.StarType)
                     : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
@@ -548,17 +532,16 @@ namespace UniCom.Prototype
                 GUIStyle detailStyle = new GUIStyle(GUI.skin.label);
                 detailStyle.fontSize = 10;
                 detailStyle.wordWrap = false;
-                GUI.Label(new Rect(info.x + 10f, info.y + 27f, infoWidth - 20f, 20f),
-                    "SELECTED: " + selectedNavigationBody.Name, detailStyle);
+
                 if (!unityStation)
-                    GUI.Label(new Rect(info.x + 10f, info.y + 49f, infoWidth - 20f, 20f),
+                    GUI.Label(new Rect(info.x + 10f, info.y + 30f, infoWidth - 20f, 20f),
                         "CLASSIFICATION: " + classification, detailStyle);
                 if (isPlanet)
                 {
                     int colonyLevel = selectedNavigationBody.ColonyLevel;
                     string colonyStatus = colonyLevel == 0 ? "Uncolonized" :
                         "Level " + colonyLevel + " Colony";
-                    GUI.Label(new Rect(info.x + 10f, info.y + 71f, infoWidth - 20f, 20f),
+                    GUI.Label(new Rect(info.x + 10f, info.y + 52f, infoWidth - 20f, 20f),
                         "COLONY STATUS: " + colonyStatus, detailStyle);
                 }
                 if (isBridge && jumpBridgePairs.ContainsKey(selectedNavigationBody))
@@ -566,7 +549,7 @@ namespace UniCom.Prototype
                     var destination = jumpBridgePairs[selectedNavigationBody];
                     GUI.Label(new Rect(info.x + 10f, info.y + 71f, infoWidth - 20f, 20f),
                         "DESTINATION: " + galaxy.Stars[destination.SystemIndex].Name, detailStyle);
-                    GUI.Label(new Rect(info.x + 10f, info.y + 93f, infoWidth - 20f, 20f),
+                    GUI.Label(new Rect(info.x + 10f, info.y + 74f, infoWidth - 20f, 20f),
                         "DISTANCE: " + Mathf.RoundToInt(
                             Vector3.Distance(ship.position, selectedNavigationBody.Position)) +
                         " / 200 U", detailStyle);
@@ -579,6 +562,20 @@ namespace UniCom.Prototype
                     GUI.Label(new Rect(info.x + 10f, info.y + 93f, infoWidth - 20f, 20f),
                         "RING: " + GalaxyChunkPrototype.RegionName(
                             galaxy.GetRegion(selectedNavigationBody.Position)), detailStyle);
+                }
+                bool stationInteraction = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station;
+                bool gateInteraction = isBridge && jumpBridgePairs.ContainsKey(selectedNavigationBody);
+                if (stationInteraction || gateInteraction)
+                {
+                    // Attached interaction strip; additional actions can share the row.
+                    var actionBar = new Rect(info.x, info.y - 37f, info.width, 37f);
+                    GUI.Box(actionBar, GUIContent.none);
+                    string actionLabel = stationInteraction ? "DOCK AT STATION" :
+                        "JUMP TO " + galaxy.Stars[
+                            jumpBridgePairs[selectedNavigationBody].SystemIndex].Name.ToUpperInvariant();
+                    if (GUI.Button(new Rect(actionBar.x + 8f, actionBar.y + 4f,
+                        actionBar.width - 16f, 29f), actionLabel))
+                        RequestObjectInteraction(selectedNavigationBody);
                 }
             }
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
@@ -679,6 +676,23 @@ namespace UniCom.Prototype
             float x = projected.x;
             float y = Screen.height - projected.y;
             float worldRadius = selectedNavigationBody.Radius;
+            if (selectedNavigationBody.ArtworkSprite != null &&
+                selectedNavigationBody.ArtworkVisual != null)
+            {
+                var sprite = selectedNavigationBody.ArtworkSprite;
+                var visual = selectedNavigationBody.ArtworkVisual;
+                Vector3 rightEdge = viewCamera.WorldToScreenPoint(
+                    visual.TransformPoint(new Vector3(sprite.bounds.extents.x, 0f, 0f)));
+                Vector3 topEdge = viewCamera.WorldToScreenPoint(
+                    visual.TransformPoint(new Vector3(0f, sprite.bounds.extents.y, 0f)));
+                float spriteHalf = Mathf.Max(Mathf.Abs(rightEdge.x - x),
+                    Mathf.Abs((Screen.height - topEdge.y) - y));
+                if (selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge)
+                    worldRadius = Mathf.Max(worldRadius,
+                        spriteHalf / Mathf.Max(0.001f,
+                            Mathf.Abs(viewCamera.WorldToScreenPoint(
+                                selectedNavigationBody.Position + viewCamera.transform.right).x - x)));
+            }
             Vector3 edge = viewCamera.WorldToScreenPoint(
                 selectedNavigationBody.Position + viewCamera.transform.right * worldRadius);
             float half = Mathf.Clamp(Mathf.Abs(edge.x - x) + 8f, 12f, 400f);
