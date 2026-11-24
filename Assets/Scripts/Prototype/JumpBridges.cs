@@ -145,10 +145,7 @@ namespace UniCom.Prototype
                 return;
             }
             // Use the existing cross-system routing for distant map selections.
-            if (galaxy.Stars.Count > 0 && galacticAutopilot &&
-                galacticDestination != null)
-                galacticAutopilot = false;
-            SelectNavigationBody(target, true);
+            PlanGalacticRoute(target);
         }
 
         private void CompletePendingInteraction()
@@ -176,10 +173,8 @@ namespace UniCom.Prototype
         private void UpdatePendingObjectInteraction()
         {
             if (pendingInteractionBody == null || jumpTransitActive || ship == null) return;
-            if (autopilotDestination != pendingInteractionBody ||
-                (!autopilotActive && Vector3.Distance(ship.position,
-                    pendingInteractionBody.Position) >
-                    (pendingStationDock ? StationDockRange : JumpBridgeActivationRange)))
+            if ((!galacticAutopilot || galacticDestination != pendingInteractionBody) &&
+                (autopilotDestination != pendingInteractionBody || !autopilotActive))
             {
                 pendingInteractionBody = null;
                 pendingStationDock = false;
