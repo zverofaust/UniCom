@@ -406,16 +406,16 @@ namespace UniCom.Prototype
             // probabilistic targets. Level 0 is uncolonized and excluded.
             int rockyPlanets = 0;
             int gasGiants = 0;
-            int moons = 0;
+            int generatedMoonCount = 0;
             foreach (var body in Bodies)
             {
                 if (body.Kind == BodyKind.RockyPlanet) rockyPlanets++;
                 else if (body.Kind == BodyKind.GasGiant) gasGiants++;
-                else if (body.Kind == BodyKind.Moon) moons++;
+                else if (body.Kind == BodyKind.Moon) generatedMoonCount++;
             }
             Debug.Log(string.Format(
                 "UniCom celestial bodies | Planets: {0} (Rocky: {1}, Gas giants: {2}) | Moons: {3}",
-                rockyPlanets + gasGiants, rockyPlanets, gasGiants, moons));
+                rockyPlanets + gasGiants, rockyPlanets, gasGiants, generatedMoonCount));
 
             int[] colonyCounts = new int[6];
             int stationCount = 0;
