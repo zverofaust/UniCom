@@ -13,6 +13,7 @@ namespace UniCom.Prototype
         private Vector3 dockedShipPosition;
         private Quaternion dockedShipRotation;
         private const float DockedShipOffset = 34f;
+        private bool dockingWindowMinimized;
 
         // Expose these for future combat and standing systems. Docking itself
         // does not implement invulnerability or a reputation simulation.
@@ -33,6 +34,7 @@ namespace UniCom.Prototype
             if (station == null || station.Kind != GalaxyChunkPrototype.BodyKind.Station) return;
             dockedStation = station;
             dockPage = DockPage.Overview;
+            dockingWindowMinimized = false;
             dockMarketTab = DockMarketTab.Commodities;
             galacticAutopilot = false;
             autopilotActive = false;
@@ -72,6 +74,7 @@ namespace UniCom.Prototype
         {
             if (!IsDocked) return;
             dockedStation = null;
+            dockingWindowMinimized = false;
             velocity = Vector3.zero;
             angularVelocity = 0f;
             brakeInput = false;
@@ -106,14 +109,55 @@ namespace UniCom.Prototype
             }
         }
 
+        private static string StationOwnerName(GalaxyChunkPrototype.Body station)
+        {
+            if (station.Name == "Unity Station" && station.SystemIndex == 0) return "UniCom";
+            switch (station.StationType)
+            {
+                case GalaxyChunkPrototype.StationArchetype.MiningStation: return "Black Rock Mining Co.";
+                case GalaxyChunkPrototype.StationArchetype.VolatileExtractionPlant: return "Vaporax";
+                case GalaxyChunkPrototype.StationArchetype.ManufacturingFacility: return "Stellarcom";
+                case GalaxyChunkPrototype.StationArchetype.HighTechManufacturingFacility: return "MaestroTech";
+                case GalaxyChunkPrototype.StationArchetype.FuelRefinery: return "XFuels";
+                case GalaxyChunkPrototype.StationArchetype.AgriculturalStation: return "AgroPur";
+                case GalaxyChunkPrototype.StationArchetype.Shipyard: return "Ironclad Inc.";
+                case GalaxyChunkPrototype.StationArchetype.ResearchOutpost: return "GAIA Biomedical";
+                case GalaxyChunkPrototype.StationArchetype.CommercialHub: return "Trade Dominion";
+                default: return "UniCom";
+            }
+        }
+
+        private Rect DockingWindowRect()
+        {
+            float width = Mathf.Min(dockingWindowMinimized ? 420f : 850f, Screen.width - 28f);
+            float height = Mathf.Min(dockingWindowMinimized ? 170f : 570f, Screen.height - 28f);
+            float y = dockingWindowMinimized ?
+                Mathf.Max(14f, Screen.height * 0.68f - height * 0.5f) :
+                (Screen.height - height) * 0.5f;
+            return new Rect((Screen.width - width) * 0.5f, y, width, height);
+        }
+
+        private static void DrawOpaqueDockingBackground(Rect rect)
+        {
+            Color previous = GUI.color;
+            GUI.color = new Color(0.055f, 0.075f, 0.095f, 0.97f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
         private void DrawDockingWindow()
         {
             if (!IsDocked) return;
-            float width = Mathf.Min(850f, Screen.width - 28f);
-            float height = Mathf.Min(570f, Screen.height - 28f);
-            var outer = new Rect((Screen.width - width) * 0.5f,
-                (Screen.height - height) * 0.5f, width, height);
+            var outer = DockingWindowRect();
+            float width = outer.width, height = outer.height;
+            DrawOpaqueDockingBackground(outer);
             GUI.Box(outer, GUIContent.none);
+            if (GUI.Button(new Rect(outer.x + 8f, outer.y + 8f, 25f, 25f),
+                dockingWindowMinimized ? "+" : "-"))
+                dockingWindowMinimized = !dockingWindowMinimized;
+            if (dockingWindowMinimized &&
+                GUI.Button(new Rect(outer.xMax - 34f, outer.y + 8f, 25f, 25f), "+"))
+                dockingWindowMinimized = false;
             float headerHeight = 94f;
             GUI.Box(new Rect(outer.x + 8f, outer.y + 8f, width - 16f, headerHeight), GUIContent.none);
             var portrait = new Rect(outer.x + 18f, outer.y + 17f, 76f, 76f);
@@ -130,9 +174,21 @@ namespace UniCom.Prototype
             headerStyle.fontSize = 20;
             headerStyle.fontStyle = FontStyle.Bold;
             headerStyle.alignment = TextAnchor.MiddleCenter;
-            GUI.Label(new Rect(outer.x + 110f, outer.y + 18f, width - 230f, 64f),
+            GUI.Label(new Rect(outer.x + 106f, outer.y + 20f, width - 212f, 35f),
                 dockedStation.Name, headerStyle);
+            var ownerStyle = new GUIStyle(GUI.skin.label);
+            ownerStyle.fontSize = 12;
+            ownerStyle.alignment = TextAnchor.MiddleCenter;
+            GUI.Label(new Rect(outer.x + 106f, outer.y + 56f, width - 212f, 23f),
+                StationOwnerName(dockedStation), ownerStyle);
 
+            if (dockingWindowMinimized)
+            {
+                if (GUI.Button(new Rect(outer.x + 16f, outer.yMax - 56f,
+                    width - 32f, 42f), "UNDOCK"))
+                    UndockFromStation();
+                return;
+            }
             float contentY = outer.y + 110f;
             float contentHeight = height - 180f;
             float menuWidth = 170f;
@@ -163,18 +219,15 @@ namespace UniCom.Prototype
                 var host = dockedStation.Parent;
                 string stationType = dockedStation.Name == "Unity Station" ? "Government Station" :
                     GalaxyChunkPrototype.StationArchetypeNames[(int)dockedStation.StationType];
-                string planetType = host != null ?
-                    GalaxyChunkPrototype.PlanetClassName(host.PlanetClass) : "Unknown";
-                string colony = host == null ? "Unknown" : host.ColonyLevel == 0 ?
+                string economy = host == null ? "Unknown" : host.ColonyLevel == 0 ?
                     "Uncolonized" : "Level " + host.ColonyLevel;
                 GUI.Label(new Rect(x, y + 38f, w, 22f), "NAME: " + dockedStation.Name);
                 GUI.Label(new Rect(x, y + 65f, w, 22f), "TYPE: " + stationType);
-                GUI.Label(new Rect(x, y + 92f, w, 22f), "ORBITAL HOST: " +
-                    (host != null ? host.Name : "Unknown"));
-                GUI.Label(new Rect(x, y + 119f, w, 22f), "PLANET CLASS: " + planetType);
-                GUI.Label(new Rect(x, y + 146f, w, 22f), "COLONY: " + colony);
-                GUI.Label(new Rect(x, y + 190f, w, 26f), "Services", heading);
-                GUI.Label(new Rect(x, y + 224f, w, 65f),
+                GUI.Label(new Rect(x, y + 92f, w, 22f), "OWNERSHIP: " +
+                    StationOwnerName(dockedStation));
+                GUI.Label(new Rect(x, y + 119f, w, 22f), "ECONOMY: " + economy);
+                GUI.Label(new Rect(x, y + 165f, w, 26f), "Services", heading);
+                GUI.Label(new Rect(x, y + 199f, w, 65f),
                     "Market, Hangar and Contacts. Service inventories and availability " +
                     "will depend on station type and development.", paragraph);
             }
