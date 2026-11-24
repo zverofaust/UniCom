@@ -514,7 +514,7 @@ namespace UniCom.Prototype
                 bool isPlanet = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
                     selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
                     selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Moon;
-                float infoHeight = isStar || isBridge ? 130f : isPlanet ? 116f : 94f;
+                float infoHeight = isStar || isBridge ? 112f : isPlanet ? 90f : 70f;
                 var info = new Rect(navigationX - infoWidth - 12f,
                     Screen.height - infoHeight - 14f, infoWidth, infoHeight);
                 GUI.Box(info, selectedNavigationBody.Name);
@@ -547,7 +547,7 @@ namespace UniCom.Prototype
                 if (isBridge && jumpBridgePairs.ContainsKey(selectedNavigationBody))
                 {
                     var destination = jumpBridgePairs[selectedNavigationBody];
-                    GUI.Label(new Rect(info.x + 10f, info.y + 71f, infoWidth - 20f, 20f),
+                    GUI.Label(new Rect(info.x + 10f, info.y + 52f, infoWidth - 20f, 20f),
                         "DESTINATION: " + galaxy.Stars[destination.SystemIndex].Name, detailStyle);
                     GUI.Label(new Rect(info.x + 10f, info.y + 74f, infoWidth - 20f, 20f),
                         "DISTANCE: " + Mathf.RoundToInt(
@@ -559,7 +559,7 @@ namespace UniCom.Prototype
                     GUI.Label(new Rect(info.x + 10f, info.y + 71f, infoWidth - 20f, 20f),
                         "SECTOR: " + galaxy.GetSector(selectedNavigationBody.Position).ToString("000"),
                         detailStyle);
-                    GUI.Label(new Rect(info.x + 10f, info.y + 93f, infoWidth - 20f, 20f),
+                    GUI.Label(new Rect(info.x + 10f, info.y + 74f, infoWidth - 20f, 20f),
                         "RING: " + GalaxyChunkPrototype.RegionName(
                             galaxy.GetRegion(selectedNavigationBody.Position)), detailStyle);
                 }
@@ -676,26 +676,29 @@ namespace UniCom.Prototype
             float x = projected.x;
             float y = Screen.height - projected.y;
             float worldRadius = selectedNavigationBody.Radius;
-            if (selectedNavigationBody.ArtworkSprite != null &&
+            Vector3 edge = viewCamera.WorldToScreenPoint(
+                selectedNavigationBody.Position + viewCamera.transform.right * worldRadius);
+            float half = Mathf.Abs(edge.x - x) + 8f;
+            if (selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge &&
+                selectedNavigationBody.ArtworkSprite != null &&
                 selectedNavigationBody.ArtworkVisual != null)
             {
                 var sprite = selectedNavigationBody.ArtworkSprite;
                 var visual = selectedNavigationBody.ArtworkVisual;
-                Vector3 rightEdge = viewCamera.WorldToScreenPoint(
-                    visual.TransformPoint(new Vector3(sprite.bounds.extents.x, 0f, 0f)));
-                Vector3 topEdge = viewCamera.WorldToScreenPoint(
-                    visual.TransformPoint(new Vector3(0f, sprite.bounds.extents.y, 0f)));
-                float spriteHalf = Mathf.Max(Mathf.Abs(rightEdge.x - x),
-                    Mathf.Abs((Screen.height - topEdge.y) - y));
-                if (selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge)
-                    worldRadius = Mathf.Max(worldRadius,
-                        spriteHalf / Mathf.Max(0.001f,
-                            Mathf.Abs(viewCamera.WorldToScreenPoint(
-                                selectedNavigationBody.Position + viewCamera.transform.right).x - x)));
+                float maxOffset = 0f;
+                for (int sx = -1; sx <= 1; sx += 2)
+                    for (int sy = -1; sy <= 1; sy += 2)
+                    {
+                        Vector3 corner = visual.TransformPoint(new Vector3(
+                            sprite.bounds.extents.x * sx, sprite.bounds.extents.y * sy, 0f));
+                        Vector3 screenCorner = viewCamera.WorldToScreenPoint(corner);
+                        maxOffset = Mathf.Max(maxOffset,
+                            Mathf.Abs(screenCorner.x - x),
+                            Mathf.Abs(Screen.height - screenCorner.y - y));
+                    }
+                half = Mathf.Max(half, maxOffset + 8f);
             }
-            Vector3 edge = viewCamera.WorldToScreenPoint(
-                selectedNavigationBody.Position + viewCamera.transform.right * worldRadius);
-            float half = Mathf.Clamp(Mathf.Abs(edge.x - x) + 8f, 12f, 400f);
+            half = Mathf.Clamp(half, 12f, 1000f);
             if (x + half < 0f || x - half > Screen.width ||
                 y + half < 0f || y - half > Screen.height) return;
             float left = x - half, right = x + half, top = y - half, bottom = y + half;
