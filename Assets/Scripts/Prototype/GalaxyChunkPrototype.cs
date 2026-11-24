@@ -285,7 +285,12 @@ namespace UniCom.Prototype
                 Color? tint = p == 1 ? new Color(0.20f, 0.48f, 0.90f) : (Color?)null;
                 var planet = Add(giant ? BodyKind.GasGiant : BodyKind.RockyPlanet, pos,
                     giant ? 266f : 133f, 0, p == 1 ? "UniCom Prime" : "UniCom " + Roman(p + 1), home, tint);
-                if (p == 1) secondRocky = planet;
+                if (p == 1)
+                {
+                    secondRocky = planet;
+                    // The capital is always Class M, with matching artwork.
+                    SetPlanetBiome(planet, 'M');
+                }
                 if (p == 3) firstGiant = planet;
             }
             var homeMoon = Add(BodyKind.Moon, firstGiant.Position + new Vector3(1200f, 0f, 0f),
@@ -399,6 +404,19 @@ namespace UniCom.Prototype
 
             // Summarize actual generated bodies after station placement, not
             // probabilistic targets. Level 0 is uncolonized and excluded.
+            int rockyPlanets = 0;
+            int gasGiants = 0;
+            int moons = 0;
+            foreach (var body in Bodies)
+            {
+                if (body.Kind == BodyKind.RockyPlanet) rockyPlanets++;
+                else if (body.Kind == BodyKind.GasGiant) gasGiants++;
+                else if (body.Kind == BodyKind.Moon) moons++;
+            }
+            Debug.Log(string.Format(
+                "UniCom celestial bodies | Planets: {0} (Rocky: {1}, Gas giants: {2}) | Moons: {3}",
+                rockyPlanets + gasGiants, rockyPlanets, gasGiants, moons));
+
             int[] colonyCounts = new int[6];
             int stationCount = 0;
             foreach (var body in Bodies)
