@@ -751,7 +751,7 @@ namespace UniCom.Prototype
             bool blocked = gui.x >= Screen.width - 246f &&
                 gui.y >= Screen.height - 620f;
             blocked |= selectedNavigationBody != null && gui.x >= Screen.width - 536f &&
-                gui.x <= Screen.width - 246f && gui.y >= Screen.height - 144f;
+                gui.x <= Screen.width - 246f && gui.y >= Screen.height - 190f;
             blocked |= gui.x >= Screen.width - (devtoolsVisible ? 245f : 125f) && gui.y <= 45f;
             if (devtoolsVisible)
             {
