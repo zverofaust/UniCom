@@ -651,6 +651,13 @@ namespace UniCom.Prototype
         {
             const float x = 14f, width = 230f;
             float y = ShipSpriteRuntime.RosterExpanded ? 424f : 174f;
+            if (station.Name == "Unity Station" && station.SystemIndex == 0)
+            {
+                GUI.Box(new Rect(x, y, width, 76f), "STATION DEVELOPMENT");
+                GUI.Label(new Rect(x + 10f, y + 24f, width - 20f, 22f), "Unity Station");
+                GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 20f), "Fixed government station");
+                return;
+            }
             string[] options = galaxy.StationVisualNames();
             float height = 76f + Mathf.Ceil(options.Length / 2f) * 28f;
             GUI.Box(new Rect(x, y, width, height), "STATION DEVELOPMENT");
