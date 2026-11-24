@@ -137,6 +137,8 @@ namespace UniCom.Prototype
                 galacticGateStops[galacticStopIndex] : galacticDestination;
             if (next == null) return;
             autopilotDestination = next;
+            autopilotBodyArrivalPoint = ArrivalPoint(next);
+            autopilotBodyArrivalValid = true;
             autopilotPointValid = false;
             RetargetAutopilot();
         }
