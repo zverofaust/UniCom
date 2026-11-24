@@ -152,12 +152,6 @@ namespace UniCom.Prototype
             float width = outer.width, height = outer.height;
             DrawOpaqueDockingBackground(outer);
             GUI.Box(outer, GUIContent.none);
-            if (GUI.Button(new Rect(outer.x + 8f, outer.y + 8f, 25f, 25f),
-                dockingWindowMinimized ? "+" : "-"))
-                dockingWindowMinimized = !dockingWindowMinimized;
-            if (dockingWindowMinimized &&
-                GUI.Button(new Rect(outer.xMax - 34f, outer.y + 8f, 25f, 25f), "+"))
-                dockingWindowMinimized = false;
             float headerHeight = 94f;
             GUI.Box(new Rect(outer.x + 8f, outer.y + 8f, width - 16f, headerHeight), GUIContent.none);
             var portrait = new Rect(outer.x + 18f, outer.y + 17f, 76f, 76f);
@@ -182,6 +176,12 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(outer.x + 106f, outer.y + 56f, width - 212f, 23f),
                 StationOwnerName(dockedStation), ownerStyle);
 
+            if (!dockingWindowMinimized &&
+                GUI.Button(new Rect(outer.x + 8f, outer.y + 8f, 25f, 25f), "-"))
+                dockingWindowMinimized = true;
+            else if (dockingWindowMinimized &&
+                GUI.Button(new Rect(outer.xMax - 34f, outer.y + 8f, 25f, 25f), "+"))
+                dockingWindowMinimized = false;
             if (dockingWindowMinimized)
             {
                 if (GUI.Button(new Rect(outer.x + 16f, outer.yMax - 56f,
