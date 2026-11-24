@@ -379,19 +379,21 @@ namespace UniCom.Prototype
             }
             if (nearest == null)
             {
+                selectedNavigationBody = null;
                 if (e.clickCount >= 2)
                 {
                     Vector3 point = ship.position + new Vector3(
                         (local.x - radar.width * 0.5f) / scale, 0f,
                         -(local.y - radar.height * 0.5f) / scale);
                     selectedNavigationBody = null;
-                    if (teleportEnabled) TeleportTo(point);
+                    if (teleportEnabled && !IsDocked) TeleportTo(point);
                     else NavigateToPoint(point);
                     e.Use();
                 }
+                e.Use();
                 return;
             }
-            if (teleportEnabled && e.clickCount >= 2)
+            if (teleportEnabled && e.clickCount >= 2 && !IsDocked)
             {
                 selectedNavigationBody = nearest;
                 TeleportTo(ArrivalPoint(nearest));
@@ -418,9 +420,9 @@ namespace UniCom.Prototype
             }
             if (nearest == null)
             {
+                selectedNavigationBody = null;
                 if (e.clickCount >= 2)
                 {
-                    selectedNavigationBody = null;
                     Vector3 point = new Vector3(
                         bounds.xMin + (e.mousePosition.x - map.x) / map.width * bounds.width,
                         0f,
@@ -428,12 +430,13 @@ namespace UniCom.Prototype
                     NavigateToPoint(point);
                     e.Use();
                 }
+                e.Use();
                 return;
             }
             selectedNavigationBody = nearest;
             if (e.clickCount >= 2)
             {
-                if (teleportEnabled) TeleportTo(ArrivalPoint(nearest));
+                if (teleportEnabled && !IsDocked) TeleportTo(ArrivalPoint(nearest));
                 else PlanGalacticRoute(nearest);
             }
             e.Use();
@@ -447,7 +450,7 @@ namespace UniCom.Prototype
                 return;
             }
             GUI.color = Color.white;
-            if (IsDocked)
+            if (IsDocked && !dockingWindowMinimized)
             {
                 DrawDockingWindow();
                 return;
@@ -586,6 +589,7 @@ namespace UniCom.Prototype
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawSensorWindow();
             DrawWorldSelectionIndicator();
+            if (IsDocked) DrawDockingWindow();
 
         }
         private bool developmentNightShadows = true;
@@ -758,6 +762,8 @@ namespace UniCom.Prototype
             blocked |= selectedNavigationBody != null && gui.x >= Screen.width - 536f &&
                 gui.x <= Screen.width - 246f && gui.y >= Screen.height - 190f;
             blocked |= gui.x >= Screen.width - (devtoolsVisible ? 245f : 125f) && gui.y <= 45f;
+            if (IsDocked && DockingWindowRect().Contains(gui))
+                blocked = true;
             if (devtoolsVisible)
             {
                 blocked |= gui.x >= 14f && gui.x <= 244f &&
@@ -782,10 +788,11 @@ namespace UniCom.Prototype
             if (clickedBody != null)
             {
                 SelectNavigationBody(clickedBody, doubleClick && !relativisticDriveEngaged &&
-                    !relativisticDecelerating);
+                    !relativisticDecelerating && !IsDocked);
                 if (doubleClick) lastWorldClickTime = -10f;
                 return;
             }
+            selectedNavigationBody = null;
             if (!doubleClick) return;
             lastWorldClickTime = -10f;
             // Object inspection remains available at FTL, but world-space
