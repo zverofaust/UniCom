@@ -355,6 +355,7 @@ namespace UniCom.Prototype
         {
             if (!galaxyStarted) return;
             float dt = Time.fixedDeltaTime;
+            UpdatePendingObjectInteraction();
             if (jumpTransitActive)
             {
                 UpdateJumpTransit(dt);
