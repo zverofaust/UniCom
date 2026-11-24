@@ -300,6 +300,11 @@ namespace UniCom.Prototype
 
         private void Update()
         {
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                sensorExpanded = false;
+                starmapExpanded = false;
+            }
             if (!galaxyStarted) return;
             if (jumpTransitActive) return;
             if (IsDocked)
