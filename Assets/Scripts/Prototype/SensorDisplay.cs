@@ -354,7 +354,11 @@ namespace UniCom.Prototype
                 bounds.yMax * scaleY);
             float[] radii = {
                 galaxy.FirstSectorRadius, galaxy.CoreOuterRadius,
-                galaxy.MidsOuterRadius, galaxy.SectorOuterRadius
+                Mathf.Lerp(galaxy.CoreOuterRadius, galaxy.MidsOuterRadius, 0.5f),
+                galaxy.MidsOuterRadius,
+                Mathf.Lerp(galaxy.MidsOuterRadius, galaxy.SectorOuterRadius, 1f / 3f),
+                Mathf.Lerp(galaxy.MidsOuterRadius, galaxy.SectorOuterRadius, 2f / 3f),
+                galaxy.SectorOuterRadius
             };
             foreach (float radius in radii)
             {
