@@ -336,13 +336,47 @@ namespace UniCom.Prototype
                 {
                     // Initial route failed: attempt a short, collision-free
                     // local leg toward the goal, without crossing a celestial disc.
-                    Vector3 direction = (goal - start).normalized;
-                    for (int step = 1; step <= 12; step++)
+                    // Never treat a short emergency leg as the final destination.
+                    // Find a reachable tangent around the nearest physical obstacle.
+                    Vector3 direction = goal - start;
+                    direction.y = 0f;
+                    if (direction.sqrMagnitude < 1f) return;
+                    direction.Normalize();
+                    float bestScore = float.PositiveInfinity;
+                    Vector3 best = Vector3.zero;
+                    bool found = false;
+                    foreach (var obstacle in galaxy.Bodies)
                     {
-                        Vector3 candidate = start + direction * (step * 100f);
-                        if (!RouteSegmentClear(start, candidate, autopilotDestination)) break;
-                        navigationRoute.Clear();
-                        navigationRoute.Add(candidate);
+                        if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                        float safe = NavigationClearance(obstacle) + 45f;
+                        Vector3 radial = start - obstacle.Position;
+                        radial.y = 0f;
+                        if (radial.sqrMagnitude < 0.01f) radial = Vector3.right;
+                        for (int j = 0; j < 16; j++)
+                        {
+                            float angle = j * Mathf.PI * 2f / 16f;
+                            Vector3 candidate = obstacle.Position +
+                                new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * safe;
+                            if (!RouteSegmentClear(start, candidate, autopilotDestination)) continue;
+                            if (!RouteSegmentClear(candidate, goal, autopilotDestination)) continue;
+                            float score = Vector3.Distance(start, candidate) +
+                                Vector3.Distance(candidate, goal);
+                            if (score >= bestScore) continue;
+                            bestScore = score;
+                            best = candidate;
+                            found = true;
+                        }
+                    }
+                    if (found)
+                    {
+                        navigationRoute.Add(best);
+                        navigationRoute.Add(goal);
+                    }
+                    else
+                    {
+                        // A temporary obstruction must not silently complete AP.
+                        // Maintain the target and replan on the next interval.
+                        routeRefreshTimer = 0.25f;
                     }
                 }
             }
