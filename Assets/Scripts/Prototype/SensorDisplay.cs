@@ -82,10 +82,7 @@ namespace UniCom.Prototype
             const float width = 220f;
             const float height = 258f;
             var panel = new Rect(Screen.width - width - 14f, Screen.height - height - 14f, width, height);
-            GUI.Box(panel, "NAVIGATION");
-            if (GUI.Button(new Rect(panel.x + 12f, panel.y + 22f, 94f, 23f), "Sensors")) showStarmap = false;
-            if (GUI.Button(new Rect(panel.x + 114f, panel.y + 22f, 94f, 23f), "Starmap")) showStarmap = true;
-            if (showStarmap) { DrawStarmap(panel); return; }
+            GUI.Box(panel, "SENSORS");
             var radar = new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
             GUI.Box(radar, GUIContent.none);
             float cx = radar.center.x;
@@ -157,7 +154,7 @@ namespace UniCom.Prototype
 
         private void DrawStarmap(Rect panel)
         {
-            var map = new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
+            var map = new Rect(panel.x + 16f, panel.y + 30f, 188f, 166f);
             GUI.Box(map, GUIContent.none);
             Rect bounds = StarmapViewBounds();
             HandleStarmapSelection(map, bounds);
@@ -222,11 +219,19 @@ namespace UniCom.Prototype
             var sectorsButton = new Rect(map.xMax + 2f, map.yMax - 29f, 15f, 22f);
             if (GUI.Button(sectorsButton, showSectorGrid ? "S" : "s"))
                 showSectorGrid = !showSectorGrid;
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 219f, 195f, 18f),
-                galaxy.Stars.Count + " stars  |  View: " +
-                Mathf.RoundToInt(StarmapZoomFractions[starmapZoomTier] * 100f) + "%");
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 237f, 195f, 18f),
-                starmapZoomTier == 0 ? "Full galaxy" : "Centered on ship");
+            if (selectedNavigationBody != null &&
+                selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star)
+            {
+                if (GUI.Button(new Rect(panel.x + 12f, panel.y + 202f,
+                    panel.width - 24f, 25f), "ENGAGE AUTOPILOT"))
+                    PlanGalacticRoute(selectedNavigationBody);
+            }
+            else
+                GUI.Label(new Rect(panel.x + 12f, panel.y + 202f,
+                    panel.width - 24f, 25f), "Select a star system");
+            GUI.Label(new Rect(panel.x + 14f, panel.y + 233f, 195f, 18f),
+                "View: " + Mathf.RoundToInt(
+                    StarmapZoomFractions[starmapZoomTier] * 100f) + "%");
         }
 
         private void DrawSectorGrid(Rect map, Rect bounds)
@@ -433,12 +438,8 @@ namespace UniCom.Prototype
                 e.Use();
                 return;
             }
+            // The starmap selects systems; autopilot is engaged by its button.
             selectedNavigationBody = nearest;
-            if (e.clickCount >= 2)
-            {
-                if (teleportEnabled && !IsDocked) TeleportTo(ArrivalPoint(nearest));
-                else PlanGalacticRoute(nearest);
-            }
             e.Use();
         }
 
@@ -467,7 +468,7 @@ namespace UniCom.Prototype
             float navigationY = Screen.height - 258f - 14f;
             GUI.Box(new Rect(navigationX, navigationY - 314f, navigationWidth, 28f),
                 string.Format("SPEED: {0:0.0} U/S", velocity.magnitude));
-            if (showStarmap)
+            if (true)
             {
                 GUI.Label(new Rect(navigationX, navigationY - 258f, navigationWidth, 20f),
                     "GALACTIC ROUTING");
@@ -588,6 +589,9 @@ namespace UniCom.Prototype
             }
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawSensorWindow();
+            var starmapPanel = new Rect(14f, Screen.height - 258f - 14f, 220f, 258f);
+            GUI.Box(starmapPanel, "STARMAP");
+            DrawStarmap(starmapPanel);
             DrawWorldSelectionIndicator();
             if (IsDocked) DrawDockingWindow();
 
@@ -762,6 +766,8 @@ namespace UniCom.Prototype
             blocked |= selectedNavigationBody != null && gui.x >= Screen.width - 536f &&
                 gui.x <= Screen.width - 246f && gui.y >= Screen.height - 190f;
             blocked |= gui.x >= Screen.width - (devtoolsVisible ? 245f : 125f) && gui.y <= 45f;
+            blocked |= gui.x >= 14f && gui.x <= 234f &&
+                gui.y >= Screen.height - 272f;
             if (IsDocked && DockingWindowRect().Contains(gui))
                 blocked = true;
             if (devtoolsVisible)
