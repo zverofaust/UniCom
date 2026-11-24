@@ -45,16 +45,36 @@ namespace UniCom.Prototype
             }
         }
 
+        private Texture2D radarDiscTexture;
+        private Texture2D RadarDiscTexture()
+        {
+            if (radarDiscTexture != null) return radarDiscTexture;
+            const int size = 64;
+            radarDiscTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            radarDiscTexture.filterMode = FilterMode.Bilinear;
+            radarDiscTexture.wrapMode = TextureWrapMode.Clamp;
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f - size * 0.5f) / (size * 0.5f);
+                    float dy = (y + 0.5f - size * 0.5f) / (size * 0.5f);
+                    float alpha = Mathf.Clamp01((1f - Mathf.Sqrt(dx * dx + dy * dy)) * 12f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            radarDiscTexture.SetPixels(pixels);
+            radarDiscTexture.Apply();
+            return radarDiscTexture;
+        }
+
         private void DrawRadarDisc(float x, float y, float radius, Color tint)
         {
-            float top = Mathf.Max(0f, y - radius);
-            float bottom = Mathf.Min(166f, y + radius);
-            for (float py = top; py <= bottom; py += 2f)
-            {
-                float dy = py - y;
-                float halfWidth = Mathf.Sqrt(Mathf.Max(0f, radius * radius - dy * dy));
-                DrawRadarLine(new Rect(x - halfWidth, py, halfWidth * 2f, 2.1f), tint);
-            }
+            float diameter = Mathf.Max(3f, radius * 2f);
+            Color previous = GUI.color;
+            GUI.color = tint;
+            GUI.DrawTexture(new Rect(x - diameter * 0.5f, y - diameter * 0.5f,
+                diameter, diameter), RadarDiscTexture());
+            GUI.color = previous;
         }
 
         private void DrawSensorWindow()
@@ -167,7 +187,7 @@ namespace UniCom.Prototype
                 float x = (star.Position.x - bounds.xMin) / bounds.width * map.width;
                 float y = (bounds.yMax - star.Position.z) / bounds.height * map.height;
                 if (x < 0f || x > map.width || y < 0f || y > map.height) continue;
-                DrawRadarLine(new Rect(x - 3f, y - 3f, 6f, 6f), star.Tint);
+                DrawRadarDisc(x, y, 3f, star.Tint);
                 if (star == selectedNavigationBody)
                 {
                     DrawRadarCircle(x, y, 7f, new Color(0.3f, 1f, 1f));
