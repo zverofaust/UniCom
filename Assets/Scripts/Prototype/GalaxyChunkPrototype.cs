@@ -479,10 +479,26 @@ namespace UniCom.Prototype
 
         // Runtime-only development controls. These deliberately do not regenerate
         // stations, change the galaxy seed, or affect future economic simulation.
+        private static bool IsUnityStation(Body body)
+        {
+            return body != null && body.Kind == BodyKind.Station &&
+                body.Name == "Unity Station" && body.SystemIndex == 0;
+        }
+
+        private static Sprite[] StandardStationSprites()
+        {
+            Sprite[] all = Resources.LoadAll<Sprite>("Stations");
+            var standard = new List<Sprite>();
+            foreach (Sprite sprite in all)
+                if (sprite != null && sprite.name != "Station_Unicom")
+                    standard.Add(sprite);
+            standard.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            return standard.ToArray();
+        }
+
         public string[] StationVisualNames()
         {
-            Sprite[] sprites = Resources.LoadAll<Sprite>("Stations");
-            System.Array.Sort(sprites, (a, b) => string.CompareOrdinal(a.name, b.name));
+            Sprite[] sprites = StandardStationSprites();
             var names = new string[sprites.Length];
             for (int i = 0; i < sprites.Length; i++) names[i] = sprites[i].name.Replace('_', ' ');
             return names;
@@ -652,8 +668,11 @@ namespace UniCom.Prototype
             float orbit = host.Radius + 115f + extraOrbit;
             var pos = host.Position + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
             if (!Clearance(pos, 28f, 20f)) return false;
-            Body station = Add(BodyKind.Station, pos, 28f, system, name, host);
-            station.StationType = ChooseStationArchetype(host);
+            bool capital = host.Name == "UniCom Prime" && host.SystemIndex == 0;
+            Body station = Add(BodyKind.Station, pos, 28f, system,
+                capital ? "Unity Station" : name, host);
+            if (!capital)
+                station.StationType = ChooseStationArchetype(host);
             return true;
         }
 
@@ -697,14 +716,21 @@ namespace UniCom.Prototype
             {
                 // Station appearances are interchangeable across all station roles.
                 // A stable hash keeps each station's appearance consistent per galaxy seed.
-                Sprite[] stationSprites = Resources.LoadAll<Sprite>("Stations");
-                if (stationSprites.Length > 0)
+                if (IsUnityStation(body))
                 {
-                    System.Array.Sort(stationSprites,
-                        (a, b) => string.CompareOrdinal(a.name, b.name));
-                    body.StationVisualType = (int)((uint)StableArtHash(system, name, 53) %
-                        (uint)stationSprites.Length);
-                    artwork = stationSprites[body.StationVisualType];
+                    artwork = Resources.Load<Sprite>("Stations/Station_Unicom");
+                    if (artwork == null)
+                        Debug.LogWarning("Unity Station sprite missing: Resources/Stations/Station_Unicom");
+                }
+                else
+                {
+                    Sprite[] stationSprites = StandardStationSprites();
+                    if (stationSprites.Length > 0)
+                    {
+                        body.StationVisualType = (int)((uint)StableArtHash(system, name, 53) %
+                            (uint)stationSprites.Length);
+                        artwork = stationSprites[body.StationVisualType];
+                    }
                 }
             }
             if (artCatalog != null)
@@ -730,7 +756,7 @@ namespace UniCom.Prototype
                     Quaternion.Euler(0f, 180f, 0f);
                 float scale = 2f * radius / Mathf.Max(0.01f,
                     Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y));
-                visual.transform.localScale = Vector3.one * scale;
+                visual.transform.localScale = Vector3.one * (IsUnityStation(body) ? scale * 1.5f : scale);
                 body.ArtworkVisual = visual.transform;
                 body.ArtworkSprite = artwork;
                 var renderer = visual.AddComponent<SpriteRenderer>();
