@@ -447,6 +447,11 @@ namespace UniCom.Prototype
                 return;
             }
             GUI.color = Color.white;
+            if (IsDocked)
+            {
+                DrawDockingWindow();
+                return;
+            }
             var devToggleRect = new Rect(Screen.width - 114f, 12f, 100f, 26f);
             devtoolsVisible = GUI.Toggle(devToggleRect, devtoolsVisible, "Devtools", "Button");
             if (devtoolsVisible)
