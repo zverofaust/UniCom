@@ -299,7 +299,7 @@ namespace UniCom.Prototype
                     PlanGalacticRoute(selectedNavigationBody);
             }
             else
-                GUI.Label(new Rect(panel.x + 12f, panel.y + 202f,
+                GUI.Label(new Rect(panel.x + 12f, panel.yMax - 56f,
                     panel.width - 24f, 25f), "Select a star system");
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 25f, panel.width - 28f, 18f),
                 "View: " + Mathf.RoundToInt(
