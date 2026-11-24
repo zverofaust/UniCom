@@ -31,7 +31,8 @@ namespace UniCom.Prototype
             viewCamera.transform.rotation = Quaternion.Euler(65f, 0f, 0f);
             viewCamera.clearFlags = CameraClearFlags.SolidColor;
             viewCamera.backgroundColor = Color.black;
-            viewCamera.farClipPlane = 1500f;
+            viewCamera.nearClipPlane = 0.3f;
+            viewCamera.farClipPlane = 5000f;
             PositionCamera(true);
         }
 
@@ -149,7 +150,10 @@ namespace UniCom.Prototype
 
         private void PositionCamera(bool instant)
         {
-            Vector3 target = ship.position + new Vector3(0f, 75f, -35f);
+            // The old 75-unit overhead offset placed objects below the ship
+            // behind the camera at medium zoom. Move the camera back along its
+            // view axis while preserving the ship at the viewport centre.
+            Vector3 target = ship.position - viewCamera.transform.forward * 1200f;
             // Hard lock to the ship. A smoothed camera falls hundreds of units behind
             // at relativistic speeds and introduces Update/FixedUpdate jitter.
             viewCamera.transform.position = target;
