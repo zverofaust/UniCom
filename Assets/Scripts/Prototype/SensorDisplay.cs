@@ -354,11 +354,7 @@ namespace UniCom.Prototype
                 bounds.yMax * scaleY);
             float[] radii = {
                 galaxy.FirstSectorRadius, galaxy.CoreOuterRadius,
-                Mathf.Lerp(galaxy.CoreOuterRadius, galaxy.MidsOuterRadius, 0.5f),
-                galaxy.MidsOuterRadius,
-                Mathf.Lerp(galaxy.MidsOuterRadius, galaxy.SectorOuterRadius, 1f / 3f),
-                Mathf.Lerp(galaxy.MidsOuterRadius, galaxy.SectorOuterRadius, 2f / 3f),
-                galaxy.SectorOuterRadius
+                galaxy.MidsOuterRadius, galaxy.SectorOuterRadius
             };
             foreach (float radius in radii)
             {
@@ -373,13 +369,21 @@ namespace UniCom.Prototype
                     previous = next;
                 }
             }
-            for (int i = 0; i < GalaxyChunkPrototype.SectorsPerRing; i++)
+            for (int region = 1; region <= 3; region++)
             {
-                float angle = i * Mathf.PI * 2f / GalaxyChunkPrototype.SectorsPerRing;
-                Vector2 direction = new Vector2(Mathf.Sin(angle) * scaleX,
-                    -Mathf.Cos(angle) * scaleY);
-                DrawStarmapConnection(center + direction * galaxy.FirstSectorRadius,
-                    center + direction * galaxy.SectorOuterRadius, gridColor);
+                int wedges = GalaxyChunkPrototype.SectorsPerRing * region;
+                float inner = region == 1 ? galaxy.FirstSectorRadius :
+                    region == 2 ? galaxy.CoreOuterRadius : galaxy.MidsOuterRadius;
+                float outer = region == 1 ? galaxy.CoreOuterRadius :
+                    region == 2 ? galaxy.MidsOuterRadius : galaxy.SectorOuterRadius;
+                for (int i = 0; i < wedges; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / wedges;
+                    Vector2 direction = new Vector2(Mathf.Sin(angle) * scaleX,
+                        -Mathf.Cos(angle) * scaleY);
+                    DrawStarmapConnection(center + direction * inner,
+                        center + direction * outer, gridColor);
+                }
             }
         }
 
