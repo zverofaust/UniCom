@@ -596,7 +596,7 @@ namespace UniCom.Prototype
 
         private float lastWorldClickTime = -10f;
         private Vector2 lastWorldClickPosition;
-        private const float WorldDoubleClickWindow = 0.35f;
+        private const float WorldDoubleClickWindow = 0.5f;
         private const float WorldDoubleClickTolerance = 24f;
 
         // Process clicks in Update, not IMGUI: IMGUI clickCount and event consumption
@@ -610,8 +610,8 @@ namespace UniCom.Prototype
             Vector2 gui = new Vector2(position.x, Screen.height - position.y);
             bool blocked = gui.x >= Screen.width - 246f &&
                 gui.y >= Screen.height - 620f;
-            blocked |= gui.x >= Screen.width - 540f &&
-                gui.y >= Screen.height - 150f;
+            blocked |= selectedNavigationBody != null && gui.x >= Screen.width - 536f &&
+                gui.x <= Screen.width - 246f && gui.y >= Screen.height - 144f;
             blocked |= gui.x >= Screen.width - 125f && gui.y <= 45f;
             if (devtoolsVisible)
             {
@@ -623,8 +623,7 @@ namespace UniCom.Prototype
                         gui.y <= (ShipSpriteRuntime.RosterExpanded ? 735f : 485f);
             }
             // Double-clicking the world is unavailable at FTL speed.
-            if (blocked || relativisticDriveEngaged || relativisticDriveCharging ||
-                relativisticDecelerating)
+            if (blocked || relativisticDriveEngaged || relativisticDecelerating)
             {
                 lastWorldClickTime = -10f;
                 return;
@@ -646,7 +645,7 @@ namespace UniCom.Prototype
             {
                 if (body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
-                if (Vector3.Distance(point, body.Position) < body.Radius + 20f)
+                if (Vector3.Distance(point, body.Position) < body.Radius + 5f)
                     return;
             }
             selectedNavigationBody = null;
