@@ -686,14 +686,18 @@ namespace UniCom.Prototype
             GUI.color = Color.white;
             if (sensorExpanded || starmapExpanded)
             {
-                var devToggleRect = new Rect(Screen.width - 114f, 12f, 100f, 26f);
-                devtoolsVisible = GUI.Toggle(devToggleRect, devtoolsVisible, "Devtools", "Button");
-                if (devtoolsVisible)
-                    teleportEnabled = GUI.Toggle(new Rect(Screen.width - 240f, 12f, 116f, 26f),
-                        teleportEnabled, "Teleport", "Button");
-                else teleportEnabled = false;
                 if (sensorExpanded) DrawSensorWindow();
                 else DrawStarmapWindow();
+                var panel = ExpandedNavigationRect();
+                float toolsX = panel.x + panel.width * 0.75f + 18f;
+                devtoolsVisible = GUI.Toggle(
+                    new Rect(toolsX, panel.yMax - 76f, 100f, 26f),
+                    devtoolsVisible, "Devtools", "Button");
+                if (devtoolsVisible)
+                    teleportEnabled = GUI.Toggle(
+                        new Rect(toolsX, panel.yMax - 44f, 116f, 26f),
+                        teleportEnabled, "Teleport", "Button");
+                else teleportEnabled = false;
                 if (IsDocked) DrawDockingWindow();
                 return;
             }
