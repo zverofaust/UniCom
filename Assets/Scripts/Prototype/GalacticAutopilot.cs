@@ -40,10 +40,43 @@ namespace UniCom.Prototype
             return local / 350f + (distance - local) / 1125f + 8f;
         }
 
+        private bool ReachedGalacticDestinationSystem()
+        {
+            if (galacticDestination == null ||
+                galacticDestination.Kind != GalaxyChunkPrototype.BodyKind.Star ||
+                jumpTransitActive || ship == null) return false;
+            int system = galacticDestination.SystemIndex;
+            if (system < 0 || system >= galaxy.Stars.Count) return false;
+            float radius = galaxy.SystemRadius(system);
+            return Vector3.Distance(ship.position, galaxy.Stars[system].Position) <= radius;
+        }
+
+        private bool FinishGalacticSystemArrival()
+        {
+            if (!galacticAutopilot || !ReachedGalacticDestinationSystem()) return false;
+            galacticAutopilot = false;
+            galacticGateStops.Clear();
+            galacticStopIndex = 0;
+            galacticDestination = null;
+            autopilotActive = false;
+            autopilotFinalApproach = false;
+            autoSpeedDeparturePending = false;
+            autopilotDestination = null;
+            autopilotBodyArrivalValid = false;
+            autopilotPointValid = false;
+            navigationRoute.Clear();
+            routeWaypointIndex = 0;
+            // Drop out of FTL upon entering the destination system.
+            if (relativisticDriveEngaged || relativisticDriveCharging)
+                DisengageRelativisticDrive();
+            return true;
+        }
+
         private void PlanGalacticRoute(GalaxyChunkPrototype.Body destination)
         {
             galacticDestination = destination;
             galacticAutopilot = destination != null;
+            if (FinishGalacticSystemArrival()) return;
             galacticGateStops.Clear();
             galacticStopIndex = 0;
             if (destination == null) return;
@@ -132,7 +165,7 @@ namespace UniCom.Prototype
 
         private void SetGalacticLeg()
         {
-            if (!galacticAutopilot) return;
+            if (!galacticAutopilot || FinishGalacticSystemArrival()) return;
             GalaxyChunkPrototype.Body next = galacticStopIndex < galacticGateStops.Count ?
                 galacticGateStops[galacticStopIndex] : galacticDestination;
             if (next == null) return;
@@ -145,7 +178,7 @@ namespace UniCom.Prototype
 
         private void UpdateGalacticAutopilot()
         {
-            if (!galacticAutopilot) return;
+            if (!galacticAutopilot || FinishGalacticSystemArrival()) return;
             galacticEtaRefresh -= Time.deltaTime;
             if (galacticEtaRefresh <= 0f)
             {
@@ -203,6 +236,7 @@ namespace UniCom.Prototype
 
         private void ResumeGalacticAutopilotAfterJump()
         {
+            if (FinishGalacticSystemArrival()) return;
             if (galacticAutopilot) SetGalacticLeg();
         }
 
