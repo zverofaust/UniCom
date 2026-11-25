@@ -9,9 +9,30 @@ namespace UniCom.Prototype
     {
         public enum Role { Civilian, Merchant, Hauler }
         public enum State { Transit, Docked, Holding }
+        public enum Commodity { Provisions, RawMaterials, Fuels, ManufacturedGoods }
+
+        // Contract cargo is independent of the player-facing spot market.
+        // Quantities are cargo-capacity units, not mass or market inventory.
+        public sealed class CargoManifest
+        {
+            private readonly int[] quantities = new int[4];
+            public int Quantity(Commodity commodity) => quantities[(int)commodity];
+            public int Total => quantities[0] + quantities[1] + quantities[2] + quantities[3];
+            internal void Clear() => Array.Clear(quantities, 0, quantities.Length);
+            internal void Add(Commodity commodity, int quantity) =>
+                quantities[(int)commodity] += Mathf.Max(0, quantity);
+            public int Remove(Commodity commodity, int requested)
+            {
+                int index = (int)commodity;
+                int taken = Mathf.Clamp(requested, 0, quantities[index]);
+                quantities[index] -= taken;
+                return taken;
+            }
+        }
         public sealed class Npc
         {
             public int Id;
+            public readonly CargoManifest Cargo = new CargoManifest();
             public Role Role;
             public State State;
             public ShipDefinition Definition;
@@ -34,6 +55,7 @@ namespace UniCom.Prototype
         private readonly GalaxyChunkPrototype galaxy;
         private readonly Transform root;
         private readonly System.Random random;
+        private readonly System.Random cargoRandom;
         private readonly int visualLimit;
         private readonly float activationRange;
         private float tickAccumulator, visualTimer;
@@ -51,6 +73,7 @@ namespace UniCom.Prototype
             this.visualLimit = Mathf.Max(0, visualLimit);
             this.activationRange = Mathf.Max(100f, activationRange);
             random = new System.Random(unchecked(galaxy.GalaxySeed ^ 0x52414646));
+            cargoRandom = new System.Random(unchecked(galaxy.GalaxySeed ^ 0x43415247));
             root = new GameObject("World Traffic").transform;
             root.SetParent(parent, false);
             var catalog = new List<Sprite>();
@@ -86,6 +109,7 @@ namespace UniCom.Prototype
                     npc.PreviousPosition = npc.Position;
                     BuildGravityIntervals(npc);
                     npc.State = State.Transit;
+                    LoadContractCargo(npc, npc.Home, npc.Destination);
                     ships.Add(npc);
                 }
             }
@@ -210,6 +234,62 @@ namespace UniCom.Prototype
             }
         }
 
+        // A station's contracted output is a cargo-generation hint only.
+        // No station inventory, market order, credit or price is read or changed.
+        private static Commodity? ContractOutput(GalaxyChunkPrototype.Body port)
+        {
+            if (port == null || port.Kind != GalaxyChunkPrototype.BodyKind.Station) return null;
+            if (port.Name == "Unity Station" && port.SystemIndex == 0) return null;
+            switch (port.StationType)
+            {
+                case GalaxyChunkPrototype.StationArchetype.MiningStation:
+                case GalaxyChunkPrototype.StationArchetype.VolatileExtractionPlant:
+                    return Commodity.RawMaterials;
+                case GalaxyChunkPrototype.StationArchetype.FuelRefinery:
+                    return Commodity.Fuels;
+                case GalaxyChunkPrototype.StationArchetype.AgriculturalStation:
+                    return Commodity.Provisions;
+                case GalaxyChunkPrototype.StationArchetype.ManufacturingFacility:
+                case GalaxyChunkPrototype.StationArchetype.HighTechManufacturingFacility:
+                    return Commodity.ManufacturedGoods;
+                default: return null;
+            }
+        }
+
+        private Commodity ContractInput(GalaxyChunkPrototype.Body port)
+        {
+            if (port != null && port.Kind == GalaxyChunkPrototype.BodyKind.Station)
+            {
+                switch (port.StationType)
+                {
+                    case GalaxyChunkPrototype.StationArchetype.ManufacturingFacility:
+                    case GalaxyChunkPrototype.StationArchetype.HighTechManufacturingFacility:
+                    case GalaxyChunkPrototype.StationArchetype.FuelRefinery:
+                        return Commodity.RawMaterials;
+                    case GalaxyChunkPrototype.StationArchetype.MiningStation:
+                    case GalaxyChunkPrototype.StationArchetype.VolatileExtractionPlant:
+                        return cargoRandom.Next(2) == 0 ? Commodity.Fuels : Commodity.Provisions;
+                    case GalaxyChunkPrototype.StationArchetype.Shipyard:
+                        return Commodity.ManufacturedGoods;
+                }
+            }
+            return (Commodity)cargoRandom.Next(4);
+        }
+
+        private void LoadContractCargo(Npc npc, GalaxyChunkPrototype.Body origin,
+            GalaxyChunkPrototype.Body destination)
+        {
+            npc.Cargo.Clear();
+            int capacity = Mathf.Max(0, Mathf.FloorToInt(npc.Definition.cargoCapacity));
+            if (npc.Role == Role.Civilian || capacity == 0 || destination == null) return;
+            // Empty repositioning legs are normal; otherwise carry a partial load.
+            if (cargoRandom.NextDouble() < 0.15) return;
+            int quantity = Mathf.Clamp(Mathf.RoundToInt(capacity *
+                (0.25f + (float)cargoRandom.NextDouble() * 0.75f)), 1, capacity);
+            Commodity primary = ContractOutput(origin) ?? ContractInput(destination);
+            npc.Cargo.Add(primary, quantity);
+        }
+
         private void Advance(Npc npc, float dt)
         {
             npc.Cooldown = Mathf.Max(0f, npc.Cooldown - dt);
@@ -217,6 +297,11 @@ namespace UniCom.Prototype
             {
                 npc.Wait -= dt;
                 if (npc.Wait > 0f) return;
+                // Station turnaround represents unloading/loading contracted goods.
+                // A holding point or gate is not a station and cannot refill cargo.
+                if (npc.State == State.Docked)
+                    LoadContractCargo(npc, npc.Returning ? npc.Home : npc.Destination,
+                        npc.Returning ? npc.Destination : npc.Home);
                 npc.Returning = !npc.Returning;
                 npc.State = State.Transit;
             }
