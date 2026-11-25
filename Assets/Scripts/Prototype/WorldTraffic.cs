@@ -9,15 +9,15 @@ namespace UniCom.Prototype
     {
         public enum Role { Civilian, Merchant, Hauler }
         public enum State { Transit, Docked, Holding }
-        public enum Commodity { Provisions, RawMaterials, Fuels, ManufacturedGoods }
+        public enum Commodity { RawMaterials, Volatiles, ManufacturedGoods, Provisions, Fuel, AdvancedComponents, BlackMarketGoods }
 
         // Contract cargo is independent of the player-facing spot market.
         // Quantities are cargo-capacity units, not mass or market inventory.
         public sealed class CargoManifest
         {
-            private readonly int[] quantities = new int[4];
+            private readonly int[] quantities = new int[Enum.GetValues(typeof(Commodity)).Length];
             public int Quantity(Commodity commodity) => quantities[(int)commodity];
-            public int Total => quantities[0] + quantities[1] + quantities[2] + quantities[3];
+            public int Total { get { int total = 0; foreach (int quantity in quantities) total += quantity; return total; } }
             internal void Clear() => Array.Clear(quantities, 0, quantities.Length);
             internal void Add(Commodity commodity, int quantity) =>
                 quantities[(int)commodity] += Mathf.Max(0, quantity);
@@ -243,15 +243,17 @@ namespace UniCom.Prototype
             switch (port.StationType)
             {
                 case GalaxyChunkPrototype.StationArchetype.MiningStation:
-                case GalaxyChunkPrototype.StationArchetype.VolatileExtractionPlant:
                     return Commodity.RawMaterials;
+                case GalaxyChunkPrototype.StationArchetype.VolatileExtractionPlant:
+                    return Commodity.Volatiles;
                 case GalaxyChunkPrototype.StationArchetype.FuelRefinery:
-                    return Commodity.Fuels;
+                    return Commodity.Fuel;
                 case GalaxyChunkPrototype.StationArchetype.AgriculturalStation:
                     return Commodity.Provisions;
                 case GalaxyChunkPrototype.StationArchetype.ManufacturingFacility:
-                case GalaxyChunkPrototype.StationArchetype.HighTechManufacturingFacility:
                     return Commodity.ManufacturedGoods;
+                case GalaxyChunkPrototype.StationArchetype.HighTechManufacturingFacility:
+                    return Commodity.AdvancedComponents;
                 default: return null;
             }
         }
@@ -263,17 +265,20 @@ namespace UniCom.Prototype
                 switch (port.StationType)
                 {
                     case GalaxyChunkPrototype.StationArchetype.ManufacturingFacility:
-                    case GalaxyChunkPrototype.StationArchetype.HighTechManufacturingFacility:
-                    case GalaxyChunkPrototype.StationArchetype.FuelRefinery:
                         return Commodity.RawMaterials;
+                    case GalaxyChunkPrototype.StationArchetype.HighTechManufacturingFacility:
+                        return Commodity.ManufacturedGoods;
+                    case GalaxyChunkPrototype.StationArchetype.FuelRefinery:
+                        return Commodity.Volatiles;
                     case GalaxyChunkPrototype.StationArchetype.MiningStation:
                     case GalaxyChunkPrototype.StationArchetype.VolatileExtractionPlant:
-                        return cargoRandom.Next(2) == 0 ? Commodity.Fuels : Commodity.Provisions;
+                        return cargoRandom.Next(2) == 0 ? Commodity.Fuel : Commodity.Provisions;
                     case GalaxyChunkPrototype.StationArchetype.Shipyard:
                         return Commodity.ManufacturedGoods;
                 }
             }
-            return (Commodity)cargoRandom.Next(4);
+            // Ordinary contracted traffic never generates Black Market Goods.
+            return (Commodity)cargoRandom.Next((int)Commodity.BlackMarketGoods);
         }
 
         private void LoadContractCargo(Npc npc, GalaxyChunkPrototype.Body origin,
