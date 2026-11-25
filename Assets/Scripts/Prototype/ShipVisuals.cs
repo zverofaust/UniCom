@@ -224,9 +224,9 @@ namespace UniCom.Prototype
         {
             if (warpCollapseSprite == null)
             {
-                const int size = 256;
+                const int size = 512;
                 var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-                texture.name = "Procedural RD collapse";
+                texture.name = "Procedural RD diffraction flash";
                 texture.wrapMode = TextureWrapMode.Clamp;
                 texture.filterMode = FilterMode.Bilinear;
                 var pixels = new Color[size * size];
@@ -236,19 +236,29 @@ namespace UniCom.Prototype
                     float dx = (x + 0.5f) / size * 2f - 1f;
                     float dy = (y + 0.5f) / size * 2f - 1f;
                     float r = Mathf.Sqrt(dx * dx + dy * dy);
-                    float angle = Mathf.Atan2(dy, dx);
-                    float ripple = 0.018f * Mathf.Sin(angle * 17f) + 0.012f * Mathf.Sin(angle * 31f);
-                    float ring = Mathf.Exp(-Mathf.Pow((r - 0.72f - ripple) / 0.045f, 2f));
-                    float halo = 0.45f * Mathf.Exp(-Mathf.Pow((r - 0.69f) / 0.15f, 2f));
-                    float core = 0.8f * Mathf.Exp(-r * r * 24f);
-                    float alpha = Mathf.Clamp01(ring + halo + core) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.85f, 1f, r)));
-                    pixels[y * size + x] = new Color(0.55f + 0.45f * Mathf.Max(ring, core), 0.8f + 0.2f * Mathf.Max(ring, core), 1f, alpha);
+                    float core = Mathf.Exp(-r * r * 180f);
+                    float haze = 0.72f * Mathf.Exp(-r * r * 13f) + 0.16f * Mathf.Exp(-r * r * 3.5f);
+                    float spikes = 0f;
+                    for (int axis = 0; axis < 4; axis++)
+                    {
+                        float angle = axis * Mathf.PI / 4f + 0.12f;
+                        float along = Mathf.Abs(dx * Mathf.Cos(angle) + dy * Mathf.Sin(angle));
+                        float across = dx * -Mathf.Sin(angle) + dy * Mathf.Cos(angle);
+                        float width = 0.004f + 0.025f * Mathf.Exp(-along * 9f);
+                        float profile = Mathf.Exp(-Mathf.Pow(across / width, 2f));
+                        float falloff = Mathf.Exp(-along * (axis % 2 == 0 ? 2.8f : 5.5f));
+                        spikes += profile * falloff * (axis % 2 == 0 ? 0.95f : 0.45f);
+                    }
+                    float alpha = Mathf.Clamp01(core * 2f + haze + spikes) *
+                        (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.75f, 1f, r)));
+                    float white = Mathf.Clamp01(core * 3f + spikes);
+                    pixels[y * size + x] = new Color(Mathf.Lerp(0.62f, 1f, white), Mathf.Lerp(0.83f, 1f, white), 1f, alpha);
                 }
                 texture.SetPixels(pixels);
                 texture.Apply(false, true);
                 warpCollapseSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
             }
-            var burst = new GameObject("RD collapse shockwave");
+            var burst = new GameObject("RD collapse diffraction flash");
             burst.transform.SetParent(transform, true);
             burst.transform.position = ship.position + Vector3.up * 1.05f;
             burst.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
@@ -262,14 +272,14 @@ namespace UniCom.Prototype
 
         private System.Collections.IEnumerator AnimateWarpCollapse(SpriteRenderer renderer, float diameter)
         {
-            const float duration = 0.65f;
+            const float duration = 0.12f;
             float elapsed = 0f;
             while (renderer != null && elapsed < duration)
             {
                 float t = elapsed / duration;
                 float expansion = 1f - Mathf.Pow(1f - t, 2f);
-                renderer.transform.localScale = Vector3.one * diameter * Mathf.Lerp(1f, 3.5f, expansion);
-                renderer.color = new Color(1f, 1f, 1f, Mathf.Pow(1f - t, 1.7f));
+                renderer.transform.localScale = Vector3.one * diameter * Mathf.Lerp(3.2f, 4.1f, expansion);
+                renderer.color = new Color(1f, 1f, 1f, Mathf.Exp(-t * 6f) * (1f - t));
                 yield return null;
                 elapsed += Time.deltaTime;
             }
