@@ -658,7 +658,7 @@ namespace UniCom.Prototype
             if (showDistance || bridge)
                 GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
                     "DISTANCE: " + Mathf.RoundToInt(
-                        Vector3.Distance(ship.position, body.Position)) + " U", style);
+                        Vector3.Distance(ship.position, body.Position)) + " SU", style);
         }
 
         private void DrawSelectionActions(Rect rect)
@@ -746,7 +746,7 @@ namespace UniCom.Prototype
             float navigationX = Screen.width - navigationWidth - 14f;
             float navigationY = Screen.height - 258f - 14f;
             GUI.Box(new Rect(navigationX, navigationY - 314f, navigationWidth, 28f),
-                string.Format("SPEED: {0:0.0} U/S", velocity.magnitude));
+                string.Format("SPEED: {0:0.0} SU/s", velocity.magnitude));
             float starmapPanelY = Screen.height - 258f - 14f;
             {
                 GUI.Label(new Rect(14f, starmapPanelY - 258f, navigationWidth, 20f),
@@ -909,7 +909,7 @@ namespace UniCom.Prototype
                 if (p.z <= 0f) return;
                 Vector3 edgeNpc = viewCamera.WorldToScreenPoint(selectedNpc.Visual.position +
                     viewCamera.transform.right * selectedNpc.Definition.visualLength * 0.5f);
-                DrawRadarCircle(p.x, Screen.height - p.y, Mathf.Max(12f, Mathf.Abs(edgeNpc.x-p.x)+8f), Color.white);
+                DrawSelectionCorners(p.x, Screen.height - p.y, Mathf.Clamp(Mathf.Abs(edgeNpc.x-p.x)+8f, 12f, 1000f));
                 return;
             }
             if (selectedNavigationBody == null) return;
@@ -943,6 +943,11 @@ namespace UniCom.Prototype
             half = Mathf.Clamp(half, 12f, 1000f);
             if (x + half < 0f || x - half > Screen.width ||
                 y + half < 0f || y - half > Screen.height) return;
+            DrawSelectionCorners(x, y, half);
+        }
+
+        private void DrawSelectionCorners(float x, float y, float half)
+        {
             float left = x - half, right = x + half, top = y - half, bottom = y + half;
             float arm = Mathf.Clamp(half * 0.28f, 6f, 18f);
             Color white = new Color(1f, 1f, 1f, 0.92f);

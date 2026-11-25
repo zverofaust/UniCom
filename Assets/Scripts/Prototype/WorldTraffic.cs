@@ -370,8 +370,8 @@ namespace UniCom.Prototype
             var style = new GUIStyle(GUI.skin.label) { fontSize = 11 };
             string type = npc.Definition.shipType;
             if (!string.IsNullOrEmpty(type)) type = char.ToUpperInvariant(type[0]) + type.Substring(1);
-            string[] lines = { "TYPE: " + type, "SPEED: " + npc.Velocity.magnitude.ToString("0.0") + " U/S",
-                "AFFILIATION: " + npc.Affiliation, "DISTANCE: " + Vector3.Distance(ship.position, NpcPosition(npc)).ToString("0") + " U",
+            string[] lines = { "TYPE: " + type, "SPEED: " + npc.Velocity.magnitude.ToString("0.0") + " SU/s",
+                "AFFILIATION: " + npc.Affiliation, "DISTANCE: " + Vector3.Distance(ship.position, NpcPosition(npc)).ToString("0") + " SU",
                 "STATUS: " + NpcStatus(npc) };
             for (int i = 0; i < lines.Length; i++)
                 GUI.Label(new Rect(info.x + 8f, info.y + 28f + i * 23f, info.width - 16f, 22f), lines[i], style);
@@ -397,7 +397,7 @@ namespace UniCom.Prototype
                 if (x < 0f || y < 0f || x > width || y > height) continue;
                 Color tint = npc.Relativistic ? new Color(0.55f,0.8f,1f) : new Color(0.95f,0.85f,0.42f);
                 DrawRadarLine(new Rect(x-2f,y-2f,4f,4f),tint);
-                if (npc == selectedNpc) DrawRadarCircle(x, y, 7f, Color.white);
+                if (npc == selectedNpc) DrawSelectionCorners(x, y, 7f);
                 if (npc.Velocity.sqrMagnitude > 0.01f)
                 {
                     Vector3 d = npc.Velocity.normalized;
