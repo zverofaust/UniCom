@@ -10,7 +10,6 @@ namespace UniCom.Prototype
         public Sprite whiteDwarf, neutron, protostar, blueGiant;
         public Sprite shadingMask;
         public Sprite[] colonyLevels;
-        public Texture2D background;
         public Texture2D[] backgrounds, warpBackgrounds;
 
         public Sprite[] PlanetPool(char classification)

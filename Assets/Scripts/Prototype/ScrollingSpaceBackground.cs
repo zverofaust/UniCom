@@ -15,15 +15,16 @@ namespace UniCom.Prototype
         private void CreateScrollingBackground()
         {
             var catalog = Resources.Load<CelestialArtCatalog>("UniComCelestialArt");
-            normalA = PickBackground(catalog != null ? catalog.backgrounds : null, 0, catalog != null ? catalog.background : null);
+            normalA = PickBackground(catalog != null ? catalog.backgrounds : null, 0, null);
             normalB = PickBackground(catalog != null ? catalog.backgrounds : null, 1, normalA);
             normalA = normalA != null ? normalA : normalB;
+            normalB = normalB != null ? normalB : normalA;
             warpA = PickBackground(catalog != null ? catalog.warpBackgrounds : null, 0, normalA);
             warpB = PickBackground(catalog != null ? catalog.warpBackgrounds : null, 1, warpA);
             Texture2D texture = normalA;
             if (texture == null)
             {
-                Debug.LogWarning("UniCom: Background.png not found in artwork catalog.");
+                Debug.LogWarning("UniCom: No conventional starfield textures found in artwork catalog.");
                 return;
             }
 
