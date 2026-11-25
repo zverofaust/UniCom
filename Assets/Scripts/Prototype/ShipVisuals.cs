@@ -272,6 +272,24 @@ namespace UniCom.Prototype
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.filterMode = FilterMode.Bilinear;
             var pixels = new Color[size * size];
+            // Seeded, center-weighted distribution; cache ray parameters outside the pixel loop.
+            var random = new System.Random(7319);
+            const int rayCount = 27;
+            var spreads = new float[rayCount];
+            var widths = new float[rayCount];
+            var intensities = new float[rayCount];
+            var lengths = new float[rayCount];
+            for (int j = 0; j < rayCount; j++)
+            {
+                float u = (float)random.NextDouble() * 2f - 1f;
+                spreads[j] = Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), 2.1f);
+                widths[j] = Mathf.Lerp(0.55f, 1.65f, (float)random.NextDouble());
+                intensities[j] = Mathf.Lerp(0.18f, 1f, Mathf.Pow((float)random.NextDouble(), 1.6f));
+                lengths[j] = Mathf.Lerp(0.82f, 1f, (float)random.NextDouble());
+            }
+            // A few sparse, strongly off-axis rays preserve the broad silhouette.
+            spreads[0] = -0.93f;
+            spreads[1] = 0.84f;
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
@@ -281,17 +299,17 @@ namespace UniCom.Prototype
                 float haze = 0.24f * Mathf.Exp(-across * across / (0.025f + aft * aft * 0.65f));
                 float filaments = 0f;
                 // Uneven, straight rays diverge from a compact ignition origin.
-                for (int i = -9; i <= 9; i++)
+                for (int i = 0; i < rayCount; i++)
                 {
-                    float spread = i / 9f + 0.045f * Mathf.Sin(i * 7.13f);
+                    float spread = spreads[i];
                     float axis = spread * aft * 1.65f;
-                    float width = 0.003f + 0.008f * aft;
+                    float width = (0.003f + 0.008f * aft) * widths[i];
                     float distance = across - axis;
                     float ray = Mathf.Exp(-Mathf.Pow(distance / width, 2f));
                     float glow = 0.25f * Mathf.Exp(-Mathf.Pow(distance / (width * 4f), 2f));
-                    float brightness = 0.35f + 0.65f * Mathf.Pow(0.5f + 0.5f * Mathf.Cos(i * 2.37f), 2f);
+                    float brightness = intensities[i];
                     // Outer rays terminate earlier than axial rays, with soft tips.
-                    float rayLength = Mathf.Lerp(0.34f, 0.98f, Mathf.Pow(1f - Mathf.Clamp01(Mathf.Abs(spread)), 1.35f));
+                    float rayLength = Mathf.Lerp(0.34f, 0.98f, Mathf.Pow(1f - Mathf.Clamp01(Mathf.Abs(spread)), 1.35f)) * lengths[i];
                     float tipFade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(rayLength * 0.65f, rayLength, aft));
                     filaments += (ray + glow) * brightness * tipFade;
                 }
