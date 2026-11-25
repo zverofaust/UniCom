@@ -231,6 +231,83 @@ namespace UniCom.Prototype
             if (starmapExpanded) DrawExpandedSelection(panel, false);
         }
 
+
+        private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, Heading }
+        private uint radarFilters = (1u << 21) - 1u;
+        private bool RadarOn(RadarFilter filter) => (radarFilters & (1u << (int)filter)) != 0;
+        private static readonly string[] RadarSectionNames = { "SHIPS & STATIONS", "AFFILIATION", "CELESTIAL BODIES", "UI" };
+        private static readonly string[][] RadarSectionLabels = {
+            new[] { "Light Craft", "Medium Ships", "Large Ships", "Stations", "Jump Bridges", "Outposts", "Derelicts & Wrecks" },
+            new[] { "UniCom", "Civilian", "Hostile", "Unidentified" },
+            new[] { "Planets", "Moons", "Stars", "Small Objects", "Orbital Lines" },
+            new[] { "Sensor Range", "Grid Lines", "Object Labels", "Navigation Route", "Heading Indicators" }
+        };
+        private Rect ExpandedRadarViewport(Rect panel)
+        {
+            float right = panel.x + panel.width * 0.75f - 22f;
+            float legendWidth = Mathf.Clamp(panel.width * 0.18f, 145f, 220f);
+            float left = panel.x + 18f + legendWidth + 12f;
+            float side = Mathf.Max(40f, Mathf.Min(right - left, panel.height - 101f));
+            return new Rect(right - side, panel.y + 39f + (panel.height - 101f - side) * 0.5f, side, side);
+        }
+        private void DrawRadarLegend(Rect panel, Rect radar)
+        {
+            var rect = new Rect(panel.x + 12f, panel.y + 39f,
+                radar.x - panel.x - 24f, panel.height - 101f);
+            GUI.Box(rect, GUIContent.none);
+            float row = Mathf.Clamp((rect.height - 38f) / 25f, 14f, 22f);
+            int font = row < 18f ? 10 : 12;
+            var toggle = new GUIStyle(GUI.skin.toggle) { fontSize = font };
+            var heading = new GUIStyle(GUI.skin.label) { fontSize = font, fontStyle = FontStyle.Bold };
+            float y = rect.y + 5f;
+            int index = 0;
+            for (int section = 0; section < RadarSectionLabels.Length; section++)
+            {
+                GUI.Label(new Rect(rect.x + 7f, y, rect.width - 14f, row), RadarSectionNames[section], heading);
+                y += row;
+                foreach (string label in RadarSectionLabels[section])
+                {
+                    uint bit = 1u << index++;
+                    bool available = label != "Outposts" && label != "Derelicts & Wrecks" &&
+                        label != "Hostile" && label != "Unidentified" && label != "Small Objects";
+                    bool enabled = GUI.enabled;
+                    GUI.enabled = enabled && available;
+                    bool value = GUI.Toggle(new Rect(rect.x + 9f, y, rect.width - 18f, row),
+                        (radarFilters & bit) != 0, label, toggle);
+                    GUI.enabled = enabled;
+                    if (value) radarFilters |= bit; else radarFilters &= ~bit;
+                    y += row;
+                }
+            }
+            if (GUI.Button(new Rect(rect.x + 7f, y + 3f, rect.width - 14f, 24f), "Reset Filters"))
+                radarFilters = (1u << 21) - 1u;
+        }
+        private bool RadarBodyVisible(GalaxyChunkPrototype.Body body)
+        {
+            if (body == selectedNavigationBody) return true;
+            switch (body.Kind)
+            {
+                case GalaxyChunkPrototype.BodyKind.Star: return RadarOn(RadarFilter.Stars);
+                case GalaxyChunkPrototype.BodyKind.RockyPlanet:
+                case GalaxyChunkPrototype.BodyKind.GasGiant: return RadarOn(RadarFilter.Planets);
+                case GalaxyChunkPrototype.BodyKind.Moon: return RadarOn(RadarFilter.Moons);
+                case GalaxyChunkPrototype.BodyKind.Station: return RadarOn(RadarFilter.Stations);
+                case GalaxyChunkPrototype.BodyKind.JumpBridge: return RadarOn(RadarFilter.Bridges);
+                default: return RadarOn(RadarFilter.Small);
+            }
+        }
+        private bool RadarNpcVisible(WorldTraffic.Npc npc)
+        {
+            if (npc == selectedNpc) return true;
+            string type = npc.Definition.shipType;
+            RadarFilter size = type == "shuttle" || type == "cutter" ? RadarFilter.Light :
+                type == "cruiser" || type == "battlecruiser" || type == "battleship" ||
+                type == "dreadnought" || type == "freighter" ? RadarFilter.Large : RadarFilter.Medium;
+            RadarFilter affiliation = npc.Affiliation == WorldTraffic.Npc.Allegiance.UniCom ?
+                RadarFilter.UniCom : RadarFilter.Civilian;
+            return RadarOn(size) && RadarOn(affiliation);
+        }
+
         private void DrawSensorWindow()
         {
             var panel = SensorPanelRect();
@@ -244,14 +321,17 @@ namespace UniCom.Prototype
                 sensorExpanded = !sensorExpanded;
                 if (sensorExpanded) starmapExpanded = false;
             }
-            var radar = sensorExpanded ? ExpandedMapViewport(panel, 55f) :
+            var radar = sensorExpanded ? ExpandedRadarViewport(panel) :
                 new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
+            if (sensorExpanded) DrawRadarLegend(panel, radar);
             GUI.Box(radar, GUIContent.none);
             float cx = radar.center.x;
             float cy = radar.center.y;
             Color grid = new Color(0.20f, 0.58f, 0.63f, 0.24f);
+            if (RadarOn(RadarFilter.Grid)) {
             DrawRadarLine(new Rect(cx - 0.5f, radar.y + 3f, 1f, radar.height - 6f), grid);
             DrawRadarLine(new Rect(radar.x + 3f, cy - 0.5f, radar.width - 6f, 1f), grid);
+            }
             float range = SensorRanges[sensorZoomTier];
             float scale = Mathf.Min(radar.width, radar.height) * 0.455f / range;
             galaxy.GetContacts(ship.position, BaseSensorRange, nearbyContacts);
@@ -260,7 +340,7 @@ namespace UniCom.Prototype
             GUI.BeginGroup(radar);
             float localCx = radar.width * 0.5f;
             float localCy = radar.height * 0.5f;
-            foreach (var body in galaxy.Bodies)
+            if (RadarOn(RadarFilter.Orbits)) foreach (var body in galaxy.Bodies)
             {
                 if (body.Parent == null || body.OrbitRadius <= 0f ||
                     (body.Kind != GalaxyChunkPrototype.BodyKind.RockyPlanet &&
@@ -276,6 +356,7 @@ namespace UniCom.Prototype
             }
             foreach (var body in galaxy.Bodies)
             {
+                if (!RadarBodyVisible(body)) continue;
                 // Major celestial objects remain charted even outside active sensor range.
                 bool major = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.Star ||
@@ -290,16 +371,18 @@ namespace UniCom.Prototype
                 if (px + radius < 0f || px - radius > radar.width ||
                     py + radius < 0f || py - radius > radar.height) continue;
                 DrawRadarDisc(px, py, radius, body.Tint);
+                if (RadarOn(RadarFilter.Labels) && sensorExpanded && (body == selectedNavigationBody || new Rect(px-radius-5f, py-radius-5f, radius*2f+10f, radius*2f+10f).Contains(Event.current.mousePosition)))
+                    GUI.Label(new Rect(px + radius + 4f, py - 10f, 180f, 20f), body.Name);
                 if (body == selectedNavigationBody)
                     DrawRadarCircle(px, py, radius + 4f, new Color(0.30f, 1f, 1f, 0.95f));
             }
             // Draw the true physical range at this zoom. The GUI group clips
             // the circle naturally; close zooms may show no boundary at all.
             float sensorRadiusPixels = BaseSensorRange * scale;
-            DrawRadarCircle(localCx, localCy, sensorRadiusPixels,
+            if (RadarOn(RadarFilter.Range)) DrawRadarCircle(localCx, localCy, sensorRadiusPixels,
                 new Color(0.32f, 0.95f, 0.72f, 0.72f));
             int npcContacts = DrawWorldTrafficContacts(scale, localCx, localCy, radar.width, radar.height);
-            DrawNavigationRoute(ship.position, scale, localCx, localCy);
+            if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(ship.position, scale, localCx, localCy);
             GUI.EndGroup();
             for (int i = 0; i < 3; i++)
             {
@@ -581,6 +664,7 @@ namespace UniCom.Prototype
             float best = float.MaxValue;
             foreach (var body in galaxy.Bodies)
             {
+                if (!RadarBodyVisible(body)) continue;
                 bool major = body.Kind != GalaxyChunkPrototype.BodyKind.Station;
                 if (!major && !nearbyContacts.Contains(body)) continue;
                 Vector3 delta = body.Position - ship.position;
@@ -592,7 +676,7 @@ namespace UniCom.Prototype
                 nearest = body;
                 best = dist;
             }
-            var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f, radar.height * 0.5f, BaseSensorRange);
+            var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f, radar.height * 0.5f, BaseSensorRange, radarFiltersOnly: true);
             if (npc != null)
             {
                 SelectNpc(npc);

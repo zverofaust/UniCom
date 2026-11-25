@@ -969,7 +969,7 @@ namespace UniCom.Prototype
         }
 
         private WorldTraffic.Npc NpcAtMap(Vector2 local, Vector3 center, float scale,
-            float cx, float cy, float range, int system = -1)
+            float cx, float cy, float range, int system = -1, bool radarFiltersOnly = false)
         {
             if (worldTraffic == null) return null;
             WorldTraffic.Npc best = null;
@@ -977,6 +977,7 @@ namespace UniCom.Prototype
             foreach (var npc in worldTraffic.Ships)
             {
                 if ((npc.State == WorldTraffic.State.Docked || npc.State == WorldTraffic.State.Jumping)) continue;
+                if (radarFiltersOnly && !RadarNpcVisible(npc)) continue;
                 Vector3 p = NpcPosition(npc) - center;
                 if (p.sqrMagnitude > range * range && (system < 0 || npc.Home.SystemIndex != system)) continue;
                 float d = Vector2.Distance(local, new Vector2(cx + p.x * scale, cy - p.z * scale));
@@ -1036,12 +1037,15 @@ namespace UniCom.Prototype
                 Vector3 delta = worldTraffic.RenderPosition(npc, Mathf.Max(0f, Time.time - Time.fixedTime)) - ship.position;
                 if (delta.sqrMagnitude > BaseSensorRange * BaseSensorRange) continue;
                 count++;
+                if (!RadarNpcVisible(npc)) continue;
                 float x = cx + delta.x * scale, y = cy - delta.z * scale;
                 if (x < 0f || y < 0f || x > width || y > height) continue;
                 Color tint = npc.Relativistic ? new Color(0.55f,0.8f,1f) : new Color(0.95f,0.85f,0.42f);
                 DrawRadarLine(new Rect(x-2f,y-2f,4f,4f),tint);
                 if (npc == selectedNpc) DrawSelectionCorners(x, y, 7f);
-                if (npc.Velocity.sqrMagnitude > 0.01f)
+                if (RadarOn(RadarFilter.Labels) && sensorExpanded && (npc == selectedNpc || Vector2.Distance(Event.current.mousePosition, new Vector2(x,y)) <= 7f))
+                    GUI.Label(new Rect(x + 8f, y - 10f, 180f, 20f), npc.Definition.displayName + "-class");
+                if (RadarOn(RadarFilter.Heading) && npc.Velocity.sqrMagnitude > 0.01f)
                 {
                     Vector3 d = npc.Velocity.normalized;
                     DrawRadarLine(new Rect(x+d.x*5f-1f,y-d.z*5f-1f,2f,2f),tint);
