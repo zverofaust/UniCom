@@ -354,6 +354,7 @@ namespace UniCom.Prototype
         private void LateUpdate()
         {
             if (!galaxyStarted) return;
+            worldTraffic?.Render(Time.deltaTime, Mathf.Max(0f, Time.time - Time.fixedTime));
             // Follow after the physics step and all frame movement updates.
             PositionCamera(true);
             UpdateScrollingBackground();

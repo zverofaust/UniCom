@@ -17,7 +17,10 @@ namespace UniCom.Prototype
             public ShipDefinition Definition;
             public GalaxyChunkPrototype.Body Home, Destination;
             public string Affiliation = "Independent";
-            public Vector3 Position, Velocity, A, B;
+            public Vector3 Position, PreviousPosition, Velocity, A, B;
+            public bool Relativistic;
+            internal float Spool, Cooldown;
+            internal bool DriveCorridorClear;
             public bool Returning;
             public float Wait;
             internal Sprite Sprite;
@@ -33,6 +36,10 @@ namespace UniCom.Prototype
         private readonly float activationRange;
         private float tickAccumulator, visualTimer;
         private const float Step = 0.2f;
+        private const float CruiseFraction = 0.75f;
+        private const float MinimumDriveLeg = 2000f;
+        private const float FinalApproach = 500f;
+        private const float DriveExitBraking = 700f;
         private readonly List<Npc> nearby = new List<Npc>();
 
         public WorldTraffic(GalaxyChunkPrototype galaxy, Transform parent, int perStation,
@@ -74,6 +81,8 @@ namespace UniCom.Prototype
                         def.shipType == "merchant" ? Role.Merchant : Role.Hauler };
                     if (!AssignRoute(npc, ports[home.SystemIndex])) continue;
                     npc.Position = Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.65f);
+                    npc.PreviousPosition = npc.Position;
+                    npc.DriveCorridorClear = DriveClear(npc.A, npc.B);
                     npc.State = State.Transit;
                     ships.Add(npc);
                 }
@@ -123,13 +132,35 @@ namespace UniCom.Prototype
             return true;
         }
 
+        // Conservative first pass: only use RD on a corridor entirely outside gravity wells.
+        private bool DriveClear(Vector3 a, Vector3 b)
+        {
+            Vector3 ab = b-a;
+            foreach (var body in galaxy.Bodies)
+            {
+                if (body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                float t = Mathf.Clamp01(Vector3.Dot(body.Position-a, ab) / Mathf.Max(1f, ab.sqrMagnitude));
+                float radius = body.Radius * 3f + 10f;
+                if ((body.Position-(a+ab*t)).sqrMagnitude <= radius*radius) return false;
+            }
+            return true;
+        }
+
+        public Vector3 RenderPosition(Npc npc, float frameOffset = 0f) =>
+            Vector3.Lerp(npc.PreviousPosition, npc.Position, Mathf.Clamp01((tickAccumulator + frameOffset) / Step));
+
         public void Tick(float dt, Vector3 observer)
         {
             tickAccumulator += dt;
             while (tickAccumulator >= Step)
             {
                 tickAccumulator -= Step;
-                foreach (var npc in ships) Advance(npc, Step);
+                foreach (var npc in ships)
+                {
+                    npc.PreviousPosition = npc.Position;
+                    Advance(npc, Step);
+                }
             }
             visualTimer -= dt;
             if (visualTimer <= 0f)
@@ -137,11 +168,14 @@ namespace UniCom.Prototype
                 visualTimer = 0.5f;
                 RefreshVisuals(observer);
             }
+        }
+
+        public void Render(float dt, float frameOffset)
+        {
             foreach (var npc in nearby)
             {
                 if (npc.Visual == null) continue;
-                npc.Visual.position = Vector3.MoveTowards(npc.Visual.position, npc.Position,
-                    Mathf.Max(1f,npc.Definition.maxSpeed) * dt * 2f);
+                npc.Visual.position = RenderPosition(npc, frameOffset);
                 if (npc.Velocity.sqrMagnitude > 0.01f)
                     npc.Visual.rotation = Quaternion.RotateTowards(npc.Visual.rotation,
                         Quaternion.LookRotation(npc.Velocity, Vector3.up),
@@ -151,6 +185,7 @@ namespace UniCom.Prototype
 
         private void Advance(Npc npc, float dt)
         {
+            npc.Cooldown = Mathf.Max(0f, npc.Cooldown - dt);
             if (npc.State != State.Transit)
             {
                 npc.Wait -= dt;
@@ -163,13 +198,38 @@ namespace UniCom.Prototype
             float distance = delta.magnitude;
             float brake = Mathf.Max(1f, npc.Definition.brakingThrust / npc.Definition.CurrentMass);
             float accel = Mathf.Max(1f, npc.Definition.forwardThrust / npc.Definition.CurrentMass);
-            float desired = Mathf.Min(Mathf.Max(1f,npc.Definition.maxSpeed), Mathf.Sqrt(2f * brake * distance));
-            float speed = Mathf.MoveTowards(npc.Velocity.magnitude, desired,
-                (desired < npc.Velocity.magnitude ? brake : accel) * dt);
+            float cruise = Mathf.Max(1f, npc.Definition.maxSpeed * CruiseFraction);
+            float driveSpeed = Mathf.Max(cruise, npc.Definition.rdInSystemSpeed);
+            float exitDistance = FinalApproach + Mathf.Max(0f,
+                (driveSpeed * driveSpeed - cruise * cruise) / (2f * DriveExitBraking)) + driveSpeed * dt;
+            bool eligible = npc.DriveCorridorClear && npc.Destination != null &&
+                Vector3.Distance(npc.A,npc.B) >= MinimumDriveLeg &&
+                distance > exitDistance + cruise * Mathf.Max(0f,npc.Definition.rdSpoolTime) &&
+                driveSpeed > cruise && npc.Cooldown <= 0f;
+            if (npc.Relativistic && distance <= exitDistance)
+            {
+                npc.Relativistic = false;
+                npc.Cooldown = Mathf.Max(0f,npc.Definition.rdCooldown);
+            }
+            if (!npc.Relativistic)
+            {
+                npc.Spool = eligible ? npc.Spool + dt : 0f;
+                if (eligible && npc.Spool >= Mathf.Max(0f,npc.Definition.rdSpoolTime))
+                {
+                    npc.Relativistic = true;
+                    npc.Spool = 0f;
+                }
+            }
+            float desired = Mathf.Min(cruise, Mathf.Sqrt(2f * brake * distance));
+            float current = npc.Velocity.magnitude;
+            float speed = npc.Relativistic ? driveSpeed : Mathf.MoveTowards(current, desired,
+                (current > cruise ? DriveExitBraking : desired < current ? brake : accel) * dt);
             if (distance <= Mathf.Max(0.5f, speed * dt))
             {
                 npc.Position = goal;
                 npc.Velocity = Vector3.zero;
+                npc.Relativistic = false;
+                npc.Spool = 0f;
                 npc.State = npc.Returning || (npc.Destination != null &&
                     npc.Destination.Kind == GalaxyChunkPrototype.BodyKind.Station) ? State.Docked : State.Holding;
                 npc.Wait = 5f + (float)random.NextDouble() * 15f;
@@ -200,7 +260,7 @@ namespace UniCom.Prototype
                 var obj = new GameObject("NPC " + npc.Id + " | " + npc.Definition.displayName);
                 npc.Visual = obj.transform;
                 npc.Visual.SetParent(root, false);
-                npc.Visual.position = npc.Position;
+                npc.Visual.position = RenderPosition(npc);
                 Vector3 heading = npc.Returning ? npc.A-npc.B : npc.B-npc.A;
                 npc.Visual.rotation = Quaternion.LookRotation(heading, Vector3.up);
                 var visual = new GameObject("Ship Sprite");
@@ -237,12 +297,12 @@ namespace UniCom.Prototype
             foreach (var npc in worldTraffic.Ships)
             {
                 if (npc.State == WorldTraffic.State.Docked) continue;
-                Vector3 delta = npc.Position - ship.position;
+                Vector3 delta = worldTraffic.RenderPosition(npc, Mathf.Max(0f, Time.time - Time.fixedTime)) - ship.position;
                 if (delta.sqrMagnitude > BaseSensorRange * BaseSensorRange) continue;
                 count++;
                 float x = cx + delta.x * scale, y = cy - delta.z * scale;
                 if (x < 0f || y < 0f || x > width || y > height) continue;
-                Color tint = new Color(0.95f,0.85f,0.42f);
+                Color tint = npc.Relativistic ? new Color(0.55f,0.8f,1f) : new Color(0.95f,0.85f,0.42f);
                 DrawRadarLine(new Rect(x-2f,y-2f,4f,4f),tint);
                 if (npc.Velocity.sqrMagnitude > 0.01f)
                 {
