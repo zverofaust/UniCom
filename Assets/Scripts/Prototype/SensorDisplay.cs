@@ -248,7 +248,8 @@ namespace UniCom.Prototype
         {
             Event e = Event.current;
             if (!starmapExpanded || e.type != EventType.ScrollWheel ||
-                !map.Contains(e.mousePosition)) return;
+                !map.Contains(e.mousePosition) ||
+                (CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition))) return;
             float previous = expandedStarmapZoom;
             expandedStarmapZoom = Mathf.Clamp(
                 previous * Mathf.Pow(1.12f, e.delta.y), 0.08f, 1f);
@@ -488,7 +489,8 @@ namespace UniCom.Prototype
         {
             Event e = Event.current;
             if (e.type != EventType.MouseDown || e.button != 0 ||
-                !radar.Contains(e.mousePosition)) return;
+                !radar.Contains(e.mousePosition) ||
+                (CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition))) return;
             Vector2 local = e.mousePosition - radar.position;
             GalaxyChunkPrototype.Body nearest = null;
             float best = float.MaxValue;
@@ -705,6 +707,93 @@ namespace UniCom.Prototype
                 width - 18f, 30f));
         }
 
+        private Vector2 cargoScannerPosition = new Vector2(260f, 14f);
+        private bool cargoScannerDragging, cargoScanComplete;
+        private Vector2 cargoScannerDragOffset;
+        private WorldTraffic.Npc cargoScannedNpc;
+        private GalaxyChunkPrototype.Body cargoScannedStation;
+        private readonly int[] cargoScanQuantities = new int[7];
+        private static readonly string[] CargoScanLabels = {
+            "Raw Materials", "Volatiles", "Manufactured Goods", "Provisions",
+            "Fuel", "Advanced Components", "Black Market Goods"
+        };
+
+        private GalaxyChunkPrototype.Body CargoScannerStation =>
+            selectedNavigationBody != null &&
+            selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ?
+            selectedNavigationBody : null;
+        private bool CargoScannerHasTarget => selectedNpc != null || CargoScannerStation != null;
+        private bool CargoScannerHasResults => cargoScanComplete && CargoScannerHasTarget &&
+            cargoScannedNpc == selectedNpc && cargoScannedStation == CargoScannerStation;
+        private bool CargoScannerVisible => !IsDocked || dockingWindowMinimized;
+
+        private Rect CargoScannerRect()
+        {
+            float height = CargoScannerHasResults ? (cargoScannedNpc != null ? 242f : 100f) :
+                CargoScannerHasTarget ? 64f : 26f;
+            float width = Mathf.Min(260f, Screen.width);
+            return new Rect(Mathf.Clamp(cargoScannerPosition.x, 0f, Mathf.Max(0f, Screen.width - width)),
+                Mathf.Clamp(cargoScannerPosition.y, 0f, Mathf.Max(0f, Screen.height - height)), width, height);
+        }
+
+        private void DrawCargoScanner()
+        {
+            if (!CargoScannerVisible) { cargoScannerDragging = false; return; }
+            if (!CargoScannerHasResults) cargoScanComplete = false;
+            Rect panel = CargoScannerRect();
+            Event e = Event.current;
+            Rect header = new Rect(panel.x, panel.y, panel.width, 26f);
+            if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition))
+            {
+                cargoScannerDragging = true;
+                cargoScannerDragOffset = e.mousePosition - panel.position;
+                e.Use();
+            }
+            if (cargoScannerDragging && e.type == EventType.MouseDrag)
+            {
+                cargoScannerPosition = e.mousePosition - cargoScannerDragOffset;
+                e.Use();
+                panel = CargoScannerRect();
+            }
+            if (cargoScannerDragging && e.type == EventType.MouseUp)
+            {
+                cargoScannerDragging = false;
+                cargoScannerPosition = panel.position;
+                e.Use();
+            }
+            DrawNavigationBackground(panel);
+            GUI.Box(panel, "CARGO SCANNER");
+            if (CargoScannerHasTarget && GUI.Button(new Rect(panel.x + 8f, panel.y + 28f,
+                panel.width - 16f, 28f), "SCAN CARGO"))
+            {
+                cargoScannedNpc = selectedNpc;
+                cargoScannedStation = CargoScannerStation;
+                cargoScanComplete = true;
+                System.Array.Clear(cargoScanQuantities, 0, cargoScanQuantities.Length);
+                if (cargoScannedNpc != null)
+                    for (int i = 0; i < cargoScanQuantities.Length; i++)
+                        cargoScanQuantities[i] = cargoScannedNpc.Cargo.Quantity((WorldTraffic.Commodity)i);
+            }
+            if (CargoScannerHasResults)
+            {
+                if (cargoScannedNpc == null)
+                    GUI.Label(new Rect(panel.x + 8f, panel.y + 64f, panel.width - 16f, 28f),
+                        "Station cargo data unavailable");
+                else
+                {
+                    for (int i = 0; i < CargoScanLabels.Length; i++)
+                    {
+                        float y = panel.y + 64f + i * 21f;
+                        GUI.Label(new Rect(panel.x + 8f, y, panel.width - 80f, 21f), CargoScanLabels[i]);
+                        GUI.Label(new Rect(panel.xMax - 70f, y, 62f, 21f),
+                            cargoScanQuantities[i].ToString("N0"),
+                            new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleRight });
+                    }
+                }
+            }
+            if (e.isMouse && panel.Contains(e.mousePosition)) e.Use();
+        }
+
         private void OnGUI()
         {
             if (!galaxyStarted)
@@ -728,6 +817,7 @@ namespace UniCom.Prototype
                         teleportEnabled, "Teleport", "Button");
                 else teleportEnabled = false;
                 if (IsDocked) DrawDockingWindow();
+                DrawCargoScanner();
                 return;
             }
             if (IsDocked && !dockingWindowMinimized)
@@ -812,6 +902,7 @@ namespace UniCom.Prototype
             DrawStarmapWindow();
             DrawWorldSelectionIndicator();
             if (IsDocked) DrawDockingWindow();
+            DrawCargoScanner();
 
         }
         private bool developmentNightShadows = true;
@@ -995,7 +1086,8 @@ namespace UniCom.Prototype
                 viewCamera == null || ship == null) return;
             Vector2 position = mouse.position.ReadValue();
             Vector2 gui = new Vector2(position.x, Screen.height - position.y);
-            bool blocked = gui.x >= Screen.width - 246f &&
+            bool blocked = CargoScannerVisible && CargoScannerRect().Contains(gui);
+            blocked |= gui.x >= Screen.width - 246f &&
                 gui.y >= Screen.height - 620f;
             blocked |= (selectedNavigationBody != null || selectedNpc != null) && gui.x >= Screen.width - 536f &&
                 gui.x <= Screen.width - 246f && gui.y >= Screen.height - 190f;
