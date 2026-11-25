@@ -280,7 +280,7 @@ namespace UniCom.Prototype
             float flicker = Mathf.PerlinNoise(warpWakePhase * 19f, 0.37f);
             float pulse = Mathf.PerlinNoise(warpWakePhase * 11f, 7.2f);
             warpWake.transform.localPosition = new Vector3(0f, 0.65f, -length * 0.35f);
-            warpWake.transform.localScale = new Vector3(transverse * (0.65f + flicker * 0.15f), length * (4f + pulse * 1.5f), 1f);
+            warpWake.transform.localScale = new Vector3(transverse * (0.975f + flicker * 0.225f), length * (6f + pulse * 2.25f), 1f);
             warpWake.color = new Color(1f, 1f, 1f, (0.16f + flicker * 0.18f) * Mathf.Lerp(0.35f, 1f, warpBubbleFade));
             if (entering)
             {
@@ -293,7 +293,7 @@ namespace UniCom.Prototype
                 renderer.sortingOrder = 22;
                 StartCoroutine(AnimateWarpIgnition(renderer, length, transverse));
                 // A complementary optical flash at the ignition origin.
-                StartWarpCollapse(0.55f);
+                StartWarpCollapse(0.825f);
             }
         }
 
@@ -304,7 +304,7 @@ namespace UniCom.Prototype
             while (renderer != null && elapsed < duration)
             {
                 float t = elapsed / duration;
-                renderer.transform.localScale = new Vector3(transverse * Mathf.Lerp(2f, 3f, t), length * Mathf.Lerp(10f, 15f, t), 1f);
+                renderer.transform.localScale = new Vector3(transverse * Mathf.Lerp(3f, 4.5f, t), length * Mathf.Lerp(15f, 22.5f, t), 1f);
                 renderer.color = new Color(1f, 1f, 1f, Mathf.Exp(-t * 5f) * (1f - t));
                 yield return null;
                 elapsed += Time.deltaTime;
