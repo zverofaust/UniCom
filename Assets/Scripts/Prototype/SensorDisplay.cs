@@ -830,7 +830,7 @@ namespace UniCom.Prototype
         private bool CargoScannerHasTarget => selectedNpc != null || CargoScannerStation != null;
         private bool CargoScannerHasResults => cargoScanComplete && CargoScannerHasTarget &&
             cargoScannedNpc == selectedNpc && cargoScannedStation == CargoScannerStation;
-        private bool CargoScannerVisible => !IsDocked || dockingWindowMinimized;
+        private bool CargoScannerVisible => !starmapExpanded && (!IsDocked || dockingWindowMinimized);
 
         private Rect CargoScannerRect()
         {

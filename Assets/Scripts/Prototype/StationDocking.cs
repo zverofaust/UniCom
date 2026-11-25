@@ -275,6 +275,8 @@ namespace UniCom.Prototype
                 width - 32f, 45f), "UNDOCK"))
                 UndockFromStation();
         }
+        private bool telemetryLegendMinimized;
+
         private void DrawSystemTelemetry(Rect body, GUIStyle heading)
         {
             int system = dockedStation.SystemIndex;
@@ -288,22 +290,27 @@ namespace UniCom.Prototype
                 if (obj.SystemIndex == system)
                     extent = Mathf.Max(extent, Vector3.Distance(center, obj.Position) + obj.Radius);
 
-            GUI.Label(new Rect(body.x + 12f, body.y + 6f, body.width - 24f, 24f),
-                star.Name + " | SYSTEM TELEMETRY", heading);
-            float side = Mathf.Max(1f, Mathf.Min(body.width - 24f, body.height - 92f));
-            var map = new Rect(body.center.x - side * 0.5f, body.y + 34f, side, side);
+            var map = new Rect(body.x + 4f, body.y + 4f, body.width - 8f, body.height - 8f);
+            float side = Mathf.Max(1f, Mathf.Min(map.width, map.height));
+            float cx = map.width * 0.5f, cy = map.height * 0.5f;
+            var legend = new Rect(map.x + 8f, map.y + 8f, Mathf.Min(220f, map.width - 16f),
+                telemetryLegendMinimized ? 34f : 124f);
+            bool overLegend = legend.Contains(Event.current.mousePosition);
             GUI.Box(map, GUIContent.none);
             float half = side * 0.5f;
             float scale = half * 0.92f / extent;
             // Telemetry is read-only; consume map clicks without changing selection.
-            if (Event.current.type == EventType.MouseDown && map.Contains(Event.current.mousePosition))
+            if (Event.current.type == EventType.MouseDown && map.Contains(Event.current.mousePosition) && !overLegend)
                 Event.current.Use();
             int active = 0, relativistic = 0, docked = 0;
             GUI.BeginGroup(map);
+            string hoverName = null;
+            float hoverDistance = float.PositiveInfinity;
+            Vector2 mouse = Event.current.mousePosition;
             var grid = new Color(0.25f, 0.55f, 0.65f, 0.22f);
-            DrawRadarLine(new Rect(half - 0.5f, 0f, 1f, side), grid);
-            DrawRadarLine(new Rect(0f, half - 0.5f, side, 1f), grid);
-            DrawRadarCircle(half, half, radius * scale, grid);
+            DrawRadarLine(new Rect(cx - 0.5f, 0f, 1f, map.height), grid);
+            DrawRadarLine(new Rect(0f, cy - 0.5f, map.width, 1f), grid);
+            DrawRadarCircle(cx, cy, radius * scale, grid);
             foreach (var obj in galaxy.Bodies)
             {
                 if (obj.SystemIndex != system || obj.Parent == null || obj.OrbitRadius <= 0f ||
@@ -311,7 +318,7 @@ namespace UniCom.Prototype
                      obj.Kind != GalaxyChunkPrototype.BodyKind.GasGiant &&
                      obj.Kind != GalaxyChunkPrototype.BodyKind.Moon)) continue;
                 Vector3 p = obj.Parent.Position - center;
-                DrawRadarCircle(half + p.x * scale, half - p.z * scale,
+                DrawRadarCircle(cx + p.x * scale, cy - p.z * scale,
                     obj.OrbitRadius * scale, grid);
             }
             foreach (var obj in galaxy.Bodies)
@@ -321,13 +328,16 @@ namespace UniCom.Prototype
                 float x = half + p.x * scale, y = half - p.z * scale;
                 float size = Mathf.Max(2f, obj.Radius * scale);
                 DrawRadarDisc(x, y, size, obj.Tint);
+                float hit = Vector2.Distance(mouse, new Vector2(x, y));
+                if (!overLegend && hit <= Mathf.Max(6f, size + 2f) && hit < hoverDistance)
+                { hoverDistance = hit; hoverName = obj.Name; }
                 if (obj.Kind == GalaxyChunkPrototype.BodyKind.Station ||
                     obj.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge)
                 {
                     DrawRadarCircle(x, y, Mathf.Max(4f, size + 2f), obj.Tint);
                     if (obj == dockedStation)
                         DrawRadarCircle(x, y, 8f, new Color(0.25f, 1f, 0.9f));
-                    GUI.Label(new Rect(x + 5f, y - 16f, Mathf.Max(0f, side - x - 5f), 18f), obj.Name);
+
                 }
             }
             if (worldTraffic != null)
@@ -341,7 +351,7 @@ namespace UniCom.Prototype
                     if (npc.Home.SystemIndex != system && p.sqrMagnitude > radius * radius) continue;
                     if (npc.State == WorldTraffic.State.Docked) { docked++; continue; }
                     float x = half + p.x * scale, y = half - p.z * scale;
-                    if (x < 0f || y < 0f || x > side || y > side) continue;
+                    if (x < 0f || y < 0f || x > map.width || y > map.height) continue;
                     active++;
                     if (npc.Relativistic) relativistic++;
                     Color tint = npc.Relativistic ? new Color(0.55f, 0.8f, 1f) :
@@ -352,20 +362,44 @@ namespace UniCom.Prototype
                         Vector3 d = npc.Velocity.normalized;
                         DrawRadarLine(new Rect(x + d.x * 6f - 1f, y - d.z * 6f - 1f, 2f, 2f), tint);
                     }
-                    if (new Rect(x - 5f, y - 5f, 10f, 10f).Contains(Event.current.mousePosition))
-                        GUI.Label(new Rect(Mathf.Clamp(x + 6f, 0f, Mathf.Max(0f, side - 145f)),
-                            Mathf.Clamp(y + 6f, 0f, Mathf.Max(0f, side - 20f)), 145f, 20f),
-                            npc.Definition.displayName + " #" + npc.Id);
+                    float hit = Vector2.Distance(mouse, new Vector2(x, y));
+                    if (!overLegend && hit <= 6f && hit < hoverDistance)
+                    { hoverDistance = hit; hoverName = npc.Definition.displayName + "-class"; }
                 }
             }
             Vector3 player = ship.position - center;
-            DrawRadarLine(new Rect(half + player.x * scale - 2f,
-                half - player.z * scale - 2f, 4f, 4f), new Color(0.25f, 1f, 0.9f));
+            Vector2 playerPoint = new Vector2(cx + player.x * scale, cy - player.z * scale);
+            DrawRadarLine(new Rect(playerPoint.x - 2f, playerPoint.y - 2f, 4f, 4f), new Color(0.25f, 1f, 0.9f));
+            float playerHit = Vector2.Distance(mouse, playerPoint);
+            if (!overLegend && playerHit <= 6f && playerHit < hoverDistance)
+                hoverName = "Your ship";
+            if (hoverName != null)
+            {
+                float labelWidth = Mathf.Min(map.width, Mathf.Max(90f, GUI.skin.label.CalcSize(new GUIContent(hoverName)).x + 12f));
+                var tooltip = new Rect(Mathf.Clamp(mouse.x + 9f, 0f, Mathf.Max(0f, map.width - labelWidth)),
+                    Mathf.Clamp(mouse.y + 9f, 0f, Mathf.Max(0f, map.height - 24f)), labelWidth, 24f);
+                DrawOpaqueDockingBackground(tooltip);
+                GUI.Box(tooltip, hoverName);
+            }
             GUI.EndGroup();
-            GUI.Label(new Rect(body.x + 12f, map.yMax + 3f, body.width - 24f, 20f),
-                "Live ships: " + active + "   RD: " + relativistic + "   Docked: " + docked);
-            GUI.Label(new Rect(body.x + 12f, map.yMax + 23f, body.width - 24f, 20f),
-                "Gold: sublight   Blue: RD   Cyan: your ship");
+            DrawOpaqueDockingBackground(legend);
+            GUI.Box(legend, "LEGEND");
+            if (GUI.Button(new Rect(legend.xMax - 32f, legend.y + 5f, 25f, 24f),
+                telemetryLegendMinimized ? "+" : "-"))
+                telemetryLegendMinimized = !telemetryLegendMinimized;
+            if (!telemetryLegendMinimized)
+            {
+                GUI.Label(new Rect(legend.x + 8f, legend.y + 34f, legend.width - 16f, 20f),
+                    "Live: " + active + "   RD: " + relativistic + "   Docked: " + docked);
+                string[] labels = { "Sublight", "Relativistic Drive", "Your ship" };
+                Color[] colors = { new Color(0.95f, 0.85f, 0.42f), new Color(0.55f, 0.8f, 1f), new Color(0.25f, 1f, 0.9f) };
+                for (int i = 0; i < labels.Length; i++)
+                {
+                    float y = legend.y + 56f + i * 20f;
+                    DrawRadarLine(new Rect(legend.x + 10f, y + 7f, 8f, 8f), colors[i]);
+                    GUI.Label(new Rect(legend.x + 24f, y, legend.width - 30f, 20f), labels[i]);
+                }
+            }
         }
 
     }
