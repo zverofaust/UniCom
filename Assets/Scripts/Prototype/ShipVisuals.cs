@@ -278,7 +278,7 @@ namespace UniCom.Prototype
             {
                 float t = elapsed / duration;
                 float expansion = 1f - Mathf.Pow(1f - t, 2f);
-                renderer.transform.localScale = Vector3.one * diameter * Mathf.Lerp(3.2f, 4.1f, expansion);
+                renderer.transform.localScale = Vector3.one * diameter * Mathf.Lerp(4f, 5.125f, expansion);
                 renderer.color = new Color(1f, 1f, 1f, Mathf.Exp(-t * 6f) * (1f - t));
                 yield return null;
                 elapsed += Time.deltaTime;
