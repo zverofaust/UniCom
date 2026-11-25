@@ -57,6 +57,7 @@ namespace UniCom.Prototype
             public float Wait;
             internal Sprite Sprite;
             internal Transform Visual;
+            internal ShipWarpEffects WarpEffects;
         }
 
         private readonly List<Npc> ships = new List<Npc>();
@@ -64,6 +65,7 @@ namespace UniCom.Prototype
         public int DriveEngagements { get; private set; }
         private readonly GalaxyChunkPrototype galaxy;
         private readonly Transform root;
+        private readonly MonoBehaviour effectHost;
         private readonly System.Random random;
         private readonly System.Random cargoRandom;
         private readonly int visualLimit;
@@ -112,8 +114,9 @@ namespace UniCom.Prototype
 
         public WorldTraffic(GalaxyChunkPrototype galaxy, Transform parent, int perStation,
             int visualLimit, float activationRange,
-            IReadOnlyDictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body> bridgePairs)
+            IReadOnlyDictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body> bridgePairs, MonoBehaviour effectHost)
         {
+            this.effectHost = effectHost;
             this.bridgePairs = bridgePairs;
             this.galaxy = galaxy;
             this.visualLimit = Mathf.Max(0, visualLimit);
@@ -711,6 +714,7 @@ namespace UniCom.Prototype
                     npc.Visual.rotation = Quaternion.RotateTowards(npc.Visual.rotation,
                         Quaternion.LookRotation(npc.Velocity, Vector3.up),
                         Mathf.Max(1f,npc.Definition.maxTurnRate) * dt);
+                npc.WarpEffects?.Render(npc.Relativistic && npc.State == State.Transit, dt);
             }
         }
 
@@ -920,7 +924,7 @@ namespace UniCom.Prototype
             {
                 if (!active.Contains(npc))
                 {
-                    if (npc.Visual != null) { UnityEngine.Object.Destroy(npc.Visual.gameObject); npc.Visual = null; }
+                    if (npc.Visual != null) { UnityEngine.Object.Destroy(npc.Visual.gameObject); npc.Visual = null; npc.WarpEffects = null; }
                     continue;
                 }
                 if (npc.Visual != null) continue;
@@ -939,6 +943,8 @@ namespace UniCom.Prototype
                 var renderer = visual.AddComponent<SpriteRenderer>();
                 renderer.sprite = npc.Sprite;
                 renderer.sortingOrder = 20;
+                npc.WarpEffects = new ShipWarpEffects(npc.Visual, root, effectHost);
+                npc.WarpEffects.Render(npc.Relativistic && npc.State == State.Transit, 0f, true);
             }
         }
     }
@@ -1017,7 +1023,7 @@ namespace UniCom.Prototype
         private void InitializeWorldTraffic()
         {
             worldTraffic = new WorldTraffic(galaxy, transform, trafficShipsPerStation,
-                trafficVisualLimit, trafficActivationRange, jumpBridgePairs);
+                trafficVisualLimit, trafficActivationRange, jumpBridgePairs, this);
         }
 
         private int DrawWorldTrafficContacts(float scale, float cx, float cy, float width, float height)
