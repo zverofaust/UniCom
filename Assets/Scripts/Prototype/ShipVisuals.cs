@@ -14,6 +14,9 @@ namespace UniCom.Prototype
         private float warpBubbleFade;
         private bool warpBubbleWasEngaged;
         private Sprite warpCollapseSprite;
+        private Sprite warpWakeSprite;
+        private SpriteRenderer warpWake;
+        private float warpWakePhase;
         private const float WarpBubbleFadeSeconds = 3f;
         [Header("Movement visualization")]
         [SerializeField, Min(0.1f)] private float contrailLifetime = 1.8f;
@@ -177,6 +180,7 @@ namespace UniCom.Prototype
         private void UpdateWarpBubble()
         {
             if (warpBubble == null) return;
+            bool entering = !warpBubbleWasEngaged && relativisticDriveEngaged;
             if (warpBubbleWasEngaged && !relativisticDriveEngaged)
                 StartWarpCollapse();
             warpBubbleWasEngaged = relativisticDriveEngaged;
@@ -185,6 +189,8 @@ namespace UniCom.Prototype
             {
                 warpFrameTime = 0f;
                 warpBubbleFade = 0f;
+                if (warpWake != null) warpWake.gameObject.SetActive(false);
+                warpWakePhase = 0f;
                 return;
             }
             warpBubbleFade = Mathf.MoveTowards(warpBubbleFade, 1f, Time.deltaTime / WarpBubbleFadeSeconds);
@@ -218,9 +224,95 @@ namespace UniCom.Prototype
             warpBubble.localPosition = new Vector3(0f,0.95f,0f);
             warpBubble.localScale = new Vector3(longitudinal / effect.bounds.size.x,
                 transverse / effect.bounds.size.y,1f);
+            UpdateWarpWake(length, transverse, entering);
         }
 
-        private void StartWarpCollapse()
+        // The wake artwork points down its local Y axis (aft).
+        private Sprite CreateWarpWakeSprite()
+        {
+            const int size = 512;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.name = "RD directional energy filaments";
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float across = (x + 0.5f) / size * 2f - 1f;
+                float aft = 1f - (y + 0.5f) / size;
+                float envelope = Mathf.SmoothStep(0f, 1f, aft / 0.09f) * Mathf.Pow(1f - aft, 1.7f);
+                float haze = 0.32f * Mathf.Exp(-across * across / (0.07f + aft * 0.13f));
+                float filaments = 0f;
+                for (int i = -5; i <= 5; i++)
+                {
+                    float axis = i * (0.018f + aft * 0.11f);
+                    float bend = 0.018f * Mathf.Sin(aft * 19f + i * 2.4f) * aft;
+                    float width = 0.005f + 0.008f * (1f - aft);
+                    float ray = Mathf.Exp(-Mathf.Pow((across - axis - bend) / width, 2f));
+                    float modulation = 0.55f + 0.45f * Mathf.Sin(aft * (24f + Mathf.Abs(i) * 4f) + i * 4.1f);
+                    filaments += ray * modulation * (1f - Mathf.Abs(i) * 0.085f);
+                }
+                float core = Mathf.Exp(-across * across * 90f - Mathf.Pow((aft - 0.09f) * 13f, 2f));
+                float alpha = Mathf.Clamp01((haze + filaments * 0.75f + core) * envelope);
+                float white = Mathf.Clamp01(filaments + core);
+                pixels[y * size + x] = new Color(Mathf.Lerp(0.35f, 1f, white), Mathf.Lerp(0.7f, 1f, white), 1f, alpha);
+            }
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.96f), size, 0, SpriteMeshType.FullRect);
+        }
+
+        private void UpdateWarpWake(float length, float transverse, bool entering)
+        {
+            if (warpWakeSprite == null) warpWakeSprite = CreateWarpWakeSprite();
+            if (warpWake == null)
+            {
+                var wake = new GameObject("RD energy wake");
+                wake.transform.SetParent(ship, false);
+                wake.transform.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);
+                warpWake = wake.AddComponent<SpriteRenderer>();
+                warpWake.sprite = warpWakeSprite;
+                warpWake.sortingOrder = 19;
+            }
+            warpWake.gameObject.SetActive(true);
+            warpWakePhase += Time.deltaTime;
+            float flicker = Mathf.PerlinNoise(warpWakePhase * 19f, 0.37f);
+            float pulse = Mathf.PerlinNoise(warpWakePhase * 11f, 7.2f);
+            warpWake.transform.localPosition = new Vector3(0f, 0.65f, -length * 0.35f);
+            warpWake.transform.localScale = new Vector3(transverse * (0.65f + flicker * 0.15f), length * (4f + pulse * 1.5f), 1f);
+            warpWake.color = new Color(1f, 1f, 1f, (0.16f + flicker * 0.18f) * Mathf.Lerp(0.35f, 1f, warpBubbleFade));
+            if (entering)
+            {
+                var flash = new GameObject("RD ignition energy discharge");
+                flash.transform.SetParent(transform, true);
+                flash.transform.position = ship.position - ship.forward * length * 0.35f + Vector3.up * 1.05f;
+                flash.transform.rotation = Quaternion.LookRotation(Vector3.up, ship.forward);
+                var renderer = flash.AddComponent<SpriteRenderer>();
+                renderer.sprite = warpWakeSprite;
+                renderer.sortingOrder = 22;
+                StartCoroutine(AnimateWarpIgnition(renderer, length, transverse));
+                // A complementary optical flash at the ignition origin.
+                StartWarpCollapse(0.55f);
+            }
+        }
+
+        private System.Collections.IEnumerator AnimateWarpIgnition(SpriteRenderer renderer, float length, float transverse)
+        {
+            const float duration = 0.16f;
+            float elapsed = 0f;
+            while (renderer != null && elapsed < duration)
+            {
+                float t = elapsed / duration;
+                renderer.transform.localScale = new Vector3(transverse * Mathf.Lerp(2f, 3f, t), length * Mathf.Lerp(10f, 15f, t), 1f);
+                renderer.color = new Color(1f, 1f, 1f, Mathf.Exp(-t * 5f) * (1f - t));
+                yield return null;
+                elapsed += Time.deltaTime;
+            }
+            if (renderer != null) Destroy(renderer.gameObject);
+        }
+
+        private void StartWarpCollapse(float sizeMultiplier = 1f)
         {
             if (warpCollapseSprite == null)
             {
@@ -267,7 +359,7 @@ namespace UniCom.Prototype
             renderer.sortingOrder = 22;
             var bubbleRenderer = warpBubble.GetComponent<SpriteRenderer>();
             float diameter = Mathf.Max(bubbleRenderer.bounds.size.x, bubbleRenderer.bounds.size.z);
-            StartCoroutine(AnimateWarpCollapse(renderer, Mathf.Max(5f, diameter)));
+            StartCoroutine(AnimateWarpCollapse(renderer, Mathf.Max(5f, diameter) * sizeMultiplier));
         }
 
         private System.Collections.IEnumerator AnimateWarpCollapse(SpriteRenderer renderer, float diameter)
