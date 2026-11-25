@@ -801,7 +801,7 @@ namespace UniCom.Prototype
         public bool DevtoolsVisible => devtoolsVisible;
         private static readonly char[] DevelopmentBiomes = { 'D', 'H', 'K', 'L', 'M', 'O', 'Y' };
         private static readonly string[] DevelopmentBiomeLabels =
-            { "D Barren", "H Desert", "K Terra.", "L Marg.", "M Temp.", "O Ocean", "Y Demon" };
+            { "D Airless", "H Desert", "K Barren", "L Ice", "M Temp.", "O Ocean", "Y Extreme" };
 
         private void DrawPlanetDevelopmentTools()
         {
