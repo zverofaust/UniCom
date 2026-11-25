@@ -132,10 +132,78 @@ namespace UniCom.Prototype
             GUI.color = old;
         }
 
+        private Vector2? sensorPosition, starmapPosition, selectedObjectPosition;
+        private int draggingPanel;
+        private Vector2 panelDragOffset;
+
+        private Rect FloatingRect(Vector2? position, Rect fallback)
+        {
+            Vector2 p = position ?? fallback.position;
+            fallback.x = Mathf.Clamp(p.x, 0f, Mathf.Max(0f, Screen.width - fallback.width));
+            fallback.y = Mathf.Clamp(p.y, 0f, Mathf.Max(0f, Screen.height - fallback.height));
+            return fallback;
+        }
+
+        private Rect SensorPanelRect() => sensorExpanded ? ExpandedNavigationRect() :
+            FloatingRect(sensorPosition, new Rect(Screen.width - 234f, Screen.height - 272f, 220f, 258f));
+        private Rect StarmapPanelRect() => starmapExpanded ? ExpandedNavigationRect() :
+            FloatingRect(starmapPosition, new Rect(14f, Screen.height - 272f, 220f, 258f));
+        private bool HasSelectedObject => selectedNpc != null || selectedNavigationBody != null;
+        private Rect SelectedObjectPanelRect()
+        {
+            float h = selectedNpc != null ? NpcInfoHeight + 42f :
+                selectedNavigationBody != null ? SelectedInfoHeight(selectedNavigationBody, selectionFromSensors) + 82f : 42f;
+            return FloatingRect(selectedObjectPosition, new Rect(Screen.width - 554f,
+                Screen.height - h - 14f, 308f, h));
+        }
+
+        private Rect DragPanel(Rect panel, int id, ref Vector2? position, float reservedRight)
+        {
+            Event e = Event.current;
+            Rect header = new Rect(panel.x, panel.y, panel.width - reservedRight, 32f);
+            if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition) &&
+                !(CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition)))
+            {
+                draggingPanel = id;
+                panelDragOffset = e.mousePosition - panel.position;
+                e.Use();
+            }
+            if (draggingPanel == id && e.type == EventType.MouseDrag)
+            {
+                position = e.mousePosition - panelDragOffset;
+                panel = FloatingRect(position, panel);
+                position = panel.position;
+                e.Use();
+            }
+            if (draggingPanel == id && e.type == EventType.MouseUp)
+            {
+                draggingPanel = 0;
+                e.Use();
+            }
+            return panel;
+        }
+
+        private void DrawFloatingSelectedObject()
+        {
+            if (!HasSelectedObject) return;
+            Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 0f);
+            DrawNavigationBackground(panel);
+            GUI.Box(panel, "SELECTED OBJECT");
+            var info = new Rect(panel.x + 9f, panel.y + 34f, panel.width - 18f,
+                selectedNpc != null ? NpcInfoHeight : SelectedInfoHeight(selectedNavigationBody, selectionFromSensors));
+            if (selectedNpc != null) DrawNpcInfo(info);
+            else
+            {
+                DrawSelectedObjectInfo(info, selectionFromSensors);
+                DrawSelectionActions(new Rect(info.x, info.yMax + 7f, info.width, 30f));
+            }
+            if (Event.current.isMouse && panel.Contains(Event.current.mousePosition)) Event.current.Use();
+        }
+
         private void DrawStarmapWindow()
         {
-            Rect panel = starmapExpanded ? ExpandedNavigationRect() :
-                new Rect(14f, Screen.height - 272f, 220f, 258f);
+            Rect panel = StarmapPanelRect();
+            if (!starmapExpanded) panel = DragPanel(panel, 1, ref starmapPosition, 40f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, "STARMAP");
             if (GUI.Button(new Rect(panel.xMax - 34f, panel.y + 5f, 27f, 24f),
@@ -150,8 +218,8 @@ namespace UniCom.Prototype
 
         private void DrawSensorWindow()
         {
-            var panel = sensorExpanded ? ExpandedNavigationRect() :
-                new Rect(Screen.width - 234f, Screen.height - 272f, 220f, 258f);
+            var panel = SensorPanelRect();
+            if (!sensorExpanded) panel = DragPanel(panel, 2, ref sensorPosition, 40f);
             float width = panel.width;
             DrawNavigationBackground(panel);
             GUI.Box(panel, "SENSORS");
@@ -249,7 +317,8 @@ namespace UniCom.Prototype
             Event e = Event.current;
             if (!starmapExpanded || e.type != EventType.ScrollWheel ||
                 !map.Contains(e.mousePosition) ||
-                (CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition))) return;
+                (CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition)) ||
+                (!sensorExpanded && !starmapExpanded && HasSelectedObject && SelectedObjectPanelRect().Contains(e.mousePosition))) return;
             float previous = expandedStarmapZoom;
             expandedStarmapZoom = Mathf.Clamp(
                 previous * Mathf.Pow(1.12f, e.delta.y), 0.08f, 1f);
@@ -490,7 +559,8 @@ namespace UniCom.Prototype
             Event e = Event.current;
             if (e.type != EventType.MouseDown || e.button != 0 ||
                 !radar.Contains(e.mousePosition) ||
-                (CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition))) return;
+                (CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition)) ||
+                (!sensorExpanded && !starmapExpanded && HasSelectedObject && SelectedObjectPanelRect().Contains(e.mousePosition))) return;
             Vector2 local = e.mousePosition - radar.position;
             GalaxyChunkPrototype.Body nearest = null;
             float best = float.MaxValue;
@@ -605,7 +675,6 @@ namespace UniCom.Prototype
         {
             var body = selectedNavigationBody;
             if (body == null) return;
-            DrawNavigationBackground(info);
             GUI.Box(info, body.Name);
             bool star = body.Kind == GalaxyChunkPrototype.BodyKind.Star;
             bool bridge = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge;
@@ -708,7 +777,7 @@ namespace UniCom.Prototype
         }
 
         private Vector2 cargoScannerPosition = new Vector2(260f, 14f);
-        private bool cargoScannerDragging, cargoScanComplete;
+        private bool cargoScannerDragging, cargoScanComplete, cargoScannerExpanded;
         private Vector2 cargoScannerDragOffset;
         private WorldTraffic.Npc cargoScannedNpc;
         private GalaxyChunkPrototype.Body cargoScannedStation;
@@ -729,8 +798,7 @@ namespace UniCom.Prototype
 
         private Rect CargoScannerRect()
         {
-            float height = CargoScannerHasResults ? (cargoScannedNpc != null ? 242f : 100f) :
-                CargoScannerHasTarget ? 64f : 26f;
+            float height = cargoScannerExpanded ? 242f : CargoScannerHasTarget ? 64f : 34f;
             float width = Mathf.Min(260f, Screen.width);
             return new Rect(Mathf.Clamp(cargoScannerPosition.x, 0f, Mathf.Max(0f, Screen.width - width)),
                 Mathf.Clamp(cargoScannerPosition.y, 0f, Mathf.Max(0f, Screen.height - height)), width, height);
@@ -742,7 +810,7 @@ namespace UniCom.Prototype
             if (!CargoScannerHasResults) cargoScanComplete = false;
             Rect panel = CargoScannerRect();
             Event e = Event.current;
-            Rect header = new Rect(panel.x, panel.y, panel.width, 26f);
+            Rect header = new Rect(panel.x, panel.y, panel.width - 40f, 32f);
             if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition))
             {
                 cargoScannerDragging = true;
@@ -763,18 +831,23 @@ namespace UniCom.Prototype
             }
             DrawNavigationBackground(panel);
             GUI.Box(panel, "CARGO SCANNER");
+            if (GUI.Button(new Rect(panel.xMax - 34f, panel.y + 5f, 27f, 24f), cargoScannerExpanded ? "-" : "+"))
+                cargoScannerExpanded = !cargoScannerExpanded;
             if (CargoScannerHasTarget && GUI.Button(new Rect(panel.x + 8f, panel.y + 28f,
                 panel.width - 16f, 28f), "SCAN CARGO"))
             {
                 cargoScannedNpc = selectedNpc;
                 cargoScannedStation = CargoScannerStation;
                 cargoScanComplete = true;
+                cargoScannerExpanded = true;
                 System.Array.Clear(cargoScanQuantities, 0, cargoScanQuantities.Length);
                 if (cargoScannedNpc != null)
                     for (int i = 0; i < cargoScanQuantities.Length; i++)
                         cargoScanQuantities[i] = cargoScannedNpc.Cargo.Quantity((WorldTraffic.Commodity)i);
             }
-            if (CargoScannerHasResults)
+            if (cargoScannerExpanded && !CargoScannerHasResults)
+                GUI.Label(new Rect(panel.x + 8f, panel.y + 64f, panel.width - 16f, 28f), "No scan results");
+            if (cargoScannerExpanded && CargoScannerHasResults)
             {
                 if (cargoScannedNpc == null)
                     GUI.Label(new Rect(panel.x + 8f, panel.y + 64f, panel.width - 16f, 28f),
@@ -884,22 +957,10 @@ namespace UniCom.Prototype
                 ToggleAutopilot();
             }
 
-            if (selectedNpc != null)
-            {
-                DrawNpcInfo(new Rect(navigationX - 302f, Screen.height - NpcInfoHeight - 14f, 290f, NpcInfoHeight));
-            }
-            else if (selectedNavigationBody != null)
-            {
-                float infoWidth = 290f;
-                float infoHeight = SelectedInfoHeight(selectedNavigationBody, selectionFromSensors);
-                var info = new Rect(navigationX - infoWidth - 12f,
-                    Screen.height - infoHeight - 14f, infoWidth, infoHeight);
-                DrawSelectedObjectInfo(info, selectionFromSensors);
-                DrawSelectionActions(new Rect(info.x, info.y - 37f, info.width, 30f));
-            }
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawSensorWindow();
             DrawStarmapWindow();
+            DrawFloatingSelectedObject();
             DrawWorldSelectionIndicator();
             if (IsDocked) DrawDockingWindow();
             DrawCargoScanner();
@@ -1089,11 +1150,11 @@ namespace UniCom.Prototype
             bool blocked = CargoScannerVisible && CargoScannerRect().Contains(gui);
             blocked |= gui.x >= Screen.width - 246f &&
                 gui.y >= Screen.height - 620f;
-            blocked |= (selectedNavigationBody != null || selectedNpc != null) && gui.x >= Screen.width - 536f &&
-                gui.x <= Screen.width - 246f && gui.y >= Screen.height - 190f;
+            blocked |= SensorPanelRect().Contains(gui) || StarmapPanelRect().Contains(gui);
+            blocked |= HasSelectedObject && SelectedObjectPanelRect().Contains(gui);
             blocked |= gui.x >= Screen.width - (devtoolsVisible ? 245f : 125f) && gui.y <= 45f;
             blocked |= gui.x >= 14f && gui.x <= 234f &&
-                gui.y >= Screen.height - 272f;
+                gui.y >= Screen.height - 530f && gui.y <= Screen.height - 272f;
             blocked |= (sensorExpanded || starmapExpanded) &&
                 ExpandedNavigationRect().Contains(gui);
             if (IsDocked && DockingWindowRect().Contains(gui))

@@ -455,7 +455,6 @@ namespace UniCom.Prototype
         {
             if (selectedNpc == null) return;
             var npc = selectedNpc;
-            DrawNavigationBackground(info);
             GUI.Box(info, npc.Definition.displayName + "-class");
             var style = new GUIStyle(GUI.skin.label) { fontSize = 11 };
             string type = npc.Definition.shipType;
