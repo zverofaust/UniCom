@@ -9,6 +9,8 @@ namespace UniCom.Prototype
         private readonly Transform[] exhaustFlames = new Transform[4];
         private readonly TrailRenderer[] contrails = new TrailRenderer[2];
         private Transform warpBubble;
+        private Sprite[] warpFrames;
+        private float warpFrameTime;
         [Header("Movement visualization")]
         [SerializeField, Min(0.1f)] private float contrailLifetime = 1.8f;
         [SerializeField, Min(0.1f)] private float mainFlameLength = 3.2f;
@@ -143,7 +145,9 @@ namespace UniCom.Prototype
 
         private void CreateWarpBubble()
         {
-            var texture = Resources.Load<Texture2D>("FX/Warp_Bubble");
+            var textures = Resources.LoadAll<Texture2D>("FX/WarpFrames");
+            System.Array.Sort(textures, (a,b) => string.CompareOrdinal(a.name,b.name));
+            var texture = textures.Length > 0 ? textures[0] : Resources.Load<Texture2D>("FX/Warp_Bubble");
             if (texture == null)
             {
                 Debug.LogWarning("UniCom: missing Resources/FX/Warp_Bubble.png");
@@ -157,6 +161,11 @@ namespace UniCom.Prototype
             var renderer = bubble.AddComponent<SpriteRenderer>();
             renderer.sprite = Sprite.Create(texture, new Rect(0,0,texture.width,texture.height),
                 new Vector2(0.68f,0.5f), 100f, 0, SpriteMeshType.FullRect);
+            warpFrames = new Sprite[textures.Length];
+            for (int i = 0; i < textures.Length; i++)
+                warpFrames[i] = Sprite.Create(textures[i], new Rect(0,0,textures[i].width,textures[i].height),
+                    new Vector2(0.68f,0.5f),100f,0,SpriteMeshType.FullRect);
+            if (warpFrames.Length > 0) renderer.sprite = warpFrames[0];
             renderer.sortingOrder = 21;
             bubble.SetActive(false);
         }
@@ -165,7 +174,12 @@ namespace UniCom.Prototype
         {
             if (warpBubble == null) return;
             warpBubble.gameObject.SetActive(relativisticDriveEngaged);
-            if (!relativisticDriveEngaged) return;
+            if (!relativisticDriveEngaged) { warpFrameTime = 0f; return; }
+            if (warpFrames != null && warpFrames.Length > 0)
+            {
+                warpFrameTime = (warpFrameTime + Time.deltaTime) % (warpFrames.Length * 0.14f);
+                warpBubble.GetComponent<SpriteRenderer>().sprite = warpFrames[Mathf.Min(warpFrames.Length-1, Mathf.FloorToInt(warpFrameTime / 0.14f))];
+            }
             var hull = ship.Find("Ship Sprite");
             var renderer = hull != null ? hull.GetComponent<SpriteRenderer>() : null;
             float length = activeShipDefinition != null ? activeShipDefinition.visualLength : 5f;
