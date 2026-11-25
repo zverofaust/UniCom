@@ -8,6 +8,8 @@ namespace UniCom.Prototype
     public sealed class WorldTraffic
     {
         public enum Role { Civilian, Merchant, Hauler }
+        public enum Organization { None, PACE, ComSec, Navy }
+        public enum Assignment { Commercial, Patrol, Guard, Orbit }
         public enum State { Transit, Docked, Holding, Jumping }
         public enum PersistenceReason { CargoScan, Attack, Tracking, Contract }
         public enum Commodity { RawMaterials, Volatiles, ManufacturedGoods, Provisions, Fuel, AdvancedComponents, BlackMarketGoods }
@@ -35,6 +37,9 @@ namespace UniCom.Prototype
             public int Id;
             public readonly CargoManifest Cargo = new CargoManifest();
             public Role Role;
+            public Organization Authority;
+            public Assignment Duty;
+            internal float OrbitAngle, OrbitRadius;
             public State State;
             public ShipDefinition Definition;
             public GalaxyChunkPrototype.Body Home, Destination;
@@ -79,7 +84,7 @@ namespace UniCom.Prototype
         }
         public void Retain(Npc npc, PersistenceReason reason, float seconds)
         {
-            if (npc == null || npc.Retired || seconds <= 0f) return;
+            if (npc == null || npc.Retired || seconds <= 0f || npc.Authority == Organization.PACE || npc.Authority == Organization.ComSec) return;
             int index = (int)reason;
             npc.PersistenceUntil[index] = Mathf.Max(npc.PersistenceUntil[index], simulationTime + seconds);
         }
@@ -88,6 +93,8 @@ namespace UniCom.Prototype
             if (npc != null) npc.PersistenceUntil[(int)reason] = 0f;
         }
         private readonly List<Sprite> catalog = new List<Sprite>();
+        private readonly List<Sprite> authorityCatalog = new List<Sprite>();
+        private readonly Dictionary<int, List<GalaxyChunkPrototype.Body>> authoritySites = new Dictionary<int, List<GalaxyChunkPrototype.Body>>();
         private readonly Dictionary<int, List<GalaxyChunkPrototype.Body>> ports = new Dictionary<int, List<GalaxyChunkPrototype.Body>>();
         private readonly Dictionary<int, int> targets = new Dictionary<int, int>();
         private readonly Dictionary<int, float> spawnTimers = new Dictionary<int, float>();
@@ -119,6 +126,11 @@ namespace UniCom.Prototype
                     sprite.name.StartsWith("ship_transport_", StringComparison.Ordinal) ||
                     sprite.name.StartsWith("ship_freighter_", StringComparison.Ordinal))
                     catalog.Add(sprite);
+            foreach (var sprite in Resources.LoadAll<Sprite>("Ships"))
+                if (sprite.name.StartsWith("ship_shuttle_") || sprite.name.StartsWith("ship_cutter_") ||
+                    sprite.name.StartsWith("ship_corvette_") || sprite.name.StartsWith("ship_frigate_") ||
+                    sprite.name.StartsWith("ship_cruiser_")) authorityCatalog.Add(sprite);
+            authorityCatalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
             catalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
             if (catalog.Count == 0) { Debug.LogWarning("UniCom traffic: no civilian sprites."); return; }
             foreach (var body in galaxy.Bodies)
@@ -128,6 +140,14 @@ namespace UniCom.Prototype
                 if (!ports.TryGetValue(body.SystemIndex, out var list))
                     ports.Add(body.SystemIndex, list = new List<GalaxyChunkPrototype.Body>());
                 list.Add(body);
+            }
+            foreach (var body in galaxy.Bodies)
+            {
+                if (body.Kind != GalaxyChunkPrototype.BodyKind.Station && body.ColonyLevel <= 0) continue;
+                if (!authoritySites.TryGetValue(body.SystemIndex, out var sites))
+                    authoritySites.Add(body.SystemIndex, sites = new List<GalaxyChunkPrototype.Body>());
+                sites.Add(body);
+                if (!ports.ContainsKey(body.SystemIndex)) ports.Add(body.SystemIndex, new List<GalaxyChunkPrototype.Body>());
             }
             foreach (var entry in ports)
             {
@@ -186,9 +206,54 @@ namespace UniCom.Prototype
             bool newlyActive = !activeUntil.ContainsKey(system);
             activeUntil[system] = simulationTime + SystemGraceSeconds;
             if (!newlyActive) return;
+            SpawnAuthority(system);
             int missing = Mathf.Max(0, target - populations[system]);
             for (int i = 0; i < missing; i++)
                 if (SpawnJourney(system, true)) populations[system]++;
+        }
+
+        private void SpawnAuthority(int system)
+        {
+            if (!authoritySites.TryGetValue(system, out var sites) || sites.Count == 0) return;
+            var region = galaxy.GetRegion(galaxy.Stars[system].Position);
+            int tier = region == GalaxyChunkPrototype.GalacticRegion.FirstSector ? 3 :
+                region == GalaxyChunkPrototype.GalacticRegion.Core ? 2 : region == GalaxyChunkPrototype.GalacticRegion.Mids ? 1 : 0;
+            var local = new List<GalaxyChunkPrototype.Body>(ports[system]);
+            foreach (var site in sites) if (!local.Contains(site)) local.Add(site);
+            int pace = Mathf.Max(1, Mathf.CeilToInt(sites.Count * (tier == 0 ? 0.5f : tier)));
+            for (int i = 0; i < pace; i++) SpawnAuthorityShip(system, Organization.PACE, sites[i % sites.Count], local, tier, i);
+            int security = tier == 0 ? (random.NextDouble() < 0.4 ? 1 : 0) : sites.Count * tier;
+            if (tier >= 2) foreach (var port in ports[system]) if (port.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) security++;
+            for (int i = 0; i < security; i++) SpawnAuthorityShip(system, Organization.ComSec, local[i % local.Count], local, tier, i);
+        }
+
+        private void SpawnAuthorityShip(int system, Organization org, GalaxyChunkPrototype.Body site,
+            List<GalaxyChunkPrototype.Body> local, int tier, int index)
+        {
+            string type = org == Organization.PACE ? (tier >= 2 && random.NextDouble() < 0.25 ? "corvette" : random.Next(2) == 0 ? "shuttle" : "cutter") :
+                (tier >= 2 && random.NextDouble() < 0.08 ? "cruiser" : tier >= 1 && random.NextDouble() < 0.35 ? "frigate" : random.Next(2) == 0 ? "cutter" : "corvette");
+            var choices = authorityCatalog.FindAll(x => x.name.StartsWith("ship_" + type + "_", StringComparison.Ordinal));
+            if (choices.Count == 0) return;
+            Sprite sprite = choices[random.Next(choices.Count)];
+            var npc = new Npc { Id = ++nextId, Home = site, Definition = ShipDefinition.Resolve(sprite.name.Substring(5)),
+                Sprite = sprite, Authority = org, Affiliation = Npc.Allegiance.UniCom, State = State.Transit };
+            bool patrol = org == Organization.PACE || random.NextDouble() < 0.15;
+            if (patrol && AssignRoute(npc, local))
+            {
+                npc.Duty = Assignment.Patrol;
+                npc.Position = Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble());
+                BuildGravityIntervals(npc);
+            }
+            else
+            {
+                npc.Duty = site.ColonyLevel > 0 ? Assignment.Orbit : Assignment.Guard;
+                npc.OrbitAngle = (float)random.NextDouble() * Mathf.PI * 2f;
+                npc.OrbitRadius = site.Radius + 100f + index % 4 * 45f;
+                npc.Position = site.Position + new Vector3(Mathf.Cos(npc.OrbitAngle), 0f, Mathf.Sin(npc.OrbitAngle)) * npc.OrbitRadius;
+                npc.A = npc.Position; npc.B = npc.Position + Vector3.forward;
+            }
+            npc.PreviousPosition = npc.Position;
+            ships.Add(npc);
         }
 
         private void ObservePosition(Vector3 observer)
@@ -329,7 +394,7 @@ namespace UniCom.Prototype
                     if (npc.Visual != null) UnityEngine.Object.Destroy(npc.Visual.gameObject);
                     npc.Visual = null;
                     nearby.Remove(npc);
-                    populations[npc.Home.SystemIndex]--;
+                    if (npc.Authority == Organization.None) populations[npc.Home.SystemIndex]--;
                     ships.RemoveAt(i);
                 }
                 Replenish(Step);
@@ -418,6 +483,15 @@ namespace UniCom.Prototype
 
         private void Advance(Npc npc, float dt)
         {
+            if (npc.Duty == Assignment.Guard) return;
+            if (npc.Duty == Assignment.Orbit)
+            {
+                float speed = npc.Definition.maxSpeed * 0.5f;
+                npc.OrbitAngle += speed * dt / Mathf.Max(1f, npc.OrbitRadius);
+                npc.Position = npc.Home.Position + new Vector3(Mathf.Cos(npc.OrbitAngle), 0f, Mathf.Sin(npc.OrbitAngle)) * npc.OrbitRadius;
+                npc.Velocity = (npc.Position - npc.PreviousPosition) / dt;
+                return;
+            }
             npc.Cooldown = Mathf.Max(0f, npc.Cooldown - dt);
             if (npc.State == State.Jumping)
             {
@@ -483,6 +557,11 @@ namespace UniCom.Prototype
                 npc.Velocity = Vector3.zero;
                 npc.Relativistic = false;
                 npc.Spool = 0f;
+                if (npc.Duty == Assignment.Patrol)
+                {
+                    npc.Returning = !npc.Returning;
+                    return;
+                }
                 var arrival = npc.Returning ? npc.Home : npc.Destination;
                 if (arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge)
                 {
@@ -609,7 +688,11 @@ namespace UniCom.Prototype
 
         private string NpcStatus(WorldTraffic.Npc npc)
         {
-            if ((npc.State == WorldTraffic.State.Docked || npc.State == WorldTraffic.State.Jumping)) return "Docked";
+            if (npc.Duty == WorldTraffic.Assignment.Guard) return "Guarding";
+            if (npc.Duty == WorldTraffic.Assignment.Orbit) return "Orbiting";
+            if (npc.Duty == WorldTraffic.Assignment.Patrol) return "Patrolling";
+            if (npc.State == WorldTraffic.State.Jumping) return "Jumping";
+            if (npc.State == WorldTraffic.State.Docked) return "Docked";
             if (npc.State == WorldTraffic.State.Holding) return "Idle";
             Vector3 goal = npc.Returning ? npc.A : npc.B;
             float remaining = Vector3.Distance(npc.Position, goal);
@@ -630,7 +713,7 @@ namespace UniCom.Prototype
             string type = npc.Definition.shipType;
             if (!string.IsNullOrEmpty(type)) type = char.ToUpperInvariant(type[0]) + type.Substring(1);
             string[] lines = { "TYPE: " + type, "SPEED: " + npc.Velocity.magnitude.ToString("0.0") + " SU/s",
-                "AFFILIATION: " + npc.Affiliation, "DISTANCE: " + Vector3.Distance(ship.position, NpcPosition(npc)).ToString("0") + " SU",
+                "AFFILIATION: " + (npc.Authority == WorldTraffic.Organization.None ? npc.Affiliation.ToString() : "UniCom / " + npc.Authority), "DISTANCE: " + Vector3.Distance(ship.position, NpcPosition(npc)).ToString("0") + " SU",
                 "STATUS: " + NpcStatus(npc) };
             for (int i = 0; i < lines.Length; i++)
                 GUI.Label(new Rect(info.x + 8f, info.y + 28f + i * 23f, info.width - 16f, 22f), lines[i], style);
