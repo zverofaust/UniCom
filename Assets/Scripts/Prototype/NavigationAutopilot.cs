@@ -217,6 +217,12 @@ namespace UniCom.Prototype
             Vector3 outward = ship.position - body.Position;
             outward.y = 0f;
             if (outward.sqrMagnitude < 1f) outward = Vector3.right;
+            // Explicit docking orders must finish inside the interaction radius,
+            // including the autopilot's four-unit arrival tolerance.
+            if (body.Kind == GalaxyChunkPrototype.BodyKind.Station &&
+                pendingStationDock && pendingInteractionBody == body)
+                return body.Position + outward.normalized * (StationDockRange - 10f);
+
             // Approach close to the actual object, not 200 units short of it.
             // Stars retain a larger exclusion margin for their repulsion field.
             float offset = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 35f :
