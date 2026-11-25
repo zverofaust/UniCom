@@ -20,7 +20,7 @@ namespace UniCom.Prototype
             public Vector3 Position, PreviousPosition, Velocity, A, B;
             public bool Relativistic;
             internal float Spool, Cooldown;
-            internal bool DriveCorridorClear;
+            internal readonly List<Vector2> GravityIntervals = new List<Vector2>();
             public bool Returning;
             public float Wait;
             internal Sprite Sprite;
@@ -29,6 +29,7 @@ namespace UniCom.Prototype
 
         private readonly List<Npc> ships = new List<Npc>();
         public IReadOnlyList<Npc> Ships => ships;
+        public int DriveEngagements { get; private set; }
         private readonly GalaxyChunkPrototype galaxy;
         private readonly Transform root;
         private readonly System.Random random;
@@ -37,7 +38,7 @@ namespace UniCom.Prototype
         private float tickAccumulator, visualTimer;
         private const float Step = 0.2f;
         private const float CruiseFraction = 0.75f;
-        private const float MinimumDriveLeg = 2000f;
+        private const float MinimumDriveLeg = 1000f;
         private const float FinalApproach = 500f;
         private const float DriveExitBraking = 700f;
         private readonly List<Npc> nearby = new List<Npc>();
@@ -82,7 +83,7 @@ namespace UniCom.Prototype
                     if (!AssignRoute(npc, ports[home.SystemIndex])) continue;
                     npc.Position = Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.65f);
                     npc.PreviousPosition = npc.Position;
-                    npc.DriveCorridorClear = DriveClear(npc.A, npc.B);
+                    BuildGravityIntervals(npc);
                     npc.State = State.Transit;
                     ships.Add(npc);
                 }
@@ -132,19 +133,44 @@ namespace UniCom.Prototype
             return true;
         }
 
-        // Conservative first pass: only use RD on a corridor entirely outside gravity wells.
-        private bool DriveClear(Vector3 a, Vector3 b)
+        // Cache intersections with gravity wells along the fixed route, measured
+        // in world units from A. The same intervals work in either direction.
+        private void BuildGravityIntervals(Npc npc)
         {
-            Vector3 ab = b-a;
+            Vector3 ab = npc.B - npc.A;
+            float length = ab.magnitude;
+            if (length < 0.01f) return;
+            Vector3 dir = ab / length;
             foreach (var body in galaxy.Bodies)
             {
                 if (body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
-                float t = Mathf.Clamp01(Vector3.Dot(body.Position-a, ab) / Mathf.Max(1f, ab.sqrMagnitude));
+                Vector3 relative = body.Position - npc.A;
+                float projection = Vector3.Dot(relative, dir);
                 float radius = body.Radius * 3f + 10f;
-                if ((body.Position-(a+ab*t)).sqrMagnitude <= radius*radius) return false;
+                float perpendicular2 = (relative - dir * projection).sqrMagnitude;
+                if (perpendicular2 > radius * radius) continue;
+                float half = Mathf.Sqrt(Mathf.Max(0f, radius * radius - perpendicular2));
+                float entry = projection - half, exit = projection + half;
+                if (exit < 0f || entry > length) continue;
+                npc.GravityIntervals.Add(new Vector2(Mathf.Max(0f, entry), Mathf.Min(length, exit)));
             }
-            return true;
+        }
+
+        private float ClearDriveDistance(Npc npc, float remaining)
+        {
+            float length = Vector3.Distance(npc.A, npc.B);
+            float progress = npc.Returning ? remaining : length - remaining;
+            float clear = remaining;
+            foreach (var interval in npc.GravityIntervals)
+            {
+                if (progress >= interval.x && progress <= interval.y) return 0f;
+                if (!npc.Returning && interval.x > progress)
+                    clear = Mathf.Min(clear, interval.x - progress);
+                else if (npc.Returning && interval.y < progress)
+                    clear = Mathf.Min(clear, progress - interval.y);
+            }
+            return clear;
         }
 
         public Vector3 RenderPosition(Npc npc, float frameOffset = 0f) =>
@@ -202,11 +228,17 @@ namespace UniCom.Prototype
             float driveSpeed = Mathf.Max(cruise, npc.Definition.rdInSystemSpeed);
             float exitDistance = FinalApproach + Mathf.Max(0f,
                 (driveSpeed * driveSpeed - cruise * cruise) / (2f * DriveExitBraking)) + driveSpeed * dt;
-            bool eligible = npc.DriveCorridorClear && npc.Destination != null &&
+            float clearDistance = ClearDriveDistance(npc, distance);
+            float wellExitDistance = Mathf.Max(0f,
+                (driveSpeed * driveSpeed - cruise * cruise) / (2f * DriveExitBraking)) +
+                driveSpeed * dt + 20f;
+            float spoolDistance = cruise * Mathf.Max(0f, npc.Definition.rdSpoolTime - npc.Spool);
+            bool eligible = npc.Destination != null &&
                 Vector3.Distance(npc.A,npc.B) >= MinimumDriveLeg &&
-                distance > exitDistance + cruise * Mathf.Max(0f,npc.Definition.rdSpoolTime) &&
+                distance > exitDistance + spoolDistance &&
+                clearDistance > wellExitDistance + spoolDistance + driveSpeed * 2f &&
                 driveSpeed > cruise && npc.Cooldown <= 0f;
-            if (npc.Relativistic && distance <= exitDistance)
+            if (npc.Relativistic && (distance <= exitDistance || clearDistance <= wellExitDistance))
             {
                 npc.Relativistic = false;
                 npc.Cooldown = Mathf.Max(0f,npc.Definition.rdCooldown);
@@ -218,6 +250,7 @@ namespace UniCom.Prototype
                 {
                     npc.Relativistic = true;
                     npc.Spool = 0f;
+                    DriveEngagements++;
                 }
             }
             float desired = Mathf.Min(cruise, Mathf.Sqrt(2f * brake * distance));
