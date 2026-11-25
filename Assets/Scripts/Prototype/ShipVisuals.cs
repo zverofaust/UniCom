@@ -190,8 +190,12 @@ namespace UniCom.Prototype
                 width = renderer.sprite.bounds.size.x * Mathf.Abs(hull.localScale.x);
             }
             // Fit the hull into the broad forward portion, not the tapered tail.
-            float longitudinal = length * 2.6f;
-            float transverse = Mathf.Max(width * 1.65f, longitudinal / 2f);
+            // Reserve clearance for the hull corners and transparent margins of the animated art.
+            // Width is an independent constraint, not merely a fraction of hull length.
+            float longitudinal = length * 2.8f;
+            float requiredWidth = width * 2.5f;
+            float transverse = Mathf.Max(requiredWidth, longitudinal / 2f);
+            // Grow the entire envelope if widening alone would distort the artwork.
             longitudinal = Mathf.Max(longitudinal, transverse * 1.8f);
             var effect = warpBubble.GetComponent<SpriteRenderer>().sprite;
             warpBubble.localPosition = new Vector3(0f,0.95f,0f);
