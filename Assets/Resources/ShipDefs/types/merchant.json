@@ -1,4 +1,5 @@
 {
   "mass": 160,
-  "visualLength": 8
+  "visualLength": 8,
+  "cargoCapacity": 100
 }
