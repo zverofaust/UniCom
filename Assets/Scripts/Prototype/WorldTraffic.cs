@@ -44,6 +44,7 @@ namespace UniCom.Prototype
             internal float Spool, Cooldown;
             internal readonly List<Vector2> GravityIntervals = new List<Vector2>();
             public bool Returning;
+            internal bool Retired;
             public float Wait;
             internal Sprite Sprite;
             internal Transform Visual;
@@ -59,6 +60,14 @@ namespace UniCom.Prototype
         private readonly int visualLimit;
         private readonly float activationRange;
         private float tickAccumulator, visualTimer;
+        private int nextId;
+        private readonly List<Sprite> catalog = new List<Sprite>();
+        private readonly Dictionary<int, List<GalaxyChunkPrototype.Body>> ports = new Dictionary<int, List<GalaxyChunkPrototype.Body>>();
+        private readonly Dictionary<int, int> targets = new Dictionary<int, int>();
+        private readonly Dictionary<int, float> spawnTimers = new Dictionary<int, float>();
+        private readonly Dictionary<int, int> populations = new Dictionary<int, int>();
+        public int Arrivals { get; private set; }
+        public int Departures { get; private set; }
         private const float Step = 0.2f;
         private const float CruiseFraction = 0.75f;
         private const float MinimumDriveLeg = 1000f;
@@ -76,7 +85,6 @@ namespace UniCom.Prototype
             cargoRandom = new System.Random(unchecked(galaxy.GalaxySeed ^ 0x43415247));
             root = new GameObject("World Traffic").transform;
             root.SetParent(parent, false);
-            var catalog = new List<Sprite>();
             foreach (var sprite in Resources.LoadAll<Sprite>("Ships"))
                 if (sprite.name.StartsWith("ship_shuttle_", StringComparison.Ordinal) ||
                     sprite.name.StartsWith("ship_merchant_", StringComparison.Ordinal) ||
@@ -85,7 +93,6 @@ namespace UniCom.Prototype
                     catalog.Add(sprite);
             catalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
             if (catalog.Count == 0) { Debug.LogWarning("UniCom traffic: no civilian sprites."); return; }
-            var ports = new Dictionary<int, List<GalaxyChunkPrototype.Body>>();
             foreach (var body in galaxy.Bodies)
             {
                 if (body.Kind != GalaxyChunkPrototype.BodyKind.Station &&
@@ -94,35 +101,68 @@ namespace UniCom.Prototype
                     ports.Add(body.SystemIndex, list = new List<GalaxyChunkPrototype.Body>());
                 list.Add(body);
             }
-            int coreCount = 0, midsCount = 0, rimCount = 0;
-            foreach (var home in galaxy.Bodies)
+            foreach (var entry in ports)
             {
-                if (home.Kind != GalaxyChunkPrototype.BodyKind.Station) continue;
-                var region = galaxy.GetRegion(galaxy.Stars[home.SystemIndex].Position);
+                int system = entry.Key;
+                var region = galaxy.GetRegion(galaxy.Stars[system].Position);
                 float multiplier = region == GalaxyChunkPrototype.GalacticRegion.Rim ? 0.75f :
                     region == GalaxyChunkPrototype.GalacticRegion.Mids ? 1f : 1.25f;
-                int target = perStation <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(perStation * multiplier));
+                int stations = 0, gates = 0;
+                foreach (var port in entry.Value)
+                    if (port.Kind == GalaxyChunkPrototype.BodyKind.Station) stations++;
+                    else gates++;
+                int baseline = perStation <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(perStation * multiplier));
+                int target = stations * baseline;
+                if (stations == 0 && gates >= 2 && baseline > 0)
+                    target = Mathf.Max(1, Mathf.RoundToInt(baseline * 0.5f));
+                targets[system] = target;
+                populations[system] = 0;
+                spawnTimers[system] = 3f + (float)random.NextDouble() * 12f;
                 for (int i = 0; i < target; i++)
-                {
-                    Sprite sprite = catalog[random.Next(catalog.Count)];
-                    var def = ShipDefinition.Resolve(sprite.name.Substring(5));
-                    var npc = new Npc { Id = ships.Count + 1, Home = home, Definition = def,
-                        Sprite = sprite, Role = def.shipType == "shuttle" ? Role.Civilian :
-                        def.shipType == "merchant" ? Role.Merchant : Role.Hauler };
-                    if (!AssignRoute(npc, ports[home.SystemIndex])) continue;
-                    npc.Position = Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.65f);
-                    npc.PreviousPosition = npc.Position;
-                    BuildGravityIntervals(npc);
-                    npc.State = State.Transit;
-                    LoadContractCargo(npc, npc.Home, npc.Destination);
-                    ships.Add(npc);
-                    if (region == GalaxyChunkPrototype.GalacticRegion.Rim) rimCount++;
-                    else if (region == GalaxyChunkPrototype.GalacticRegion.Mids) midsCount++;
-                    else coreCount++;
-                }
+                    if (SpawnJourney(system, true)) populations[system]++;
             }
-            Debug.Log("UniCom traffic: " + ships.Count + " logical NPC ships. Core (including Sector 001): " +
-                coreCount + ", Mids: " + midsCount + ", Rim: " + rimCount + ".");
+            Debug.Log("UniCom traffic: " + ships.Count + " logical NPC ships across " + targets.Count + " port systems.");
+        }
+
+        private bool SpawnJourney(int system, bool initial)
+        {
+            var local = ports[system];
+            if (local.Count == 0 || catalog.Count == 0) return false;
+            Sprite sprite = catalog[random.Next(catalog.Count)];
+            var def = ShipDefinition.Resolve(sprite.name.Substring(5));
+            var npc = new Npc { Definition = def, Sprite = sprite,
+                Role = def.shipType == "shuttle" ? Role.Civilian :
+                    def.shipType == "merchant" ? Role.Merchant : Role.Hauler };
+            int offset = random.Next(local.Count);
+            bool assigned = false;
+            for (int i = 0; i < local.Count; i++)
+            {
+                npc.Home = local[(offset + i) % local.Count];
+                if (AssignRoute(npc, local)) { assigned = true; break; }
+            }
+            if (!assigned) return false;
+            npc.Id = ++nextId;
+            npc.Position = initial ? Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.85f) : npc.A;
+            npc.PreviousPosition = npc.Position;
+            BuildGravityIntervals(npc);
+            npc.State = State.Transit;
+            LoadContractCargo(npc, npc.Home, npc.Destination);
+            ships.Add(npc);
+            if (!initial && npc.Home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) Arrivals++;
+            return true;
+        }
+
+        private void Replenish(float dt)
+        {
+            foreach (var entry in targets)
+            {
+                int system = entry.Key;
+                if (populations[system] >= entry.Value) continue;
+                spawnTimers[system] -= dt;
+                if (spawnTimers[system] > 0f) continue;
+                spawnTimers[system] = 5f + (float)random.NextDouble() * 15f;
+                if (SpawnJourney(system, false)) populations[system]++;
+            }
         }
 
         // Phase one uses prevalidated straight local corridors. No global path search
@@ -136,12 +176,13 @@ namespace UniCom.Prototype
                 var dest = ports[(i + offset) % ports.Count];
                 if (dest == home) continue;
                 Vector3 dir = (dest.Position - home.Position).normalized;
-                Vector3 a = home.Position + dir * (home.Radius + 12f);
+                Vector3 a = home.Position + dir * (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 40f : home.Radius + 12f);
                 Vector3 b = dest.Position - dir * (dest.Kind == GalaxyChunkPrototype.BodyKind.Station ?
                     dest.Radius + 12f : 40f);
                 if (Vector3.Dot(b-a, dir) < 100f || !Clear(a,b,npc)) continue;
                 npc.A = a; npc.B = b; npc.Destination = dest; return true;
             }
+            if (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) return false;
             float angle = (float)random.NextDouble() * 360f;
             for (int i = 0; i < 24; i++)
             {
@@ -216,11 +257,19 @@ namespace UniCom.Prototype
             while (tickAccumulator >= Step)
             {
                 tickAccumulator -= Step;
-                foreach (var npc in ships)
+                for (int i = ships.Count - 1; i >= 0; i--)
                 {
+                    var npc = ships[i];
                     npc.PreviousPosition = npc.Position;
                     Advance(npc, Step);
+                    if (!npc.Retired) continue;
+                    if (npc.Visual != null) UnityEngine.Object.Destroy(npc.Visual.gameObject);
+                    npc.Visual = null;
+                    nearby.Remove(npc);
+                    populations[npc.Home.SystemIndex]--;
+                    ships.RemoveAt(i);
                 }
+                Replenish(Step);
             }
             visualTimer -= dt;
             if (visualTimer <= 0f)
@@ -316,7 +365,8 @@ namespace UniCom.Prototype
                 if (npc.State == State.Docked)
                     LoadContractCargo(npc, npc.Returning ? npc.Home : npc.Destination,
                         npc.Returning ? npc.Destination : npc.Home);
-                npc.Returning = !npc.Returning;
+                if (npc.Returning) { npc.Retired = true; return; }
+                npc.Returning = true;
                 npc.State = State.Transit;
             }
             Vector3 goal = npc.Returning ? npc.A : npc.B;
@@ -363,8 +413,15 @@ namespace UniCom.Prototype
                 npc.Velocity = Vector3.zero;
                 npc.Relativistic = false;
                 npc.Spool = 0f;
-                npc.State = npc.Returning || (npc.Destination != null &&
-                    npc.Destination.Kind == GalaxyChunkPrototype.BodyKind.Station) ? State.Docked : State.Holding;
+                var arrival = npc.Returning ? npc.Home : npc.Destination;
+                if (arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge)
+                {
+                    Departures++;
+                    npc.Retired = true;
+                    return;
+                }
+                npc.State = arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.Station ?
+                    State.Docked : State.Holding;
                 npc.Wait = 5f + (float)random.NextDouble() * 15f;
                 return;
             }

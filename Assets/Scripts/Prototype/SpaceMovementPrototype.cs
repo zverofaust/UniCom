@@ -367,6 +367,7 @@ namespace UniCom.Prototype
         {
             if (!galaxyStarted) return;
             worldTraffic?.Tick(Time.fixedDeltaTime, ship.position);
+            if (selectedNpc != null && selectedNpc.Retired) selectedNpc = null;
             if (IsDocked)
             {
                 MaintainDockedShip();
