@@ -17,10 +17,12 @@ Shader "UniCom/WarpStarfield"
         Pass
         {
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _MainTex;
+            float4 _MainTex_TexelSize;
             float4 _MainTex_ST, _BaseColor, _WarpDirection, _WarpCenter;
             float _WarpStrength, _ViewportAspect;
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
@@ -48,10 +50,16 @@ Shader "UniCom/WarpStarfield"
                 float2 streak = dir/aspect*_MainTex_ST.xy*(0.035+0.11*strength)*strength;
                 float3 trail = baseColor;
                 // Directional max-filter preserves bright star cores instead of blurring them away.
-                [unroll] for (int k=1;k<=16;k++)
+                // Keep adjacent samples within one source texel, even when zoomed out.
+                // Bound the work per pixel and shorten the trail only when necessary.
+                const int maxSamples = 64;
+                float texelLength = length(streak * _MainTex_TexelSize.zw);
+                streak *= min(1.0, maxSamples / max(1.0, texelLength));
+                int samples = (int)clamp(ceil(texelLength), 1.0, (float)maxSamples);
+                [loop] for (int k=1;k<=samples;k++)
                 {
-                    float t=k/16.0;
-                    trail=max(trail,sampleStars(uv+streak*t)*(1-t*0.83));
+                    float t=(float)k/(float)samples;
+                    trail=max(trail,tex2Dlod(_MainTex,float4(uv+streak*t,0,0)).rgb*(1-t*0.83));
                 }
                 return float4(lerp(baseColor,trail,strength)*_BaseColor.rgb,1);
             }
