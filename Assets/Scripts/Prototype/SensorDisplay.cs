@@ -786,6 +786,7 @@ namespace UniCom.Prototype
                 var info = new Rect(navigationX - infoWidth - 12f,
                     Screen.height - infoHeight - 14f, infoWidth, infoHeight);
                 DrawSelectedObjectInfo(info, selectionFromSensors);
+                DrawSelectionActions(new Rect(info.x, info.y - 37f, info.width, 30f));
             }
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawSensorWindow();
