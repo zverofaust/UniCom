@@ -325,7 +325,7 @@ namespace UniCom.Prototype
             {
                 if (obj.SystemIndex != system) continue;
                 Vector3 p = obj.Position - center;
-                float x = half + p.x * scale, y = half - p.z * scale;
+                float x = cx + p.x * scale, y = cy - p.z * scale;
                 float size = Mathf.Max(2f, obj.Radius * scale);
                 DrawRadarDisc(x, y, size, obj.Tint);
                 float hit = Vector2.Distance(mouse, new Vector2(x, y));
@@ -350,7 +350,7 @@ namespace UniCom.Prototype
                     // include visitors physically within the system boundary.
                     if (npc.Home.SystemIndex != system && p.sqrMagnitude > radius * radius) continue;
                     if (npc.State == WorldTraffic.State.Docked) { docked++; continue; }
-                    float x = half + p.x * scale, y = half - p.z * scale;
+                    float x = cx + p.x * scale, y = cy - p.z * scale;
                     if (x < 0f || y < 0f || x > map.width || y > map.height) continue;
                     active++;
                     if (npc.Relativistic) relativistic++;
