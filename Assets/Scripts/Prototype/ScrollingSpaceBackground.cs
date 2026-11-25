@@ -8,7 +8,7 @@ namespace UniCom.Prototype
         private Material spaceBackgroundMaterial;
         private Mesh spaceBackgroundMesh;
         private float warpBackgroundBlend;
-        private Texture2D normalA, normalB, warpA, warpB;
+        private Texture2D normalA, normalB, warpA;
         private float lastBackgroundZoom = -1f;
         private float lastBackgroundAspect = -1f;
 
@@ -20,7 +20,7 @@ namespace UniCom.Prototype
             normalA = normalA != null ? normalA : normalB;
             normalB = normalB != null ? normalB : normalA;
             warpA = PickBackground(catalog != null ? catalog.warpBackgrounds : null, 0, normalA);
-            warpB = PickBackground(catalog != null ? catalog.warpBackgrounds : null, 1, warpA);
+
             Texture2D texture = normalA;
             if (texture == null)
             {
@@ -90,7 +90,7 @@ namespace UniCom.Prototype
             Vector3 p = ship.position;
             spaceBackgroundMaterial.mainTexture = relativisticDriveEngaged ? warpA : normalA;
             if (spaceBackgroundMaterial.HasProperty("_SecondTex"))
-                spaceBackgroundMaterial.SetTexture("_SecondTex", relativisticDriveEngaged ? warpB : normalB);
+                spaceBackgroundMaterial.SetTexture("_SecondTex", relativisticDriveEngaged ? warpA : normalB);
             float targetWarp = relativisticDriveEngaged
                 ? (galaxy.IsInsideSolarSystem(p) ? 0.55f : 1f) : 0f;
             warpBackgroundBlend = Mathf.MoveTowards(warpBackgroundBlend, targetWarp, Time.deltaTime * 2f);
