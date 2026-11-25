@@ -387,7 +387,7 @@ namespace UniCom.Prototype
                 // A separate hash salt avoids correlating establishment with level.
                 bool establishesColony = ((uint)StableArtHash(
                     body.SystemIndex, body.Name, 101) % 100u) < 50u;
-                body.ColonyLevel = body == secondRocky ? 5 :
+                body.ColonyLevel = body.PlanetClass == 'Y' ? 0 : body == secondRocky ? 5 :
                     establishesColony ? RollColonyLevel(body) : 0;
                 CreateColonyOverlays(body);
             }
@@ -555,7 +555,7 @@ namespace UniCom.Prototype
         {
             if (body == null || (body.Kind != BodyKind.RockyPlanet &&
                 body.Kind != BodyKind.Moon)) return;
-            body.ColonyLevel = Mathf.Clamp(level, 0, 5);
+            body.ColonyLevel = body.PlanetClass == 'Y' ? 0 : Mathf.Clamp(level, 0, 5);
             CreateColonyOverlays(body);
         }
 
