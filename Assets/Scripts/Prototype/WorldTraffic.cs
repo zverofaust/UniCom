@@ -8,7 +8,8 @@ namespace UniCom.Prototype
     public sealed class WorldTraffic
     {
         public enum Role { Civilian, Merchant, Hauler }
-        public enum State { Transit, Docked, Holding }
+        public enum State { Transit, Docked, Holding, Jumping }
+        public enum PersistenceReason { CargoScan, Attack, Tracking, Contract }
         public enum Commodity { RawMaterials, Volatiles, ManufacturedGoods, Provisions, Fuel, AdvancedComponents, BlackMarketGoods }
 
         // Contract cargo is independent of the player-facing spot market.
@@ -45,6 +46,8 @@ namespace UniCom.Prototype
             internal readonly List<Vector2> GravityIntervals = new List<Vector2>();
             public bool Returning;
             internal bool Retired;
+            internal readonly float[] PersistenceUntil = new float[4];
+            internal GalaxyChunkPrototype.Body ReceivingBridge;
             public float Wait;
             internal Sprite Sprite;
             internal Transform Visual;
@@ -61,6 +64,24 @@ namespace UniCom.Prototype
         private readonly float activationRange;
         private float tickAccumulator, visualTimer;
         private int nextId;
+        private float simulationTime;
+        private readonly IReadOnlyDictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body> bridgePairs;
+        public bool IsPersistent(Npc npc)
+        {
+            if (npc == null || npc.Retired) return false;
+            foreach (float expiry in npc.PersistenceUntil) if (expiry > simulationTime) return true;
+            return false;
+        }
+        public void Retain(Npc npc, PersistenceReason reason, float seconds)
+        {
+            if (npc == null || npc.Retired || seconds <= 0f) return;
+            int index = (int)reason;
+            npc.PersistenceUntil[index] = Mathf.Max(npc.PersistenceUntil[index], simulationTime + seconds);
+        }
+        public void Release(Npc npc, PersistenceReason reason)
+        {
+            if (npc != null) npc.PersistenceUntil[(int)reason] = 0f;
+        }
         private readonly List<Sprite> catalog = new List<Sprite>();
         private readonly Dictionary<int, List<GalaxyChunkPrototype.Body>> ports = new Dictionary<int, List<GalaxyChunkPrototype.Body>>();
         private readonly Dictionary<int, int> targets = new Dictionary<int, int>();
@@ -76,8 +97,10 @@ namespace UniCom.Prototype
         private readonly List<Npc> nearby = new List<Npc>();
 
         public WorldTraffic(GalaxyChunkPrototype galaxy, Transform parent, int perStation,
-            int visualLimit, float activationRange)
+            int visualLimit, float activationRange,
+            IReadOnlyDictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body> bridgePairs)
         {
+            this.bridgePairs = bridgePairs;
             this.galaxy = galaxy;
             this.visualLimit = Mathf.Max(0, visualLimit);
             this.activationRange = Mathf.Max(100f, activationRange);
@@ -257,6 +280,7 @@ namespace UniCom.Prototype
             while (tickAccumulator >= Step)
             {
                 tickAccumulator -= Step;
+                simulationTime += Step;
                 for (int i = ships.Count - 1; i >= 0; i--)
                 {
                     var npc = ships[i];
@@ -356,6 +380,13 @@ namespace UniCom.Prototype
         private void Advance(Npc npc, float dt)
         {
             npc.Cooldown = Mathf.Max(0f, npc.Cooldown - dt);
+            if (npc.State == State.Jumping)
+            {
+                npc.Wait -= dt;
+                if (npc.Wait > 0f) return;
+                CompleteNpcJump(npc);
+                return;
+            }
             if (npc.State != State.Transit)
             {
                 npc.Wait -= dt;
@@ -365,8 +396,8 @@ namespace UniCom.Prototype
                 if (npc.State == State.Docked)
                     LoadContractCargo(npc, npc.Returning ? npc.Home : npc.Destination,
                         npc.Returning ? npc.Destination : npc.Home);
-                if (npc.Returning) { npc.Retired = true; return; }
-                npc.Returning = true;
+                if (npc.Returning && !IsPersistent(npc)) { npc.Retired = true; return; }
+                npc.Returning = !npc.Returning;
                 npc.State = State.Transit;
             }
             Vector3 goal = npc.Returning ? npc.A : npc.B;
@@ -417,7 +448,15 @@ namespace UniCom.Prototype
                 if (arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge)
                 {
                     Departures++;
-                    npc.Retired = true;
+                    if (IsPersistent(npc) && bridgePairs.TryGetValue(arrival, out var receiving))
+                    {
+                        npc.ReceivingBridge = receiving;
+                        npc.State = State.Jumping;
+                        npc.Wait = 2.5f;
+                        if (npc.Visual != null) UnityEngine.Object.Destroy(npc.Visual.gameObject);
+                        npc.Visual = null;
+                    }
+                    else npc.Retired = true;
                     return;
                 }
                 npc.State = arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.Station ?
@@ -429,12 +468,38 @@ namespace UniCom.Prototype
             npc.Position += npc.Velocity * dt;
         }
 
+        private void CompleteNpcJump(Npc npc)
+        {
+            var receiving = npc.ReceivingBridge;
+            int previousSystem = npc.Home.SystemIndex;
+            npc.Home = receiving;
+            if (!AssignRoute(npc, ports[receiving.SystemIndex]))
+            {
+                // Preserve identity even if the receiving system has no clear onward route.
+                Vector3 inward = (galaxy.Stars[receiving.SystemIndex].Position - receiving.Position).normalized;
+                npc.A = receiving.Position + inward * 40f;
+                npc.B = npc.A + inward * 350f;
+                npc.Destination = null;
+                if (!Clear(npc.A, npc.B, npc)) npc.B = npc.A;
+            }
+            populations[previousSystem]--;
+            populations[receiving.SystemIndex]++;
+            npc.GravityIntervals.Clear();
+            BuildGravityIntervals(npc);
+            npc.Position = npc.PreviousPosition = npc.A;
+            npc.Velocity = Vector3.zero;
+            npc.Returning = false;
+            npc.ReceivingBridge = null;
+            npc.State = State.Transit;
+            Arrivals++;
+        }
+
         private void RefreshVisuals(Vector3 observer)
         {
             nearby.Clear();
             float range2 = activationRange * activationRange;
             foreach (var npc in ships)
-                if (npc.State != State.Docked && (npc.Position-observer).sqrMagnitude <= range2)
+                if (npc.State != State.Docked && npc.State != State.Jumping && (npc.Position-observer).sqrMagnitude <= range2)
                     nearby.Add(npc);
             nearby.Sort((a,b) => (a.Position-observer).sqrMagnitude.CompareTo((b.Position-observer).sqrMagnitude));
             if (nearby.Count > visualLimit) nearby.RemoveRange(visualLimit, nearby.Count-visualLimit);
@@ -493,7 +558,7 @@ namespace UniCom.Prototype
             float nearest = 7f;
             foreach (var npc in worldTraffic.Ships)
             {
-                if (npc.State == WorldTraffic.State.Docked) continue;
+                if ((npc.State == WorldTraffic.State.Docked || npc.State == WorldTraffic.State.Jumping)) continue;
                 Vector3 p = NpcPosition(npc) - center;
                 if (p.sqrMagnitude > range * range && (system < 0 || npc.Home.SystemIndex != system)) continue;
                 float d = Vector2.Distance(local, new Vector2(cx + p.x * scale, cy - p.z * scale));
@@ -505,7 +570,7 @@ namespace UniCom.Prototype
 
         private string NpcStatus(WorldTraffic.Npc npc)
         {
-            if (npc.State == WorldTraffic.State.Docked) return "Docked";
+            if ((npc.State == WorldTraffic.State.Docked || npc.State == WorldTraffic.State.Jumping)) return "Docked";
             if (npc.State == WorldTraffic.State.Holding) return "Idle";
             Vector3 goal = npc.Returning ? npc.A : npc.B;
             float remaining = Vector3.Distance(npc.Position, goal);
@@ -535,7 +600,7 @@ namespace UniCom.Prototype
         private void InitializeWorldTraffic()
         {
             worldTraffic = new WorldTraffic(galaxy, transform, trafficShipsPerStation,
-                trafficVisualLimit, trafficActivationRange);
+                trafficVisualLimit, trafficActivationRange, jumpBridgePairs);
         }
 
         private int DrawWorldTrafficContacts(float scale, float cx, float cy, float width, float height)
@@ -544,7 +609,7 @@ namespace UniCom.Prototype
             int count = 0;
             foreach (var npc in worldTraffic.Ships)
             {
-                if (npc.State == WorldTraffic.State.Docked) continue;
+                if ((npc.State == WorldTraffic.State.Docked || npc.State == WorldTraffic.State.Jumping)) continue;
                 Vector3 delta = worldTraffic.RenderPosition(npc, Mathf.Max(0f, Time.time - Time.fixedTime)) - ship.position;
                 if (delta.sqrMagnitude > BaseSensorRange * BaseSensorRange) continue;
                 count++;

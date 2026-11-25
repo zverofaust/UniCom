@@ -878,6 +878,10 @@ namespace UniCom.Prototype
                 cargoScannerExpanded = true;
                 System.Array.Clear(cargoScanQuantities, 0, cargoScanQuantities.Length);
                 if (cargoScannedNpc != null)
+                {
+                    worldTraffic?.Retain(cargoScannedNpc, WorldTraffic.PersistenceReason.CargoScan, 900f);
+                }
+                if (cargoScannedNpc != null)
                     for (int i = 0; i < cargoScanQuantities.Length; i++)
                         cargoScanQuantities[i] = cargoScannedNpc.Cargo.Quantity((WorldTraffic.Commodity)i);
             }
@@ -1221,7 +1225,7 @@ namespace UniCom.Prototype
                 float bestNpc = float.MaxValue;
                 foreach (var npc in worldTraffic.Ships)
                 {
-                    if (npc.Visual == null || npc.State == WorldTraffic.State.Docked) continue;
+                    if (npc.Visual == null || (npc.State == WorldTraffic.State.Docked || npc.State == WorldTraffic.State.Jumping)) continue;
                     Vector3 p = viewCamera.WorldToScreenPoint(npc.Visual.position);
                     if (p.z <= 0f) continue;
                     Vector3 edge = viewCamera.WorldToScreenPoint(npc.Visual.position +

@@ -349,6 +349,7 @@ namespace UniCom.Prototype
                     // Local traffic currently stays in its home system; also
                     // include visitors physically within the system boundary.
                     if (npc.Home.SystemIndex != system && p.sqrMagnitude > radius * radius) continue;
+                    if (npc.State == WorldTraffic.State.Jumping) continue;
                     if (npc.State == WorldTraffic.State.Docked) { docked++; continue; }
                     float x = cx + p.x * scale, y = cy - p.z * scale;
                     if (x < 0f || y < 0f || x > map.width || y > map.height) continue;
