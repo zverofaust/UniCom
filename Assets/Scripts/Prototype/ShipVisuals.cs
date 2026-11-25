@@ -11,6 +11,8 @@ namespace UniCom.Prototype
         private Transform warpBubble;
         private Sprite[] warpFrames;
         private float warpFrameTime;
+        private float warpBubbleFade;
+        private const float WarpBubbleFadeSeconds = 0.5f;
         [Header("Movement visualization")]
         [SerializeField, Min(0.1f)] private float contrailLifetime = 1.8f;
         [SerializeField, Min(0.1f)] private float mainFlameLength = 3.2f;
@@ -174,7 +176,17 @@ namespace UniCom.Prototype
         {
             if (warpBubble == null) return;
             warpBubble.gameObject.SetActive(relativisticDriveEngaged);
-            if (!relativisticDriveEngaged) { warpFrameTime = 0f; return; }
+            if (!relativisticDriveEngaged)
+            {
+                warpFrameTime = 0f;
+                warpBubbleFade = 0f;
+                return;
+            }
+            warpBubbleFade = Mathf.MoveTowards(warpBubbleFade, 1f, Time.deltaTime / WarpBubbleFadeSeconds);
+            var bubbleRenderer = warpBubble.GetComponent<SpriteRenderer>();
+            Color tint = bubbleRenderer.color;
+            tint.a = Mathf.SmoothStep(0f, 1f, warpBubbleFade);
+            bubbleRenderer.color = tint;
             if (warpFrames != null && warpFrames.Length > 0)
             {
                 warpFrameTime = (warpFrameTime + Time.deltaTime) % (warpFrames.Length * 0.14f);
