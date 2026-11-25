@@ -225,6 +225,23 @@ namespace UniCom.Prototype
             int security = tier == 0 ? (random.NextDouble() < 0.4 ? 1 : 0) : sites.Count * tier;
             if (tier >= 2) foreach (var port in ports[system]) if (port.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) security++;
             for (int i = 0; i < security; i++) SpawnAuthorityShip(system, Organization.ComSec, local[i % local.Count], local, tier, i);
+            int pacePlaced = 0, securityPlaced = 0;
+            var report = new System.Text.StringBuilder();
+            foreach (var npc in ships)
+            {
+                if (npc.Home.SystemIndex != system || npc.Authority == Organization.None) continue;
+                if (npc.Authority == Organization.PACE) pacePlaced++;
+                if (npc.Authority == Organization.ComSec) securityPlaced++;
+                report.Append("\n  #").Append(npc.Id).Append(" | ").Append(npc.Authority)
+                    .Append(" | ").Append(npc.Definition.displayName).Append("-class ")
+                    .Append(npc.Definition.shipType).Append(" | ").Append(npc.Duty)
+                    .Append(" | ").Append(npc.Home.Name);
+                if (npc.Destination != null) report.Append(" -> ").Append(npc.Destination.Name);
+                report.Append(" | Position ").Append(npc.Position.ToString("F0"));
+            }
+            Debug.Log("UniCom authority deployment: " + galaxy.Stars[system].Name +
+                " (" + region + ") | PACE " + pacePlaced + "/" + pace +
+                " | ComSec " + securityPlaced + "/" + security + report.ToString());
         }
 
         private void SpawnAuthorityShip(int system, Organization org, GalaxyChunkPrototype.Body site,
@@ -233,7 +250,11 @@ namespace UniCom.Prototype
             string type = org == Organization.PACE ? (tier >= 2 && random.NextDouble() < 0.25 ? "corvette" : random.Next(2) == 0 ? "shuttle" : "cutter") :
                 (tier >= 2 && random.NextDouble() < 0.08 ? "cruiser" : tier >= 1 && random.NextDouble() < 0.35 ? "frigate" : random.Next(2) == 0 ? "cutter" : "corvette");
             var choices = authorityCatalog.FindAll(x => x.name.StartsWith("ship_" + type + "_", StringComparison.Ordinal));
-            if (choices.Count == 0) return;
+            if (choices.Count == 0)
+            {
+                Debug.LogWarning("UniCom authority: missing sprite for " + org + " " + type + " in " + galaxy.Stars[system].Name);
+                return;
+            }
             Sprite sprite = choices[random.Next(choices.Count)];
             var npc = new Npc { Id = ++nextId, Home = site, Definition = ShipDefinition.Resolve(sprite.name.Substring(5)),
                 Sprite = sprite, Authority = org, Affiliation = Npc.Allegiance.UniCom, State = State.Transit };
