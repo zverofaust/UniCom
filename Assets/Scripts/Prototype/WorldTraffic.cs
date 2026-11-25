@@ -212,8 +212,30 @@ namespace UniCom.Prototype
                 if (SpawnJourney(system, true)) populations[system]++;
         }
 
+        private bool IsUniComSystem(int system)
+        {
+            if (system == 0) return true;
+            var visited = new HashSet<int> { 0 };
+            var pending = new Queue<int>();
+            pending.Enqueue(0);
+            while (pending.Count > 0)
+            {
+                int current = pending.Dequeue();
+                if (!ports.TryGetValue(current, out var local)) continue;
+                foreach (var port in local)
+                {
+                    if (!bridgePairs.TryGetValue(port, out var other)) continue;
+                    if (other.SystemIndex == system) return true;
+                    if (visited.Add(other.SystemIndex)) pending.Enqueue(other.SystemIndex);
+                }
+            }
+            return false;
+        }
+
         private void SpawnAuthority(int system)
         {
+            // UniCom jurisdiction follows the bridge network reachable from Sector 001.
+            if (!IsUniComSystem(system)) return;
             if (!authoritySites.TryGetValue(system, out var sites) || sites.Count == 0) return;
             var region = galaxy.GetRegion(galaxy.Stars[system].Position);
             int tier = region == GalaxyChunkPrototype.GalacticRegion.FirstSector ? 3 :
