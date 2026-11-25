@@ -9,9 +9,6 @@ namespace UniCom.Prototype
         private readonly Transform[] exhaustFlames = new Transform[4];
         private readonly TrailRenderer[] contrails = new TrailRenderer[2];
         private Transform warpBubble;
-        private Mesh warpBubbleMesh;
-        private Vector3[] warpVertices;
-        private const int WarpSegments = 64;
         [Header("Movement visualization")]
         [SerializeField, Min(0.1f)] private float contrailLifetime = 1.8f;
         [SerializeField, Min(0.1f)] private float mainFlameLength = 3.2f;
@@ -146,81 +143,46 @@ namespace UniCom.Prototype
 
         private void CreateWarpBubble()
         {
-            // Flat translucent envelope in the flight plane, with a rounded forward
-            // cap and a long trailing tail. Its shape is updated without allocations.
-            warpVertices = new Vector3[(WarpSegments + 1) * 2];
-            var triangles = new int[WarpSegments * 6];
-            for (int i = 0; i < WarpSegments; i++)
+            var texture = Resources.Load<Texture2D>("FX/Warp_Bubble");
+            if (texture == null)
             {
-                int t = i * 6;
-                int a = i * 2;
-                triangles[t] = a;
-                triangles[t + 1] = a + 1;
-                triangles[t + 2] = a + 2;
-                triangles[t + 3] = a + 1;
-                triangles[t + 4] = a + 3;
-                triangles[t + 5] = a + 2;
+                Debug.LogWarning("UniCom: missing Resources/FX/Warp_Bubble.png");
+                return;
             }
-            warpBubbleMesh = new Mesh { name = "Relativistic warp envelope" };
-            warpBubbleMesh.MarkDynamic();
-            warpBubbleMesh.vertices = warpVertices;
-            warpBubbleMesh.triangles = triangles;
             var bubble = new GameObject("Relativistic warp bubble");
             bubble.transform.SetParent(ship, false);
             warpBubble = bubble.transform;
-            var filter = bubble.AddComponent<MeshFilter>();
-            filter.sharedMesh = warpBubbleMesh;
-            var renderer = bubble.AddComponent<MeshRenderer>();
-            Shader shader = Shader.Find("Sprites/Default");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-            var material = new Material(shader);
-            material.color = new Color(0.20f, 0.62f, 0.85f, 0.15f);
-            renderer.sharedMaterial = material;
+            // Source image points right (+X); rotate that axis to ship forward (+Z).
+            warpBubble.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.right);
+            var renderer = bubble.AddComponent<SpriteRenderer>();
+            renderer.sprite = Sprite.Create(texture, new Rect(0,0,texture.width,texture.height),
+                new Vector2(0.68f,0.5f), 100f, 0, SpriteMeshType.FullRect);
+            renderer.sortingOrder = 21;
             bubble.SetActive(false);
         }
 
         private void UpdateWarpBubble()
         {
-            if (!relativisticDriveEngaged)
+            if (warpBubble == null) return;
+            warpBubble.gameObject.SetActive(relativisticDriveEngaged);
+            if (!relativisticDriveEngaged) return;
+            var hull = ship.Find("Ship Sprite");
+            var renderer = hull != null ? hull.GetComponent<SpriteRenderer>() : null;
+            float length = activeShipDefinition != null ? activeShipDefinition.visualLength : 5f;
+            float width = length * 0.7f;
+            if (renderer != null && renderer.sprite != null)
             {
-                warpBubble.gameObject.SetActive(false);
-                return;
+                length = renderer.sprite.bounds.size.y * Mathf.Abs(hull.localScale.y);
+                width = renderer.sprite.bounds.size.x * Mathf.Abs(hull.localScale.x);
             }
-            warpBubble.gameObject.SetActive(true);
-            float fraction = Mathf.Clamp01(relativisticSpeed / (maxSpeed * 25f));
-            // Fit the envelope to the selected ship's displayed sprite dimensions.
-            // The art can be HD without affecting its physical world-space size.
-            float hullLength = activeShipDefinition != null ?
-                activeShipDefinition.visualLength : 5f;
-            float hullWidth = hullLength * 0.7f;
-            var spriteRuntime = ship.GetComponentInChildren<ShipSpriteRuntime>();
-            if (spriteRuntime != null)
-            {
-                var spriteRenderer = spriteRuntime.GetComponentInChildren<SpriteRenderer>();
-                if (spriteRenderer != null && spriteRenderer.sprite != null)
-                {
-                    Vector2 bounds = spriteRenderer.sprite.bounds.size;
-                    float scale = spriteRenderer.transform.localScale.x;
-                    hullWidth = Mathf.Max(1f, bounds.x * scale);
-                }
-            }
-            float halfWidth = Mathf.Max(hullWidth * 0.65f, 2.15f);
-            float width = halfWidth + Mathf.Lerp(0.8f, 2.7f, fraction);
-            float front = Mathf.Max(5f, hullLength * 0.7f);
-            float rear = -Mathf.Max(hullLength * 1.1f + 4f,
-                Mathf.Lerp(8f, 55f, fraction));
-            // A closed, softly tapered oblong: ship sits near the forward cap.
-            for (int i = 0; i <= WarpSegments; i++)
-            {
-                float t = i / (float)WarpSegments;
-                float z = Mathf.Lerp(front, rear, t);
-                float radius = width * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * Mathf.PI)), 0.65f);
-                int v = i * 2;
-                warpVertices[v] = new Vector3(-radius, 0.95f, z);
-                warpVertices[v + 1] = new Vector3(radius, 0.95f, z);
-            }
-            warpBubbleMesh.vertices = warpVertices;
-            warpBubbleMesh.RecalculateBounds();
+            // Fit the hull into the broad forward portion, not the tapered tail.
+            float longitudinal = length * 2.6f;
+            float transverse = Mathf.Max(width * 1.65f, longitudinal / 2f);
+            longitudinal = Mathf.Max(longitudinal, transverse * 1.8f);
+            var effect = warpBubble.GetComponent<SpriteRenderer>().sprite;
+            warpBubble.localPosition = new Vector3(0f,0.95f,0f);
+            warpBubble.localScale = new Vector3(longitudinal / effect.bounds.size.x,
+                transverse / effect.bounds.size.y,1f);
         }
 
         private void UpdateMovementVisuals()
