@@ -7,6 +7,7 @@ namespace UniCom.Prototype
         private MeshRenderer spaceBackgroundRenderer;
         private Material spaceBackgroundMaterial;
         private Mesh spaceBackgroundMesh;
+        private float warpBackgroundBlend;
         private float lastBackgroundZoom = -1f;
         private float lastBackgroundAspect = -1f;
 
@@ -45,7 +46,8 @@ namespace UniCom.Prototype
             spaceBackgroundMesh.RecalculateBounds();
             filter.sharedMesh = spaceBackgroundMesh;
             spaceBackgroundRenderer = background.AddComponent<MeshRenderer>();
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+            Shader shader = Resources.Load<Shader>("FX/WarpStarfield");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null) shader = Shader.Find("Unlit/Texture");
             spaceBackgroundMaterial = new Material(shader);
             spaceBackgroundMaterial.mainTexture = texture;
@@ -74,6 +76,20 @@ namespace UniCom.Prototype
             float tileV = (2f * zoom) / worldTileHeight;
             float tileU = tileV * aspect * 1440f / 1920f;
             Vector3 p = ship.position;
+            float targetWarp = relativisticDriveEngaged
+                ? (galaxy.IsInsideSolarSystem(p) ? 0.55f : 1f) : 0f;
+            warpBackgroundBlend = Mathf.MoveTowards(warpBackgroundBlend, targetWarp, Time.deltaTime * 2f);
+            if (spaceBackgroundMaterial.HasProperty("_WarpStrength"))
+            {
+                Vector3 forward = ship.forward;
+                Vector2 direction = new Vector2(Vector3.Dot(forward, viewCamera.transform.right),
+                    Vector3.Dot(forward, viewCamera.transform.up)).normalized;
+                Vector3 center = viewCamera.WorldToViewportPoint(p);
+                spaceBackgroundMaterial.SetFloat("_WarpStrength", warpBackgroundBlend);
+                spaceBackgroundMaterial.SetVector("_WarpDirection", new Vector4(direction.x,direction.y,0f,0f));
+                spaceBackgroundMaterial.SetVector("_WarpCenter", new Vector4(center.x,center.y,0f,0f));
+                spaceBackgroundMaterial.SetFloat("_ViewportAspect", aspect);
+            }
             spaceBackgroundMaterial.mainTextureScale = new Vector2(tileU, tileV);
             // UV scale changes around the mesh's lower-left UV origin by default.
             // Subtract half the visible UV span so the ship/camera centre remains
