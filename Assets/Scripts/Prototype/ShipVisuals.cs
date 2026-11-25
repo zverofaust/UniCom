@@ -242,21 +242,25 @@ namespace UniCom.Prototype
                 float across = (x + 0.5f) / size * 2f - 1f;
                 float aft = 1f - (y + 0.5f) / size;
                 float envelope = Mathf.SmoothStep(0f, 1f, aft / 0.09f) * Mathf.Pow(1f - aft, 1.7f);
-                float haze = 0.32f * Mathf.Exp(-across * across / (0.07f + aft * 0.13f));
+                float haze = 0.24f * Mathf.Exp(-across * across / (0.025f + aft * aft * 0.65f));
                 float filaments = 0f;
-                for (int i = -5; i <= 5; i++)
+                // Uneven, straight rays diverge from a compact ignition origin.
+                for (int i = -9; i <= 9; i++)
                 {
-                    float axis = i * (0.018f + aft * 0.11f);
-                    float bend = 0.018f * Mathf.Sin(aft * 19f + i * 2.4f) * aft;
-                    float width = 0.005f + 0.008f * (1f - aft);
-                    float ray = Mathf.Exp(-Mathf.Pow((across - axis - bend) / width, 2f));
-                    float modulation = 0.55f + 0.45f * Mathf.Sin(aft * (24f + Mathf.Abs(i) * 4f) + i * 4.1f);
-                    filaments += ray * modulation * (1f - Mathf.Abs(i) * 0.085f);
+                    float spread = i / 9f + 0.045f * Mathf.Sin(i * 7.13f);
+                    float axis = spread * aft * 1.65f;
+                    float width = 0.003f + 0.008f * aft;
+                    float distance = across - axis;
+                    float ray = Mathf.Exp(-Mathf.Pow(distance / width, 2f));
+                    float glow = 0.25f * Mathf.Exp(-Mathf.Pow(distance / (width * 4f), 2f));
+                    float brightness = 0.35f + 0.65f * Mathf.Pow(0.5f + 0.5f * Mathf.Cos(i * 2.37f), 2f);
+                    filaments += (ray + glow) * brightness;
                 }
+                envelope *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.85f, 1f, Mathf.Abs(across)));
                 float core = Mathf.Exp(-across * across * 90f - Mathf.Pow((aft - 0.09f) * 13f, 2f));
                 float alpha = Mathf.Clamp01((haze + filaments * 0.75f + core) * envelope);
                 float white = Mathf.Clamp01(filaments + core);
-                pixels[y * size + x] = new Color(Mathf.Lerp(0.35f, 1f, white), Mathf.Lerp(0.7f, 1f, white), 1f, alpha);
+                pixels[y * size + x] = new Color(Mathf.Lerp(0.35f, 1f, white), Mathf.Lerp(0.38f, 1f, white), 1f, alpha);
             }
             texture.SetPixels(pixels);
             texture.Apply(false, true);
@@ -280,7 +284,7 @@ namespace UniCom.Prototype
             float flicker = Mathf.PerlinNoise(warpWakePhase * 19f, 0.37f);
             float pulse = Mathf.PerlinNoise(warpWakePhase * 11f, 7.2f);
             warpWake.transform.localPosition = new Vector3(0f, 0.65f, -length * 0.35f);
-            warpWake.transform.localScale = new Vector3(transverse * (0.975f + flicker * 0.225f), length * (6f + pulse * 2.25f), 1f);
+            warpWake.transform.localScale = new Vector3(transverse * (1.65f + flicker * 0.35f), length * (6f + pulse * 2.25f), 1f);
             warpWake.color = new Color(1f, 1f, 1f, (0.16f + flicker * 0.18f) * Mathf.Lerp(0.35f, 1f, warpBubbleFade));
             if (entering)
             {
@@ -304,7 +308,7 @@ namespace UniCom.Prototype
             while (renderer != null && elapsed < duration)
             {
                 float t = elapsed / duration;
-                renderer.transform.localScale = new Vector3(transverse * Mathf.Lerp(3f, 4.5f, t), length * Mathf.Lerp(15f, 22.5f, t), 1f);
+                renderer.transform.localScale = new Vector3(transverse * Mathf.Lerp(5f, 7.5f, t), length * Mathf.Lerp(15f, 22.5f, t), 1f);
                 renderer.color = new Color(1f, 1f, 1f, Mathf.Exp(-t * 5f) * (1f - t));
                 yield return null;
                 elapsed += Time.deltaTime;
