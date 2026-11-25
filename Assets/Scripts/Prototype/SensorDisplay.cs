@@ -17,7 +17,7 @@ namespace UniCom.Prototype
         private Vector2 starmapClipSize = new Vector2(188f, 166f);
         // Full-galaxy view plus three progressively closer, ship-centered views.
         private static readonly float[] StarmapZoomFractions = { 1f, 0.4f, 0.15f };
-        private Rect StarmapViewBounds()
+        private Rect StarmapViewBounds(Rect viewport)
         {
             Rect full = galaxy.Bounds;
             float fraction = starmapExpanded ? expandedStarmapZoom :
@@ -25,10 +25,13 @@ namespace UniCom.Prototype
             // Preserve identical world units per pixel on both axes.
             // The galaxy is circular, not an ellipse, regardless of viewport shape.
             float span = Mathf.Max(full.width, full.height) * fraction;
+            float shortSide = Mathf.Min(viewport.width, viewport.height);
+            float worldWidth = span * viewport.width / shortSide;
+            float worldHeight = span * viewport.height / shortSide;
             Vector2 center = fraction >= 0.999f ? full.center :
                 new Vector2(ship.position.x, ship.position.z);
-            return new Rect(center.x - span * 0.5f,
-                center.y - span * 0.5f, span, span);
+            return new Rect(center.x - worldWidth * 0.5f,
+                center.y - worldHeight * 0.5f, worldWidth, worldHeight);
         }
 
         // Display zoom is independent of the ship's intrinsic sensor detection radius.
@@ -254,10 +257,10 @@ namespace UniCom.Prototype
         private void DrawStarmap(Rect panel)
         {
             var map = starmapExpanded ? ExpandedMapViewport(panel, 75f) :
-                new Rect(panel.x + 16f, panel.y + 30f, 188f, 166f);
+                new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
             GUI.Box(map, GUIContent.none);
             HandleExpandedStarmapZoom(map);
-            Rect bounds = StarmapViewBounds();
+            Rect bounds = StarmapViewBounds(map);
             starmapClipSize = map.size;
             HandleStarmapSelection(map, bounds);
             GUI.BeginGroup(map);
