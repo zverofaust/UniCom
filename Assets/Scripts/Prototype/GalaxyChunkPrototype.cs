@@ -66,14 +66,14 @@ namespace UniCom.Prototype
         {
             switch (type)
             {
-                case 'D': return "CLASS-D BARREN PLANET";
+                case 'D': return "CLASS-D AIRLESS PLANET";
                 case 'H': return "CLASS-H DESERT PLANET";
                 case 'J': return "CLASS-J GAS GIANT";
-                case 'K': return "CLASS-K TERRAFORMABLE PLANET";
-                case 'L': return "CLASS-L MARGINAL PLANET";
+                case 'K': return "CLASS-K BARREN PLANET";
+                case 'L': return "CLASS-L ICE PLANET";
                 case 'M': return "CLASS-M TEMPERATE PLANET";
                 case 'O': return "CLASS-O OCEANIC PLANET";
-                case 'Y': return "CLASS-Y DEMON PLANET";
+                case 'Y': return "CLASS-Y EXTREME PLANET";
                 default: return "UNCLASSIFIED PLANET";
             }
         }
