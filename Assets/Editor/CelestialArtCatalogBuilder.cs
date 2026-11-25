@@ -51,21 +51,27 @@ public static class CelestialArtCatalogBuilder
             catalog.colonyLevels = new Sprite[5];
             for (int level = 1; level <= 5; level++)
                 catalog.colonyLevels[level - 1] = SpriteAt("Planets/colony_level_" + level + ".png");
-            string backgroundPath = Root + "Background.png";
-            var backgroundImporter = AssetImporter.GetAtPath(backgroundPath) as TextureImporter;
-            if (backgroundImporter != null &&
-                (backgroundImporter.wrapMode != TextureWrapMode.Repeat ||
-                 backgroundImporter.textureType != TextureImporterType.Default))
-            {
-                backgroundImporter.textureType = TextureImporterType.Default;
-                backgroundImporter.wrapMode = TextureWrapMode.Repeat;
-                backgroundImporter.SaveAndReimport();
-            }
-            catalog.background = AssetDatabase.LoadAssetAtPath<Texture2D>(backgroundPath);
+            catalog.backgrounds = new[] { BackgroundAt("background_1"), BackgroundAt("background_2") };
+            catalog.warpBackgrounds = new[] { BackgroundAt("background_warp_1"), BackgroundAt("background_warp_2") };
+            catalog.background = BackgroundAt("Background");
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
         }
         finally { building = false; }
+    }
+
+    private static Texture2D BackgroundAt(string name)
+    {
+        string path = Root + name + ".png";
+        var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (importer == null) return null;
+        if (importer.textureType != TextureImporterType.Default || importer.wrapMode != TextureWrapMode.Repeat)
+        {
+            importer.textureType = TextureImporterType.Default;
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
     private static Sprite[] Pool(char type)
