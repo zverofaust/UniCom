@@ -94,10 +94,15 @@ namespace UniCom.Prototype
                     ports.Add(body.SystemIndex, list = new List<GalaxyChunkPrototype.Body>());
                 list.Add(body);
             }
+            int coreCount = 0, midsCount = 0, rimCount = 0;
             foreach (var home in galaxy.Bodies)
             {
                 if (home.Kind != GalaxyChunkPrototype.BodyKind.Station) continue;
-                for (int i = 0; i < perStation; i++)
+                var region = galaxy.GetRegion(galaxy.Stars[home.SystemIndex].Position);
+                float multiplier = region == GalaxyChunkPrototype.GalacticRegion.Rim ? 0.75f :
+                    region == GalaxyChunkPrototype.GalacticRegion.Mids ? 1f : 1.25f;
+                int target = perStation <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(perStation * multiplier));
+                for (int i = 0; i < target; i++)
                 {
                     Sprite sprite = catalog[random.Next(catalog.Count)];
                     var def = ShipDefinition.Resolve(sprite.name.Substring(5));
@@ -111,9 +116,13 @@ namespace UniCom.Prototype
                     npc.State = State.Transit;
                     LoadContractCargo(npc, npc.Home, npc.Destination);
                     ships.Add(npc);
+                    if (region == GalaxyChunkPrototype.GalacticRegion.Rim) rimCount++;
+                    else if (region == GalaxyChunkPrototype.GalacticRegion.Mids) midsCount++;
+                    else coreCount++;
                 }
             }
-            Debug.Log("UniCom traffic: " + ships.Count + " logical NPC ships.");
+            Debug.Log("UniCom traffic: " + ships.Count + " logical NPC ships. Core (including Sector 001): " +
+                coreCount + ", Mids: " + midsCount + ", Rim: " + rimCount + ".");
         }
 
         // Phase one uses prevalidated straight local corridors. No global path search
