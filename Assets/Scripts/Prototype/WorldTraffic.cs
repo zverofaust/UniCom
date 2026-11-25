@@ -65,6 +65,11 @@ namespace UniCom.Prototype
         private float tickAccumulator, visualTimer;
         private int nextId;
         private float simulationTime;
+        private const float SystemGraceSeconds = 120f;
+        private readonly Dictionary<int, float> activeUntil = new Dictionary<int, float>();
+        private readonly List<int> expiredSystems = new List<int>();
+        public int ActiveSystemCount => activeUntil.Count;
+        public bool IsSystemActive(int system) => activeUntil.ContainsKey(system);
         private readonly IReadOnlyDictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body> bridgePairs;
         public bool IsPersistent(Npc npc)
         {
@@ -141,10 +146,9 @@ namespace UniCom.Prototype
                 targets[system] = target;
                 populations[system] = 0;
                 spawnTimers[system] = 3f + (float)random.NextDouble() * 12f;
-                for (int i = 0; i < target; i++)
-                    if (SpawnJourney(system, true)) populations[system]++;
+
             }
-            Debug.Log("UniCom traffic: " + ships.Count + " logical NPC ships across " + targets.Count + " port systems.");
+            Debug.Log("UniCom traffic: population targets initialized for " + targets.Count + " port systems; ships generated on activation.");
         }
 
         private bool SpawnJourney(int system, bool initial)
@@ -175,12 +179,43 @@ namespace UniCom.Prototype
             return true;
         }
 
+        // Multiple observers can share a system; each refreshes the same grace deadline.
+        public void ObserveSystem(int system)
+        {
+            if (!targets.TryGetValue(system, out int target)) return;
+            bool newlyActive = !activeUntil.ContainsKey(system);
+            activeUntil[system] = simulationTime + SystemGraceSeconds;
+            if (!newlyActive) return;
+            int missing = Mathf.Max(0, target - populations[system]);
+            for (int i = 0; i < missing; i++)
+                if (SpawnJourney(system, true)) populations[system]++;
+        }
+
+        private void ObservePosition(Vector3 observer)
+        {
+            // Include the sensor approach buffer so contacts do not appear at the boundary.
+            for (int i = 0; i < galaxy.Stars.Count; i++)
+            {
+                float range = galaxy.SystemRadius(i) + activationRange;
+                if ((galaxy.Stars[i].Position - observer).sqrMagnitude <= range * range)
+                    ObserveSystem(i);
+            }
+        }
+
+        private void ExpireSystems()
+        {
+            expiredSystems.Clear();
+            foreach (var entry in activeUntil)
+                if (entry.Value <= simulationTime) expiredSystems.Add(entry.Key);
+            foreach (int system in expiredSystems) activeUntil.Remove(system);
+        }
+
         private void Replenish(float dt)
         {
             foreach (var entry in targets)
             {
                 int system = entry.Key;
-                if (populations[system] >= entry.Value) continue;
+                if (!IsSystemActive(system) || populations[system] >= entry.Value) continue;
                 spawnTimers[system] -= dt;
                 if (spawnTimers[system] > 0f) continue;
                 spawnTimers[system] = 5f + (float)random.NextDouble() * 15f;
@@ -276,16 +311,20 @@ namespace UniCom.Prototype
 
         public void Tick(float dt, Vector3 observer)
         {
+            ObservePosition(observer);
             tickAccumulator += dt;
             while (tickAccumulator >= Step)
             {
                 tickAccumulator -= Step;
                 simulationTime += Step;
+                ExpireSystems();
                 for (int i = ships.Count - 1; i >= 0; i--)
                 {
                     var npc = ships[i];
                     npc.PreviousPosition = npc.Position;
-                    Advance(npc, Step);
+                    if (!IsSystemActive(npc.Home.SystemIndex) && !IsPersistent(npc) && npc.State != State.Jumping)
+                        npc.Retired = true;
+                    else Advance(npc, Step);
                     if (!npc.Retired) continue;
                     if (npc.Visual != null) UnityEngine.Object.Destroy(npc.Visual.gameObject);
                     npc.Visual = null;
