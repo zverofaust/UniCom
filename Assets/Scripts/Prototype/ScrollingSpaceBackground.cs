@@ -24,7 +24,10 @@ namespace UniCom.Prototype
             // outside the galaxy. UVs tile and scroll against world-space movement.
             var background = new GameObject("Infinite Scrolling Star Background");
             background.transform.SetParent(viewCamera.transform, false);
-            background.transform.localPosition = new Vector3(0f, 0f, 900f);
+            // The camera now sits 1200 units behind the ship. The opaque
+            // background must be farther away than all gameplay sprites,
+            // otherwise it occludes the entire scene.
+            background.transform.localPosition = new Vector3(0f, 0f, 4800f);
             background.transform.localRotation = Quaternion.identity;
             var filter = background.AddComponent<MeshFilter>();
             spaceBackgroundMesh = new Mesh { name = "Background Tiling Quad" };
@@ -72,9 +75,12 @@ namespace UniCom.Prototype
             float tileU = tileV * aspect * 1440f / 1920f;
             Vector3 p = ship.position;
             spaceBackgroundMaterial.mainTextureScale = new Vector2(tileU, tileV);
+            // UV scale changes around the mesh's lower-left UV origin by default.
+            // Subtract half the visible UV span so the ship/camera centre remains
+            // fixed when zooming, while world-position scrolling stays unchanged.
             spaceBackgroundMaterial.mainTextureOffset =
-                new Vector2(p.x / (worldTileHeight * 1920f / 1440f),
-                    p.z / worldTileHeight);
+                new Vector2(p.x / (worldTileHeight * 1920f / 1440f) - tileU * 0.5f,
+                    p.z / worldTileHeight - tileV * 0.5f);
         }
     }
 }

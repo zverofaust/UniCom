@@ -48,6 +48,9 @@ public static class CelestialArtCatalogBuilder
             catalog.protostar = SpriteAt("Stars/Protostar.png");
             catalog.blueGiant = SpriteAt("Stars/Blue_Giant.png");
             catalog.shadingMask = SpriteAt("Planets/Shading_Mask.png");
+            catalog.colonyLevels = new Sprite[5];
+            for (int level = 1; level <= 5; level++)
+                catalog.colonyLevels[level - 1] = SpriteAt("Planets/colony_level_" + level + ".png");
             string backgroundPath = Root + "Background.png";
             var backgroundImporter = AssetImporter.GetAtPath(backgroundPath) as TextureImporter;
             if (backgroundImporter != null &&

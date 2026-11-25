@@ -10,7 +10,8 @@ namespace UniCom.Prototype
         private GalaxyChunkPrototype.Body autopilotDestination;
         private Vector3 autopilotPoint;
         private bool autopilotPointValid;
-        private bool autoSpeed;
+        private Vector3 autopilotBodyArrivalPoint;
+        private bool autopilotBodyArrivalValid;
         private bool autoSpeedDeparturePending;
         private bool autopilotFinalApproach;
         private string DestinationLabel => autopilotDestination != null ? autopilotDestination.Name :
@@ -18,10 +19,38 @@ namespace UniCom.Prototype
                 Mathf.RoundToInt(autopilotPoint.z) + ")" : "NONE";
         private bool HasNavigationTarget => autopilotDestination != null || autopilotPointValid;
         private Vector3 NavigationGoal => autopilotDestination != null ?
-            ArrivalPoint(autopilotDestination) : autopilotPoint;
+            (autopilotBodyArrivalValid ? autopilotBodyArrivalPoint : ArrivalPoint(autopilotDestination)) : autopilotPoint;
         private readonly List<Vector3> navigationRoute = new List<Vector3>();
         private float routeRefreshTimer;
         private int routeWaypointIndex;
+
+        // Small corrections can be steered at FTL; larger turns require a
+        // sublight realignment before the drive may be engaged again.
+        private const float FtlCourseCorrectionAngle = 12f;
+        private const float FtlEngageAngle = 3f;
+        private bool autopilotFtlRealignment;
+
+        private void RetargetAutopilot()
+        {
+            autopilotActive = true;
+            autopilotFinalApproach = false;
+            autoSpeedDeparturePending = DestinationOutsideInnerRing();
+            navigationRoute.Clear();
+            routeWaypointIndex = 0;
+            routeRefreshTimer = 0f;
+            RebuildNavigationRoute();
+            if (!relativisticDriveEngaged && !relativisticDriveCharging) return;
+            Vector3 heading = navigationRoute.Count > 0
+                ? navigationRoute[0] - ship.position : NavigationGoal - ship.position;
+            heading.y = 0f;
+            float deviation = heading.sqrMagnitude > 0.01f
+                ? Mathf.Abs(Vector3.SignedAngle(ship.forward, heading, Vector3.up)) : 0f;
+            if (deviation > FtlCourseCorrectionAngle || !DestinationOutsideInnerRing())
+            {
+                autopilotFtlRealignment = true;
+                DisengageRelativisticDrive();
+            }
+        }
 
         private void SelectNavigationBody(GalaxyChunkPrototype.Body body, bool navigate)
         {
@@ -30,12 +59,10 @@ namespace UniCom.Prototype
             if (navigate && body != null)
             {
                 autopilotDestination = body;
+                autopilotBodyArrivalPoint = ArrivalPoint(body);
+                autopilotBodyArrivalValid = true;
                 autopilotPointValid = false;
-                autopilotActive = true;
-                autopilotFinalApproach = false;
-                autoSpeedDeparturePending = autoSpeed && DestinationOutsideInnerRing();
-                routeRefreshTimer = 0f;
-                RebuildNavigationRoute();
+                RetargetAutopilot();
             }
         }
 
@@ -43,25 +70,23 @@ namespace UniCom.Prototype
         {
             galacticAutopilot = false;
             autopilotDestination = null;
+            autopilotBodyArrivalValid = false;
             autopilotPoint = point;
             autopilotPointValid = true;
-            autopilotActive = true;
-            autopilotFinalApproach = false;
-            autoSpeedDeparturePending = autoSpeed && DestinationOutsideInnerRing();
-            routeRefreshTimer = 0f;
-            RebuildNavigationRoute();
+            RetargetAutopilot();
         }
 
         private void ToggleAutopilot()
         {
             if (autopilotActive) { autopilotActive = false; autopilotFinalApproach = false; return; }
             if (!HasNavigationTarget && selectedNavigationBody != null)
+            {
                 autopilotDestination = selectedNavigationBody;
+                autopilotBodyArrivalPoint = ArrivalPoint(selectedNavigationBody);
+                autopilotBodyArrivalValid = true;
+            }
             if (!HasNavigationTarget) return;
-            autopilotActive = true;
-            autoSpeedDeparturePending = autoSpeed && DestinationOutsideInnerRing();
-            routeRefreshTimer = 0f;
-            RebuildNavigationRoute();
+            RetargetAutopilot();
         }
 
         private bool AutopilotAligned()
@@ -73,21 +98,31 @@ namespace UniCom.Prototype
                  Mathf.Abs(angularVelocity) < 1f);
         }
 
+        private bool AutopilotAlignedForFtl()
+        {
+            if (navigationRoute.Count == 0 || ship == null) return false;
+            Vector3 delta = navigationRoute[Mathf.Min(routeWaypointIndex,
+                navigationRoute.Count - 1)] - ship.position;
+            delta.y = 0f;
+            if (delta.sqrMagnitude < 1f) return false;
+            return Mathf.Abs(Vector3.SignedAngle(ship.forward, delta, Vector3.up)) <=
+                FtlEngageAngle && Mathf.Abs(angularVelocity) < 2f;
+        }
+
         private bool DestinationOutsideInnerRing()
         {
             if (!HasNavigationTarget) return false;
             // Inner ring is one third of the selected sensor tier.
             return !autopilotFinalApproach &&
-                Vector3.Distance(ship.position, NavigationGoal) > SensorRanges[sensorZoomTier] / 3f;
+                Vector3.Distance(ship.position, NavigationGoal) > 500f;
         }
 
         private void UpdateAutopilotInputs(float dt)
         {
             if (!autopilotActive || !HasNavigationTarget) return;
-            // Transition to sublight before the final destination. Once entered,
-            // do not let Auto-Speed re-spool the drive during approach.
+            // Transition to sublight for final approach; do not re-spool.
             if (!autopilotFinalApproach &&
-                Vector3.Distance(ship.position, NavigationGoal) <= 750f)
+                Vector3.Distance(ship.position, NavigationGoal) <= 500f)
             {
                 autopilotFinalApproach = true;
                 autoSpeedDeparturePending = false;
@@ -115,10 +150,19 @@ namespace UniCom.Prototype
             Vector3 delta = waypoint - ship.position;
             delta.y = 0f;
             float distance = delta.magnitude;
+            if ((relativisticDriveEngaged || relativisticDriveCharging) &&
+                distance > 0.01f &&
+                Mathf.Abs(Vector3.SignedAngle(ship.forward, delta, Vector3.up)) >
+                    FtlCourseCorrectionAngle)
+            {
+                autopilotFtlRealignment = true;
+                DisengageRelativisticDrive();
+                autoSpeedDeparturePending = DestinationOutsideInnerRing();
+            }
             // Celestial surfaces are not traversable: approach the near-side perimeter.
-            float arrivalDistance = routeWaypointIndex >= navigationRoute.Count - 1 ? 0f : 80f;
+            float arrivalDistance = 0f;
             float remaining = Mathf.Max(0f, distance - arrivalDistance);
-            if (remaining < 4f && velocity.magnitude < 2f && !relativisticDriveEngaged)
+            if (Vector3.Distance(ship.position, NavigationGoal) < 4f && velocity.magnitude < 2f && !relativisticDriveEngaged)
             {
                 autopilotActive = false;
                 forwardInput = lateralInput = rotationInput = 0f;
@@ -129,9 +173,9 @@ namespace UniCom.Prototype
             float angle = Vector3.SignedAngle(ship.forward, delta.normalized, Vector3.up);
             float turnScale = relativisticDriveEngaged ? relativisticTurnMultiplier : 1f;
             float effectiveAngularAcceleration = Mathf.Max(0.1f, angularAcceleration * turnScale);
-            float stoppingAngle = angularVelocity * angularVelocity / (2f * effectiveAngularAcceleration);
+            float stoppingAngle = angularVelocity * angularVelocity / (2f * Mathf.Max(0.1f, angularBraking));
             float desiredTurn = Mathf.Abs(angle) > stoppingAngle + 1.5f ? Mathf.Sign(angle)
-                : Mathf.Abs(angularVelocity) > 0.5f ? -Mathf.Sign(angularVelocity) : 0f;
+                : 0f;
             rotationInput = Mathf.Abs(angle) < 1f && Mathf.Abs(angularVelocity) < 2f ? 0f : desiredTurn;
 
             // In relativistic flight the drive sets translation; navigation only steers.
@@ -147,7 +191,7 @@ namespace UniCom.Prototype
             float deceleration = assistedBraking + reverseAcceleration;
             float stoppingDistance = Mathf.Max(0f, closingSpeed * closingSpeed / (2f * deceleration));
             bool facingTarget = Mathf.Abs(angle) < 12f;
-            if (remaining <= stoppingDistance + 18f)
+            if (closingSpeed > 1f && remaining <= stoppingDistance + 4f)
             {
                 // Counterthrust in the ship's local frame; existing flight physics
                 // remains responsible for acceleration and deceleration.
@@ -160,7 +204,8 @@ namespace UniCom.Prototype
             {
                 forwardInput = facingTarget ? 1f : 0f;
                 lateralInput = 0f;
-                brakeInput = false;
+                brakeInput = remaining < 4f;
+                if (brakeInput) forwardInput = 0f;
             }
         }
 
@@ -172,11 +217,18 @@ namespace UniCom.Prototype
             Vector3 outward = ship.position - body.Position;
             outward.y = 0f;
             if (outward.sqrMagnitude < 1f) outward = Vector3.right;
-            // Gates need an arrival point inside their 200-unit activation radius.
-            // Other bodies are approached to approximately 200 units beyond the surface.
-            float offset = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ?
-                150f : body.Radius + 200f;
+            // Approach close to the actual object, not 200 units short of it.
+            // Stars retain a larger exclusion margin for their repulsion field.
+            float offset = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 35f :
+                body.Radius + (body.Kind == GalaxyChunkPrototype.BodyKind.Star ? 350f :
+                body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ? 45f : 20f);
             return body.Position + outward.normalized * offset;
+        }
+
+        // Gravity wells affect drive eligibility, never sublight route clearance.
+        private static float NavigationClearance(GalaxyChunkPrototype.Body body)
+        {
+            return body.Radius + 5f;
         }
 
         private bool RouteSegmentClear(Vector3 a, Vector3 b, GalaxyChunkPrototype.Body destination)
@@ -187,10 +239,8 @@ namespace UniCom.Prototype
             if (len2 < 0.001f) return true;
             foreach (var obstacle in galaxy.Bodies)
             {
-                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Station ||
-                    obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
-                float safe = obstacle.Radius + (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Star ? 950f : 220f);
-                if (obstacle == destination) safe = obstacle.Radius + 100f;
+                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                float safe = NavigationClearance(obstacle);
                 Vector2 center = XZ(obstacle.Position);
                 float t = Mathf.Clamp01(Vector2.Dot(center - p, pq) / len2);
                 // Permit starting inside a clearance envelope, provided the segment moves outward.
@@ -212,21 +262,24 @@ namespace UniCom.Prototype
             if (!autopilotActive || !HasNavigationTarget) return;
             Vector3 start = ship.position;
             Vector3 goal = NavigationGoal;
+            if (RouteSegmentClear(start, goal, autopilotDestination))
+            {
+                navigationRoute.Add(goal);
+                return;
+            }
             var nodes = new List<Vector3> { start, goal };
             // Visibility graph with candidate tangential points around obstacle discs.
             // Eight directions per object offer coarse but reliable detours.
             foreach (var obstacle in galaxy.Bodies)
             {
-                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Station ||
-                    obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ||
-                    obstacle == autopilotDestination) continue;
+                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
                 Vector2 center = XZ(obstacle.Position);
                 Vector2 line = XZ(goal - start);
                 float length2 = line.sqrMagnitude;
                 if (length2 < 1f) continue;
                 float projection = Mathf.Clamp01(Vector2.Dot(center - XZ(start), line) / length2);
                 float distance = Vector2.Distance(center, XZ(start) + line * projection);
-                float clearance = obstacle.Radius + (obstacle.Kind == GalaxyChunkPrototype.BodyKind.Star ? 950f : 220f);
+                float clearance = NavigationClearance(obstacle);
                 if (distance > clearance + 1500f) continue;
                 for (int j = 0; j < 12; j++)
                 {
@@ -273,7 +326,8 @@ namespace UniCom.Prototype
                 // A periodic replan must not erase a route that was already valid.
                 // This is particularly important when the drive drops out at a
                 // gravity-well boundary and sublight navigation takes over.
-                if (previousRoute.Count > 0)
+                if (previousRoute.Count > 0 && previousWaypoint < previousRoute.Count &&
+                    RouteSegmentClear(start, previousRoute[previousWaypoint], autopilotDestination))
                 {
                     navigationRoute.AddRange(previousRoute);
                     routeWaypointIndex = Mathf.Clamp(previousWaypoint, 0, navigationRoute.Count - 1);
@@ -282,13 +336,47 @@ namespace UniCom.Prototype
                 {
                     // Initial route failed: attempt a short, collision-free
                     // local leg toward the goal, without crossing a celestial disc.
-                    Vector3 direction = (goal - start).normalized;
-                    for (int step = 1; step <= 12; step++)
+                    // Never treat a short emergency leg as the final destination.
+                    // Find a reachable tangent around the nearest physical obstacle.
+                    Vector3 direction = goal - start;
+                    direction.y = 0f;
+                    if (direction.sqrMagnitude < 1f) return;
+                    direction.Normalize();
+                    float bestScore = float.PositiveInfinity;
+                    Vector3 best = Vector3.zero;
+                    bool found = false;
+                    foreach (var obstacle in galaxy.Bodies)
                     {
-                        Vector3 candidate = start + direction * (step * 100f);
-                        if (!RouteSegmentClear(start, candidate, autopilotDestination)) break;
-                        navigationRoute.Clear();
-                        navigationRoute.Add(candidate);
+                        if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                        float safe = NavigationClearance(obstacle) + 45f;
+                        Vector3 radial = start - obstacle.Position;
+                        radial.y = 0f;
+                        if (radial.sqrMagnitude < 0.01f) radial = Vector3.right;
+                        for (int j = 0; j < 16; j++)
+                        {
+                            float angle = j * Mathf.PI * 2f / 16f;
+                            Vector3 candidate = obstacle.Position +
+                                new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * safe;
+                            if (!RouteSegmentClear(start, candidate, autopilotDestination)) continue;
+                            if (!RouteSegmentClear(candidate, goal, autopilotDestination)) continue;
+                            float score = Vector3.Distance(start, candidate) +
+                                Vector3.Distance(candidate, goal);
+                            if (score >= bestScore) continue;
+                            bestScore = score;
+                            best = candidate;
+                            found = true;
+                        }
+                    }
+                    if (found)
+                    {
+                        navigationRoute.Add(best);
+                        navigationRoute.Add(goal);
+                    }
+                    else
+                    {
+                        // A temporary obstruction must not silently complete AP.
+                        // Maintain the target and replan on the next interval.
+                        routeRefreshTimer = 0.25f;
                     }
                 }
             }

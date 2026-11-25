@@ -8,6 +8,44 @@ namespace UniCom.Prototype
     public sealed class GalaxyChunkPrototype
     {
         public enum BodyKind { Star, RockyPlanet, GasGiant, Moon, Station, JumpBridge }
+        public enum StationArchetype
+        {
+            MiningStation, VolatileExtractionPlant, ManufacturingFacility,
+            HighTechManufacturingFacility, FuelRefinery, AgriculturalStation,
+            Shipyard, ResearchOutpost, CommercialHub
+        }
+
+        public static readonly string[] StationArchetypeNames =
+        {
+            "Mining Station", "Volatile Extraction Plant", "Manufacturing Facility",
+            "High-Tech Manufacturing Facility", "Fuel Refinery", "Agricultural Station",
+            "Shipyard", "Research Outpost", "Commercial Hub"
+        };
+
+        private StationArchetype ChooseStationArchetype(Body host)
+        {
+            // Weighted selection: exclusions are absolute, preferences influence
+            // likelihood without excluding otherwise valid station types.
+            int[] weights = { 10, 10, 10, 10, 10, 10, 10, 10, 10 };
+            char planetClass = host.PlanetClass;
+            bool gasMoon = host.Kind == BodyKind.Moon && host.Parent != null &&
+                host.Parent.Kind == BodyKind.GasGiant;
+            if (planetClass == 'L' || planetClass == 'O') weights[0] = 0;
+            else if (planetClass == 'M') weights[0] = 3;
+            if (gasMoon || planetClass == 'O') weights[1] = 30;
+            if (gasMoon || planetClass == 'L' || planetClass == 'O') weights[4] = 25;
+            weights[5] = planetClass == 'M' || planetClass == 'O' ? 40 : 2;
+            int total = 0;
+            foreach (int weight in weights) total += weight;
+            int roll = (int)((uint)StableArtHash(host.SystemIndex, host.Name, 97) % (uint)total);
+            for (int i = 0; i < weights.Length; i++)
+            {
+                if (roll < weights[i]) return (StationArchetype)i;
+                roll -= weights[i];
+            }
+            return StationArchetype.CommercialHub;
+        }
+
         public enum StellarType { YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar, BlueGiant }
         public static string StellarTypeName(StellarType type)
         {
@@ -28,14 +66,14 @@ namespace UniCom.Prototype
         {
             switch (type)
             {
-                case 'D': return "CLASS-D BARREN PLANET";
+                case 'D': return "CLASS-D AIRLESS PLANET";
                 case 'H': return "CLASS-H DESERT PLANET";
                 case 'J': return "CLASS-J GAS GIANT";
-                case 'K': return "CLASS-K TERRAFORMABLE PLANET";
-                case 'L': return "CLASS-L MARGINAL PLANET";
+                case 'K': return "CLASS-K BARREN PLANET";
+                case 'L': return "CLASS-L ICE PLANET";
                 case 'M': return "CLASS-M TEMPERATE PLANET";
                 case 'O': return "CLASS-O OCEANIC PLANET";
-                case 'Y': return "CLASS-Y DEMON PLANET";
+                case 'Y': return "CLASS-Y EXTREME PLANET";
                 default: return "UNCLASSIFIED PLANET";
             }
         }
@@ -100,12 +138,17 @@ namespace UniCom.Prototype
         {
             GalacticRegion region = GetRegion(position);
             if (region == GalacticRegion.FirstSector) return 1;
-            // Clockwise from galactic north (+Z).
+
+            // Angular subdivisions, clockwise from galactic north (+Z).
+            // Core: 12 wedges; Mids: 24 wedges; Rim: 36 wedges.
+            int wedges = SectorsPerRing * (int)region;
             float angle = Mathf.Atan2(position.x, position.z);
             if (angle < 0f) angle += Mathf.PI * 2f;
-            int wedge = Mathf.Min(SectorsPerRing - 1,
-                Mathf.FloorToInt(angle / (Mathf.PI * 2f / SectorsPerRing)));
-            return 2 + ((int)region - 1) * SectorsPerRing + wedge;
+            int wedge = Mathf.Min(wedges - 1,
+                Mathf.FloorToInt(angle / (Mathf.PI * 2f / wedges)));
+            int offset = region == GalacticRegion.Core ? 2 :
+                region == GalacticRegion.Mids ? 14 : 38;
+            return offset + wedge;
         }
         public static string RegionName(GalacticRegion region)
         {
@@ -122,6 +165,16 @@ namespace UniCom.Prototype
             public BodyKind Kind;
             public StellarType StarType;
             public char PlanetClass;
+            public int StationVisualType;
+            public StationArchetype StationType;
+            // 0 = uncolonized; 1-5 = development level. Station.Parent references this body.
+            public int ColonyLevel;
+            public Transform ArtworkVisual;
+            public Sprite ArtworkSprite;
+            public SpriteRenderer ShadowRenderer;
+            public SpriteRenderer ColonyLightsRenderer;
+            public Material ColonySurfaceMaterial;
+            public Material ColonyLightsMaterial;
             public Vector3 Position;
             public float Radius;
             public int SystemIndex;
@@ -236,14 +289,17 @@ namespace UniCom.Prototype
                 Vector3 pos = new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
                 Color? tint = p == 1 ? new Color(0.20f, 0.48f, 0.90f) : (Color?)null;
                 var planet = Add(giant ? BodyKind.GasGiant : BodyKind.RockyPlanet, pos,
-                    giant ? 266f : 133f, 0, "UniCom " + Roman(p + 1), home, tint);
-                if (p == 1) secondRocky = planet;
+                    giant ? 266f : 133f, 0, p == 1 ? "UniCom Prime" : "UniCom " + Roman(p + 1), home, tint);
+                if (p == 1)
+                {
+                    secondRocky = planet;
+                    // The capital is always Class M, with matching artwork.
+                    SetPlanetBiome(planet, 'M');
+                }
                 if (p == 3) firstGiant = planet;
             }
             var homeMoon = Add(BodyKind.Moon, firstGiant.Position + new Vector3(1200f, 0f, 0f),
                 133f, 0, "UniCom IV-b", firstGiant);
-            AddStation(secondRocky, 0, "UniCom III Station", 0f);
-            AddStation(homeMoon, 0, "UniCom IV-b Station", 100f);
 
             // Generate the requested number of systems, including the authored capital.
             // Keep the minimum spacing while expanding the galactic bounds.
@@ -319,51 +375,309 @@ namespace UniCom.Prototype
                 }
             }
 
-            // Approximately 40–60% of generated systems receive a station.
-            int generatedSystems = Stars.Count - 1;
-            int stationSystems = generatedSystems == 0 ? 0 :
-                rng.Next(Mathf.CeilToInt(generatedSystems * 0.4f),
-                    Mathf.FloorToInt(generatedSystems * 0.6f) + 1);
-            var indices = new List<int>();
-            for (int i = 1; i < Stars.Count; i++) indices.Add(i);
-            for (int i = indices.Count - 1; i > 0; i--)
+            // Colonies are generated independently of the galaxy-layout RNG.
+            // The existing First Sector/Core/Mids/Rim boundaries are reused.
+            // Stations are generated AFTER all colony levels are assigned.
+            foreach (var body in Bodies)
             {
-                int j = rng.Next(i + 1);
-                int temp = indices[i]; indices[i] = indices[j]; indices[j] = temp;
+                if (body.Kind != BodyKind.RockyPlanet && body.Kind != BodyKind.Moon)
+                    continue;
+                // Independently halve ordinary colony establishment while retaining
+                // each region's existing development-level distribution.
+                // A separate hash salt avoids correlating establishment with level.
+                bool establishesColony = ((uint)StableArtHash(
+                    body.SystemIndex, body.Name, 101) % 100u) < 50u;
+                body.ColonyLevel = body == secondRocky ? 5 :
+                    establishesColony ? RollColonyLevel(body) : 0;
+                CreateColonyOverlays(body);
             }
-            for (int i = 0; i < stationSystems && i < indices.Count; i++)
+
+            // Every colony rolls its own station chance. Multiple stations in a
+            // system are valid; the station's Parent is the economic colony.
+            var colonies = new List<Body>();
+            foreach (var body in Bodies)
+                if (body.ColonyLevel > 0) colonies.Add(body);
+            foreach (var colony in colonies)
             {
-                int system = indices[i];
-                var candidates = new List<Body>();
-                foreach (var body in Bodies)
-                    if (body.SystemIndex == system &&
-                        (body.Kind == BodyKind.RockyPlanet || body.Kind == BodyKind.GasGiant || body.Kind == BodyKind.Moon))
-                        candidates.Add(body);
-                if (candidates.Count == 0) continue;
+                int chance = colony.ColonyLevel >= 3 ? 100 :
+                    colony.ColonyLevel == 2 ? 50 : 25;
+                int roll = (int)((uint)StableArtHash(colony.SystemIndex, colony.Name, 73) % 100u);
+                if (roll >= chance) continue;
+                // Sample different orbital bearings to avoid nearby moons/planets.
+                float initialAngle = (uint)StableArtHash(colony.SystemIndex, colony.Name, 79) % 360u;
                 bool placed = false;
-                for (int attempt = 0; attempt < 100 && !placed; attempt++)
-                {
-                    var host = candidates[rng.Next(candidates.Count)];
-                    placed = AddStation(host, system, Stars[system].Name + " Station",
-                        RandomRange(0f, 360f));
-                }
+                for (int attempt = 0; attempt < 72 && !placed; attempt++)
+                    placed = AddStation(colony, colony.SystemIndex,
+                        colony.Name + " Station", initialAngle + attempt * 137.50776f, (attempt / 24) * 110f);
+                if (!placed)
+                    Debug.LogWarning("Could not place station around " + colony.Name);
             }
+
+            // Summarize actual generated bodies after station placement, not
+            // probabilistic targets. Level 0 is uncolonized and excluded.
+            int rockyPlanets = 0;
+            int gasGiants = 0;
+            int generatedMoonCount = 0;
+            foreach (var body in Bodies)
+            {
+                if (body.Kind == BodyKind.RockyPlanet) rockyPlanets++;
+                else if (body.Kind == BodyKind.GasGiant) gasGiants++;
+                else if (body.Kind == BodyKind.Moon) generatedMoonCount++;
+            }
+            Debug.Log(string.Format(
+                "UniCom celestial bodies | Planets: {0} (Rocky: {1}, Gas giants: {2}) | Moons: {3}",
+                rockyPlanets + gasGiants, rockyPlanets, gasGiants, generatedMoonCount));
+
+            int[] colonyCounts = new int[6];
+            int stationCount = 0;
+            foreach (var body in Bodies)
+            {
+                if (body.Kind == BodyKind.Station)
+                    stationCount++;
+                else if ((body.Kind == BodyKind.RockyPlanet ||
+                          body.Kind == BodyKind.Moon) &&
+                         body.ColonyLevel >= 1 && body.ColonyLevel <= 5)
+                    colonyCounts[body.ColonyLevel]++;
+            }
+            int totalColonies = 0;
+            for (int level = 1; level <= 5; level++)
+                totalColonies += colonyCounts[level];
+            Debug.Log(string.Format(
+                "UniCom generation summary | Stations: {0} | Colonies: {1} " +
+                "(L1: {2}, L2: {3}, L3: {4}, L4: {5}, L5: {6})",
+                stationCount, totalColonies, colonyCounts[1], colonyCounts[2],
+                colonyCounts[3], colonyCounts[4], colonyCounts[5]));
+
+            int[] stationTypes = new int[StationArchetypeNames.Length];
+            foreach (var body in Bodies)
+                if (body.Kind == BodyKind.Station)
+                    stationTypes[(int)body.StationType]++;
+            var stationReport = new System.Text.StringBuilder("UniCom station archetypes:");
+            for (int i = 0; i < stationTypes.Length; i++)
+                stationReport.Append(" | ").Append(StationArchetypeNames[i])
+                    .Append(": ").Append(stationTypes[i]);
+            Debug.Log(stationReport.ToString());
 
             Debug.Log("UniCom generated " + Stars.Count + " / " +
                 RequestedStarCount + " requested star systems.");
-            // Spawn on the outskirts of Sector 001, not inside any celestial body.
-            PlayerStart = new Vector3(21500f, 0f, 0f);
-            if (!Clearance(PlayerStart, 5f, 10f))
-                PlayerStart = new Vector3(0f, 0f, -21500f);
+            // Begin near UniCom Prime rather than on the system outskirts.
+            // Try positions around its orbit until one clears nearby bodies/stations.
+            const float spawnRadius = 420f;
+            bool spawnFound = false;
+            for (int attempt = 0; attempt < 72 && !spawnFound; attempt++)
+            {
+                float angle = (45f + attempt * 137.50776f) * Mathf.Deg2Rad;
+                Vector3 candidate = secondRocky.Position +
+                    new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * spawnRadius;
+                if (!Clearance(candidate, 5f, 20f)) continue;
+                PlayerStart = candidate;
+                spawnFound = true;
+            }
+            if (!spawnFound)
+            {
+                Debug.LogWarning("No clear spawn near UniCom Prime; using safe Sector 001 fallback.");
+                PlayerStart = new Vector3(21500f, 0f, 0f);
+                if (!Clearance(PlayerStart, 5f, 10f))
+                    PlayerStart = new Vector3(0f, 0f, -21500f);
+            }
         }
 
-        private bool AddStation(Body host, int system, string name, float angleDegrees)
+        // Runtime-only development controls. These deliberately do not regenerate
+        // stations, change the galaxy seed, or affect future economic simulation.
+        private static bool IsUnityStation(Body body)
+        {
+            return body != null && body.Kind == BodyKind.Station &&
+                body.Name == "Unity Station" && body.SystemIndex == 0;
+        }
+
+        private static Sprite[] StandardStationSprites()
+        {
+            Sprite[] all = Resources.LoadAll<Sprite>("Stations");
+            var standard = new List<Sprite>();
+            foreach (Sprite sprite in all)
+                if (sprite != null && sprite.name != "Station_Unicom")
+                    standard.Add(sprite);
+            standard.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            return standard.ToArray();
+        }
+
+        public string[] StationVisualNames()
+        {
+            Sprite[] sprites = StandardStationSprites();
+            var names = new string[sprites.Length];
+            for (int i = 0; i < sprites.Length; i++) names[i] = sprites[i].name.Replace('_', ' ');
+            return names;
+        }
+
+        public void SetStationVisualType(Body body, int index)
+        {
+            if (body == null || body.Kind != BodyKind.Station) return;
+            Sprite[] sprites = Resources.LoadAll<Sprite>("Stations");
+            System.Array.Sort(sprites, (a, b) => string.CompareOrdinal(a.name, b.name));
+            if (index < 0 || index >= sprites.Length || body.ArtworkVisual == null) return;
+            var renderer = body.ArtworkVisual.GetComponent<SpriteRenderer>();
+            if (renderer == null) return;
+            body.StationVisualType = index;
+            body.ArtworkSprite = sprites[index];
+            renderer.sprite = sprites[index];
+            float size = Mathf.Max(0.01f, Mathf.Max(sprites[index].bounds.size.x,
+                sprites[index].bounds.size.y));
+            body.ArtworkVisual.localScale = Vector3.one * (2f * body.Radius / size);
+        }
+
+        public void SetPlanetBiome(Body body, char planetClass)
+        {
+            if (body == null || (body.Kind != BodyKind.RockyPlanet &&
+                body.Kind != BodyKind.Moon) || artCatalog == null) return;
+            Sprite[] pool = artCatalog.PlanetPool(planetClass);
+            if (pool == null || pool.Length == 0) return;
+            body.PlanetClass = planetClass;
+            Sprite sprite = pool[(int)((uint)StableArtHash(body.SystemIndex, body.Name, 31) %
+                (uint)pool.Length)];
+            if (body.ArtworkVisual == null) return;
+            var renderer = body.ArtworkVisual.GetComponent<SpriteRenderer>();
+            if (renderer == null) return;
+            body.ArtworkSprite = sprite;
+            renderer.sprite = sprite;
+            float size = Mathf.Max(0.01f, Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y));
+            body.ArtworkVisual.localScale = Vector3.one * (2f * body.Radius / size);
+            if (body.ShadowRenderer != null && artCatalog.shadingMask != null)
+            {
+                float maskSize = Mathf.Max(0.01f, Mathf.Max(
+                    artCatalog.shadingMask.bounds.size.x, artCatalog.shadingMask.bounds.size.y));
+                body.ShadowRenderer.transform.localScale = Vector3.one * (size / maskSize);
+            }
+            if (body.ColonyLightsRenderer != null)
+                body.ColonyLightsRenderer.sprite = sprite;
+        }
+
+        public void SetColonyLevel(Body body, int level)
+        {
+            if (body == null || (body.Kind != BodyKind.RockyPlanet &&
+                body.Kind != BodyKind.Moon)) return;
+            body.ColonyLevel = Mathf.Clamp(level, 0, 5);
+            CreateColonyOverlays(body);
+        }
+
+        public void SetNightShadows(bool enabled)
+        {
+            foreach (var body in Bodies)
+                if (body.ShadowRenderer != null)
+                    body.ShadowRenderer.enabled = enabled;
+        }
+
+        private float colonyOverlayStrength = 0.80f;
+        private float colonyEmissionStrength = 0.30f;
+        public float ColonyOverlayStrength => colonyOverlayStrength;
+        public float ColonyEmissionStrength => colonyEmissionStrength;
+
+        public void SetColonyBlendSettings(float overlayStrength, float emissionStrength)
+        {
+            colonyOverlayStrength = Mathf.Clamp01(overlayStrength);
+            colonyEmissionStrength = Mathf.Clamp01(emissionStrength);
+            foreach (var body in Bodies)
+            {
+                if (body.ColonySurfaceMaterial != null)
+                    body.ColonySurfaceMaterial.SetFloat("_OverlayStrength", colonyOverlayStrength);
+                if (body.ColonyLightsMaterial != null)
+                    body.ColonyLightsMaterial.SetFloat("_LightStrength", colonyEmissionStrength);
+                if (body.ColonyLightsRenderer != null)
+                    body.ColonyLightsRenderer.enabled =
+                        body.ColonyLevel > 0 && colonyEmissionStrength > 0f;
+            }
+        }
+
+        private void CreateColonyOverlays(Body body)
+        {
+            if (body.ArtworkVisual == null || body.ArtworkSprite == null ||
+                artCatalog == null || artCatalog.colonyLevels == null) return;
+            var planetRenderer = body.ArtworkVisual.GetComponent<SpriteRenderer>();
+            if (planetRenderer == null) return;
+            if (body.ColonySurfaceMaterial == null)
+            {
+                Shader shader = Shader.Find("UniCom/Planet Colony Overlay");
+                if (shader == null)
+                {
+                    Debug.LogError("Missing UniCom/Planet Colony Overlay shader.");
+                    return;
+                }
+                body.ColonySurfaceMaterial = new Material(shader);
+            }
+            body.ColonySurfaceMaterial.SetFloat("_ColonyCount", body.ColonyLevel);
+            body.ColonySurfaceMaterial.SetFloat("_OverlayStrength", colonyOverlayStrength);
+            for (int level = 1; level <= 5; level++)
+            {
+                Sprite overlay = level <= artCatalog.colonyLevels.Length
+                    ? artCatalog.colonyLevels[level - 1] : null;
+                if (overlay != null)
+                    body.ColonySurfaceMaterial.SetTexture("_Colony" + level, overlay.texture);
+            }
+            planetRenderer.sharedMaterial = body.ColonySurfaceMaterial;
+
+            if (body.ColonyLightsMaterial == null)
+            {
+                Shader shader = Shader.Find("UniCom/Colony Night Lights");
+                if (shader == null)
+                {
+                    Debug.LogWarning("Missing UniCom/Colony Night Lights shader.");
+                    return;
+                }
+                body.ColonyLightsMaterial = new Material(shader);
+            }
+            body.ColonyLightsMaterial.SetFloat("_ColonyCount", body.ColonyLevel);
+            body.ColonyLightsMaterial.SetFloat("_LightStrength", colonyEmissionStrength);
+            for (int level = 1; level <= 5; level++)
+            {
+                Sprite overlay = level <= artCatalog.colonyLevels.Length
+                    ? artCatalog.colonyLevels[level - 1] : null;
+                if (overlay != null)
+                    body.ColonyLightsMaterial.SetTexture("_Colony" + level, overlay.texture);
+            }
+            if (body.ColonyLightsRenderer == null)
+            {
+                var lights = new GameObject("Colony Night Lights");
+                lights.transform.SetParent(body.ArtworkVisual, false);
+                lights.transform.localPosition = new Vector3(0f, 0f, -0.01f);
+                body.ColonyLightsRenderer = lights.AddComponent<SpriteRenderer>();
+                body.ColonyLightsRenderer.sortingOrder = planetRenderer.sortingOrder + 2;
+            }
+            body.ColonyLightsRenderer.sprite = body.ArtworkSprite;
+            body.ColonyLightsRenderer.sharedMaterial = body.ColonyLightsMaterial;
+            body.ColonyLightsRenderer.enabled = body.ColonyLevel > 0 && colonyEmissionStrength > 0f;
+        }
+
+        private int RollColonyLevel(Body body)
+        {
+            GalacticRegion region = GetRegion(Stars[body.SystemIndex].Position);
+            // Probabilities: Uncolonized, L1, L2, L3, L4, L5.
+            // First Sector uses the developed Core distribution.
+            int[] weights = region == GalacticRegion.Rim
+                ? new[] { 45, 30, 20, 5, 0, 0 }
+                : region == GalacticRegion.Mids
+                    ? new[] { 20, 25, 25, 20, 8, 2 }
+                    : new[] { 5, 10, 15, 30, 25, 15 };
+            int roll = (int)((uint)StableArtHash(body.SystemIndex, body.Name, 67) % 100u);
+            int cumulative = 0;
+            for (int level = 0; level < weights.Length; level++)
+            {
+                cumulative += weights[level];
+                if (roll < cumulative) return level;
+            }
+            return 0;
+        }
+
+        private bool AddStation(Body host, int system, string name, float angleDegrees,
+            float extraOrbit = 0f)
         {
             float angle = angleDegrees * Mathf.Deg2Rad;
-            float orbit = host.Radius + 115f;
+            float orbit = host.Radius + 115f + extraOrbit;
             var pos = host.Position + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
             if (!Clearance(pos, 28f, 20f)) return false;
-            Add(BodyKind.Station, pos, 28f, system, name, host);
+            bool capital = host.Name == "UniCom Prime" && host.SystemIndex == 0;
+            Body station = Add(BodyKind.Station, pos, 28f, system,
+                capital ? "Unity Station" : name, host);
+            if (!capital)
+                station.StationType = ChooseStationArchetype(host);
             return true;
         }
 
@@ -403,6 +717,27 @@ namespace UniCom.Prototype
                     classes[(int)((uint)classHash % (uint)classes.Length)];
             }
             Sprite artwork = null;
+            if (kind == BodyKind.Station)
+            {
+                // Station appearances are interchangeable across all station roles.
+                // A stable hash keeps each station's appearance consistent per galaxy seed.
+                if (IsUnityStation(body))
+                {
+                    artwork = Resources.Load<Sprite>("Stations/Station_Unicom");
+                    if (artwork == null)
+                        Debug.LogWarning("Unity Station sprite missing: Resources/Stations/Station_Unicom");
+                }
+                else
+                {
+                    Sprite[] stationSprites = StandardStationSprites();
+                    if (stationSprites.Length > 0)
+                    {
+                        body.StationVisualType = (int)((uint)StableArtHash(system, name, 53) %
+                            (uint)stationSprites.Length);
+                        artwork = stationSprites[body.StationVisualType];
+                    }
+                }
+            }
             if (artCatalog != null)
             {
                 if (kind == BodyKind.Star) artwork = artCatalog.Star(body.StarType);
@@ -426,31 +761,43 @@ namespace UniCom.Prototype
                     Quaternion.Euler(0f, 180f, 0f);
                 float scale = 2f * radius / Mathf.Max(0.01f,
                     Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y));
-                visual.transform.localScale = Vector3.one * scale;
+                visual.transform.localScale = Vector3.one * (IsUnityStation(body) ? scale * 1.5f : scale);
+                body.ArtworkVisual = visual.transform;
+                body.ArtworkSprite = artwork;
                 var renderer = visual.AddComponent<SpriteRenderer>();
                 renderer.sprite = artwork;
                 renderer.color = Color.white;
-                if (kind != BodyKind.Star && artCatalog.shadingMask != null)
+                if (kind != BodyKind.Star && kind != BodyKind.Station &&
+                    artCatalog != null && artCatalog.shadingMask != null)
                 {
                     var shade = new GameObject("Stellar Shading");
                     shade.transform.SetParent(visual.transform, false);
                     shade.transform.localPosition = new Vector3(0f, 0f, 0.02f);
                     var shadeRenderer = shade.AddComponent<SpriteRenderer>();
+                    body.ShadowRenderer = shadeRenderer;
                     shadeRenderer.sprite = artCatalog.shadingMask;
-                    shadeRenderer.sortingOrder = 1;
+                    Shader multiplyShader = Shader.Find("UniCom/Planet Shading Multiply");
+                    if (multiplyShader != null)
+                        shadeRenderer.sharedMaterial = new Material(multiplyShader);
+                    else
+                        Debug.LogError("Missing UniCom/Planet Shading Multiply shader; planetary lighting disabled.");
+                    shadeRenderer.enabled = multiplyShader != null;
+                    shadeRenderer.sortingOrder = renderer.sortingOrder + 1;
                     float maskSize = Mathf.Max(0.01f,
                         Mathf.Max(artCatalog.shadingMask.bounds.size.x,
                             artCatalog.shadingMask.bounds.size.y));
                     shade.transform.localScale = Vector3.one *
                         (Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y) / maskSize);
                     Vector3 towardStar = Stars[system].Position - position;
-                    // PNG mask's unrotated illuminated direction is local +Y.
-                    float bearing = Mathf.Atan2(towardStar.x, towardStar.z) *
-                        Mathf.Rad2Deg;
-                    shade.transform.localRotation = Quaternion.Euler(0f, 0f, 180f - bearing);
+                    // Convert the world-space light vector to the artwork plane.
+                    // This accounts for the artwork's X tilt and 180-degree Y flip.
+                    Vector3 localLight = visual.transform.InverseTransformDirection(towardStar);
+                    float lightAngle = Mathf.Atan2(localLight.x, localLight.y) * Mathf.Rad2Deg;
+                    // The mask's bright hemisphere points up (+Y) at zero rotation.
+                    shade.transform.localRotation = Quaternion.Euler(0f, 0f, -lightAngle);
                 }
             }
-            else
+            else if (kind != BodyKind.JumpBridge)
             {
                 var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 disc.name = name;

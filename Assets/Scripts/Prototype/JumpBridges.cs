@@ -76,30 +76,109 @@ namespace UniCom.Prototype
 
         private void CreateJumpBridgeVisual(GalaxyChunkPrototype.Body gate, Vector3 direction)
         {
-            // Distinctive paired cyan pylons surrounding a luminous central disc.
-            var root = new GameObject(gate.Name + " Structure");
-            root.transform.SetParent(transform);
-            root.transform.position = gate.Position;
-            root.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
-            Material shell = MakeMaterial(new Color(0.16f, 0.42f, 0.53f), true);
-            Material glow = MakeMaterial(new Color(0.24f, 0.88f, 1f), true);
-            for (int side = -1; side <= 1; side += 2)
+            // Load every sprite in Resources/Gates so future gate variations can
+            // be added without modifying the generation code.
+            Sprite[] sprites = Resources.LoadAll<Sprite>("Gates");
+            if (sprites.Length == 0)
             {
-                var pylon = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                pylon.name = "Jump Bridge Pylon";
-                pylon.transform.SetParent(root.transform, false);
-                pylon.transform.localPosition = new Vector3(side * 7f, 2f, 0f);
-                pylon.transform.localScale = new Vector3(2f, 4f, 3f);
-                pylon.GetComponent<Renderer>().sharedMaterial = shell;
-                Object.Destroy(pylon.GetComponent<Collider>());
-                var beacon = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                beacon.name = "Bridge Beacon";
-                beacon.transform.SetParent(root.transform, false);
-                beacon.transform.localPosition = new Vector3(side * 7f, 5f, 0f);
-                beacon.transform.localScale = Vector3.one * 2.5f;
-                beacon.GetComponent<Renderer>().sharedMaterial = glow;
-                Object.Destroy(beacon.GetComponent<Collider>());
+                Debug.LogWarning("UniCom: no gate sprites found in Resources/Gates.");
+                return;
             }
+            System.Array.Sort(sprites, (a, b) => string.CompareOrdinal(a.name, b.name));
+            // Stable per gate; independent of the global random state.
+            uint hash = 2166136261u;
+            unchecked
+            {
+                foreach (char c in gate.Name) hash = (hash ^ c) * 16777619u;
+                hash = (hash ^ (uint)gate.SystemIndex) * 16777619u;
+            }
+            Sprite artwork = sprites[(int)(hash % (uint)sprites.Length)];
+            var visual = new GameObject(gate.Name + " Artwork");
+            visual.transform.SetParent(transform);
+            visual.transform.position = gate.Position + Vector3.up * 0.03f;
+
+            // Sprite local +Y (top) points toward the system star in the XZ
+            // plane; the bottom consequently points outward toward the link.
+            Vector3 inward = galaxy.Stars[gate.SystemIndex].Position - gate.Position;
+            inward.y = 0f;
+            if (inward.sqrMagnitude < 0.001f) inward = -direction;
+            inward.Normalize();
+            Quaternion cameraFacing = Quaternion.Euler(65f, 0f, 0f) *
+                Quaternion.Euler(0f, 180f, 0f);
+            Vector3 spriteUpAtZero = cameraFacing * Vector3.up;
+            float baseAngle = Mathf.Atan2(spriteUpAtZero.x, spriteUpAtZero.z) * Mathf.Rad2Deg;
+            float targetAngle = Mathf.Atan2(inward.x, inward.z) * Mathf.Rad2Deg;
+            visual.transform.rotation = Quaternion.Euler(0f, targetAngle - baseAngle, 0f) *
+                cameraFacing;
+
+            // Scale is visual only; gate activation radius remains unchanged.
+            const float visualDiameter = 56f;
+            float spriteSize = Mathf.Max(0.01f,
+                Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y));
+            visual.transform.localScale = Vector3.one * (visualDiameter / spriteSize);
+            var renderer = visual.AddComponent<SpriteRenderer>();
+            renderer.sprite = artwork;
+            renderer.color = Color.white;
+            gate.ArtworkVisual = visual.transform;
+            gate.ArtworkSprite = artwork;
+        }
+
+        private GalaxyChunkPrototype.Body pendingInteractionBody;
+        private bool pendingStationDock;
+        private GalaxyChunkPrototype.Body dockedStation;
+        private const float StationDockRange = 50f;
+
+        private void RequestObjectInteraction(GalaxyChunkPrototype.Body target)
+        {
+            if (target == null || jumpTransitActive || IsDocked) return;
+            bool isGate = jumpBridgePairs.ContainsKey(target);
+            bool isStation = target.Kind == GalaxyChunkPrototype.BodyKind.Station;
+            if (!isGate && !isStation) return;
+            pendingInteractionBody = target;
+            pendingStationDock = isStation;
+            if (dockedStation != null) return;
+            selectedNavigationBody = target;
+            if (Vector3.Distance(ship.position, target.Position) <=
+                (isGate ? JumpBridgeActivationRange : StationDockRange))
+            {
+                CompletePendingInteraction();
+                return;
+            }
+            // Use the existing cross-system routing for distant map selections.
+            PlanGalacticRoute(target);
+        }
+
+        private void CompletePendingInteraction()
+        {
+            var target = pendingInteractionBody;
+            if (target == null) return;
+            bool dock = pendingStationDock;
+            pendingInteractionBody = null;
+            pendingStationDock = false;
+            if (dock)
+            {
+                EnterStationDock(target);
+            }
+            else
+            {
+                selectedNavigationBody = target;
+                ActivateSelectedJumpBridge();
+            }
+        }
+
+        private void UpdatePendingObjectInteraction()
+        {
+            if (pendingInteractionBody == null || jumpTransitActive || ship == null) return;
+            if ((!galacticAutopilot || galacticDestination != pendingInteractionBody) &&
+                (autopilotDestination != pendingInteractionBody || !autopilotActive))
+            {
+                pendingInteractionBody = null;
+                pendingStationDock = false;
+                return;
+            }
+            if (Vector3.Distance(ship.position, pendingInteractionBody.Position) <=
+                (pendingStationDock ? StationDockRange : JumpBridgeActivationRange))
+                CompletePendingInteraction();
         }
 
         private bool SelectedJumpBridgeInRange =>

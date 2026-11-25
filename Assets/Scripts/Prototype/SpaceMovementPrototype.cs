@@ -6,11 +6,63 @@ namespace UniCom.Prototype
     /// <summary>Self-contained first playable movement test. Loads into the template scene without manual setup.</summary>
     public sealed partial class SpaceMovementPrototype : MonoBehaviour
     {
-        [Header("Translation (world units / second²)")]
+        [Header("Translation (thrust / current mass)")]
+        [SerializeField, Min(0.1f)] private float currentShipMass = 50f;
+        private ShipDefinition activeShipDefinition;
+        public void ConfigureShip(ShipDefinition definition)
+        {
+            activeShipDefinition = definition;
+            ApplyShipDefinition(definition);
+        }
+        public void SetCargoMass(float mass)
+        {
+            if (activeShipDefinition == null) return;
+            activeShipDefinition.cargoMass = Mathf.Max(0f, mass);
+            ApplyShipDefinition(activeShipDefinition);
+        }
+        public float ShipSpeed => velocity.magnitude;
+        public float ShipMass => currentShipMass;
+        private void ApplyShipDefinition(ShipDefinition definition)
+        {
+            if (definition == null) return;
+            currentShipMass = definition.CurrentMass;
+            // Shared linear handling: use the Axiom's baseline acceleration and braking
+            // for every class. Keep each ship's own mass, rotation, speed and other stats.
+            // The Axiom is resolved through ShipDefs so later Axiom tuning applies to all.
+            ShipDefinition axiom = ShipDefinition.Resolve("shuttle_axiom");
+            float referenceMass = axiom.CurrentMass;
+            forwardAcceleration = axiom.forwardThrust / referenceMass;
+            reverseAcceleration = axiom.reverseThrust / referenceMass;
+            lateralAcceleration = axiom.lateralThrust / referenceMass;
+            // Stronger damping removes excess drift, with a deliberately gentle
+            // mass penalty: large ships still stop a little more slowly.
+            // Unlike thrust, these values do not alter acceleration.
+            float stoppingScale = Mathf.Clamp(
+                Mathf.Pow(referenceMass / currentShipMass, 0.12f), 0.75f, 1.15f);
+            assistedBraking = axiom.assistedBrakingThrust / referenceMass *
+                naturalBrakingMultiplier * stoppingScale;
+            emergencyBraking = axiom.brakingThrust / referenceMass *
+                controlledBrakingMultiplier * stoppingScale;
+            maxSpeed = Mathf.Max(0.1f, definition.maxSpeed);
+            // Approximate rotational inertia without a full rigid-body mass distribution.
+            // Larger/heavier hulls take longer to start and stop turning.
+            float turnFactor = Mathf.Sqrt(50f / currentShipMass) *
+                (5f / Mathf.Max(0.1f, definition.visualLength));
+            angularAcceleration = definition.angularAcceleration * turnFactor;
+            maxAngularSpeed = definition.maxTurnRate *
+                Mathf.Sqrt(5f / Mathf.Max(0.1f, definition.visualLength));
+            // Braking is deliberately less mass-sensitive than turn acceleration.
+            // Heavy ships still turn slowly but shed angular momentum promptly.
+            angularBraking = definition.angularBraking * Mathf.Max(0.85f, turnFactor) * 1.8f;
+        }
+        
         [SerializeField, Min(0f)] private float forwardAcceleration = 22f;
         [SerializeField, Min(0f)] private float reverseAcceleration = 11f;
         [SerializeField, Min(0f)] private float lateralAcceleration = 11f;
         [SerializeField, Min(0.1f)] private float maxSpeed = 45f;
+        [Header("Stopping response (shared, mildly mass-scaled)")]
+        [SerializeField, Min(0f)] private float naturalBrakingMultiplier = 2f;
+        [SerializeField, Min(0f)] private float controlledBrakingMultiplier = 1.6f;
         [SerializeField, Min(0f)] private float assistedBraking = 10f;
         [SerializeField, Min(0f)] private float emergencyBraking = 35f;
 
@@ -248,26 +300,45 @@ namespace UniCom.Prototype
 
         private void Update()
         {
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                sensorExpanded = false;
+                starmapExpanded = false;
+            }
             if (!galaxyStarted) return;
             if (jumpTransitActive) return;
+            if (IsDocked)
+            {
+                if (dockingWindowMinimized) HandleWorldNavigationInput();
+                return;
+            }
             ReadControls();
+            HandleWorldNavigationInput();
             UpdateGalacticAutopilot();
-            if (relativisticDriveCharging && HasManualTranslationInput())
-                DisengageRelativisticDrive();
             if (relativisticDriveCharging)
             {
-                // The countdown runs only after the ship has stopped and the
-                // autopilot (if any) has oriented it onto the first route leg.
-                bool aligned = !autopilotActive || AutopilotAligned();
-                if (aligned && velocity.magnitude < 0.25f && Mathf.Abs(angularVelocity) < 1f &&
-                    !galaxy.IsInGravityWell(ship.position))
+                // Spool runs while sublight flight remains fully controllable.
+                // Gravity wells still prevent RD engagement.
+                if (galaxy.IsInGravityWell(ship.position))
+                    DisengageRelativisticDrive();
+                else
                 {
                     relativisticCountdown -= Time.deltaTime;
                     if (relativisticCountdown <= 0f)
                     {
-                        relativisticDriveCharging = false;
-                        relativisticDriveEngaged = true;
-                        relativisticSpeed = 0f;
+                        // A manual spool is unrestricted. Autopilot-initiated
+                        // spools must still be aligned when the countdown ends.
+                        if (autopilotActive && !AutopilotAlignedForFtl())
+                        {
+                            relativisticDriveCharging = false;
+                            autoSpeedDeparturePending = DestinationOutsideInnerRing();
+                        }
+                        else
+                        {
+                            relativisticDriveCharging = false;
+                            relativisticDriveEngaged = true;
+                            relativisticSpeed = velocity.magnitude;
+                        }
                     }
                 }
             }
@@ -293,22 +364,17 @@ namespace UniCom.Prototype
         private void FixedUpdate()
         {
             if (!galaxyStarted) return;
+            if (IsDocked)
+            {
+                MaintainDockedShip();
+                return;
+            }
             float dt = Time.fixedDeltaTime;
+            UpdatePendingObjectInteraction();
+            if (IsDocked) return;
             if (jumpTransitActive)
             {
                 UpdateJumpTransit(dt);
-                return;
-            }
-            if (relativisticDriveCharging)
-            {
-                appliedConventionalThrust = false;
-                // Brake using conventional ship physics, and allow heading changes.
-                velocity = Vector3.MoveTowards(velocity, Vector3.zero, emergencyBraking * dt);
-                galaxy.ApplyProximityRepulsion(ship.position, ref velocity, dt);
-                ship.position = galaxy.ResolveMovement(ship.position,
-                    ship.position + velocity * dt, 1.8f, ref velocity);
-                if (autopilotActive) UpdateAutopilotInputs(dt);
-                UpdateRotation(dt);
                 return;
             }
             // Preserve momentum while transitioning from relativistic to normal
@@ -334,14 +400,20 @@ namespace UniCom.Prototype
                 UpdateRotation(dt);
                 return;
             }
-            // Auto-Speed is a persistent departure policy. A gravity well delays
-            // engagement rather than cancelling the request; retry each physics step.
-            if (autopilotActive && (autoSpeed || galacticAutopilot) && DestinationOutsideInnerRing())
+            // Automatically request FTL when the remaining destination is over 500 units.
+            // Gravity wells delay engagement; final approach cancels the request.
+            if (autopilotActive && DestinationOutsideInnerRing())
                 autoSpeedDeparturePending = true;
-            if (autopilotActive && (autoSpeed || galacticAutopilot) && autoSpeedDeparturePending &&
+            // Autopilot must face its next route leg before starting FTL.
+            // Manual drive activation deliberately remains unrestricted.
+            if (autopilotActive && DestinationOutsideInnerRing() && autoSpeedDeparturePending &&
                 navigationRoute.Count > 0 && !relativisticDriveEngaged &&
-                !relativisticDriveCharging && !galaxy.IsInGravityWell(ship.position))
+                !relativisticDriveCharging && !galaxy.IsInGravityWell(ship.position) &&
+                AutopilotAlignedForFtl())
+            {
+                autopilotFtlRealignment = false;
                 ToggleRelativisticDrive();
+            }
             if (relativisticDriveEngaged) autoSpeedDeparturePending = false;
             if (relativisticDriveEngaged && galaxy.IsInGravityWell(ship.position))
                 DisengageRelativisticDrive();
@@ -350,7 +422,9 @@ namespace UniCom.Prototype
                 appliedConventionalThrust = false;
                 if (autopilotActive) UpdateAutopilotInputs(dt);
                 if (!relativisticDriveEngaged) return;
-                float multiplier = galaxy.IsInsideSolarSystem(ship.position) ? (350f / maxSpeed) : 25f;
+                float multiplier = galaxy.IsInsideSolarSystem(ship.position)
+                    ? ((activeShipDefinition != null ? activeShipDefinition.rdInSystemSpeed : 350f) / maxSpeed)
+                    : (activeShipDefinition != null ? activeShipDefinition.rdInterstellarMultiplier : 25f);
                 relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, maxSpeed * multiplier, 220f * dt);
                 Vector3 driveVelocity = ship.forward * relativisticSpeed;
                 Vector3 next = galaxy.ResolveMovement(ship.position,
@@ -426,9 +500,9 @@ namespace UniCom.Prototype
                 return;
             }
             if (galaxy.IsInGravityWell(ship.position) || relativisticDecelerating) return;
-            // A deliberate, stationary five-second spool-up.
+            // Spool immediately without requiring a stop; normal flight continues.
             relativisticDriveCharging = true;
-            relativisticCountdown = 5f;
+            relativisticCountdown = activeShipDefinition != null ? activeShipDefinition.rdSpoolTime : 5f;
         }
 
         private void DisengageRelativisticDrive()
@@ -440,8 +514,7 @@ namespace UniCom.Prototype
             // A cancelled spool never creates momentum. An active drive hands
             // off its existing velocity to a controlled sublight deceleration.
             relativisticDecelerating = wasEngaged && velocity.magnitude > maxSpeed;
-            if (!relativisticDecelerating && !wasEngaged)
-                velocity = Vector3.zero;
+            // Cancelling a spool retains the current conventional-flight velocity.
         }
 
         private bool HasManualTranslationInput()
@@ -479,7 +552,7 @@ namespace UniCom.Prototype
                 galacticAutopilot = false;
                 autoSpeedDeparturePending = false;
             }
-            if (brakeInput && (relativisticDriveEngaged || relativisticDriveCharging))
+            if (brakeInput && relativisticDriveEngaged)
                 DisengageRelativisticDrive();
         }
 

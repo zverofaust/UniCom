@@ -23,29 +23,16 @@ namespace UniCom.Prototype
             ship = root.transform;
             ship.position = Vector3.zero;
 
-            var hull = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            hull.name = "Hull";
-            hull.transform.SetParent(ship);
-            hull.transform.localPosition = new Vector3(0f, 0.5f, -0.5f);
-            hull.transform.localScale = new Vector3(2.4f, 0.65f, 4f);
-            hull.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.55f, 0.68f, 0.78f));
+            // 2D sprites are drawn on the XZ flight plane. Original PNG +Y points to local +Z.
+            var visual = new GameObject("Ship Sprite");
+            visual.transform.SetParent(ship, false);
+            visual.transform.localPosition = new Vector3(0f, 0.7f, 0f);
+            visual.transform.localRotation = Quaternion.Euler(-90f, 0f, 180f);
+            var renderer = visual.AddComponent<SpriteRenderer>();
+            renderer.sortingOrder = 20;
+            var controller = root.AddComponent<ShipSpriteRuntime>();
+            controller.Initialize(this, renderer);
 
-            var nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            nose.name = "Forward indicator (+Z)";
-            nose.transform.SetParent(ship);
-            nose.transform.localPosition = new Vector3(0f, 0.5f, 1.75f);
-            nose.transform.localScale = new Vector3(0.9f, 0.7f, 1.2f);
-            nose.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.15f, 0.85f, 1f));
-
-            foreach (var side in new[] { -1f, 1f })
-            {
-                var wing = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                wing.name = "Wing";
-                wing.transform.SetParent(ship);
-                wing.transform.localPosition = new Vector3(side * 1.75f, 0.35f, -1f);
-                wing.transform.localScale = new Vector3(1.6f, 0.25f, 1.6f);
-                wing.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.25f, 0.40f, 0.52f));
-            }
         }
 
         private static Mesh CreateFlameMesh()
@@ -201,10 +188,27 @@ namespace UniCom.Prototype
             }
             warpBubble.gameObject.SetActive(true);
             float fraction = Mathf.Clamp01(relativisticSpeed / (maxSpeed * 25f));
-            float length = Mathf.Lerp(8f, 55f, fraction);
-            float width = Mathf.Lerp(4.3f, 7f, fraction);
-            float front = 5f;
-            float rear = -length;
+            // Fit the envelope to the selected ship's displayed sprite dimensions.
+            // The art can be HD without affecting its physical world-space size.
+            float hullLength = activeShipDefinition != null ?
+                activeShipDefinition.visualLength : 5f;
+            float hullWidth = hullLength * 0.7f;
+            var spriteRuntime = ship.GetComponentInChildren<ShipSpriteRuntime>();
+            if (spriteRuntime != null)
+            {
+                var spriteRenderer = spriteRuntime.GetComponentInChildren<SpriteRenderer>();
+                if (spriteRenderer != null && spriteRenderer.sprite != null)
+                {
+                    Vector2 bounds = spriteRenderer.sprite.bounds.size;
+                    float scale = spriteRenderer.transform.localScale.x;
+                    hullWidth = Mathf.Max(1f, bounds.x * scale);
+                }
+            }
+            float halfWidth = Mathf.Max(hullWidth * 0.65f, 2.15f);
+            float width = halfWidth + Mathf.Lerp(0.8f, 2.7f, fraction);
+            float front = Mathf.Max(5f, hullLength * 0.7f);
+            float rear = -Mathf.Max(hullLength * 1.1f + 4f,
+                Mathf.Lerp(8f, 55f, fraction));
             // A closed, softly tapered oblong: ship sits near the forward cap.
             for (int i = 0; i <= WarpSegments; i++)
             {
