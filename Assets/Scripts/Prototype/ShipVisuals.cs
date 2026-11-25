@@ -12,7 +12,9 @@ namespace UniCom.Prototype
         private Sprite[] warpFrames;
         private float warpFrameTime;
         private float warpBubbleFade;
-        private const float WarpBubbleFadeSeconds = 0.5f;
+        private bool warpBubbleWasEngaged;
+        private Sprite warpCollapseSprite;
+        private const float WarpBubbleFadeSeconds = 3f;
         [Header("Movement visualization")]
         [SerializeField, Min(0.1f)] private float contrailLifetime = 1.8f;
         [SerializeField, Min(0.1f)] private float mainFlameLength = 3.2f;
@@ -175,6 +177,9 @@ namespace UniCom.Prototype
         private void UpdateWarpBubble()
         {
             if (warpBubble == null) return;
+            if (warpBubbleWasEngaged && !relativisticDriveEngaged)
+                StartWarpCollapse();
+            warpBubbleWasEngaged = relativisticDriveEngaged;
             warpBubble.gameObject.SetActive(relativisticDriveEngaged);
             if (!relativisticDriveEngaged)
             {
@@ -213,6 +218,62 @@ namespace UniCom.Prototype
             warpBubble.localPosition = new Vector3(0f,0.95f,0f);
             warpBubble.localScale = new Vector3(longitudinal / effect.bounds.size.x,
                 transverse / effect.bounds.size.y,1f);
+        }
+
+        private void StartWarpCollapse()
+        {
+            if (warpCollapseSprite == null)
+            {
+                const int size = 256;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                texture.name = "Procedural RD collapse";
+                texture.wrapMode = TextureWrapMode.Clamp;
+                texture.filterMode = FilterMode.Bilinear;
+                var pixels = new Color[size * size];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f) / size * 2f - 1f;
+                    float dy = (y + 0.5f) / size * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float angle = Mathf.Atan2(dy, dx);
+                    float ripple = 0.018f * Mathf.Sin(angle * 17f) + 0.012f * Mathf.Sin(angle * 31f);
+                    float ring = Mathf.Exp(-Mathf.Pow((r - 0.72f - ripple) / 0.045f, 2f));
+                    float halo = 0.45f * Mathf.Exp(-Mathf.Pow((r - 0.69f) / 0.15f, 2f));
+                    float core = 0.8f * Mathf.Exp(-r * r * 24f);
+                    float alpha = Mathf.Clamp01(ring + halo + core) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.85f, 1f, r)));
+                    pixels[y * size + x] = new Color(0.55f + 0.45f * Mathf.Max(ring, core), 0.8f + 0.2f * Mathf.Max(ring, core), 1f, alpha);
+                }
+                texture.SetPixels(pixels);
+                texture.Apply(false, true);
+                warpCollapseSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            }
+            var burst = new GameObject("RD collapse shockwave");
+            burst.transform.SetParent(transform, true);
+            burst.transform.position = ship.position + Vector3.up * 1.05f;
+            burst.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            var renderer = burst.AddComponent<SpriteRenderer>();
+            renderer.sprite = warpCollapseSprite;
+            renderer.sortingOrder = 22;
+            var bubbleRenderer = warpBubble.GetComponent<SpriteRenderer>();
+            float diameter = Mathf.Max(bubbleRenderer.bounds.size.x, bubbleRenderer.bounds.size.z);
+            StartCoroutine(AnimateWarpCollapse(renderer, Mathf.Max(5f, diameter)));
+        }
+
+        private System.Collections.IEnumerator AnimateWarpCollapse(SpriteRenderer renderer, float diameter)
+        {
+            const float duration = 0.65f;
+            float elapsed = 0f;
+            while (renderer != null && elapsed < duration)
+            {
+                float t = elapsed / duration;
+                float expansion = 1f - Mathf.Pow(1f - t, 2f);
+                renderer.transform.localScale = Vector3.one * diameter * Mathf.Lerp(1f, 3.5f, expansion);
+                renderer.color = new Color(1f, 1f, 1f, Mathf.Pow(1f - t, 1.7f));
+                yield return null;
+                elapsed += Time.deltaTime;
+            }
+            if (renderer != null) Destroy(renderer.gameObject);
         }
 
         private void UpdateMovementVisuals()
