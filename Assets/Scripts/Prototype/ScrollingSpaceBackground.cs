@@ -8,20 +8,16 @@ namespace UniCom.Prototype
         private Material spaceBackgroundMaterial;
         private Mesh spaceBackgroundMesh;
         private float warpBackgroundBlend;
-        private Texture2D normalA, normalB, warpA;
+        private Texture2D normalBackground, warpBackground;
         private float lastBackgroundZoom = -1f;
         private float lastBackgroundAspect = -1f;
 
         private void CreateScrollingBackground()
         {
             var catalog = Resources.Load<CelestialArtCatalog>("UniComCelestialArt");
-            normalA = PickBackground(catalog != null ? catalog.backgrounds : null, 0, null);
-            normalB = PickBackground(catalog != null ? catalog.backgrounds : null, 1, normalA);
-            normalA = normalA != null ? normalA : normalB;
-            normalB = normalB != null ? normalB : normalA;
-            warpA = PickBackground(catalog != null ? catalog.warpBackgrounds : null, 0, normalA);
-
-            Texture2D texture = normalA;
+            normalBackground = catalog != null ? catalog.background : null;
+            warpBackground = catalog != null && catalog.warpBackground != null ? catalog.warpBackground : normalBackground;
+            Texture2D texture = normalBackground;
             if (texture == null)
             {
                 Debug.LogWarning("UniCom: No conventional starfield textures found in artwork catalog.");
@@ -63,11 +59,6 @@ namespace UniCom.Prototype
             UpdateScrollingBackground();
         }
 
-        private static Texture2D PickBackground(Texture2D[] pool, int index, Texture2D fallback)
-        {
-            return pool != null && index < pool.Length && pool[index] != null ? pool[index] : fallback;
-        }
-
         private void UpdateScrollingBackground()
         {
             if (spaceBackgroundRenderer == null || viewCamera == null) return;
@@ -88,9 +79,7 @@ namespace UniCom.Prototype
             float tileV = (2f * zoom) / worldTileHeight;
             float tileU = tileV * aspect * 1440f / 1920f;
             Vector3 p = ship.position;
-            spaceBackgroundMaterial.mainTexture = relativisticDriveEngaged ? warpA : normalA;
-            if (spaceBackgroundMaterial.HasProperty("_SecondTex"))
-                spaceBackgroundMaterial.SetTexture("_SecondTex", relativisticDriveEngaged ? warpA : normalB);
+            spaceBackgroundMaterial.mainTexture = relativisticDriveEngaged ? warpBackground : normalBackground;
             float targetWarp = relativisticDriveEngaged
                 ? (galaxy.IsInsideSolarSystem(p) ? 0.55f : 1f) : 0f;
             warpBackgroundBlend = Mathf.MoveTowards(warpBackgroundBlend, targetWarp, Time.deltaTime * 2f);

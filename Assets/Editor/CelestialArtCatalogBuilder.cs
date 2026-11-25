@@ -51,8 +51,8 @@ public static class CelestialArtCatalogBuilder
             catalog.colonyLevels = new Sprite[5];
             for (int level = 1; level <= 5; level++)
                 catalog.colonyLevels[level - 1] = SpriteAt("Planets/colony_level_" + level + ".png");
-            catalog.backgrounds = new[] { BackgroundAt("background_1"), BackgroundAt("background_2") };
-            catalog.warpBackgrounds = new[] { BackgroundAt("background_warp_1") };
+            catalog.background = BackgroundAt("background");
+            catalog.warpBackground = BackgroundAt("background_warp");
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
         }
