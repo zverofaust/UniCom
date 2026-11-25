@@ -486,8 +486,8 @@ namespace UniCom.Prototype
             if (npc.Duty == Assignment.Guard) return;
             if (npc.Duty == Assignment.Orbit)
             {
-                float speed = npc.Definition.maxSpeed * 0.5f;
-                npc.OrbitAngle += speed * dt / Mathf.Max(1f, npc.OrbitRadius);
+                float orbitalSpeed = npc.Definition.maxSpeed * 0.5f;
+                npc.OrbitAngle += orbitalSpeed * dt / Mathf.Max(1f, npc.OrbitRadius);
                 npc.Position = npc.Home.Position + new Vector3(Mathf.Cos(npc.OrbitAngle), 0f, Mathf.Sin(npc.OrbitAngle)) * npc.OrbitRadius;
                 npc.Velocity = (npc.Position - npc.PreviousPosition) / dt;
                 return;
