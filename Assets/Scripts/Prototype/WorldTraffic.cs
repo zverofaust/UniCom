@@ -9,7 +9,7 @@ namespace UniCom.Prototype
     {
         public enum Role { Civilian, Merchant, Hauler }
         public enum Organization { None, PACE, ComSec, Navy }
-        public enum Assignment { Commercial, Patrol, Guard, Orbit }
+        public enum Assignment { Commercial, Patrol, Guard, Orbit, Fleet }
         public enum State { Transit, Docked, Holding, Jumping }
         public enum PersistenceReason { CargoScan, Attack, Tracking, Contract }
         public enum Commodity { RawMaterials, Volatiles, ManufacturedGoods, Provisions, Fuel, AdvancedComponents, BlackMarketGoods }
@@ -40,6 +40,7 @@ namespace UniCom.Prototype
             public Organization Authority;
             public Assignment Duty;
             internal float OrbitAngle, OrbitRadius;
+            public int FleetId;
             public State State;
             public ShipDefinition Definition;
             public GalaxyChunkPrototype.Body Home, Destination;
@@ -79,6 +80,7 @@ namespace UniCom.Prototype
         public bool IsPersistent(Npc npc)
         {
             if (npc == null || npc.Retired) return false;
+            if (npc.Authority == Organization.Navy) return true;
             foreach (float expiry in npc.PersistenceUntil) if (expiry > simulationTime) return true;
             return false;
         }
@@ -129,7 +131,8 @@ namespace UniCom.Prototype
             foreach (var sprite in Resources.LoadAll<Sprite>("Ships"))
                 if (sprite.name.StartsWith("ship_shuttle_") || sprite.name.StartsWith("ship_cutter_") ||
                     sprite.name.StartsWith("ship_corvette_") || sprite.name.StartsWith("ship_frigate_") ||
-                    sprite.name.StartsWith("ship_cruiser_")) authorityCatalog.Add(sprite);
+                    sprite.name.StartsWith("ship_cruiser_") || sprite.name.StartsWith("ship_battlecruiser_") ||
+                    sprite.name.StartsWith("ship_dreadnought_")) authorityCatalog.Add(sprite);
             authorityCatalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
             catalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
             if (catalog.Count == 0) { Debug.LogWarning("UniCom traffic: no civilian sprites."); return; }
@@ -168,6 +171,7 @@ namespace UniCom.Prototype
                 spawnTimers[system] = 3f + (float)random.NextDouble() * 12f;
 
             }
+            InitializeNavy();
             Debug.Log("UniCom traffic: population targets initialized for " + targets.Count + " port systems; ships generated on activation.");
         }
 
@@ -210,6 +214,228 @@ namespace UniCom.Prototype
             int missing = Mathf.Max(0, target - populations[system]);
             for (int i = 0; i < missing; i++)
                 if (SpawnJourney(system, true)) populations[system]++;
+        }
+
+        private sealed class NavalFleet
+        {
+            public int Id, Region;
+            public string Name;
+            public readonly List<Npc> Members = new List<Npc>();
+            public GalaxyChunkPrototype.Body Destination;
+            public Vector3 Position, Heading = Vector3.forward;
+            public float Wait, Spool, Speed;
+            public readonly Queue<GalaxyChunkPrototype.Body> Gates = new Queue<GalaxyChunkPrototype.Body>();
+            public bool Jumping;
+        }
+        private readonly List<NavalFleet> fleets = new List<NavalFleet>();
+        private readonly List<GalaxyChunkPrototype.Body>[] navalSites = {
+            new List<GalaxyChunkPrototype.Body>(), new List<GalaxyChunkPrototype.Body>(), new List<GalaxyChunkPrototype.Body>() };
+        private Npc CreateNavalShip(string type, GalaxyChunkPrototype.Body site, int fleetId)
+        {
+            string prefix = type == "battleship" ? "dreadnought" : type;
+            var choices = authorityCatalog.FindAll(x => x.name.StartsWith("ship_" + prefix + "_", StringComparison.Ordinal));
+            if (choices.Count == 0) { Debug.LogWarning("UCN missing hull: " + type); return null; }
+            var sprite = choices[random.Next(choices.Count)];
+            var npc = new Npc { Id = ++nextId, FleetId = fleetId, Home = site, Sprite = sprite,
+                Definition = ShipDefinition.Resolve(sprite.name.Substring(5)), Authority = Organization.Navy,
+                Affiliation = Npc.Allegiance.UniCom, State = State.Transit, Duty = Assignment.Orbit };
+            ships.Add(npc);
+            return npc;
+        }
+        private void InitializeNavy()
+        {
+            var home = new List<GalaxyChunkPrototype.Body>();
+            foreach (var entry in authoritySites)
+            {
+                if (!IsUniComSystem(entry.Key)) continue;
+                if (entry.Key == 0) { home.AddRange(entry.Value); continue; }
+                var region = galaxy.GetRegion(galaxy.Stars[entry.Key].Position);
+                int ring = region == GalaxyChunkPrototype.GalacticRegion.Rim ? 2 :
+                    region == GalaxyChunkPrototype.GalacticRegion.Mids ? 1 : 0;
+                navalSites[ring].AddRange(entry.Value);
+            }
+            home.Sort((a,b) => b.ColonyLevel.CompareTo(a.ColonyLevel));
+            if (home.Count == 0 && galaxy.Stars.Count > 0) home.Add(galaxy.Stars[0]);
+            string[] homeTypes = { "battleship", "battlecruiser", "cruiser", "cruiser", "frigate", "frigate" };
+            for (int i = 0; i < homeTypes.Length && home.Count > 0; i++)
+            {
+                var site = home[i % Mathf.Min(3, home.Count)];
+                var npc = CreateNavalShip(homeTypes[i], site, 1);
+                if (npc == null) continue;
+                npc.OrbitRadius = site.Radius + 180f + i * 65f;
+                npc.OrbitAngle = i * 1.0472f;
+                npc.Position = npc.PreviousPosition = site.Position + new Vector3(Mathf.Cos(npc.OrbitAngle),0f,Mathf.Sin(npc.OrbitAngle)) * npc.OrbitRadius;
+                npc.A = npc.Position; npc.B = npc.A + Vector3.forward;
+            }
+            var rings = new List<int>();
+            for (int i = 2; i >= 0; i--) if (navalSites[i].Count > 0) rings.Add(i);
+            int count = galaxy.Stars.Count / 100;
+            for (int i = 0; i < count && rings.Count > 0; i++)
+            {
+                int ring = rings[i % rings.Count];
+                var site = navalSites[ring][random.Next(navalSites[ring].Count)];
+                double roll = random.NextDouble();
+                string flagship = roll < (ring == 0 ? 0.25 : 0.04) ? "battleship" : roll < 0.55 ? "battlecruiser" : "cruiser";
+                var fleet = new NavalFleet { Id = i+2, Region = ring, Destination = site,
+                    Name = flagship == "battleship" ? "Battle Fleet" : flagship == "battlecruiser" ? "Battle Group" : "Cruiser Squadron",
+                    Position = NavalArrival(site), Wait = 30f + (float)random.NextDouble()*60f };
+                int size = random.Next(4,7);
+                for (int j = 0; j < size; j++)
+                {
+                    string type = j == 0 ? flagship : flagship != "cruiser" && random.NextDouble() < 0.35 ? "cruiser" : "frigate";
+                    var npc = CreateNavalShip(type, site, fleet.Id);
+                    if (npc == null) continue;
+                    npc.Duty = Assignment.Fleet;
+                    fleet.Members.Add(npc);
+                }
+                if (fleet.Members.Count == 0) continue;
+                fleets.Add(fleet);
+                PlaceFleet(fleet, true, Step);
+            }
+            var report = new System.Text.StringBuilder("UCN deployment | Home Fleet + " + fleets.Count + " roaming fleets");
+            foreach (var npc in ships)
+                if (npc.Authority == Organization.Navy)
+                    report.Append("\n  Fleet ").Append(npc.FleetId).Append(" | ").Append(npc.Definition.displayName)
+                        .Append("-class ").Append(npc.Definition.shipType).Append(" | ").Append(npc.Home.Name);
+            foreach (var fleet in fleets) report.Append("\n  Fleet ").Append(fleet.Id).Append(" | ").Append(fleet.Name)
+                .Append(" | ").Append(new[]{"Core","Mids","Rim"}[fleet.Region]).Append(" | ").Append(fleet.Members.Count).Append(" ships");
+            Debug.Log(report.ToString());
+        }
+        private Vector3 NavalArrival(GalaxyChunkPrototype.Body site)
+        {
+            Vector3 outward = (site.Position - galaxy.Stars[site.SystemIndex].Position).normalized;
+            if (outward.sqrMagnitude < 0.01f) outward = Vector3.forward;
+            return site.Position + outward * (site.Radius * 3f + 350f);
+        }
+        private void PlaceFleet(NavalFleet fleet, bool snap, float dt)
+        {
+            Vector3 side = Vector3.Cross(Vector3.up, fleet.Heading);
+            for (int i = 0; i < fleet.Members.Count; i++)
+            {
+                var npc = fleet.Members[i];
+                Vector3 offset = i == 0 ? Vector3.zero : side * ((i % 2 == 0 ? -1f : 1f) * (80f + 40f*((i-1)/2))) - fleet.Heading * (100f + 90f*((i-1)/2));
+                npc.PreviousPosition = npc.Position;
+                npc.Position = fleet.Position + offset;
+                if (snap) npc.PreviousPosition = npc.Position;
+                npc.Velocity = snap ? Vector3.zero : (npc.Position - npc.PreviousPosition)/dt;
+                npc.A = npc.Position; npc.B = npc.Position + fleet.Heading;
+                npc.State = fleet.Jumping ? State.Jumping : State.Transit;
+            }
+        }
+        // Compare direct travel with a gate-network itinerary using travel-time weights.
+        private void PlanFleet(NavalFleet fleet)
+        {
+            var candidates = navalSites[fleet.Region];
+            if (candidates.Count < 2) return;
+            var next = candidates[random.Next(candidates.Count)];
+            if (next == fleet.Destination) return;
+            int start = fleet.Destination.SystemIndex, end = next.SystemIndex;
+            fleet.Destination = next;
+            fleet.Gates.Clear();
+            if (start == end) return;
+            float drive = FleetDriveSpeed(fleet);
+            int n = galaxy.Stars.Count;
+            var costs = new float[n]; var done = new bool[n];
+            var via = new GalaxyChunkPrototype.Body[n];
+            for (int i = 0; i < n; i++) costs[i] = float.PositiveInfinity;
+            costs[start] = 0f;
+            for (int k = 0; k < n; k++)
+            {
+                int current = -1;
+                for (int i = 0; i < n; i++) if (!done[i] && (current < 0 || costs[i] < costs[current])) current = i;
+                if (current < 0 || float.IsInfinity(costs[current]) || current == end) break;
+                done[current] = true;
+                if (!ports.TryGetValue(current, out var local)) continue;
+                foreach (var gate in local)
+                {
+                    if (!bridgePairs.TryGetValue(gate, out var other)) continue;
+                    int dest = other.SystemIndex;
+                    float cost = costs[current] + 2.5f + (Vector3.Distance(gate.Position,galaxy.Stars[current].Position) +
+                        Vector3.Distance(other.Position,galaxy.Stars[dest].Position))/Mathf.Max(1f,drive);
+                    if (cost < costs[dest]) { costs[dest] = cost; via[dest] = gate; }
+                }
+            }
+            float direct = Vector3.Distance(fleet.Position, NavalArrival(next))/Mathf.Max(1f,drive * FleetMultiplier(fleet));
+            if (costs[end] >= direct) return;
+            var stack = new Stack<GalaxyChunkPrototype.Body>();
+            for (int at = end; at != start;)
+            {
+                var gate = via[at];
+                if (gate == null) return;
+                stack.Push(gate); at = gate.SystemIndex;
+            }
+            while (stack.Count > 0) fleet.Gates.Enqueue(stack.Pop());
+        }
+        private float FleetDriveSpeed(NavalFleet fleet)
+        {
+            float speed = float.PositiveInfinity;
+            foreach (var npc in fleet.Members) speed = Mathf.Min(speed,npc.Definition.rdInSystemSpeed);
+            return Mathf.Max(1f,speed);
+        }
+        private float FleetMultiplier(NavalFleet fleet)
+        {
+            float multiplier = float.PositiveInfinity;
+            foreach (var npc in fleet.Members) multiplier = Mathf.Min(multiplier,npc.Definition.rdInterstellarMultiplier);
+            return Mathf.Max(1f,multiplier);
+        }
+        private void AdvanceFleets(float dt)
+        {
+            foreach (var fleet in fleets)
+            {
+                if (fleet.Wait > 0f)
+                {
+                    fleet.Wait -= dt;
+                    if (fleet.Wait > 0f) { PlaceFleet(fleet,false,dt); continue; }
+                    if (fleet.Jumping)
+                    {
+                        var gate = fleet.Gates.Dequeue();
+                        var receiving = bridgePairs[gate];
+                        fleet.Position = NavalArrival(receiving);
+                        foreach (var npc in fleet.Members) npc.Home = receiving;
+                        fleet.Jumping = false;
+                        PlaceFleet(fleet,true,dt);
+                        continue;
+                    }
+                    PlanFleet(fleet);
+                }
+                var target = fleet.Gates.Count > 0 ? fleet.Gates.Peek() : fleet.Destination;
+                Vector3 goal = fleet.Gates.Count > 0 ? target.Position : NavalArrival(target);
+                Vector3 delta = goal - fleet.Position;
+                float distance = delta.magnitude;
+                if (distance < 10f)
+                {
+                    fleet.Speed = fleet.Spool = 0f;
+                    foreach (var npc in fleet.Members) npc.Relativistic = false;
+                    if (fleet.Gates.Count > 0) { fleet.Jumping = true; fleet.Wait = 2.5f; }
+                    else { fleet.Wait = 60f + (float)random.NextDouble()*120f; foreach (var npc in fleet.Members) npc.Home = target; }
+                    PlaceFleet(fleet,false,dt); continue;
+                }
+                fleet.Heading = delta.normalized;
+                float cruise = float.PositiveInfinity;
+                float spool = 0f;
+                foreach (var npc in fleet.Members) { cruise = Mathf.Min(cruise,npc.Definition.maxSpeed*0.75f); spool = Mathf.Max(spool,npc.Definition.rdSpoolTime); }
+                bool clear = !galaxy.IsInGravityWell(fleet.Position);
+                float drive = FleetDriveSpeed(fleet);
+                if (!galaxy.IsInsideSolarSystem(fleet.Position)) drive *= FleetMultiplier(fleet);
+                bool eligible = clear && distance > 500f + drive*dt + drive*drive/1400f;
+                fleet.Spool = eligible ? fleet.Spool + dt : 0f;
+                bool rd = eligible && fleet.Spool >= spool;
+                float speed = rd ? drive : Mathf.Min(cruise,Mathf.Sqrt(2f*20f*distance));
+                // Swept collision check for the flagship; detour around blocking bodies.
+                Vector3 step = fleet.Heading * Mathf.Min(distance,speed*dt);
+                var lead = fleet.Members[0];
+                if (!Clear(fleet.Position,fleet.Position+step,lead))
+                {
+                    rd = false; fleet.Spool = 0f;
+                    Vector3 side = Vector3.Cross(Vector3.up,fleet.Heading);
+                    step = side * cruise * dt;
+                    if (!Clear(fleet.Position,fleet.Position+step,lead)) step = -step;
+                    if (!Clear(fleet.Position,fleet.Position+step,lead)) step = Vector3.zero;
+                }
+                fleet.Position += step;
+                foreach (var npc in fleet.Members) npc.Relativistic = rd;
+                PlaceFleet(fleet,false,dt);
+            }
         }
 
         private bool IsUniComSystem(int system)
@@ -426,9 +652,11 @@ namespace UniCom.Prototype
                 tickAccumulator -= Step;
                 simulationTime += Step;
                 ExpireSystems();
+                AdvanceFleets(Step);
                 for (int i = ships.Count - 1; i >= 0; i--)
                 {
                     var npc = ships[i];
+                    if (npc.Duty == Assignment.Fleet) continue;
                     npc.PreviousPosition = npc.Position;
                     if (!IsSystemActive(npc.Home.SystemIndex) && !IsPersistent(npc) && npc.State != State.Jumping)
                         npc.Retired = true;
@@ -731,6 +959,7 @@ namespace UniCom.Prototype
 
         private string NpcStatus(WorldTraffic.Npc npc)
         {
+            if (npc.Duty == WorldTraffic.Assignment.Fleet) return npc.Relativistic ? "Travelling" : npc.Velocity.sqrMagnitude > 1f ? "Patrolling" : "Holding";
             if (npc.Duty == WorldTraffic.Assignment.Guard) return "Guarding";
             if (npc.Duty == WorldTraffic.Assignment.Orbit) return "Orbiting";
             if (npc.Duty == WorldTraffic.Assignment.Patrol) return "Patrolling";
@@ -756,7 +985,7 @@ namespace UniCom.Prototype
             string type = npc.Definition.shipType;
             if (!string.IsNullOrEmpty(type)) type = char.ToUpperInvariant(type[0]) + type.Substring(1);
             string[] lines = { "TYPE: " + type, "SPEED: " + npc.Velocity.magnitude.ToString("0.0") + " SU/s",
-                "AFFILIATION: " + (npc.Authority == WorldTraffic.Organization.None ? npc.Affiliation.ToString() : "UniCom / " + npc.Authority), "DISTANCE: " + Vector3.Distance(ship.position, NpcPosition(npc)).ToString("0") + " SU",
+                "AFFILIATION: " + (npc.Authority == WorldTraffic.Organization.None ? npc.Affiliation.ToString() : "UniCom / " + (npc.Authority == WorldTraffic.Organization.Navy ? "UCN" : npc.Authority.ToString())), "DISTANCE: " + Vector3.Distance(ship.position, NpcPosition(npc)).ToString("0") + " SU",
                 "STATUS: " + NpcStatus(npc) };
             for (int i = 0; i < lines.Length; i++)
                 GUI.Label(new Rect(info.x + 8f, info.y + 28f + i * 23f, info.width - 16f, 22f), lines[i], style);
