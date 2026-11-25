@@ -1,0 +1,256 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace UniCom.Prototype
+{
+    // Logical ships are independent of their optional scene representation.
+    public sealed class WorldTraffic
+    {
+        public enum Role { Civilian, Merchant, Hauler }
+        public enum State { Transit, Docked, Holding }
+        public sealed class Npc
+        {
+            public int Id;
+            public Role Role;
+            public State State;
+            public ShipDefinition Definition;
+            public GalaxyChunkPrototype.Body Home, Destination;
+            public string Affiliation = "Independent";
+            public Vector3 Position, Velocity, A, B;
+            public bool Returning;
+            public float Wait;
+            internal Sprite Sprite;
+            internal Transform Visual;
+        }
+
+        private readonly List<Npc> ships = new List<Npc>();
+        public IReadOnlyList<Npc> Ships => ships;
+        private readonly GalaxyChunkPrototype galaxy;
+        private readonly Transform root;
+        private readonly System.Random random;
+        private readonly int visualLimit;
+        private readonly float activationRange;
+        private float tickAccumulator, visualTimer;
+        private const float Step = 0.2f;
+        private readonly List<Npc> nearby = new List<Npc>();
+
+        public WorldTraffic(GalaxyChunkPrototype galaxy, Transform parent, int perStation,
+            int visualLimit, float activationRange)
+        {
+            this.galaxy = galaxy;
+            this.visualLimit = Mathf.Max(0, visualLimit);
+            this.activationRange = Mathf.Max(100f, activationRange);
+            random = new System.Random(unchecked(galaxy.GalaxySeed ^ 0x52414646));
+            root = new GameObject("World Traffic").transform;
+            root.SetParent(parent, false);
+            var catalog = new List<Sprite>();
+            foreach (var sprite in Resources.LoadAll<Sprite>("Ships"))
+                if (sprite.name.StartsWith("ship_shuttle_", StringComparison.Ordinal) ||
+                    sprite.name.StartsWith("ship_merchant_", StringComparison.Ordinal) ||
+                    sprite.name.StartsWith("ship_transport_", StringComparison.Ordinal) ||
+                    sprite.name.StartsWith("ship_freighter_", StringComparison.Ordinal))
+                    catalog.Add(sprite);
+            catalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
+            if (catalog.Count == 0) { Debug.LogWarning("UniCom traffic: no civilian sprites."); return; }
+            var ports = new Dictionary<int, List<GalaxyChunkPrototype.Body>>();
+            foreach (var body in galaxy.Bodies)
+            {
+                if (body.Kind != GalaxyChunkPrototype.BodyKind.Station &&
+                    body.Kind != GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                if (!ports.TryGetValue(body.SystemIndex, out var list))
+                    ports.Add(body.SystemIndex, list = new List<GalaxyChunkPrototype.Body>());
+                list.Add(body);
+            }
+            foreach (var home in galaxy.Bodies)
+            {
+                if (home.Kind != GalaxyChunkPrototype.BodyKind.Station) continue;
+                for (int i = 0; i < perStation; i++)
+                {
+                    Sprite sprite = catalog[random.Next(catalog.Count)];
+                    var def = ShipDefinition.Resolve(sprite.name.Substring(5));
+                    var npc = new Npc { Id = ships.Count + 1, Home = home, Definition = def,
+                        Sprite = sprite, Role = def.shipType == "shuttle" ? Role.Civilian :
+                        def.shipType == "merchant" ? Role.Merchant : Role.Hauler };
+                    if (!AssignRoute(npc, ports[home.SystemIndex])) continue;
+                    npc.Position = Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.65f);
+                    npc.State = State.Transit;
+                    ships.Add(npc);
+                }
+            }
+            Debug.Log("UniCom traffic: " + ships.Count + " logical NPC ships.");
+        }
+
+        // Phase one uses prevalidated straight local corridors. No global path search
+        // per ship or frame. A local holding leg is used if no port is reachable.
+        private bool AssignRoute(Npc npc, List<GalaxyChunkPrototype.Body> ports)
+        {
+            var home = npc.Home;
+            int offset = random.Next(ports.Count);
+            for (int i = 0; i < ports.Count; i++)
+            {
+                var dest = ports[(i + offset) % ports.Count];
+                if (dest == home) continue;
+                Vector3 dir = (dest.Position - home.Position).normalized;
+                Vector3 a = home.Position + dir * (home.Radius + 12f);
+                Vector3 b = dest.Position - dir * (dest.Kind == GalaxyChunkPrototype.BodyKind.Station ?
+                    dest.Radius + 12f : 40f);
+                if (Vector3.Dot(b-a, dir) < 100f || !Clear(a,b,npc)) continue;
+                npc.A = a; npc.B = b; npc.Destination = dest; return true;
+            }
+            float angle = (float)random.NextDouble() * 360f;
+            for (int i = 0; i < 24; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, angle + i * 15f, 0f) * Vector3.forward;
+                Vector3 a = home.Position + dir * (home.Radius + 12f);
+                Vector3 b = a + dir * (350f + (float)random.NextDouble() * 650f);
+                if (!Clear(a,b,npc)) continue;
+                npc.A = a; npc.B = b; npc.Destination = null; return true;
+            }
+            return false;
+        }
+
+        private bool Clear(Vector3 a, Vector3 b, Npc npc)
+        {
+            Vector3 ab = b-a;
+            foreach (var body in galaxy.Bodies)
+            {
+                if (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                float t = Mathf.Clamp01(Vector3.Dot(body.Position-a, ab) / Mathf.Max(1f, ab.sqrMagnitude));
+                float radius = body.Radius + Mathf.Max(5f, npc.Definition.visualLength * 0.5f);
+                if ((body.Position - (a + ab*t)).sqrMagnitude < radius*radius) return false;
+            }
+            return true;
+        }
+
+        public void Tick(float dt, Vector3 observer)
+        {
+            tickAccumulator += dt;
+            while (tickAccumulator >= Step)
+            {
+                tickAccumulator -= Step;
+                foreach (var npc in ships) Advance(npc, Step);
+            }
+            visualTimer -= dt;
+            if (visualTimer <= 0f)
+            {
+                visualTimer = 0.5f;
+                RefreshVisuals(observer);
+            }
+            foreach (var npc in nearby)
+            {
+                if (npc.Visual == null) continue;
+                npc.Visual.position = Vector3.MoveTowards(npc.Visual.position, npc.Position,
+                    Mathf.Max(1f,npc.Definition.maxSpeed) * dt * 2f);
+                if (npc.Velocity.sqrMagnitude > 0.01f)
+                    npc.Visual.rotation = Quaternion.RotateTowards(npc.Visual.rotation,
+                        Quaternion.LookRotation(npc.Velocity, Vector3.up),
+                        Mathf.Max(1f,npc.Definition.maxTurnRate) * dt);
+            }
+        }
+
+        private void Advance(Npc npc, float dt)
+        {
+            if (npc.State != State.Transit)
+            {
+                npc.Wait -= dt;
+                if (npc.Wait > 0f) return;
+                npc.Returning = !npc.Returning;
+                npc.State = State.Transit;
+            }
+            Vector3 goal = npc.Returning ? npc.A : npc.B;
+            Vector3 delta = goal - npc.Position;
+            float distance = delta.magnitude;
+            float brake = Mathf.Max(1f, npc.Definition.brakingThrust / npc.Definition.CurrentMass);
+            float accel = Mathf.Max(1f, npc.Definition.forwardThrust / npc.Definition.CurrentMass);
+            float desired = Mathf.Min(Mathf.Max(1f,npc.Definition.maxSpeed), Mathf.Sqrt(2f * brake * distance));
+            float speed = Mathf.MoveTowards(npc.Velocity.magnitude, desired,
+                (desired < npc.Velocity.magnitude ? brake : accel) * dt);
+            if (distance <= Mathf.Max(0.5f, speed * dt))
+            {
+                npc.Position = goal;
+                npc.Velocity = Vector3.zero;
+                npc.State = npc.Returning || (npc.Destination != null &&
+                    npc.Destination.Kind == GalaxyChunkPrototype.BodyKind.Station) ? State.Docked : State.Holding;
+                npc.Wait = 5f + (float)random.NextDouble() * 15f;
+                return;
+            }
+            npc.Velocity = delta.normalized * speed;
+            npc.Position += npc.Velocity * dt;
+        }
+
+        private void RefreshVisuals(Vector3 observer)
+        {
+            nearby.Clear();
+            float range2 = activationRange * activationRange;
+            foreach (var npc in ships)
+                if (npc.State != State.Docked && (npc.Position-observer).sqrMagnitude <= range2)
+                    nearby.Add(npc);
+            nearby.Sort((a,b) => (a.Position-observer).sqrMagnitude.CompareTo((b.Position-observer).sqrMagnitude));
+            if (nearby.Count > visualLimit) nearby.RemoveRange(visualLimit, nearby.Count-visualLimit);
+            var active = new HashSet<Npc>(nearby);
+            foreach (var npc in ships)
+            {
+                if (!active.Contains(npc))
+                {
+                    if (npc.Visual != null) { UnityEngine.Object.Destroy(npc.Visual.gameObject); npc.Visual = null; }
+                    continue;
+                }
+                if (npc.Visual != null) continue;
+                var obj = new GameObject("NPC " + npc.Id + " | " + npc.Definition.displayName);
+                npc.Visual = obj.transform;
+                npc.Visual.SetParent(root, false);
+                npc.Visual.position = npc.Position;
+                Vector3 heading = npc.Returning ? npc.A-npc.B : npc.B-npc.A;
+                npc.Visual.rotation = Quaternion.LookRotation(heading, Vector3.up);
+                var visual = new GameObject("Ship Sprite");
+                visual.transform.SetParent(npc.Visual, false);
+                visual.transform.localPosition = new Vector3(0f,0.7f,0f);
+                visual.transform.localRotation = Quaternion.Euler(-90f,0f,180f);
+                float scale = npc.Definition.visualLength / Mathf.Max(0.01f,npc.Sprite.bounds.size.y);
+                visual.transform.localScale = new Vector3(scale,scale,1f);
+                var renderer = visual.AddComponent<SpriteRenderer>();
+                renderer.sprite = npc.Sprite;
+                renderer.sortingOrder = 20;
+            }
+        }
+    }
+
+    public sealed partial class SpaceMovementPrototype
+    {
+        [Header("Worldspace AI")]
+        [SerializeField, Range(0, 12)] private int trafficShipsPerStation = 4;
+        [SerializeField, Min(0)] private int trafficVisualLimit = 64;
+        [SerializeField, Min(100f)] private float trafficActivationRange = 12000f;
+        private WorldTraffic worldTraffic;
+
+        private void InitializeWorldTraffic()
+        {
+            worldTraffic = new WorldTraffic(galaxy, transform, trafficShipsPerStation,
+                trafficVisualLimit, trafficActivationRange);
+        }
+
+        private int DrawWorldTrafficContacts(float scale, float cx, float cy, float width, float height)
+        {
+            if (worldTraffic == null) return 0;
+            int count = 0;
+            foreach (var npc in worldTraffic.Ships)
+            {
+                if (npc.State == WorldTraffic.State.Docked) continue;
+                Vector3 delta = npc.Position - ship.position;
+                if (delta.sqrMagnitude > BaseSensorRange * BaseSensorRange) continue;
+                count++;
+                float x = cx + delta.x * scale, y = cy - delta.z * scale;
+                if (x < 0f || y < 0f || x > width || y > height) continue;
+                Color tint = new Color(0.95f,0.85f,0.42f);
+                DrawRadarLine(new Rect(x-2f,y-2f,4f,4f),tint);
+                if (npc.Velocity.sqrMagnitude > 0.01f)
+                {
+                    Vector3 d = npc.Velocity.normalized;
+                    DrawRadarLine(new Rect(x+d.x*5f-1f,y-d.z*5f-1f,2f,2f),tint);
+                }
+            }
+            return count;
+        }
+    }
+}

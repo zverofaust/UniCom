@@ -215,6 +215,7 @@ namespace UniCom.Prototype
             float sensorRadiusPixels = BaseSensorRange * scale;
             DrawRadarCircle(localCx, localCy, sensorRadiusPixels,
                 new Color(0.32f, 0.95f, 0.72f, 0.72f));
+            int npcContacts = DrawWorldTrafficContacts(scale, localCx, localCy, radar.width, radar.height);
             DrawNavigationRoute(ship.position, scale, localCx, localCy);
             GUI.EndGroup();
             for (int i = 0; i < 3; i++)
@@ -228,7 +229,7 @@ namespace UniCom.Prototype
             DrawRadarLine(new Rect(cx - 3f, cy - 3f, 6f, 6f), new Color(0.35f, 0.92f, 1f, 1f));
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 39f, width - 24f, 18f),
                 "View: " + SensorRanges[sensorZoomTier].ToString("0") + " u  Sensor: 10000 u");
-            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 21f, width - 24f, 18f), "Contacts: " + nearbyContacts.Count + (nearbyContacts.Count == 0 ? " (none detected)" : " detected"));
+            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 21f, width - 24f, 18f), "Contacts: " + (nearbyContacts.Count + npcContacts) + " (" + npcContacts + " ships)");
             if (sensorExpanded) DrawExpandedSelection(panel, true);
         }
 

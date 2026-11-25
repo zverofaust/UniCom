@@ -134,6 +134,7 @@ namespace UniCom.Prototype
             CreateScrollingBackground();
             CreateMovementVisuals();
             CreateFireArcOverlay();
+            InitializeWorldTraffic();
             galaxyStarted = true;
         }
         private void DrawGalaxySetup()
@@ -364,6 +365,7 @@ namespace UniCom.Prototype
         private void FixedUpdate()
         {
             if (!galaxyStarted) return;
+            worldTraffic?.Tick(Time.fixedDeltaTime, ship.position);
             if (IsDocked)
             {
                 MaintainDockedShip();
