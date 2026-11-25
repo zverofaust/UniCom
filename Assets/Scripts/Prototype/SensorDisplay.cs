@@ -149,10 +149,14 @@ namespace UniCom.Prototype
         private Rect StarmapPanelRect() => starmapExpanded ? ExpandedNavigationRect() :
             FloatingRect(starmapPosition, new Rect(14f, Screen.height - 272f, 220f, 258f));
         private bool HasSelectedObject => selectedNpc != null || selectedNavigationBody != null;
+        private bool selectedObjectMinimized;
+        private string SelectedObjectName => selectedNpc != null ? selectedNpc.Definition.displayName + "-class" :
+            selectedNavigationBody != null ? selectedNavigationBody.Name : "No object selected";
         private Rect SelectedObjectPanelRect()
         {
             float h = selectedNpc != null ? NpcInfoHeight + 42f :
                 selectedNavigationBody != null ? SelectedInfoHeight(selectedNavigationBody, selectionFromSensors) + 82f : 42f;
+            if (selectedObjectMinimized) h = selectedNavigationBody != null ? 104f : 66f;
             return FloatingRect(selectedObjectPosition, new Rect(Screen.width - 554f,
                 Screen.height - h - 14f, 308f, h));
         }
@@ -186,9 +190,20 @@ namespace UniCom.Prototype
         private void DrawFloatingSelectedObject()
         {
             if (!HasSelectedObject) return;
-            Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 0f);
+            Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, "SELECTED OBJECT");
+            if (GUI.Button(new Rect(panel.xMax - 34f, panel.y + 5f, 27f, 24f),
+                selectedObjectMinimized ? "+" : "-"))
+                selectedObjectMinimized = !selectedObjectMinimized;
+            if (selectedObjectMinimized)
+            {
+                GUI.Box(new Rect(panel.x + 9f, panel.y + 34f, panel.width - 18f, 24f), SelectedObjectName);
+                if (selectedNavigationBody != null)
+                    DrawSelectionActions(new Rect(panel.x + 9f, panel.y + 65f, panel.width - 18f, 30f));
+                if (Event.current.isMouse && panel.Contains(Event.current.mousePosition)) Event.current.Use();
+                return;
+            }
             var info = new Rect(panel.x + 9f, panel.y + 34f, panel.width - 18f,
                 selectedNpc != null ? NpcInfoHeight : SelectedInfoHeight(selectedNavigationBody, selectionFromSensors));
             if (selectedNpc != null) DrawNpcInfo(info);
@@ -732,6 +747,17 @@ namespace UniCom.Prototype
                         Vector3.Distance(ship.position, body.Position)) + " SU", style);
         }
 
+        private string SelectedAutopilotLabel()
+        {
+            var body = selectedNavigationBody;
+            if (body == null || ship == null) return "SET AUTOPILOT";
+            // Match the navigation controller's final-approach threshold,
+            // using the actual arrival point rather than the object's center.
+            return body.SystemIndex == ClosestStarIndex(ship.position) &&
+                Vector3.Distance(ship.position, ArrivalPoint(body)) <= 500f ?
+                "APPROACH" : "SET AUTOPILOT";
+        }
+
         private void DrawSelectionActions(Rect rect)
         {
             if (selectedNavigationBody == null) return;
@@ -739,7 +765,7 @@ namespace UniCom.Prototype
                 jumpBridgePairs.ContainsKey(selectedNavigationBody);
             float width = interact ? (rect.width - 7f) * 0.5f : rect.width;
             if (GUI.Button(new Rect(rect.x, rect.y, width, rect.height),
-                "ENGAGE AUTOPILOT"))
+                SelectedAutopilotLabel()))
                 EngageSelectedAutopilot();
             if (interact)
             {
@@ -758,6 +784,16 @@ namespace UniCom.Prototype
             float width = panel.xMax - x - 14f;
             var column = new Rect(x, panel.y + 44f, width, panel.height - 62f);
             GUI.Box(column, "SELECTED OBJECT");
+            if (GUI.Button(new Rect(column.xMax - 34f, column.y + 5f, 27f, 24f),
+                selectedObjectMinimized ? "+" : "-"))
+                selectedObjectMinimized = !selectedObjectMinimized;
+            if (selectedObjectMinimized && HasSelectedObject)
+            {
+                GUI.Box(new Rect(x + 9f, column.y + 36f, width - 18f, 24f), SelectedObjectName);
+                if (selectedNavigationBody != null)
+                    DrawSelectionActions(new Rect(x + 9f, column.y + 67f, width - 18f, 30f));
+                return;
+            }
             if (selectedNpc != null)
             {
                 DrawNpcInfo(new Rect(x + 9f, column.y + 36f, width - 18f, NpcInfoHeight));
