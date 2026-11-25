@@ -55,6 +55,7 @@ namespace UniCom.Prototype
         private void SelectNavigationBody(GalaxyChunkPrototype.Body body, bool navigate)
         {
             if (navigate) galacticAutopilot = false;
+            selectedNpc = null;
             selectedNavigationBody = body;
             if (navigate && body != null)
             {

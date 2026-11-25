@@ -16,7 +16,8 @@ namespace UniCom.Prototype
             public State State;
             public ShipDefinition Definition;
             public GalaxyChunkPrototype.Body Home, Destination;
-            public string Affiliation = "Independent";
+            public enum Allegiance { Civilian, UniCom, Pirate }
+            public Allegiance Affiliation = Allegiance.Civilian;
             public Vector3 Position, PreviousPosition, Velocity, A, B;
             public bool Relativistic;
             internal float Spool, Cooldown;
@@ -316,6 +317,65 @@ namespace UniCom.Prototype
         [SerializeField, Min(0)] private int trafficVisualLimit = 64;
         [SerializeField, Min(100f)] private float trafficActivationRange = 12000f;
         private WorldTraffic worldTraffic;
+        private WorldTraffic.Npc selectedNpc;
+        private const float NpcInfoHeight = 166f;
+
+        private Vector3 NpcPosition(WorldTraffic.Npc npc) => worldTraffic.RenderPosition(npc,
+            Mathf.Max(0f, Time.time - Time.fixedTime));
+
+        private void SelectNpc(WorldTraffic.Npc npc)
+        {
+            selectedNavigationBody = null;
+            selectedNpc = npc;
+        }
+
+        private WorldTraffic.Npc NpcAtMap(Vector2 local, Vector3 center, float scale,
+            float cx, float cy, float range, int system = -1)
+        {
+            if (worldTraffic == null) return null;
+            WorldTraffic.Npc best = null;
+            float nearest = 7f;
+            foreach (var npc in worldTraffic.Ships)
+            {
+                if (npc.State == WorldTraffic.State.Docked) continue;
+                Vector3 p = NpcPosition(npc) - center;
+                if (p.sqrMagnitude > range * range && (system < 0 || npc.Home.SystemIndex != system)) continue;
+                float d = Vector2.Distance(local, new Vector2(cx + p.x * scale, cy - p.z * scale));
+                if (d >= nearest) continue;
+                nearest = d; best = npc;
+            }
+            return best;
+        }
+
+        private string NpcStatus(WorldTraffic.Npc npc)
+        {
+            if (npc.State == WorldTraffic.State.Docked) return "Docked";
+            if (npc.State == WorldTraffic.State.Holding) return "Idle";
+            Vector3 goal = npc.Returning ? npc.A : npc.B;
+            float remaining = Vector3.Distance(npc.Position, goal);
+            bool station = npc.Returning || (npc.Destination != null &&
+                npc.Destination.Kind == GalaxyChunkPrototype.BodyKind.Station);
+            if (station && remaining <= 100f) return "Docking";
+            if (!npc.Relativistic && npc.Velocity.magnitude < npc.Definition.maxSpeed * 0.75f * 0.9f)
+                return "Maneuvering";
+            return "Travelling";
+        }
+
+        private void DrawNpcInfo(Rect info)
+        {
+            if (selectedNpc == null) return;
+            var npc = selectedNpc;
+            DrawNavigationBackground(info);
+            GUI.Box(info, npc.Definition.displayName + "-class");
+            var style = new GUIStyle(GUI.skin.label) { fontSize = 11 };
+            string type = npc.Definition.shipType;
+            if (!string.IsNullOrEmpty(type)) type = char.ToUpperInvariant(type[0]) + type.Substring(1);
+            string[] lines = { "TYPE: " + type, "SPEED: " + npc.Velocity.magnitude.ToString("0.0") + " U/S",
+                "AFFILIATION: " + npc.Affiliation, "DISTANCE: " + Vector3.Distance(ship.position, NpcPosition(npc)).ToString("0") + " U",
+                "STATUS: " + NpcStatus(npc) };
+            for (int i = 0; i < lines.Length; i++)
+                GUI.Label(new Rect(info.x + 8f, info.y + 28f + i * 23f, info.width - 16f, 22f), lines[i], style);
+        }
 
         private void InitializeWorldTraffic()
         {
@@ -337,6 +397,7 @@ namespace UniCom.Prototype
                 if (x < 0f || y < 0f || x > width || y > height) continue;
                 Color tint = npc.Relativistic ? new Color(0.55f,0.8f,1f) : new Color(0.95f,0.85f,0.42f);
                 DrawRadarLine(new Rect(x-2f,y-2f,4f,4f),tint);
+                if (npc == selectedNpc) DrawRadarCircle(x, y, 7f, Color.white);
                 if (npc.Velocity.sqrMagnitude > 0.01f)
                 {
                     Vector3 d = npc.Velocity.normalized;

@@ -56,6 +56,7 @@ namespace UniCom.Prototype
             dockedShipPosition = station.Position + away * DockedShipOffset;
             dockedShipRotation = ship.rotation;
             ship.position = dockedShipPosition;
+            selectedNpc = null;
             selectedNavigationBody = station;
         }
 
@@ -289,11 +290,17 @@ namespace UniCom.Prototype
 
             GUI.Label(new Rect(body.x + 12f, body.y + 6f, body.width - 24f, 24f),
                 star.Name + " | SYSTEM TELEMETRY", heading);
-            float side = Mathf.Max(1f, Mathf.Min(body.width - 24f, body.height - 92f));
-            var map = new Rect(body.center.x - side * 0.5f, body.y + 34f, side, side);
+            float infoWidth = Mathf.Min(190f, body.width * 0.36f);
+            float side = Mathf.Max(1f, Mathf.Min(body.width - infoWidth - 36f, body.height - 92f));
+            var map = new Rect(body.x + 12f, body.y + 34f, side, side);
             GUI.Box(map, GUIContent.none);
             float half = side * 0.5f;
             float scale = half * 0.92f / extent;
+            if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && map.Contains(Event.current.mousePosition))
+            {
+                SelectNpc(NpcAtMap(Event.current.mousePosition - map.position, center, scale, half, half, radius, system));
+                Event.current.Use();
+            }
             int active = 0, relativistic = 0, docked = 0;
             GUI.BeginGroup(map);
             var grid = new Color(0.25f, 0.55f, 0.65f, 0.22f);
@@ -343,6 +350,7 @@ namespace UniCom.Prototype
                     Color tint = npc.Relativistic ? new Color(0.55f, 0.8f, 1f) :
                         new Color(0.95f, 0.85f, 0.42f);
                     DrawRadarLine(new Rect(x - 2f, y - 2f, 4f, 4f), tint);
+                    if (npc == selectedNpc) DrawRadarCircle(x, y, 7f, Color.white);
                     if (npc.Velocity.sqrMagnitude > 0.01f)
                     {
                         Vector3 d = npc.Velocity.normalized;
@@ -358,6 +366,8 @@ namespace UniCom.Prototype
             DrawRadarLine(new Rect(half + player.x * scale - 2f,
                 half - player.z * scale - 2f, 4f, 4f), new Color(0.25f, 1f, 0.9f));
             GUI.EndGroup();
+            if (selectedNpc != null)
+                DrawNpcInfo(new Rect(map.xMax + 8f, map.y, body.xMax - map.xMax - 20f, NpcInfoHeight));
             GUI.Label(new Rect(body.x + 12f, map.yMax + 3f, body.width - 24f, 20f),
                 "Live ships: " + active + "   RD: " + relativistic + "   Docked: " + docked);
             GUI.Label(new Rect(body.x + 12f, map.yMax + 23f, body.width - 24f, 20f),

@@ -505,6 +505,14 @@ namespace UniCom.Prototype
                 nearest = body;
                 best = dist;
             }
+            var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f, radar.height * 0.5f, BaseSensorRange);
+            if (npc != null)
+            {
+                SelectNpc(npc);
+                selectionFromSensors = true;
+                e.Use(); return;
+            }
+            selectedNpc = null;
             selectionFromSensors = true;
             if (nearest == null)
             {
@@ -547,6 +555,7 @@ namespace UniCom.Prototype
                 best = dist;
                 nearest = star;
             }
+            selectedNpc = null;
             selectionFromSensors = false;
             if (nearest == null)
             {
@@ -678,6 +687,11 @@ namespace UniCom.Prototype
             float width = panel.xMax - x - 14f;
             var column = new Rect(x, panel.y + 44f, width, panel.height - 62f);
             GUI.Box(column, "SELECTED OBJECT");
+            if (selectedNpc != null)
+            {
+                DrawNpcInfo(new Rect(x + 9f, column.y + 36f, width - 18f, NpcInfoHeight));
+                return;
+            }
             if (selectedNavigationBody == null)
             {
                 GUI.Label(new Rect(x + 12f, column.y + 36f, width - 24f, 24f),
@@ -780,7 +794,11 @@ namespace UniCom.Prototype
                 ToggleAutopilot();
             }
 
-            if (selectedNavigationBody != null)
+            if (selectedNpc != null)
+            {
+                DrawNpcInfo(new Rect(navigationX - 302f, Screen.height - NpcInfoHeight - 14f, 290f, NpcInfoHeight));
+            }
+            else if (selectedNavigationBody != null)
             {
                 float infoWidth = 290f;
                 float infoHeight = SelectedInfoHeight(selectedNavigationBody, selectionFromSensors);
@@ -883,7 +901,18 @@ namespace UniCom.Prototype
 
         private void DrawWorldSelectionIndicator()
         {
-            if (selectedNavigationBody == null || viewCamera == null) return;
+            if (viewCamera == null) return;
+            if (selectedNpc != null)
+            {
+                if (selectedNpc.Visual == null) return;
+                Vector3 p = viewCamera.WorldToScreenPoint(selectedNpc.Visual.position);
+                if (p.z <= 0f) return;
+                Vector3 edgeNpc = viewCamera.WorldToScreenPoint(selectedNpc.Visual.position +
+                    viewCamera.transform.right * selectedNpc.Definition.visualLength * 0.5f);
+                DrawRadarCircle(p.x, Screen.height - p.y, Mathf.Max(12f, Mathf.Abs(edgeNpc.x-p.x)+8f), Color.white);
+                return;
+            }
+            if (selectedNavigationBody == null) return;
             Vector3 projected = viewCamera.WorldToScreenPoint(selectedNavigationBody.Position);
             if (projected.z <= 0f) return;
             float x = projected.x;
@@ -963,7 +992,7 @@ namespace UniCom.Prototype
             Vector2 gui = new Vector2(position.x, Screen.height - position.y);
             bool blocked = gui.x >= Screen.width - 246f &&
                 gui.y >= Screen.height - 620f;
-            blocked |= selectedNavigationBody != null && gui.x >= Screen.width - 536f &&
+            blocked |= (selectedNavigationBody != null || selectedNpc != null) && gui.x >= Screen.width - 536f &&
                 gui.x <= Screen.width - 246f && gui.y >= Screen.height - 190f;
             blocked |= gui.x >= Screen.width - (devtoolsVisible ? 245f : 125f) && gui.y <= 45f;
             blocked |= gui.x >= 14f && gui.x <= 234f &&
@@ -992,6 +1021,30 @@ namespace UniCom.Prototype
                 Vector2.Distance(position, lastWorldClickPosition) <= WorldDoubleClickTolerance;
             lastWorldClickTime = now;
             lastWorldClickPosition = position;
+            if (worldTraffic != null)
+            {
+                WorldTraffic.Npc closest = null;
+                float bestNpc = float.MaxValue;
+                foreach (var npc in worldTraffic.Ships)
+                {
+                    if (npc.Visual == null || npc.State == WorldTraffic.State.Docked) continue;
+                    Vector3 p = viewCamera.WorldToScreenPoint(npc.Visual.position);
+                    if (p.z <= 0f) continue;
+                    Vector3 edge = viewCamera.WorldToScreenPoint(npc.Visual.position +
+                        viewCamera.transform.right * npc.Definition.visualLength * 0.5f);
+                    float hit = Mathf.Max(8f, Mathf.Abs(edge.x - p.x));
+                    float d = Vector2.Distance(position, new Vector2(p.x, p.y));
+                    if (d > hit || d >= bestNpc) continue;
+                    closest = npc; bestNpc = d;
+                }
+                if (closest != null)
+                {
+                    SelectNpc(closest);
+                    lastWorldClickTime = -10f;
+                    return;
+                }
+            }
+            selectedNpc = null;
             GalaxyChunkPrototype.Body clickedBody = WorldBodyAt(position);
             if (clickedBody != null)
             {

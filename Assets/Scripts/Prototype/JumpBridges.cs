@@ -137,6 +137,7 @@ namespace UniCom.Prototype
             pendingInteractionBody = target;
             pendingStationDock = isStation;
             if (dockedStation != null) return;
+            selectedNpc = null;
             selectedNavigationBody = target;
             if (Vector3.Distance(ship.position, target.Position) <=
                 (isGate ? JumpBridgeActivationRange : StationDockRange))
@@ -161,6 +162,7 @@ namespace UniCom.Prototype
             }
             else
             {
+                selectedNpc = null;
                 selectedNavigationBody = target;
                 ActivateSelectedJumpBridge();
             }
