@@ -519,7 +519,30 @@ namespace UniCom.Prototype
                 npc.OrbitAngle = (float)random.NextDouble() * Mathf.PI * 2f;
                 npc.OrbitRadius = site.Radius + 100f + index % 4 * 45f;
                 npc.Position = site.Position + new Vector3(Mathf.Cos(npc.OrbitAngle), 0f, Mathf.Sin(npc.OrbitAngle)) * npc.OrbitRadius;
-                npc.A = npc.Position; npc.B = npc.Position + Vector3.forward;
+                if (npc.Duty == Assignment.Guard)
+                {
+                    bool placed = false;
+                    for (int ring = 0; ring < 8 && !placed; ring++)
+                    {
+                        float radius = npc.OrbitRadius + ring * 80f;
+                        for (int k = 0; k < 36; k++)
+                        {
+                            float angle = npc.OrbitAngle + k * Mathf.PI / 18f;
+                            Vector3 candidate = site.Position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+                            if (!Clear(candidate, candidate, npc)) continue;
+                            npc.Position = candidate;
+                            placed = true;
+                            break;
+                        }
+                    }
+                    if (!placed)
+                    {
+                        Debug.LogWarning("UniCom authority: no safe guard position near " + site.Name);
+                        return;
+                    }
+                }
+                npc.A = npc.Position;
+                npc.B = npc.Position + Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f) * Vector3.forward;
             }
             npc.PreviousPosition = npc.Position;
             ships.Add(npc);
