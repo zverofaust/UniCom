@@ -6,7 +6,7 @@ namespace UniCom.Prototype
     // the navigation window and from the future station economy implementation.
     public sealed partial class SpaceMovementPrototype
     {
-        private enum DockPage { Overview, Market, Hangar, Contacts, CriminalActivity }
+        private enum DockPage { Overview, Market, Hangar, Contacts, SystemTelemetry, CriminalActivity }
         private enum DockMarketTab { Commodities, Upgrades, Ships }
         private DockPage dockPage = DockPage.Overview;
         private DockMarketTab dockMarketTab = DockMarketTab.Commodities;
@@ -197,13 +197,13 @@ namespace UniCom.Prototype
                 width - menuWidth - 32f, contentHeight);
             GUI.Box(menu, GUIContent.none);
             GUI.Box(body, GUIContent.none);
-            string[] menuNames = { "Overview", "Market", "Hangar", "Contacts", "Criminal Activity" };
-            int shown = federationStanding <= -25 ? 5 : 4;
+            string[] menuNames = { "Overview", "Market", "Hangar", "Contacts", "System Telemetry", "Criminal Activity" };
+            int shown = federationStanding <= -25 ? 6 : 5;
             for (int i = 0; i < shown; i++)
             {
                 var item = (DockPage)i;
-                if (GUI.Toggle(new Rect(menu.x + 8f, menu.y + 12f + i * 40f,
-                    menu.width - 16f, 34f), dockPage == item, menuNames[i], "Button"))
+                if (GUI.Toggle(new Rect(menu.x + 8f, menu.y + 12f + i * Mathf.Min(40f, (menu.height - 24f) / shown),
+                    menu.width - 16f, Mathf.Min(34f, (menu.height - 24f) / shown - 4f)), dockPage == item, menuNames[i], "Button"))
                     dockPage = item;
             }
 
@@ -259,6 +259,10 @@ namespace UniCom.Prototype
                     "Station contacts, rumours, side missions, UniCom commissions " +
                     "and charters will appear here as their systems are implemented.", paragraph);
             }
+            else if (dockPage == DockPage.SystemTelemetry)
+            {
+                DrawSystemTelemetry(body, heading);
+            }
             else
             {
                 GUI.Label(new Rect(x, y, w, 26f), "Criminal Activity", heading);
@@ -270,5 +274,95 @@ namespace UniCom.Prototype
                 width - 32f, 45f), "UNDOCK"))
                 UndockFromStation();
         }
+        private void DrawSystemTelemetry(Rect body, GUIStyle heading)
+        {
+            int system = dockedStation.SystemIndex;
+            var star = galaxy.Stars[system];
+            Vector3 center = star.Position;
+            float radius = Mathf.Max(1f, galaxy.SystemRadius(system));
+            // Include every charted local object, even if a gate lies outside
+            // the nominal system boundary.
+            float extent = radius;
+            foreach (var obj in galaxy.Bodies)
+                if (obj.SystemIndex == system)
+                    extent = Mathf.Max(extent, Vector3.Distance(center, obj.Position) + obj.Radius);
+
+            GUI.Label(new Rect(body.x + 12f, body.y + 6f, body.width - 24f, 24f),
+                star.Name + " | SYSTEM TELEMETRY", heading);
+            float side = Mathf.Max(1f, Mathf.Min(body.width - 24f, body.height - 92f));
+            var map = new Rect(body.center.x - side * 0.5f, body.y + 34f, side, side);
+            GUI.Box(map, GUIContent.none);
+            float half = side * 0.5f;
+            float scale = half * 0.92f / extent;
+            int active = 0, relativistic = 0, docked = 0;
+            GUI.BeginGroup(map);
+            var grid = new Color(0.25f, 0.55f, 0.65f, 0.22f);
+            DrawRadarLine(new Rect(half - 0.5f, 0f, 1f, side), grid);
+            DrawRadarLine(new Rect(0f, half - 0.5f, side, 1f), grid);
+            DrawRadarCircle(half, half, radius * scale, grid);
+            foreach (var obj in galaxy.Bodies)
+            {
+                if (obj.SystemIndex != system || obj.Parent == null || obj.OrbitRadius <= 0f ||
+                    (obj.Kind != GalaxyChunkPrototype.BodyKind.RockyPlanet &&
+                     obj.Kind != GalaxyChunkPrototype.BodyKind.GasGiant &&
+                     obj.Kind != GalaxyChunkPrototype.BodyKind.Moon)) continue;
+                Vector3 p = obj.Parent.Position - center;
+                DrawRadarCircle(half + p.x * scale, half - p.z * scale,
+                    obj.OrbitRadius * scale, grid);
+            }
+            foreach (var obj in galaxy.Bodies)
+            {
+                if (obj.SystemIndex != system) continue;
+                Vector3 p = obj.Position - center;
+                float x = half + p.x * scale, y = half - p.z * scale;
+                float size = Mathf.Max(2f, obj.Radius * scale);
+                DrawRadarDisc(x, y, size, obj.Tint);
+                if (obj.Kind == GalaxyChunkPrototype.BodyKind.Station ||
+                    obj.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge)
+                {
+                    DrawRadarCircle(x, y, Mathf.Max(4f, size + 2f), obj.Tint);
+                    if (obj == dockedStation)
+                        DrawRadarCircle(x, y, 8f, new Color(0.25f, 1f, 0.9f));
+                    GUI.Label(new Rect(x + 5f, y - 16f, Mathf.Max(0f, side - x - 5f), 18f), obj.Name);
+                }
+            }
+            if (worldTraffic != null)
+            {
+                float frameOffset = Mathf.Max(0f, Time.time - Time.fixedTime);
+                foreach (var npc in worldTraffic.Ships)
+                {
+                    Vector3 p = worldTraffic.RenderPosition(npc, frameOffset) - center;
+                    // Local traffic currently stays in its home system; also
+                    // include visitors physically within the system boundary.
+                    if (npc.Home.SystemIndex != system && p.sqrMagnitude > radius * radius) continue;
+                    if (npc.State == WorldTraffic.State.Docked) { docked++; continue; }
+                    float x = half + p.x * scale, y = half - p.z * scale;
+                    if (x < 0f || y < 0f || x > side || y > side) continue;
+                    active++;
+                    if (npc.Relativistic) relativistic++;
+                    Color tint = npc.Relativistic ? new Color(0.55f, 0.8f, 1f) :
+                        new Color(0.95f, 0.85f, 0.42f);
+                    DrawRadarLine(new Rect(x - 2f, y - 2f, 4f, 4f), tint);
+                    if (npc.Velocity.sqrMagnitude > 0.01f)
+                    {
+                        Vector3 d = npc.Velocity.normalized;
+                        DrawRadarLine(new Rect(x + d.x * 6f - 1f, y - d.z * 6f - 1f, 2f, 2f), tint);
+                    }
+                    if (new Rect(x - 5f, y - 5f, 10f, 10f).Contains(Event.current.mousePosition))
+                        GUI.Label(new Rect(Mathf.Clamp(x + 6f, 0f, Mathf.Max(0f, side - 145f)),
+                            Mathf.Clamp(y + 6f, 0f, Mathf.Max(0f, side - 20f)), 145f, 20f),
+                            npc.Definition.displayName + " #" + npc.Id);
+                }
+            }
+            Vector3 player = ship.position - center;
+            DrawRadarLine(new Rect(half + player.x * scale - 2f,
+                half - player.z * scale - 2f, 4f, 4f), new Color(0.25f, 1f, 0.9f));
+            GUI.EndGroup();
+            GUI.Label(new Rect(body.x + 12f, map.yMax + 3f, body.width - 24f, 20f),
+                "Live ships: " + active + "   RD: " + relativistic + "   Docked: " + docked);
+            GUI.Label(new Rect(body.x + 12f, map.yMax + 23f, body.width - 24f, 20f),
+                "Gold: sublight   Blue: RD   Cyan: your ship");
+        }
+
     }
 }
