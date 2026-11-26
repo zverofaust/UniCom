@@ -374,7 +374,7 @@ namespace UniCom.Prototype
             if (!galaxyStarted) return;
             UpdateStellarDiscovery();
             worldTraffic?.Tick(Time.fixedDeltaTime, ship.position);
-            if (selectedNpc != null && selectedNpc.Retired) selectedNpc = null;
+            if (selectedNpc != null && (selectedNpc.Retired || selectedNpc.State == WorldTraffic.State.Docked)) selectedNpc = null;
             if (IsDocked)
             {
                 MaintainDockedShip();
