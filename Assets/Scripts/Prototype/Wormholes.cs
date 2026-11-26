@@ -89,8 +89,9 @@ namespace UniCom.Prototype
                 bool visible=WormholeInSensorRange(pair.Key);
                 pair.Value.gameObject.SetActive(visible);
                 if(!visible)continue;
-                bool activating=wormholeTransitSource==pair.Key || (wormholeTransitSource!=null && jumpTransitDestination==pair.Key);
-                int frame=activating ? Mathf.Clamp((int)((wormholeActivation.Length*WormholeFrameSeconds-jumpTransitTimer)/WormholeFrameSeconds),0,wormholeActivation.Length-1)
+                float elapsed = wormholeActivationTimes.TryGetValue(pair.Key,out float started) ? Time.time-started : float.PositiveInfinity;
+                bool activating = elapsed >= 0f && elapsed < wormholeActivation.Length*WormholeFrameSeconds;
+                int frame=activating ? Mathf.Clamp((int)(elapsed/WormholeFrameSeconds),0,wormholeActivation.Length-1)
                     : (int)(Time.time/WormholeFrameSeconds)%wormholeIdle.Length;
                 SetWormholeFrame(pair.Key,pair.Value,activating?wormholeActivation[frame]:wormholeIdle[frame]);
             }
@@ -99,29 +100,13 @@ namespace UniCom.Prototype
         {
             if(jumpTransitActive || IsDocked || !wormholePairs.TryGetValue(source,out var destination) ||
                 Vector3.Distance(ship.position,source.Position)>JumpBridgeActivationRange)return;
-            wormholeTransitSource=source;
-            jumpTransitDestination=destination;
-            jumpTransitHeading=ship.forward;
-            DisengageRelativisticDrive();
-            relativisticDriveCharging=false;relativisticDecelerating=false;
-            galacticAutopilot=false;autopilotActive=false;autoSpeedDeparturePending=false;autopilotFinalApproach=false;
-            velocity=Vector3.zero;angularVelocity=0;
-            jumpTransitTimer=wormholeActivation.Length*WormholeFrameSeconds;
-            jumpTransitActive=true;
+            Vector3 entry = source.Position - ship.position;
+            if (entry.sqrMagnitude < .01f) entry = ship.forward;
+            galacticAutopilot = false;
+            wormholeTransitSource = source;
+            BeginPortalTransit(source, destination, entry, entry, true);
         }
-        private void UpdateWormholeTransit(float dt)
-        {
-            appliedConventionalThrust=false;velocity=Vector3.zero;angularVelocity=0;
-            jumpTransitTimer-=dt;
-            if(jumpTransitTimer>0)return;
-            var destination=jumpTransitDestination;
-            chartedWormholes.Add(wormholeTransitSource);chartedWormholes.Add(destination);
-            ship.position=destination.Position+jumpTransitHeading*JumpBridgeArrivalOffset;
-            selectedNavigationBody=destination;
-            autopilotDestination=null;autopilotPointValid=false;autopilotBodyArrivalValid=false;
-            navigationRoute.Clear();jumpTransitActive=false;jumpTransitDestination=null;wormholeTransitSource=null;
-            foreach(var trail in contrails) if(trail!=null)trail.Clear();
-        }
+        private void UpdateWormholeTransit(float dt) => UpdatePortalTransit(dt);
         private Vector2 WormholeMapPoint(GalaxyChunkPrototype.Body end,Rect map,Rect bounds) =>
             new Vector2((end.Position.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-end.Position.z)/bounds.height*map.height);
         private IEnumerable<GalaxyChunkPrototype.Body> VisibleStarmapWormholes()

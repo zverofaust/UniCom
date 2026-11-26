@@ -8,7 +8,7 @@ namespace UniCom.Prototype
         private const float JumpBridgeBoundaryInset = 1500f;
         private const float MinimumBridgeSeparation = 500f;
         private const float JumpBridgeActivationRange = 50f;
-        private const float JumpBridgeArrivalOffset = 100f;
+        private const float JumpBridgeArrivalOffset = 40f;
         private const float JumpBridgeTransitSeconds = 2.5f;
         private readonly Dictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body>
             jumpBridgePairs = new Dictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body>();
@@ -126,7 +126,7 @@ namespace UniCom.Prototype
 
         private void RequestObjectInteraction(GalaxyChunkPrototype.Body target)
         {
-            if (target == null || jumpTransitActive || IsDocked) return;
+            if (target == null || jumpTransitActive || stationManeuverActive || IsDocked) return;
             bool isGate = jumpBridgePairs.ContainsKey(target) || wormholePairs.ContainsKey(target);
             bool isStation = target.Kind == GalaxyChunkPrototype.BodyKind.Station;
             if (!isGate && !isStation) return;
@@ -155,7 +155,7 @@ namespace UniCom.Prototype
             pendingStationDock = false;
             if (dock)
             {
-                EnterStationDock(target);
+                BeginStationApproach(target);
             }
             else
             {
@@ -189,68 +189,13 @@ namespace UniCom.Prototype
         private void ActivateSelectedJumpBridge()
         {
             if (!SelectedJumpBridgeInRange) return;
-            jumpTransitDestination = jumpBridgePairs[selectedNavigationBody];
-            jumpTransitHeading = galaxy.Stars[jumpTransitDestination.SystemIndex].Position -
-                galaxy.Stars[selectedNavigationBody.SystemIndex].Position;
-            jumpTransitHeading.y = 0f;
-            if (jumpTransitHeading.sqrMagnitude < 1f) return;
-            jumpTransitHeading.Normalize();
-            DisengageRelativisticDrive();
-            autopilotActive = false;
-            autoSpeedDeparturePending = false;
-            autopilotFinalApproach = false;
-            velocity = Vector3.zero;
-            angularVelocity = 0f;
-            jumpTransitTimer = JumpBridgeTransitSeconds;
-            jumpTransitActive = true;
-            TriggerGateActivation(selectedNavigationBody);
-            if (jumpTransitEffect == null)
-            {
-                var effect = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                effect.name = "Jump Transit Energy";
-                effect.transform.SetParent(ship, false);
-                effect.transform.localPosition = new Vector3(0f, 0.6f, 0f);
-                effect.transform.localScale = new Vector3(4f, 1f, 9f);
-                effect.GetComponent<Renderer>().sharedMaterial =
-                    MakeMaterial(new Color(0.30f, 0.85f, 1f, 0.75f), true);
-                Object.Destroy(effect.GetComponent<Collider>());
-                jumpTransitEffect = effect.transform;
-            }
-            jumpTransitEffect.gameObject.SetActive(true);
+            var source = selectedNavigationBody;
+            var destination = jumpBridgePairs[source];
+            Vector3 entry = source.Position - galaxy.Stars[source.SystemIndex].Position;
+            Vector3 exit = galaxy.Stars[destination.SystemIndex].Position - destination.Position;
+            BeginPortalTransit(source, destination, entry, exit, false);
         }
 
-        private void UpdateJumpTransit(float dt)
-        {
-            appliedConventionalThrust = false;
-            velocity = Vector3.zero;
-            angularVelocity = 0f;
-            ship.rotation = Quaternion.RotateTowards(ship.rotation,
-                Quaternion.LookRotation(jumpTransitHeading, Vector3.up), 720f * dt);
-            jumpTransitTimer -= dt;
-            if (jumpTransitEffect != null)
-            {
-                float progress = 1f - Mathf.Clamp01(jumpTransitTimer / JumpBridgeTransitSeconds);
-                jumpTransitEffect.localScale = new Vector3(4f, 1f,
-                    Mathf.Lerp(9f, 80f, Mathf.Sin(progress * Mathf.PI)));
-            }
-            if (jumpTransitTimer > 0f) return;
-            // Emerge on the system-facing side of the receiving bridge,
-            // away from its structure and outside planetary gravity wells.
-            Vector3 arrival = jumpTransitDestination.Position +
-                jumpTransitHeading * JumpBridgeArrivalOffset;
-            ship.position = arrival;
-            ship.rotation = Quaternion.LookRotation(jumpTransitHeading, Vector3.up);
-            TriggerGateActivation(jumpTransitDestination);
-            selectedNavigationBody = jumpTransitDestination;
-            autopilotDestination = null;
-            autopilotPointValid = false;
-            navigationRoute.Clear();
-            jumpTransitActive = false;
-            jumpTransitDestination = null;
-            if (jumpTransitEffect != null) jumpTransitEffect.gameObject.SetActive(false);
-            ResumeGalacticAutopilotAfterJump();
-            foreach (var trail in contrails)
-                if (trail != null) trail.Clear();
-        }
+        private void UpdateJumpTransit(float dt) => UpdatePortalTransit(dt);
     }
 }

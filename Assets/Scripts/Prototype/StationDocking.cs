@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private DockMarketTab dockMarketTab = DockMarketTab.Commodities;
         private Vector3 dockedShipPosition;
         private Quaternion dockedShipRotation;
-        private const float DockedShipOffset = 34f;
+        private float DockedShipOffset => StationTouchDistance(dockedStation);
         private bool dockingWindowMinimized;
 
         // Expose these for future combat and standing systems. Docking itself
@@ -74,10 +74,9 @@ namespace UniCom.Prototype
         private void UndockFromStation()
         {
             if (!IsDocked) return;
+            BeginStationDeparture(dockedStation);
             dockedStation = null;
             dockingWindowMinimized = false;
-            velocity = Vector3.zero;
-            angularVelocity = 0f;
             brakeInput = false;
         }
 

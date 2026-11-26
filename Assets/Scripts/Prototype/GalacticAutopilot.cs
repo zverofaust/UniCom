@@ -179,7 +179,7 @@ namespace UniCom.Prototype
                 galacticEtaRefresh = 0.25f;
                 RefreshGalacticEta();
             }
-            if (jumpTransitActive) return;
+            if (jumpTransitActive || stationManeuverActive) return;
             if (galacticStopIndex < galacticGateStops.Count)
             {
                 var gate = galacticGateStops[galacticStopIndex];

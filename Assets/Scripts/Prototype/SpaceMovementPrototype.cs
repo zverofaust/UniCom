@@ -308,7 +308,7 @@ namespace UniCom.Prototype
                 starmapExpanded = false;
             }
             if (!galaxyStarted) return;
-            if (jumpTransitActive) return;
+            if (jumpTransitActive || stationManeuverActive) return;
             if (IsDocked)
             {
                 if (dockingWindowMinimized) HandleWorldNavigationInput();
@@ -379,6 +379,7 @@ namespace UniCom.Prototype
             float dt = Time.fixedDeltaTime;
             UpdatePendingObjectInteraction();
             if (IsDocked) return;
+            if (stationManeuverActive) { UpdateStationManeuver(dt); return; }
             if (jumpTransitActive)
             {
                 if (wormholeTransitSource != null) UpdateWormholeTransit(dt);
