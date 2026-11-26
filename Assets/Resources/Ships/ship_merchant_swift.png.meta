@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 5c8977c80ad7337498c9152f56748605
+guid: 517d554ed299bf64b899232dc51d1ef7
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 5612140140105867358
-    second: ship_dreadnought_dreadnought_0
+      213: -3978118525627967464
+    second: ship_merchant_swift_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_dreadnought_dreadnought_0
+      name: ship_merchant_swift_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 33
-        height: 72
+        width: 56
+        height: 51
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: e50a8b819b352ed40800000000000000
-      internalID: 5612140140105867358
+      spriteID: 8185b852742eac8c0800000000000000
+      internalID: -3978118525627967464
       vertices: []
       indices: 
       edges: []

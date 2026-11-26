@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 196b2d5f3ccc3114895afe424d7e0721
+guid: bee18beb56493ef48b085e98bbaf991f
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 6624738346999775296
-    second: ship_merchant_estmarch_0
+      213: 8877997623292760767
+    second: ship_cutter_antilles_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_merchant_estmarch_0
+      name: ship_cutter_antilles_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 17
-        height: 37
+        width: 40
+        height: 52
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 04084de5d6ccfeb50800000000000000
-      internalID: 6624738346999775296
+      spriteID: fb2902dfccbf43b70800000000000000
+      internalID: 8877997623292760767
       vertices: []
       indices: 
       edges: []
