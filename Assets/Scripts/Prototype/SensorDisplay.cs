@@ -183,7 +183,7 @@ namespace UniCom.Prototype
             Event e = Event.current;
             Rect header = new Rect(panel.x, panel.y, panel.width - reservedRight, 32f);
             if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition) &&
-                !(CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition)))
+                (id==4 || !(CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition))))
             {
                 draggingPanel = id;
                 panelDragOffset = e.mousePosition - panel.position;
@@ -1071,6 +1071,53 @@ namespace UniCom.Prototype
             cargoScannedNpc == selectedNpc && cargoScannedStation == CargoScannerStation;
         private bool CargoScannerVisible => !starmapExpanded && (!IsDocked || dockingWindowMinimized);
 
+        private Vector2? cargoInventoryPosition;
+        private bool cargoInventoryMinimized;
+        private bool CargoInventoryVisible => galaxyStarted && transactionOrder==null;
+        private Rect CargoInventoryRect()
+        {
+            int rows=0;
+            for(int i=0;i<CommodityMarket.Names.Length;i++)
+                if(PlayerCargoQuantity((WorldTraffic.Commodity)i)>0)rows++;
+            float height=cargoInventoryMinimized?76f:106f+Mathf.Max(1,rows)*20f;
+            return FloatingRect(cargoInventoryPosition,new Rect(14f,14f,240f,height));
+        }
+        private void DrawCargoInventory()
+        {
+            if(!CargoInventoryVisible)return;
+            Rect panel=DragPanel(CargoInventoryRect(),4,ref cargoInventoryPosition,40f);
+            DrawNavigationBackground(panel);
+            GUI.Box(panel,"CARGO INVENTORY");
+            if(GUI.Button(new Rect(panel.xMax-34f,panel.y+5f,27f,24f),cargoInventoryMinimized?"+":"-"))
+            {
+                cargoInventoryPosition=panel.position;
+                cargoInventoryMinimized=!cargoInventoryMinimized;
+            }
+            float x=panel.x+10f,y=panel.y+30f,w=panel.width-20f;
+            GUI.Label(new Rect(x,y,w,20f),"Credits: "+PlayerCredits.ToString("N0")+" Cr");
+            GUI.Label(new Rect(x,y+20f,w,20f),"Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity+
+                (cargoInventoryMinimized?"":"   Free: "+Mathf.Max(0,PlayerCargoCapacity-PlayerCargoUsed)));
+            if(!cargoInventoryMinimized)
+            {
+                GUI.Label(new Rect(x,y+44f,w-55f,20f),"Commodity");
+                var right=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight};
+                GUI.Label(new Rect(x+w-55f,y+44f,55f,20f),"Space",right);
+                float row=y+65f;
+                bool any=false;
+                for(int i=0;i<CommodityMarket.Names.Length;i++)
+                {
+                    int units=PlayerCargoQuantity((WorldTraffic.Commodity)i);
+                    if(units<=0)continue;
+                    any=true;
+                    GUI.Label(new Rect(x,row,w-55f,20f),CommodityMarket.Names[i]);
+                    GUI.Label(new Rect(x+w-55f,row,55f,20f),units.ToString(),right);
+                    row+=20f;
+                }
+                if(!any)GUI.Label(new Rect(x,row,w,20f),"Empty");
+            }
+            if(Event.current.isMouse && panel.Contains(Event.current.mousePosition))Event.current.Use();
+        }
+
         private Rect CargoScannerRect()
         {
             float height = cargoScannerExpanded ? 242f : CargoScannerHasTarget ? 64f : 34f;
@@ -1154,6 +1201,10 @@ namespace UniCom.Prototype
                 return;
             }
             GUI.color = Color.white;
+            // Process inventory first so its overlay owns mouse input.
+            GUI.depth=-50;
+            DrawCargoInventory();
+            GUI.depth=0;
             if (sensorExpanded || starmapExpanded)
             {
                 if (sensorExpanded) DrawSensorWindow();
@@ -1425,6 +1476,7 @@ namespace UniCom.Prototype
             Vector2 position = mouse.position.ReadValue();
             Vector2 gui = new Vector2(position.x, Screen.height - position.y);
             bool blocked = CargoScannerVisible && CargoScannerRect().Contains(gui);
+            blocked |= CargoInventoryVisible && CargoInventoryRect().Contains(gui);
             blocked |= gui.x >= Screen.width - 246f &&
                 gui.y >= Screen.height - 620f;
             blocked |= SensorPanelRect().Contains(gui) || StarmapPanelRect().Contains(gui);
