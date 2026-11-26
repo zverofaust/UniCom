@@ -124,9 +124,14 @@ namespace UniCom.Prototype
         }
         private Vector2 WormholeMapPoint(GalaxyChunkPrototype.Body end,Rect map,Rect bounds) =>
             new Vector2((end.Position.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-end.Position.z)/bounds.height*map.height);
+        private IEnumerable<GalaxyChunkPrototype.Body> VisibleStarmapWormholes()
+        {
+            foreach (var end in wormholePairs.Keys)
+                if (showWormholesDev || chartedWormholes.Contains(end)) yield return end;
+        }
         private void DrawChartedWormholes(Rect map,Rect bounds)
         {
-            foreach(var end in chartedWormholes)
+            foreach(var end in VisibleStarmapWormholes())
             {
                 var a=WormholeMapPoint(end,map,bounds);
                 var other=wormholePairs[end];
