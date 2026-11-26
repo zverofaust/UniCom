@@ -232,15 +232,16 @@ namespace UniCom.Prototype
         }
 
 
-        private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, Heading }
-        private uint radarFilters = (1u << 21) - 1u;
+        private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, Heading, UnknownSignals, Anomalies }
+        private uint radarFilters = (1u << 23) - 1u;
         private bool RadarOn(RadarFilter filter) => (radarFilters & (1u << (int)filter)) != 0;
-        private static readonly string[] RadarSectionNames = { "SHIPS & STATIONS", "AFFILIATION", "CELESTIAL BODIES", "UI" };
+        private static readonly string[] RadarSectionNames = { "SHIPS & STATIONS", "AFFILIATION", "CELESTIAL BODIES", "UI", "SIGNALS" };
         private static readonly string[][] RadarSectionLabels = {
             new[] { "Light Craft", "Medium Ships", "Large Ships", "Stations", "Jump Bridges", "Outposts", "Derelicts & Wrecks" },
             new[] { "UniCom", "Civilian", "Hostile", "Unidentified" },
             new[] { "Planets", "Moons", "Stars", "Small Objects", "Orbital Lines" },
-            new[] { "Sensor Range", "Grid Lines", "Object Labels", "Navigation Route", "Heading Indicators" }
+            new[] { "Sensor Range", "Grid Lines", "Object Labels", "Navigation Route", "Heading Indicators" },
+            new[] { "Unknown Signals", "Anomalies" }
         };
         private Rect ExpandedRadarViewport(Rect panel)
         {
@@ -255,7 +256,7 @@ namespace UniCom.Prototype
             var rect = new Rect(panel.x + 12f, panel.y + 39f,
                 radar.x - panel.x - 24f, panel.height - 101f);
             GUI.Box(rect, GUIContent.none);
-            float row = Mathf.Clamp((rect.height - 38f) / 25f, 14f, 22f);
+            float row = Mathf.Clamp((rect.height - 38f) / 28f, 10f, 22f);
             int font = row < 18f ? 10 : 12;
             var toggle = new GUIStyle(GUI.skin.toggle) { fontSize = font };
             var heading = new GUIStyle(GUI.skin.label) { fontSize = font, fontStyle = FontStyle.Bold };
@@ -269,18 +270,20 @@ namespace UniCom.Prototype
                 {
                     uint bit = 1u << index++;
                     bool available = label != "Outposts" && label != "Derelicts & Wrecks" &&
-                        label != "Hostile" && label != "Unidentified" && label != "Small Objects";
+                        label != "Hostile" && label != "Unidentified" && label != "Small Objects" &&
+                        label != "Unknown Signals" && label != "Anomalies";
                     bool enabled = GUI.enabled;
                     GUI.enabled = enabled && available;
                     bool value = GUI.Toggle(new Rect(rect.x + 9f, y, rect.width - 18f, row),
                         (radarFilters & bit) != 0, label, toggle);
                     GUI.enabled = enabled;
+                    DrawLegendGlyph(index - 1, rect.xMax - 16f, y + row*.5f, Mathf.Min(15f,row));
                     if (value) radarFilters |= bit; else radarFilters &= ~bit;
                     y += row;
                 }
             }
             if (GUI.Button(new Rect(rect.x + 7f, y + 3f, rect.width - 14f, 24f), "Reset Filters"))
-                radarFilters = (1u << 21) - 1u;
+                radarFilters = (1u << 23) - 1u;
         }
         private bool RadarBodyVisible(GalaxyChunkPrototype.Body body)
         {
@@ -367,10 +370,10 @@ namespace UniCom.Prototype
                 Vector3 delta = body.Position - ship.position;
                 float px = localCx + delta.x * scale;
                 float py = localCy - delta.z * scale;
-                float radius = Mathf.Max(1.5f, body.Radius * scale);
+                float radius = MapBodySize(body,scale)*.5f;
                 if (px + radius < 0f || px - radius > radar.width ||
                     py + radius < 0f || py - radius > radar.height) continue;
-                DrawRadarDisc(px, py, radius, body.Tint);
+                DrawMapBody(body,px,py,radius*2f);
                 if (RadarOn(RadarFilter.Labels) && sensorExpanded && (body == selectedNavigationBody || new Rect(px-radius-5f, py-radius-5f, radius*2f+10f, radius*2f+10f).Contains(Event.current.mousePosition)))
                     GUI.Label(new Rect(px + radius + 4f, py - 10f, 180f, 20f), body.Name);
                 if (body == selectedNavigationBody)
@@ -392,7 +395,7 @@ namespace UniCom.Prototype
                     i == sensorZoomTier ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
             }
             // North-up tactical display; player position is fixed at the center.
-            DrawRadarLine(new Rect(cx - 3f, cy - 3f, 6f, 6f), new Color(0.35f, 0.92f, 1f, 1f));
+            DrawMapGlyph(MapGlyph.Player,cx,cy,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg);
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 39f, width - 24f, 18f),
                 "View: " + SensorRanges[sensorZoomTier].ToString("0") + " u  Sensor: 10000 u");
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 21f, width - 24f, 18f), "Contacts: " + (nearbyContacts.Count + npcContacts) + " (" + npcContacts + " ships)");
@@ -458,7 +461,7 @@ namespace UniCom.Prototype
                 float x = (star.Position.x - bounds.xMin) / bounds.width * map.width;
                 float y = (bounds.yMax - star.Position.z) / bounds.height * map.height;
                 if (x < 0f || x > map.width || y < 0f || y > map.height) continue;
-                DrawRadarDisc(x, y, 3f, star.Tint);
+                DrawCelestialMapIcon("star",x,y,10f,star.Tint);
                 if (star == selectedNavigationBody)
                 {
                     DrawRadarCircle(x, y, 7f, new Color(0.3f, 1f, 1f));
@@ -671,7 +674,7 @@ namespace UniCom.Prototype
                 Vector2 p = new Vector2(radar.width * 0.5f + delta.x * scale,
                     radar.height * 0.5f - delta.z * scale);
                 float dist = Vector2.Distance(p, local);
-                float hitRadius = Mathf.Max(5f, body.Radius * scale);
+                float hitRadius = Mathf.Max(5f, MapBodySize(body,scale)*.5f);
                 if (dist > hitRadius || dist >= best) continue;
                 nearest = body;
                 best = dist;
