@@ -5,7 +5,7 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private enum MapGlyph { Light, Medium, Large, DerelictLight, DerelictMedium, DerelictLarge, Station, Bridge, Outpost, Wreck, Asteroid, Comet, Anomaly, Unknown, Player }
+        private enum MapGlyph { Light, Medium, Large, DerelictLight, DerelictMedium, DerelictLarge, Station, Bridge, Outpost, Wreck, Asteroid, Comet, Anomaly, Unknown, Player, Transport, Freighter }
         private static readonly Color NeutralMapColor = new Color32(197,203,209,255);
         private static readonly Color UniComMapColor = new Color32(87,158,255,255);
         private static readonly Color HostileMapColor = new Color32(240,92,96,255);
@@ -33,13 +33,15 @@ namespace UniCom.Prototype
             float r=p.magnitude;
             switch(glyph)
             {
-                case MapGlyph.Light: return r-.68f;
+                case MapGlyph.Light: return PolygonDistance(p,new Vector2(0,.72f),new Vector2(-.72f,-.55f),new Vector2(.72f,-.55f));
                 case MapGlyph.DerelictLight: return Mathf.Abs(r-.62f)-.13f;
                 case MapGlyph.Medium:
                 case MapGlyph.DerelictMedium:
-                    float triangle=PolygonDistance(p,new Vector2(0,.83f),new Vector2(-.76f,-.65f),new Vector2(.76f,-.65f));
+                    float triangle=PolygonDistance(p,new Vector2(0,.9f),new Vector2(-.62f,-.78f),new Vector2(0,-.43f),new Vector2(.62f,-.78f));
                     return glyph==MapGlyph.Medium ? triangle : Mathf.Abs(triangle)-.11f;
-                case MapGlyph.Large: return Mathf.Max(Mathf.Abs(p.x),Mathf.Abs(p.y))-.72f;
+                case MapGlyph.Large: return PolygonDistance(p,new Vector2(0,.95f),new Vector2(-.55f,-.45f),new Vector2(-.23f,-.88f),new Vector2(.23f,-.88f),new Vector2(.55f,-.45f));
+                case MapGlyph.Transport: return PolygonDistance(p,new Vector2(0,.9f),new Vector2(-.58f,0),new Vector2(0,-.9f),new Vector2(.58f,0));
+                case MapGlyph.Freighter: return PolygonDistance(p,new Vector2(0,.9f),new Vector2(-.78f,.45f),new Vector2(-.78f,-.45f),new Vector2(0,-.9f),new Vector2(.78f,-.45f),new Vector2(.78f,.45f));
                 case MapGlyph.DerelictLarge: return Mathf.Abs(Mathf.Max(Mathf.Abs(p.x),Mathf.Abs(p.y))-.65f)-.12f;
                 case MapGlyph.Station:
                     return Mathf.Min(r-.19f,Mathf.Abs(PolygonDistance(p,new Vector2(0,.84f),new Vector2(.73f,.42f),new Vector2(.73f,-.42f),new Vector2(0,-.84f),new Vector2(-.73f,-.42f),new Vector2(-.73f,.42f)))-.10f);
@@ -123,6 +125,8 @@ namespace UniCom.Prototype
         private MapGlyph ShipMapGlyph(string type)
         {
             if(type=="shuttle"||type=="cutter") return MapGlyph.Light;
+            if(type=="transport") return MapGlyph.Transport;
+            if(type=="freighter") return MapGlyph.Freighter;
             if(type=="cruiser"||type=="battlecruiser"||type=="battleship"||type=="dreadnought"||type=="freighter") return MapGlyph.Large;
             return MapGlyph.Medium;
         }
@@ -146,6 +150,8 @@ namespace UniCom.Prototype
                 case 14: DrawMapGlyph(MapGlyph.Asteroid,x,y,size,NeutralMapColor); break;
                 case 20: DrawMapGlyph(MapGlyph.Unknown,x,y,size,NeutralMapColor); break;
                 case 21: DrawMapGlyph(MapGlyph.Anomaly,x,y,size,NeutralMapColor); break;
+                case 22: DrawMapGlyph(MapGlyph.Transport,x,y,size,NeutralMapColor); break;
+                case 23: DrawMapGlyph(MapGlyph.Freighter,x,y,size,NeutralMapColor); break;
             }
         }
     }

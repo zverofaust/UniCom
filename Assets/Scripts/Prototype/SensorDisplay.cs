@@ -249,12 +249,12 @@ namespace UniCom.Prototype
         }
 
 
-        private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, UnknownSignals, Anomalies }
-        private uint radarFilters = (1u << 22) - 1u;
+        private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, UnknownSignals, Anomalies, Transport, Freighter }
+        private uint radarFilters = (1u << 24) - 1u;
         private bool RadarOn(RadarFilter filter) => (radarFilters & (1u << (int)filter)) != 0;
         private static readonly string[] RadarSectionNames = { "SHIPS & STATIONS", "AFFILIATION", "CELESTIAL BODIES", "UI", "SIGNALS" };
         private static readonly string[][] RadarSectionLabels = {
-            new[] { "Light Craft", "Medium Ships", "Large Ships", "Stations", "Jump Bridges", "Outposts", "Derelicts & Wrecks" },
+            new[] { "Small Craft", "Medium Ships", "Large Ships", "Transports", "Freighters", "Stations", "Jump Bridges", "Outposts", "Derelicts & Wrecks" },
             new[] { "UniCom", "Civilian", "Hostile", "Unidentified" },
             new[] { "Planets", "Moons", "Stars", "Small Objects", "Orbital Lines" },
             new[] { "Sensor Range", "Grid Lines", "Object Labels", "Navigation Route" },
@@ -273,7 +273,7 @@ namespace UniCom.Prototype
             var rect = new Rect(panel.x + 12f, panel.y + 39f,
                 radar.x - panel.x - 24f, panel.height - 101f);
             GUI.Box(rect, GUIContent.none);
-            float row = Mathf.Clamp((rect.height - 38f) / 27f, 10f, 22f);
+            float row = Mathf.Clamp((rect.height - 38f) / 29f, 10f, 22f);
             int font = row < 18f ? 10 : 12;
             var toggle = new GUIStyle(GUI.skin.toggle) { fontSize = font };
             var heading = new GUIStyle(GUI.skin.label) { fontSize = font, fontStyle = FontStyle.Bold };
@@ -285,7 +285,8 @@ namespace UniCom.Prototype
                 y += row;
                 foreach (string label in RadarSectionLabels[section])
                 {
-                    uint bit = 1u << index++;
+                    int glyphIndex = label == "Transports" ? 22 : label == "Freighters" ? 23 : index++;
+                    uint bit = 1u << glyphIndex;
                     bool available = label != "Outposts" && label != "Derelicts & Wrecks" &&
                         label != "Hostile" && label != "Unidentified" && label != "Small Objects" &&
                         label != "Unknown Signals";
@@ -294,13 +295,13 @@ namespace UniCom.Prototype
                     bool value = GUI.Toggle(new Rect(rect.x + 9f, y, rect.width - 18f, row),
                         (radarFilters & bit) != 0, label, toggle);
                     GUI.enabled = enabled;
-                    DrawLegendGlyph(index - 1, rect.xMax - 16f, y + row*.5f, Mathf.Min(15f,row));
+                    DrawLegendGlyph(glyphIndex, rect.xMax - 16f, y + row*.5f, Mathf.Min(15f,row));
                     if (value) radarFilters |= bit; else radarFilters &= ~bit;
                     y += row;
                 }
             }
             if (GUI.Button(new Rect(rect.x + 7f, y + 3f, rect.width - 14f, 24f), "Reset Filters"))
-                radarFilters = (1u << 22) - 1u;
+                radarFilters = (1u << 24) - 1u;
         }
         private bool RadarBodyVisible(GalaxyChunkPrototype.Body body)
         {
@@ -322,7 +323,7 @@ namespace UniCom.Prototype
         {
             if (npc == selectedNpc) return true;
             string type = npc.Definition.shipType;
-            RadarFilter size = type == "shuttle" || type == "cutter" ? RadarFilter.Light :
+            RadarFilter size = type == "transport" ? RadarFilter.Transport : type == "freighter" ? RadarFilter.Freighter : type == "shuttle" || type == "cutter" ? RadarFilter.Light :
                 type == "cruiser" || type == "battlecruiser" || type == "battleship" ||
                 type == "dreadnought" || type == "freighter" ? RadarFilter.Large : RadarFilter.Medium;
             RadarFilter affiliation = npc.Affiliation == WorldTraffic.Npc.Allegiance.UniCom ?

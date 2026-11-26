@@ -47,6 +47,7 @@ namespace UniCom.Prototype
             public enum Allegiance { Civilian, UniCom, Pirate }
             public Allegiance Affiliation = Allegiance.Civilian;
             public Vector3 Position, PreviousPosition, Velocity, A, B;
+            internal Vector3 MapHeading;
             public bool Relativistic;
             internal float Spool, Cooldown;
             internal bool Undocking;
@@ -1206,6 +1207,15 @@ namespace UniCom.Prototype
                 trafficVisualLimit, trafficActivationRange, jumpBridgePairs, this, PlayPortalEffect);
         }
 
+        private float NpcMapAngle(WorldTraffic.Npc npc)
+        {
+            Vector3 heading=npc.Visual!=null ? npc.Visual.forward : npc.Velocity;
+            if(heading.sqrMagnitude>.01f)npc.MapHeading=heading;
+            if(npc.MapHeading.sqrMagnitude<.01f)
+                npc.MapHeading=npc.Returning ? npc.A-npc.B : npc.B-npc.A;
+            return Mathf.Atan2(npc.MapHeading.x,npc.MapHeading.z)*Mathf.Rad2Deg;
+        }
+
         private int DrawWorldTrafficContacts(float scale, float cx, float cy, float width, float height)
         {
             if (worldTraffic == null) return 0;
@@ -1221,18 +1231,12 @@ namespace UniCom.Prototype
                 if (x < 0f || y < 0f || x > width || y > height) continue;
                 Color tint = npc.Affiliation == WorldTraffic.Npc.Allegiance.UniCom ? UniComMapColor : NeutralMapColor;
                 MapGlyph glyph = ShipMapGlyph(npc.Definition.shipType);
-                float angle = glyph == MapGlyph.Medium && npc == selectedNpc && npc.Velocity.sqrMagnitude > .01f ?
-                    Mathf.Atan2(npc.Velocity.x,npc.Velocity.z)*Mathf.Rad2Deg : 0f;
-                DrawMapGlyph(glyph,x,y,glyph==MapGlyph.Light ? 7f : 10f,tint,angle);
+                float angle = NpcMapAngle(npc);
+                DrawMapGlyph(glyph,x,y,glyph==MapGlyph.Light ? 9f : glyph==MapGlyph.Large || glyph==MapGlyph.Freighter ? 14f : 12f,tint,angle);
                 if (npc == selectedNpc) DrawSelectionCorners(x, y, 7f);
                 if (RadarOn(RadarFilter.Labels) && sensorExpanded && (npc == selectedNpc || Vector2.Distance(Event.current.mousePosition, new Vector2(x,y)) <= 7f))
                     GUI.Label(new Rect(x + 8f, y - 10f, 180f, 20f), npc.Definition.displayName + "-class");
-                if (npc == selectedNpc)
-                {
-                    Vector3 d = npc.Visual != null ? npc.Visual.forward : npc.Velocity.sqrMagnitude > .01f ? npc.Velocity.normalized : (npc.B - npc.A).normalized;
-                    if (d.sqrMagnitude > .01f)
-                        DrawRadarLine(new Rect(x+d.x*10f-1f,y-d.z*10f-1f,2f,2f),tint);
-                }
+
             }
             return count;
         }
