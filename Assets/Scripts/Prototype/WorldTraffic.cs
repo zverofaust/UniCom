@@ -89,7 +89,7 @@ namespace UniCom.Prototype
         public bool IsPersistent(Npc npc)
         {
             if (npc == null || npc.Retired) return false;
-            if (npc.Authority == Organization.Navy) return true;
+            if (npc.Authority == Organization.Navy && npc.FleetId > 0) return true;
             foreach (float expiry in npc.PersistenceUntil) if (expiry > simulationTime) return true;
             return false;
         }
@@ -134,14 +134,21 @@ namespace UniCom.Prototype
             cargoRandom = new System.Random(unchecked(galaxy.GalaxySeed ^ 0x43415247));
             root = new GameObject("World Traffic").transform;
             root.SetParent(parent, false);
-            foreach (var sprite in Resources.LoadAll<Sprite>("Ships"))
-            {
+            var allSprites=Resources.LoadAll<Sprite>("Ships");
+            var reserved=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var sprite in allSprites)
                 if(sprite.name.EndsWith("_unicom",StringComparison.Ordinal))
+                {
                     authorityCatalog.Add(sprite);
-                else if(sprite.name.StartsWith("ship_shuttle_") || sprite.name.StartsWith("ship_merchant_") ||
-                    sprite.name.StartsWith("ship_transport_") || sprite.name.StartsWith("ship_freighter_"))
+                    reserved.Add(sprite.name.Substring(0,sprite.name.Length-7));
+                }
+            foreach(var sprite in allSprites)
+                if(!reserved.Contains(sprite.name) && !sprite.name.EndsWith("_unicom",StringComparison.Ordinal) &&
+                    (sprite.name.StartsWith("ship_shuttle_") || sprite.name.StartsWith("ship_merchant_") ||
+                    sprite.name.StartsWith("ship_transport_") || sprite.name.StartsWith("ship_freighter_") ||
+                    sprite.name.StartsWith("ship_cutter_") || sprite.name.StartsWith("ship_corvette_") ||
+                    sprite.name.StartsWith("ship_frigate_") || sprite.name.StartsWith("ship_cruiser_")))
                     catalog.Add(sprite);
-            }
             authorityCatalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
             catalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
             if (catalog.Count == 0) { Debug.LogWarning("UniCom traffic: no civilian sprites."); return; }
@@ -175,6 +182,11 @@ namespace UniCom.Prototype
                 int target = stations * baseline;
                 if (stations == 0 && gates >= 2 && baseline > 0)
                     target = Mathf.Max(1, Mathf.RoundToInt(baseline * 0.5f));
+                // Replace former mobile authority traffic with civilian journeys.
+                int authority=galaxy.Stars[system].UniComAuthority;
+                int siteCount=authoritySites.TryGetValue(system,out var securitySites)?securitySites.Count:gates;
+                if(baseline>0 && (stations>0 || gates>=2))
+                    target+=Mathf.RoundToInt(siteCount*authority*.35f);
                 targets[system] = target;
                 populations[system] = 0;
                 spawnTimers[system] = 3f + (float)random.NextDouble() * 12f;
@@ -184,15 +196,23 @@ namespace UniCom.Prototype
             Debug.Log("UniCom traffic: population targets initialized for " + targets.Count + " port systems; ships generated on activation.");
         }
 
+        private static bool IsCommercialHull(string name)=>
+            name.StartsWith("ship_shuttle_") || name.StartsWith("ship_merchant_") ||
+            name.StartsWith("ship_transport_") || name.StartsWith("ship_freighter_");
+
         private bool SpawnJourney(int system, bool initial)
         {
             var local = ports[system];
             if (local.Count == 0 || catalog.Count == 0) return false;
-            Sprite sprite = catalog[random.Next(catalog.Count)];
+            // Commercial hulls remain the majority of civilian traffic.
+            bool commercial=random.NextDouble()<.75;
+            var choices=catalog.FindAll(x=>IsCommercialHull(x.name)==commercial);
+            if(choices.Count==0)choices=catalog;
+            Sprite sprite=choices[random.Next(choices.Count)];
             var def = ShipDefinition.Resolve(sprite.name.Substring(5));
             var npc = new Npc { Definition = def, Sprite = sprite,
-                Role = def.shipType == "shuttle" ? Role.Civilian :
-                    def.shipType == "merchant" ? Role.Merchant : Role.Hauler };
+                Role = def.shipType == "merchant" ? Role.Merchant :
+                    def.shipType == "transport" || def.shipType == "freighter" ? Role.Hauler : Role.Civilian };
             int offset = random.Next(local.Count);
             bool assigned = false;
             for (int i = 0; i < local.Count; i++)
@@ -276,6 +296,7 @@ namespace UniCom.Prototype
                 var site = home[i % Mathf.Min(3, home.Count)];
                 var npc = CreateNavalShip(homeTypes[i], site, 1);
                 if (npc == null) continue;
+                npc.Duty=Assignment.Guard;
                 npc.OrbitRadius = site.Radius + 180f + i * 65f;
                 npc.OrbitAngle = i * 1.0472f;
                 npc.Position = npc.PreviousPosition = site.Position + new Vector3(Mathf.Cos(npc.OrbitAngle),0f,Mathf.Sin(npc.OrbitAngle)) * npc.OrbitRadius;
@@ -515,12 +536,17 @@ namespace UniCom.Prototype
             if(sites.Count==0)sites.AddRange(local);
             if(sites.Count==0)sites.Add(galaxy.Stars[system]);
             foreach(var site in sites)if(!local.Contains(site))local.Add(site);
-            int pace=Mathf.Max(1,Mathf.CeilToInt(sites.Count*authority*.3f));
-            for (int i = 0; i < pace; i++) SpawnAuthorityShip(system, Organization.PACE, sites[i % sites.Count], local, tier, i);
+            // A small mobile contingent; most government hulls hold fixed posts.
+            int pace=Mathf.Max(1,Mathf.CeilToInt(authority/4f));
+            for(int i=0;i<pace;i++)
+                SpawnAuthorityShip(system,Organization.PACE,local[i%local.Count],local,tier,i,true);
             int security=authority<4?(random.NextDouble()<authority*.15?1:0):
-                Mathf.CeilToInt(sites.Count*(authority-3)*.4f);
-            if(authority>=8)foreach(var port in local)if(port.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge)security++;
-            for (int i = 0; i < security; i++) SpawnAuthorityShip(system, Organization.ComSec, local[i % local.Count], local, tier, i);
+                Mathf.Max(1,Mathf.CeilToInt(local.Count*authority*.12f));
+            for(int i=0;i<security;i++)
+                SpawnAuthorityShip(system,Organization.ComSec,local[i%local.Count],local,tier,i,i==0 && authority>=4);
+            int navalGuards=authority>=4?Mathf.CeilToInt(local.Count*(authority-3)*.12f):0;
+            for(int i=0;i<navalGuards;i++)
+                SpawnAuthorityShip(system,Organization.Navy,local[i%local.Count],local,tier,i,false);
             int pacePlaced = 0, securityPlaced = 0;
             var report = new System.Text.StringBuilder();
             foreach (var npc in ships)
@@ -541,9 +567,9 @@ namespace UniCom.Prototype
         }
 
         private void SpawnAuthorityShip(int system, Organization org, GalaxyChunkPrototype.Body site,
-            List<GalaxyChunkPrototype.Body> local, int tier, int index)
+            List<GalaxyChunkPrototype.Body> local, int tier, int index, bool patrol)
         {
-            string type = org == Organization.PACE ? (tier >= 2 && random.NextDouble() < 0.25 ? "corvette" : "cutter") :
+            string type = org == Organization.Navy ? (tier>=2 && random.NextDouble()<.35 ? "cruiser" : "frigate") : org == Organization.PACE ? (tier >= 2 && random.NextDouble() < 0.25 ? "corvette" : "cutter") :
                 (tier >= 2 && random.NextDouble() < 0.08 ? "cruiser" : tier >= 1 && random.NextDouble() < 0.35 ? "frigate" : random.Next(2) == 0 ? "cutter" : "corvette");
             var choices = authorityCatalog.FindAll(x => x.name.StartsWith("ship_" + type + "_", StringComparison.Ordinal));
             if (choices.Count == 0)
@@ -554,16 +580,15 @@ namespace UniCom.Prototype
             Sprite sprite = choices[random.Next(choices.Count)];
             var npc = new Npc { Id = ++nextId, Home = site, Definition = ShipDefinition.Resolve(sprite.name.Substring(5)),
                 Sprite = sprite, Authority = org, Affiliation = Npc.Allegiance.UniCom, State = State.Transit };
-            bool patrol = org == Organization.PACE || random.NextDouble() < 0.15;
             if (patrol && AssignRoute(npc, local))
             {
                 npc.Duty = Assignment.Patrol;
-                npc.Position = Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble());
+                npc.Position = Clear(npc.A,npc.B,npc)?Vector3.Lerp(npc.A,npc.B,(float)random.NextDouble()):npc.A;
                 BuildGravityIntervals(npc);
             }
             else
             {
-                npc.Duty = site.ColonyLevel > 0 ? Assignment.Orbit : Assignment.Guard;
+                npc.Duty = Assignment.Guard;
                 npc.OrbitAngle = (float)random.NextDouble() * Mathf.PI * 2f;
                 npc.OrbitRadius = site.Radius + 100f + index % 4 * 45f;
                 npc.Position = site.Position + new Vector3(Mathf.Cos(npc.OrbitAngle), 0f, Mathf.Sin(npc.OrbitAngle)) * npc.OrbitRadius;
@@ -578,6 +603,7 @@ namespace UniCom.Prototype
                             float angle = npc.OrbitAngle + k * Mathf.PI / 18f;
                             Vector3 candidate = site.Position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
                             if (!Clear(candidate, candidate, npc)) continue;
+                            if(ships.Exists(other=>!other.Retired && (other.Position-candidate).sqrMagnitude<Mathf.Pow(Mathf.Max(25f,(other.Definition.visualLength+npc.Definition.visualLength)*.75f),2f)))continue;
                             npc.Position = candidate;
                             placed = true;
                             break;
