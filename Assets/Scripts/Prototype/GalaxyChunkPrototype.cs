@@ -169,6 +169,8 @@ namespace UniCom.Prototype
             public StationArchetype StationType;
             // 0 = uncolonized; 1-5 = development level. Station.Parent references this body.
             public int ColonyLevel;
+            // System summary, populated on the star after procedural station placement.
+            public int PlanetCount, ColonyCount, StationCount, UniComAuthority;
             public Transform ArtworkVisual;
             public Sprite ArtworkSprite;
             public SpriteRenderer ShadowRenderer;
@@ -422,6 +424,34 @@ namespace UniCom.Prototype
             }
         }
 
+        private void GenerateSystemAuthority(JumpNetworkPrototype network)
+        {
+            var development=new int[Stars.Count];
+            foreach(var star in Stars)
+                star.PlanetCount=star.ColonyCount=star.StationCount=0;
+            foreach(var body in Bodies)
+            {
+                if(body.SystemIndex<0 || body.SystemIndex>=Stars.Count)continue;
+                var star=Stars[body.SystemIndex];
+                if(body.Kind==BodyKind.RockyPlanet || body.Kind==BodyKind.GasGiant)star.PlanetCount++;
+                if(body.Kind==BodyKind.Station)star.StationCount++;
+                if((body.Kind==BodyKind.RockyPlanet || body.Kind==BodyKind.Moon) && body.ColonyLevel>0)
+                {star.ColonyCount++;development[body.SystemIndex]+=body.ColonyLevel;}
+            }
+            for(int i=0;i<Stars.Count;i++)
+            {
+                var star=Stars[i];
+                if(i==0){star.UniComAuthority=10;continue;}
+                if(network.Degree[i]==0){star.UniComAuthority=0;continue;}
+                var region=GetRegion(star.Position);
+                int low=region==GalacticRegion.Rim?1:region==GalacticRegion.Mids?4:8;
+                int high=region==GalacticRegion.Rim?4:region==GalacticRegion.Mids?8:10;
+                float infrastructure=Mathf.Clamp01((Mathf.Max(0,network.Degree[i]-1)*1.5f+
+                    star.ColonyCount+development[i]*.5f+star.StationCount*1.5f)/14f);
+                star.UniComAuthority=Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(low,high,infrastructure)),low,high);
+            }
+        }
+
         public void GenerateColoniesAndStations(JumpNetworkPrototype network)
         {
             colonyNetwork=network;
@@ -457,6 +487,7 @@ namespace UniCom.Prototype
                     Debug.LogWarning("Could not place station around " + colony.Name);
             }
 
+            GenerateSystemAuthority(network);
             // Summarize actual generated bodies after station placement, not
             // probabilistic targets. Level 0 is uncolonized and excluded.
             int rockyPlanets = 0;

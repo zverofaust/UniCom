@@ -287,13 +287,14 @@ namespace UniCom.Prototype
             for (int i = 0; i < count && rings.Count > 0; i++)
             {
                 int ring = rings[i % rings.Count];
-                var site = navalSites[ring][random.Next(navalSites[ring].Count)];
+                var site = ChooseNavalSite(navalSites[ring]);
+                int authority=galaxy.Stars[site.SystemIndex].UniComAuthority;
                 double roll = random.NextDouble();
-                string flagship = roll < (ring == 0 ? 0.25 : 0.04) ? "battleship" : roll < 0.55 ? "battlecruiser" : "cruiser";
+                string flagship = roll < (authority>=8 ? .25 : authority>=4 ? .04 : .01) ? "battleship" : roll < authority*.065 ? "battlecruiser" : "cruiser";
                 var fleet = new NavalFleet { Id = i+2, Region = ring, Destination = site,
                     Name = flagship == "battleship" ? "Battle Fleet" : flagship == "battlecruiser" ? "Battle Group" : "Cruiser Squadron",
                     Position = NavalArrival(site), Wait = 30f + (float)random.NextDouble()*60f };
-                int size = random.Next(4,7);
+                int size = authority>=8?6:authority>=4?5:4;
                 for (int j = 0; j < size; j++)
                 {
                     string type = j == 0 ? flagship : flagship != "cruiser" && random.NextDouble() < 0.35 ? "cruiser" : "frigate";
@@ -314,6 +315,19 @@ namespace UniCom.Prototype
             foreach (var fleet in fleets) report.Append("\n  Fleet ").Append(fleet.Id).Append(" | ").Append(fleet.Name)
                 .Append(" | ").Append(new[]{"Core","Mids","Rim"}[fleet.Region]).Append(" | ").Append(fleet.Members.Count).Append(" ships");
             Debug.Log(report.ToString());
+        }
+        private GalaxyChunkPrototype.Body ChooseNavalSite(List<GalaxyChunkPrototype.Body> sites)
+        {
+            int total=0;
+            foreach(var site in sites)total+=galaxy.Stars[site.SystemIndex].UniComAuthority;
+            if(total<=0)return sites[0];
+            int roll=random.Next(total);
+            foreach(var site in sites)
+            {
+                roll-=galaxy.Stars[site.SystemIndex].UniComAuthority;
+                if(roll<0)return site;
+            }
+            return sites[sites.Count-1];
         }
         private Vector3 NavalArrival(GalaxyChunkPrototype.Body site)
         {
@@ -341,7 +355,7 @@ namespace UniCom.Prototype
         {
             var candidates = navalSites[fleet.Region];
             if (candidates.Count < 2) return;
-            var next = candidates[random.Next(candidates.Count)];
+            var next = ChooseNavalSite(candidates);
             if (next == fleet.Destination) return;
             int start = fleet.Destination.SystemIndex, end = next.SystemIndex;
             fleet.Destination = next;
@@ -490,17 +504,22 @@ namespace UniCom.Prototype
         private void SpawnAuthority(int system)
         {
             // UniCom jurisdiction follows the bridge network reachable from Sector 001.
-            if (!IsUniComSystem(system)) return;
-            if (!authoritySites.TryGetValue(system, out var sites) || sites.Count == 0) return;
-            var region = galaxy.GetRegion(galaxy.Stars[system].Position);
-            int tier = region == GalaxyChunkPrototype.GalacticRegion.FirstSector ? 3 :
-                region == GalaxyChunkPrototype.GalacticRegion.Core ? 2 : region == GalaxyChunkPrototype.GalacticRegion.Mids ? 1 : 0;
-            var local = new List<GalaxyChunkPrototype.Body>(ports[system]);
-            foreach (var site in sites) if (!local.Contains(site)) local.Add(site);
-            int pace = Mathf.Max(1, Mathf.CeilToInt(sites.Count * (tier == 0 ? 0.5f : tier)));
+            int authority=galaxy.Stars[system].UniComAuthority;
+            if(authority==0)return;
+            var region=galaxy.GetRegion(galaxy.Stars[system].Position);
+            int tier=authority==10?3:authority>=8?2:authority>=4?1:0;
+            var local=new List<GalaxyChunkPrototype.Body>();
+            if(ports.TryGetValue(system,out var localPorts))local.AddRange(localPorts);
+            var sites=new List<GalaxyChunkPrototype.Body>();
+            if(authoritySites.TryGetValue(system,out var inhabited))sites.AddRange(inhabited);
+            if(sites.Count==0)sites.AddRange(local);
+            if(sites.Count==0)sites.Add(galaxy.Stars[system]);
+            foreach(var site in sites)if(!local.Contains(site))local.Add(site);
+            int pace=Mathf.Max(1,Mathf.CeilToInt(sites.Count*authority*.3f));
             for (int i = 0; i < pace; i++) SpawnAuthorityShip(system, Organization.PACE, sites[i % sites.Count], local, tier, i);
-            int security = tier == 0 ? (random.NextDouble() < 0.4 ? 1 : 0) : sites.Count * tier;
-            if (tier >= 2) foreach (var port in ports[system]) if (port.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) security++;
+            int security=authority<4?(random.NextDouble()<authority*.15?1:0):
+                Mathf.CeilToInt(sites.Count*(authority-3)*.4f);
+            if(authority>=8)foreach(var port in local)if(port.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge)security++;
             for (int i = 0; i < security; i++) SpawnAuthorityShip(system, Organization.ComSec, local[i % local.Count], local, tier, i);
             int pacePlaced = 0, securityPlaced = 0;
             var report = new System.Text.StringBuilder();
@@ -517,7 +536,7 @@ namespace UniCom.Prototype
                 report.Append(" | Position ").Append(npc.Position.ToString("F0"));
             }
             Debug.Log("UniCom authority deployment: " + galaxy.Stars[system].Name +
-                " (" + region + ") | PACE " + pacePlaced + "/" + pace +
+                " (" + region + ", Authority " + authority + ") | PACE " + pacePlaced + "/" + pace +
                 " | ComSec " + securityPlaced + "/" + security + report.ToString());
         }
 

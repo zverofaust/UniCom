@@ -882,13 +882,13 @@ namespace UniCom.Prototype
         private float SelectedInfoHeight(GalaxyChunkPrototype.Body body, bool showDistance)
         {
             if (body == null) return 70f;
-            if(IsUnexploredStar(body))return 38f;
+            if(IsUnexploredStar(body))return 126f;
             bool star = body.Kind == GalaxyChunkPrototype.BodyKind.Star;
             bool bridge = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge;
             bool planet = body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
                 body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
                 body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
-            return (star ? 148f : bridge ? 112f : planet ? 90f : 70f) +
+            return (star ? 236f : bridge ? 112f : planet ? 90f : 70f) +
                 (showDistance && !bridge ? 23f : 0f);
         }
 
@@ -905,12 +905,26 @@ namespace UniCom.Prototype
                 PlanGalacticRoute(selectedNavigationBody);
         }
 
+        private void DrawStarSystemSummary(Rect info,GalaxyChunkPrototype.Body star,float y,bool known)
+        {
+            var style=new GUIStyle(GUI.skin.label){fontSize=10,wordWrap=false};
+            string[] labels={"PLANETS","COLONIES","STATIONS","UNICOM AUTHORITY"};
+            int[] values={star.PlanetCount,star.ColonyCount,star.StationCount,star.UniComAuthority};
+            for(int i=0;i<labels.Length;i++)
+                GUI.Label(new Rect(info.x+10f,y+i*22f,info.width-20f,20f),
+                    labels[i]+": "+(known?values[i].ToString()+(i==3?" / 10":""):"Unknown"),style);
+        }
+
         private void DrawSelectedObjectInfo(Rect info, bool showDistance)
         {
             var body = selectedNavigationBody;
             if (body == null) return;
             GUI.Box(info, ChartedObjectName(body));
-            if(IsUnexploredStar(body))return;
+            if(IsUnexploredStar(body))
+            {
+                DrawStarSystemSummary(info,body,info.y+30f,false);
+                return;
+            }
             bool star = body.Kind == GalaxyChunkPrototype.BodyKind.Star;
             bool bridge = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge;
             bool planet = body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
@@ -960,6 +974,8 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
                     "JUMPS: " + JumpDistanceToSystem(body.SystemIndex), style);
                 y += 22f;
+                DrawStarSystemSummary(info,body,y,true);
+                y+=88f;
             }
             if (showDistance || bridge)
                 GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),

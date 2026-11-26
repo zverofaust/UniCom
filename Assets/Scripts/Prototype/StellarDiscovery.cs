@@ -9,7 +9,7 @@ namespace UniCom.Prototype
         private readonly HashSet<int> exploredSystems=new HashSet<int>();
         private readonly HashSet<int> knownSystems=new HashSet<int>();
         private readonly HashSet<int> scannedSystems=new HashSet<int>();
-        private bool showJumpConnections=true,showChartedWormholes=true;
+        private bool showJumpConnections=true,showChartedWormholes=true,showAuthorityColors;
         private static readonly Color UnexploredStarColor=new Color(.56f,.58f,.61f,1f);
         private bool KnownStar(int index)=>showAllStarsDev || knownSystems.Contains(index);
         private bool KnownJumpConnection(int a,int b)=>showAllStarsDev || exploredSystems.Contains(a)||exploredSystems.Contains(b);
@@ -52,8 +52,14 @@ namespace UniCom.Prototype
         }
         private void DrawChartedStar(int index,float x,float y)
         {
-            if(showAllStarsDev || exploredSystems.Contains(index))DrawRadarDisc(x,y,3f,galaxy.Stars[index].Tint);
+            if(showAllStarsDev || exploredSystems.Contains(index))DrawRadarDisc(x,y,3f,showAuthorityColors?AuthorityColor(galaxy.Stars[index].UniComAuthority):galaxy.Stars[index].Tint);
             else DrawUnknownStar(x,y,!scannedSystems.Contains(index));
+        }
+        private Color AuthorityColor(int authority)
+        {
+            float t=Mathf.Clamp01(authority/10f);
+            return t<.5f?Color.Lerp(new Color(.95f,.15f,.15f),new Color(1f,.85f,.15f),t*2f):
+                Color.Lerp(new Color(1f,.85f,.15f),new Color(.2f,.95f,.3f),(t-.5f)*2f);
         }
         private void DrawStarmapLegend(Rect panel,Rect map)
         {
@@ -65,6 +71,16 @@ namespace UniCom.Prototype
             showJumpConnections=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showJumpConnections,"Jump Connections");y+=24f;
             showSectorGrid=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showSectorGrid,"Sector Lines");y+=24f;
             showChartedWormholes=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showChartedWormholes,"Wormholes");y+=32f;
+            GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,22f),"COLOUR MODE",heading);y+=24f;
+            if(GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),!showAuthorityColors,"Star Type Colour"))showAuthorityColors=false;y+=24f;
+            if(GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showAuthorityColors,"UniCom Authority"))showAuthorityColors=true;y+=24f;
+            if(showAuthorityColors)
+            {
+                float width=(rect.width-16f)/11f;
+                for(int i=0;i<=10;i++)DrawRadarLine(new Rect(rect.x+8f+i*width,y,width,10f),AuthorityColor(i));
+                y+=10f;
+                GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,20f),"0                 10");y+=24f;
+            }
             GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,22f),"DISCOVERY",heading);y+=28f;
             DrawRadarDisc(rect.x+17f,y+10f,3f,new Color(1f,.8f,.35f));
             GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Explored");y+=26f;
@@ -73,7 +89,7 @@ namespace UniCom.Prototype
             DrawUnknownStar(rect.x+17f,y+13f,true);
             GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Unexplored");y+=30f;
             if(GUI.Button(new Rect(rect.x+8f,y,rect.width-16f,24f),"Reset Filters"))
-                showJumpConnections=showSectorGrid=showChartedWormholes=true;
+            {showJumpConnections=showSectorGrid=showChartedWormholes=true;showAuthorityColors=false;}
         }
     }
 }
