@@ -73,7 +73,7 @@ namespace UniCom.Prototype
             int roll=rng.Next(100),tier=0;
             while(tier<4 && roll>=Weights[level,tier]){roll-=Weights[level,tier];tier++;}
             int capacity=rng.Next(Minimum[tier],Maximum[tier]+1);
-            float factor=(sells?.90f:1.10f)*(.8f+(float)rng.NextDouble()*.4f);
+            float factor=(sells?.90f:1.10f)*(.5f+(float)rng.NextDouble());
             return new Order{Commodity=c,StationSells=sells,Capacity=capacity,Quantity=capacity,
                 BasePrice=Mathf.Max(1,Mathf.RoundToInt(Values[(int)c]*factor)),
                 Expiry=now+900+rng.Next(1801),LastUpdate=now};

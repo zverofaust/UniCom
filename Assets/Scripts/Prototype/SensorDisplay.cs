@@ -1095,8 +1095,7 @@ namespace UniCom.Prototype
             }
             float x=panel.x+10f,y=panel.y+30f,w=panel.width-20f;
             GUI.Label(new Rect(x,y,w,20f),"Credits: "+PlayerCredits.ToString("N0")+" Cr");
-            GUI.Label(new Rect(x,y+20f,w,20f),"Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity+
-                (cargoInventoryMinimized?"":"   Free: "+Mathf.Max(0,PlayerCargoCapacity-PlayerCargoUsed)));
+            GUI.Label(new Rect(x,y+20f,w,20f),"Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
             if(!cargoInventoryMinimized)
             {
                 GUI.Label(new Rect(x,y+44f,w-55f,20f),"Commodity");
@@ -1201,6 +1200,11 @@ namespace UniCom.Prototype
                 return;
             }
             GUI.color = Color.white;
+            if(injectFundsOpen)
+            {
+                DrawInjectFunds();
+                return;
+            }
             // Process inventory first so its overlay owns mouse input.
             GUI.depth=-50;
             DrawCargoInventory();
@@ -1266,7 +1270,7 @@ namespace UniCom.Prototype
         private bool devtoolsVisible;
         private bool showWormholesDev, showFleetsDev, showAllStarsDev;
         private Rect GlobalDevtoolsButton => new Rect(Screen.width - 114f, 12f, 100f, 26f);
-        private Rect GlobalDevtoolsPanel => new Rect(Screen.width - 244f, 44f, 230f, 144f);
+        private Rect GlobalDevtoolsPanel => new Rect(Screen.width - 244f, 44f, 230f, 174f);
         private void DrawGlobalDevtools()
         {
             GUI.depth = -100;
@@ -1279,12 +1283,32 @@ namespace UniCom.Prototype
                 showWormholesDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+53f,210f,25f),showWormholesDev,"Show Wormholes","Button");
                 showFleetsDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+81f,210f,25f),showFleetsDev,"Show Fleets","Button");
                 showAllStarsDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+109f,210f,25f),showAllStarsDev,"Show All Stars","Button");
+                if(GUI.Button(new Rect(panel.x+10f,panel.y+137f,210f,25f),"Inject Funds"))
+                {injectFundsOpen=true;injectFundsText="1000";}
             }
             else teleportEnabled = false;
             GUI.depth = 0;
         }
+        private bool injectFundsOpen;
+        private string injectFundsText="1000";
+        private void DrawInjectFunds()
+        {
+            float w=Mathf.Min(320f,Screen.width-20f);
+            var rect=new Rect((Screen.width-w)*.5f,(Screen.height-154f)*.5f,w,154f);
+            DrawOpaqueDockingBackground(rect);
+            GUI.Box(rect,"INJECT FUNDS");
+            GUI.Label(new Rect(rect.x+12f,rect.y+28f,w-24f,22f),"Credits to add:");
+            injectFundsText=GUI.TextField(new Rect(rect.x+12f,rect.y+52f,w-24f,28f),injectFundsText,19);
+            bool valid=long.TryParse(injectFundsText,out long amount)&&amount>0&&amount<=long.MaxValue-playerCredits;
+            bool enabled=GUI.enabled;GUI.enabled=enabled&&valid;
+            if(GUI.Button(new Rect(rect.x+12f,rect.y+92f,(w-30f)*.5f,32f),"Inject"))
+            {playerCredits+=amount;injectFundsOpen=false;}
+            GUI.enabled=enabled;
+            if(GUI.Button(new Rect(rect.center.x+3f,rect.y+92f,(w-30f)*.5f,32f),"Cancel"))injectFundsOpen=false;
+            if(Event.current.isMouse)Event.current.Use();
+        }
         private bool OverGlobalDevtools(Vector2 point) =>
-            GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && GlobalDevtoolsPanel.Contains(point));
+            injectFundsOpen || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && GlobalDevtoolsPanel.Contains(point));
         private void DrawFleetDebugOverlay(Rect map, Rect bounds)
         {
             if (!showFleetsDev || worldTraffic == null) return;
