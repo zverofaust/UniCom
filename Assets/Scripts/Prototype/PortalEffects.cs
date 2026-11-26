@@ -4,8 +4,8 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private const float PortalPulseSeconds=.42f;
-        private const float PortalFlashSeconds=.09f;
+        private const float PortalPulseSeconds=.24f;
+        private const float PortalFlashSeconds=.07f;
         private static Sprite portalFlashSprite,portalPulseSprite;
         private static Sprite MakePortalSprite(bool flash)
         {
@@ -32,18 +32,21 @@ namespace UniCom.Prototype
                 }
                 else
                 {
-                    // Narrow luminous leading head, turbulent tapered trailing rays.
-                    float head=(u-.48f)/.28f;
-                    a=Mathf.Exp(-head*head*4f-v*v*12f)*.95f;
-                    float tail=Mathf.Clamp01((u+1f)/1.48f);
-                    float width=.12f+.68f*tail;
-                    a+=.45f*Mathf.Exp(-v*v/(width*width)*5f)*tail;
-                    for(int i=0;i<23;i++)
+                    // Aperture-anchored fan: no detached head or travelling projectile.
+                    float forward=Mathf.Max(0f,u);
+                    a=.28f*Mathf.Exp(-u*u*12f-v*v*32f);
+                    if(u>0f)
                     {
-                        float slope=Mathf.Sin(i*12.9898f)*.68f;
-                        float bend=Mathf.Sin(u*9f+i*2.1f)*.035f;
-                        float ray=v-slope*(.48f-u)-bend;
-                        a+=.20f*Mathf.Exp(-ray*ray*1800f)*tail*Mathf.Clamp01((.75f-u)*5f);
+                        float taper=Mathf.Pow(Mathf.Clamp01(1f-forward),1.7f);
+                        a+=.15f*Mathf.Exp(-v*v/(.025f+.16f*forward*forward))*taper;
+                        for(int i=0;i<17;i++)
+                        {
+                            float slope=Mathf.Sin(i*12.9898f)*.72f;
+                            float length=.35f+.6f*Mathf.Abs(Mathf.Sin(i*4.73f+1f));
+                            float ray=v-slope*forward-Mathf.Sin(forward*8f+i)*.018f*forward;
+                            float fade=Mathf.Pow(Mathf.Clamp01(1f-forward/length),1.3f);
+                            a+=.17f*Mathf.Exp(-ray*ray*1800f)*fade;
+                        }
                     }
                     a*=Mathf.Clamp01((1f-Mathf.Abs(u))*12f)*Mathf.Clamp01((1f-Mathf.Abs(v))*12f);
                 }
@@ -70,7 +73,7 @@ namespace UniCom.Prototype
             obj.transform.SetParent(transform);
             obj.transform.position=position+Vector3.up*1.5f;
             // Sprite local X is the energy travel axis.
-            obj.transform.rotation=Quaternion.LookRotation(Vector3.up,Vector3.Cross(direction,Vector3.up));
+            obj.transform.rotation=Quaternion.LookRotation(Vector3.up,Vector3.Cross(Vector3.up,direction));
             var renderer=obj.AddComponent<SpriteRenderer>();
             renderer.sprite=sprite;renderer.sortingOrder=35;
             return renderer;
@@ -78,7 +81,7 @@ namespace UniCom.Prototype
         private IEnumerator AnimatePortalEffect(Vector3 center,Vector3 outward,bool arrival,float diameter)
         {
             var flash=PortalRenderer("Portal starburst",portalFlashSprite,center,outward);
-            var pulse=PortalRenderer("Portal energy pulse",portalPulseSprite,center,arrival?-outward:outward);
+            var pulse=PortalRenderer("Portal directional burst",portalPulseSprite,center,outward);
             float duration=PortalPulseSeconds+PortalFlashSeconds;
             float elapsed=0f;
             while(elapsed<duration)
@@ -91,15 +94,14 @@ namespace UniCom.Prototype
                 if(flash.enabled)
                 {
                     float t=flashTime/PortalFlashSeconds;
-                    flash.transform.localScale=Vector3.one*diameter*Mathf.Lerp(4f,6f,t);
-                    flash.color=new Color(1f,1f,1f,Mathf.Pow(1f-t,2f));
+                    flash.transform.localScale=Vector3.one*diameter*Mathf.Lerp(1.4f,2.1f,t);
+                    flash.color=new Color(1f,1f,1f, .65f*Mathf.Pow(1f-t,2f));
                 }
                 pulse.enabled=pulseTime>=0f && pulseTime<PortalPulseSeconds;
                 if(pulse.enabled)
                 {
-                    pulse.transform.position=center+outward*(diameter*5f*q)+Vector3.up*1.5f;
-                    pulse.transform.localScale=new Vector3(diameter*Mathf.Lerp(.35f,3.5f,q),diameter*Mathf.Lerp(.2f,1.8f,q),1f);
-                    float opacity=arrival?Mathf.Clamp01(p*8f):Mathf.Pow(1f-p,.7f);
+                    pulse.transform.localScale=new Vector3(diameter*Mathf.Lerp(.45f,2.8f,q),diameter*Mathf.Lerp(.35f,1.4f,q),1f);
+                    float opacity=.65f*(arrival?Mathf.Clamp01(p*5f):Mathf.Pow(1f-p,1.1f));
                     pulse.color=new Color(1f,1f,1f,opacity);
                 }
                 yield return null;
