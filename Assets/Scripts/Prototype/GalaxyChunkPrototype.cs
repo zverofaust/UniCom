@@ -7,7 +7,7 @@ namespace UniCom.Prototype
     /// <summary>Deterministic, single-chunk galaxy data and simple circular collision.</summary>
     public sealed class GalaxyChunkPrototype
     {
-        public enum BodyKind { Star, RockyPlanet, GasGiant, Moon, Station, JumpBridge }
+        public enum BodyKind { Star, RockyPlanet, GasGiant, Moon, Station, JumpBridge, Wormhole }
         public enum StationArchetype
         {
             MiningStation, VolatileExtractionPlant, ManufacturingFacility,
@@ -191,6 +191,14 @@ namespace UniCom.Prototype
                 new Color(0.25f, 0.90f, 1f));
         }
 
+        public Body AddWormhole(Vector3 position, string name)
+        {
+            var body = new Body { Kind = BodyKind.Wormhole, Position = position, Radius = 28f,
+                SystemIndex = -1, Name = name, Tint = new Color(.72f,.55f,1f) };
+            Bodies.Add(body);
+            return body;
+        }
+
         public readonly List<Body> Bodies = new List<Body>();
         public readonly List<Body> Stars = new List<Body>();
         private readonly List<float> systemRadii = new List<float>();
@@ -202,7 +210,7 @@ namespace UniCom.Prototype
             for (int i = 0; i < Stars.Count; i++) systemRadii.Add(0f);
             foreach (var body in Bodies)
             {
-                if (body.Kind == BodyKind.Station || body.Kind == BodyKind.JumpBridge ||
+                if (body.Kind == BodyKind.Station || (body.Kind == BodyKind.JumpBridge || body.Kind == BodyKind.Wormhole) ||
                     body.Kind == BodyKind.Star) continue;
                 // Include the full orbital envelope of moons, not just their current position.
                 float extent = body.Radius;
@@ -828,7 +836,7 @@ namespace UniCom.Prototype
         {
             foreach (var body in Bodies)
             {
-                if (body.Kind == BodyKind.Station || body.Kind == BodyKind.JumpBridge) continue;
+                if (body.Kind == BodyKind.Station || (body.Kind == BodyKind.JumpBridge || body.Kind == BodyKind.Wormhole)) continue;
                 float radius = body.Radius * 3f;
                 if ((body.Position - position).sqrMagnitude <= radius * radius)
                     return true;
@@ -840,7 +848,7 @@ namespace UniCom.Prototype
         {
             foreach (var body in Bodies)
             {
-                if (body.Kind == BodyKind.Station || body.Kind == BodyKind.JumpBridge) continue;
+                if (body.Kind == BodyKind.Station || (body.Kind == BodyKind.JumpBridge || body.Kind == BodyKind.Wormhole)) continue;
                 Vector3 away = position - body.Position;
                 away.y = 0f;
                 float distance = away.magnitude;
@@ -878,7 +886,7 @@ namespace UniCom.Prototype
             Vector3 displacement = to - from;
             foreach (var body in Bodies)
             {
-                if (body.Kind == BodyKind.JumpBridge) continue;
+                if ((body.Kind == BodyKind.JumpBridge || body.Kind == BodyKind.Wormhole)) continue;
                 float radius = body.Radius + shipRadius;
                 Vector2 origin = new Vector2(from.x - body.Position.x, from.z - body.Position.z);
                 Vector2 motion = new Vector2(displacement.x, displacement.z);

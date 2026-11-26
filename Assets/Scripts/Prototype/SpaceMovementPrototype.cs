@@ -127,6 +127,7 @@ namespace UniCom.Prototype
                 " links, " + jumpNetwork.ConnectedSystems + " connected systems, " +
                 jumpNetwork.IsolatedSystems + " isolated systems.");
             CreateJumpBridges();
+            CreateWormholes();
             // The camera-attached repeating background replaces the finite world starfield.
             CreateShip();
             ship.position = galaxy.PlayerStart;
@@ -354,6 +355,7 @@ namespace UniCom.Prototype
         private void LateUpdate()
         {
             if (!galaxyStarted) return;
+            UpdateWormholeVisuals();
             worldTraffic?.Render(Time.deltaTime, Mathf.Max(0f, Time.time - Time.fixedTime));
             // Follow after the physics step and all frame movement updates.
             PositionCamera(true);
@@ -378,7 +380,8 @@ namespace UniCom.Prototype
             if (IsDocked) return;
             if (jumpTransitActive)
             {
-                UpdateJumpTransit(dt);
+                if (wormholeTransitSource != null) UpdateWormholeTransit(dt);
+                else UpdateJumpTransit(dt);
                 return;
             }
             // Preserve momentum while transitioning from relativistic to normal

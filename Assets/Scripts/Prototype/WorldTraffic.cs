@@ -618,7 +618,7 @@ namespace UniCom.Prototype
             Vector3 ab = b-a;
             foreach (var body in galaxy.Bodies)
             {
-                if (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                if (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole) continue;
                 float t = Mathf.Clamp01(Vector3.Dot(body.Position-a, ab) / Mathf.Max(1f, ab.sqrMagnitude));
                 float radius = body.Radius + Mathf.Max(5f, npc.Definition.visualLength * 0.5f);
                 if ((body.Position - (a + ab*t)).sqrMagnitude < radius*radius) return false;
@@ -637,7 +637,7 @@ namespace UniCom.Prototype
             foreach (var body in galaxy.Bodies)
             {
                 if (body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
-                    body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                    (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)) continue;
                 Vector3 relative = body.Position - npc.A;
                 float projection = Vector3.Dot(relative, dir);
                 float radius = body.Radius * 3f + 10f;

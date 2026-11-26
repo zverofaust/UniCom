@@ -104,7 +104,8 @@ namespace UniCom.Prototype
                 case GalaxyChunkPrototype.BodyKind.Star: return Mathf.Max(14f,body.Radius*scale*2f);
                 case GalaxyChunkPrototype.BodyKind.Moon: return Mathf.Max(7f,body.Radius*scale*2f);
                 case GalaxyChunkPrototype.BodyKind.Station:
-                case GalaxyChunkPrototype.BodyKind.JumpBridge: return 14f;
+                case GalaxyChunkPrototype.BodyKind.JumpBridge:
+                case GalaxyChunkPrototype.BodyKind.Wormhole: return 14f;
                 default: return Mathf.Max(10f,body.Radius*scale*2f);
             }
         }
@@ -112,6 +113,7 @@ namespace UniCom.Prototype
         {
             switch(body.Kind)
             {
+                case GalaxyChunkPrototype.BodyKind.Wormhole: DrawMapGlyph(MapGlyph.Anomaly,x,y,size,body.Tint); break;
                 case GalaxyChunkPrototype.BodyKind.Station: DrawMapGlyph(MapGlyph.Station,x,y,size,NeutralMapColor); break;
                 case GalaxyChunkPrototype.BodyKind.JumpBridge: DrawMapGlyph(MapGlyph.Bridge,x,y,size,NeutralMapColor); break;
                 case GalaxyChunkPrototype.BodyKind.Star: DrawCelestialMapIcon("star",x,y,size,body.Tint); break;

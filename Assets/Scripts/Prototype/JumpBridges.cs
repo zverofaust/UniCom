@@ -131,7 +131,7 @@ namespace UniCom.Prototype
         private void RequestObjectInteraction(GalaxyChunkPrototype.Body target)
         {
             if (target == null || jumpTransitActive || IsDocked) return;
-            bool isGate = jumpBridgePairs.ContainsKey(target);
+            bool isGate = jumpBridgePairs.ContainsKey(target) || wormholePairs.ContainsKey(target);
             bool isStation = target.Kind == GalaxyChunkPrototype.BodyKind.Station;
             if (!isGate && !isStation) return;
             pendingInteractionBody = target;
@@ -146,7 +146,8 @@ namespace UniCom.Prototype
                 return;
             }
             // Use the existing cross-system routing for distant map selections.
-            PlanGalacticRoute(target);
+            if (wormholePairs.ContainsKey(target)) SelectNavigationBody(target, true);
+            else PlanGalacticRoute(target);
         }
 
         private void CompletePendingInteraction()
@@ -164,7 +165,8 @@ namespace UniCom.Prototype
             {
                 selectedNpc = null;
                 selectedNavigationBody = target;
-                ActivateSelectedJumpBridge();
+                if (wormholePairs.ContainsKey(target)) ActivateWormhole(target);
+                else ActivateSelectedJumpBridge();
             }
         }
 

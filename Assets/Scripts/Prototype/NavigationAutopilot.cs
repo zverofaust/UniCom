@@ -226,7 +226,7 @@ namespace UniCom.Prototype
 
             // Approach close to the actual object, not 200 units short of it.
             // Stars retain a larger exclusion margin for their repulsion field.
-            float offset = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 35f :
+            float offset = (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole) ? 35f :
                 body.Radius + (body.Kind == GalaxyChunkPrototype.BodyKind.Star ? 350f :
                 body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ? 45f : 20f);
             return body.Position + outward.normalized * offset;
@@ -246,7 +246,7 @@ namespace UniCom.Prototype
             if (len2 < 0.001f) return true;
             foreach (var obstacle in galaxy.Bodies)
             {
-                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                if ((obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || obstacle.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)) continue;
                 float safe = NavigationClearance(obstacle);
                 Vector2 center = XZ(obstacle.Position);
                 float t = Mathf.Clamp01(Vector2.Dot(center - p, pq) / len2);
@@ -279,7 +279,7 @@ namespace UniCom.Prototype
             // Eight directions per object offer coarse but reliable detours.
             foreach (var obstacle in galaxy.Bodies)
             {
-                if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                if ((obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || obstacle.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)) continue;
                 Vector2 center = XZ(obstacle.Position);
                 Vector2 line = XZ(goal - start);
                 float length2 = line.sqrMagnitude;
@@ -354,7 +354,7 @@ namespace UniCom.Prototype
                     bool found = false;
                     foreach (var obstacle in galaxy.Bodies)
                     {
-                        if (obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                        if ((obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || obstacle.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)) continue;
                         float safe = NavigationClearance(obstacle) + 45f;
                         Vector3 radial = start - obstacle.Position;
                         radial.y = 0f;

@@ -271,7 +271,7 @@ namespace UniCom.Prototype
                     uint bit = 1u << index++;
                     bool available = label != "Outposts" && label != "Derelicts & Wrecks" &&
                         label != "Hostile" && label != "Unidentified" && label != "Small Objects" &&
-                        label != "Unknown Signals" && label != "Anomalies";
+                        label != "Unknown Signals";
                     bool enabled = GUI.enabled;
                     GUI.enabled = enabled && available;
                     bool value = GUI.Toggle(new Rect(rect.x + 9f, y, rect.width - 18f, row),
@@ -287,6 +287,8 @@ namespace UniCom.Prototype
         }
         private bool RadarBodyVisible(GalaxyChunkPrototype.Body body)
         {
+            if (body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)
+                return WormholeInSensorRange(body) && (body == selectedNavigationBody || RadarOn(RadarFilter.Anomalies));
             if (body == selectedNavigationBody) return true;
             switch (body.Kind)
             {
@@ -467,6 +469,7 @@ namespace UniCom.Prototype
                     DrawSelectionCorners(x, y, 7f);
                 }
             }
+            DrawChartedWormholes(map, bounds);
             if (showSectorGrid) DrawSectorGrid(map, bounds);
             if (autopilotActive && HasNavigationTarget)
             {
@@ -668,7 +671,7 @@ namespace UniCom.Prototype
             foreach (var body in galaxy.Bodies)
             {
                 if (!RadarBodyVisible(body)) continue;
-                bool major = body.Kind != GalaxyChunkPrototype.BodyKind.Station;
+                bool major = body.Kind != GalaxyChunkPrototype.BodyKind.Station && body.Kind != GalaxyChunkPrototype.BodyKind.Wormhole;
                 if (!major && !nearbyContacts.Contains(body)) continue;
                 Vector3 delta = body.Position - ship.position;
                 Vector2 p = new Vector2(radar.width * 0.5f + delta.x * scale,
@@ -729,6 +732,12 @@ namespace UniCom.Prototype
                 best = dist;
                 nearest = star;
             }
+            foreach (var end in chartedWormholes)
+            {
+                Vector2 p = WormholeMapPoint(end, map, bounds) + map.position;
+                float dist = Vector2.Distance(e.mousePosition, p);
+                if (dist < best) { best = dist; nearest = end; }
+            }
             selectedNpc = null;
             selectionFromSensors = false;
             if (nearest == null)
@@ -767,7 +776,9 @@ namespace UniCom.Prototype
             if (selectedNavigationBody == null) return;
             pendingInteractionBody = null;
             pendingStationDock = false;
-            if (selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star)
+            if (wormholePairs.ContainsKey(selectedNavigationBody))
+                SelectNavigationBody(selectedNavigationBody, true);
+            else if (selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star)
                 PlanGalacticRoute(selectedNavigationBody);
             else
                 PlanGalacticRoute(selectedNavigationBody);
@@ -785,7 +796,7 @@ namespace UniCom.Prototype
                 body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
             bool unity = body.Kind == GalaxyChunkPrototype.BodyKind.Station &&
                 body.Name == "Unity Station" && body.SystemIndex == 0;
-            string classification = bridge ? "JUMP BRIDGE" : star ?
+            string classification = wormholePairs.ContainsKey(body) ? "WORMHOLE" : bridge ? "JUMP BRIDGE" : star ?
                 GalaxyChunkPrototype.StellarTypeName(body.StarType) : planet ?
                 GalaxyChunkPrototype.PlanetClassName(body.PlanetClass) : "SPACE STATION";
             if (body.Kind == GalaxyChunkPrototype.BodyKind.Station && !unity)
@@ -849,14 +860,14 @@ namespace UniCom.Prototype
         {
             if (selectedNavigationBody == null) return;
             bool interact = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ||
-                jumpBridgePairs.ContainsKey(selectedNavigationBody);
+                (jumpBridgePairs.ContainsKey(selectedNavigationBody) || wormholePairs.ContainsKey(selectedNavigationBody));
             float width = interact ? (rect.width - 7f) * 0.5f : rect.width;
             if (GUI.Button(new Rect(rect.x, rect.y, width, rect.height),
                 SelectedAutopilotLabel()))
                 EngageSelectedAutopilot();
             if (interact)
             {
-                string label = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ?
+                string label = wormholePairs.ContainsKey(selectedNavigationBody) ? "TRAVERSE WORMHOLE" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ?
                     "DOCK AT STATION" : "JUMP TO " + galaxy.Stars[
                         jumpBridgePairs[selectedNavigationBody].SystemIndex].Name.ToUpperInvariant();
                 if (GUI.Button(new Rect(rect.x + width + 7f, rect.y,
@@ -1353,7 +1364,7 @@ namespace UniCom.Prototype
             foreach (var body in galaxy.Bodies)
             {
                 if (body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
-                    body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                    (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)) continue;
                 if (Vector3.Distance(point, body.Position) < body.Radius + 5f)
                     return;
             }
