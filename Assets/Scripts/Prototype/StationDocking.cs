@@ -277,11 +277,29 @@ namespace UniCom.Prototype
                 width - 32f, 45f), "UNDOCK"))
                 UndockFromStation();
         }
-        private bool telemetryLegendMinimized;
         private Vector2 telemetryPan;
         private float telemetryZoom=1f;
         private int telemetrySystem=-1;
         private bool telemetryDragging;
+
+        private void DrawTelemetryLegend(Rect rect)
+        {
+            DrawOpaqueDockingBackground(rect);
+            GUI.Box(rect,"LEGEND");
+            string[] labels={"Small Craft","Medium Ships","Large Ships","Transports","Freighters",
+                "Stations","Jump Bridges","UniCom","Civilian","Planets","Moons","Stars"};
+            int[] glyphs={0,1,2,22,23,3,4,7,8,11,12,13};
+            float row=Mathf.Min(22f,Mathf.Max(1f,(rect.height-30f)/labels.Length));
+            var style=new GUIStyle(GUI.skin.label){fontSize=row>=18f?12:10};
+            GUI.BeginGroup(rect);
+            for(int i=0;i<labels.Length;i++)
+            {
+                float y=26f+i*row;
+                DrawLegendGlyph(glyphs[i],17f,y+row*.5f,Mathf.Min(15f,row));
+                GUI.Label(new Rect(30f,y,rect.width-36f,row),labels[i],style);
+            }
+            GUI.EndGroup();
+        }
 
         private void DrawSystemTelemetry(Rect body, GUIStyle heading)
         {
@@ -300,11 +318,12 @@ namespace UniCom.Prototype
             {
                 telemetrySystem=system;telemetryPan=Vector2.zero;telemetryZoom=1f;telemetryDragging=false;
             }
-            float legendWidth=telemetryLegendMinimized ? 0f : Mathf.Clamp(body.width*.24f,145f,220f);
-            var map = new Rect(body.x + 4f+legendWidth, body.y + 4f, body.width - 8f-legendWidth, body.height - 8f);
+            var map = new Rect(body.x + 4f, body.y + 4f, body.width - 8f, body.height - 8f);
             float side = Mathf.Max(1f, Mathf.Min(map.width, map.height));
             float cx = map.width * 0.5f, cy = map.height * 0.5f;
-            var legend = new Rect(body.x+4f,body.y+4f,telemetryLegendMinimized ? 110f : legendWidth-4f,34f);
+            float legendWidth=Mathf.Min(Mathf.Clamp(map.width*.24f,145f,220f),map.width-16f);
+            float legendHeight=Mathf.Min(330f,Mathf.Max(1f,map.height-40f));
+            var legend=new Rect(map.x+8f,map.y+8f,legendWidth,legendHeight);
             bool overLegend = legend.Contains(Event.current.mousePosition);
             GUI.Box(map, GUIContent.none);
             float half = side * 0.5f;
@@ -330,13 +349,12 @@ namespace UniCom.Prototype
             float hoverDistance = float.PositiveInfinity;
             Vector2 mouse = Event.current.mousePosition;
             var grid = new Color(0.25f, 0.55f, 0.65f, 0.22f);
-            if(RadarOn(RadarFilter.Grid))
             {
                 DrawRadarLine(new Rect(cx - 0.5f, 0f, 1f, map.height), grid);
                 DrawRadarLine(new Rect(0f, cy - 0.5f, map.width, 1f), grid);
                 DrawRadarCircle(cx, cy, radius * scale, grid);
             }
-            if(RadarOn(RadarFilter.Orbits)) foreach (var obj in galaxy.Bodies)
+            foreach (var obj in galaxy.Bodies)
             {
                 if (obj.SystemIndex != system || obj.Parent == null || obj.OrbitRadius <= 0f ||
                     (obj.Kind != GalaxyChunkPrototype.BodyKind.RockyPlanet &&
@@ -348,7 +366,7 @@ namespace UniCom.Prototype
             }
             foreach (var obj in galaxy.Bodies)
             {
-                if (obj.SystemIndex != system || !RadarBodyVisible(obj)) continue;
+                if (obj.SystemIndex != system) continue;
                 Vector3 p = obj.Position - center;
                 float x = cx + p.x * scale, y = cy - p.z * scale;
                 float size = MapBodySize(obj,scale)*.5f;
@@ -380,7 +398,7 @@ namespace UniCom.Prototype
                     float x = cx + p.x * scale, y = cy - p.z * scale;
                     active++;
                     if (npc.Relativistic) relativistic++;
-                    if(!RadarNpcVisible(npc) || x<0f || y<0f || x>map.width || y>map.height)continue;
+                    if(x<0f || y<0f || x>map.width || y>map.height)continue;
                     Color tint=npc.Affiliation==WorldTraffic.Npc.Allegiance.UniCom ? UniComMapColor : NeutralMapColor;
                     MapGlyph glyph=ShipMapGlyph(npc.Definition.shipType);
                     DrawMapGlyph(glyph,x,y,glyph==MapGlyph.Light ? 9f : glyph==MapGlyph.Large || glyph==MapGlyph.Freighter ? 14f : 12f,tint,NpcMapAngle(npc));
@@ -395,7 +413,7 @@ namespace UniCom.Prototype
             float playerHit = Vector2.Distance(mouse, playerPoint);
             if (!overLegend && playerHit <= 6f && playerHit < hoverDistance)
                 hoverName = "Your ship";
-            if (hoverName != null && RadarOn(RadarFilter.Labels))
+            if (hoverName != null)
             {
                 float labelWidth = Mathf.Min(map.width, Mathf.Max(90f, GUI.skin.label.CalcSize(new GUIContent(hoverName)).x + 12f));
                 var tooltip = new Rect(Mathf.Clamp(mouse.x + 9f, 0f, Mathf.Max(0f, map.width - labelWidth)),
@@ -404,18 +422,7 @@ namespace UniCom.Prototype
                 GUI.Box(tooltip, hoverName);
             }
             GUI.EndGroup();
-            DrawOpaqueDockingBackground(legend);
-            GUI.Box(legend, "LEGEND");
-            if (GUI.Button(new Rect(legend.xMax - 32f, legend.y + 5f, 25f, 24f),
-                telemetryLegendMinimized ? "+" : "-"))
-                telemetryLegendMinimized = !telemetryLegendMinimized;
-            if (!telemetryLegendMinimized)
-            {
-                // Reuse the Sensors legend with a synthetic panel matching this sidebar.
-                var filterPanel=new Rect(body.x-8f,body.y,body.width,body.height+60f);
-                var filterRadar=new Rect(map.x+12f,map.y,map.width,map.height);
-                DrawRadarLegend(filterPanel,filterRadar);
-            }
+            DrawTelemetryLegend(legend);
             GUI.Label(new Rect(map.x+8f,map.yMax-24f,map.width-16f,20f),
                 "Live: "+active+"   RD: "+relativistic+"   Docked: "+docked);
 
