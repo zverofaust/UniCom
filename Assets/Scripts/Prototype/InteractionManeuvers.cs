@@ -4,13 +4,12 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private enum PortalPhase { Align, Enter, Transit, Exit }
+        private enum PortalPhase { Enter, Transit, Exit }
         private PortalPhase portalPhase;
         private GalaxyChunkPrototype.Body portalSource;
-        private Vector3 portalEntryHeading, maneuverStart, maneuverEnd;
+        private Vector3 maneuverStart, maneuverEnd;
         private float maneuverElapsed, maneuverDuration;
-        private bool portalIsWormhole, stationManeuverActive, stationDeparting;
-        private GalaxyChunkPrototype.Body maneuverStation;
+        private bool portalIsWormhole, stationManeuverActive;
         private readonly Dictionary<GalaxyChunkPrototype.Body,float> wormholeActivationTimes =
             new Dictionary<GalaxyChunkPrototype.Body,float>();
         private Vector3 FlatDirection(Vector3 direction)
@@ -42,11 +41,7 @@ namespace UniCom.Prototype
         {
             Vector3 direction=FlatDirection(maneuverEnd-maneuverStart);
             Quaternion heading=Quaternion.LookRotation(direction,Vector3.up);
-            ship.rotation=Quaternion.RotateTowards(ship.rotation,heading,180f*dt);
-            if(Quaternion.Angle(ship.rotation,heading)>2f)
-            {
-                velocity=Vector3.zero; appliedConventionalThrust=false; return false;
-            }
+            ship.rotation=heading;
             maneuverElapsed+=dt;
             float t=Mathf.Clamp01(maneuverElapsed/maneuverDuration);
             float eased=t*t*(3f-2f*t);
@@ -66,12 +61,10 @@ namespace UniCom.Prototype
             StopForManeuver();
             portalSource=source;portalIsWormhole=wormhole;
             jumpTransitDestination=destination;
-            portalEntryHeading=FlatDirection(entry);
             jumpTransitHeading=FlatDirection(exit);
             jumpTransitActive=true;
-            portalPhase=PortalPhase.Align;
-            // Approach from the inward side of the gate, along its aperture axis.
-            SetManeuverLeg(source.Position-portalEntryHeading*35f);
+            portalPhase=PortalPhase.Enter;
+            SetManeuverLeg(source.Position);
         }
         private void ActivatePortalArtwork(GalaxyChunkPrototype.Body body)
         {
@@ -80,16 +73,10 @@ namespace UniCom.Prototype
         }
         private void UpdatePortalTransit(float dt)
         {
-            if(portalPhase==PortalPhase.Align)
-            {
-                if(!FlyManeuverLeg(dt))return;
-                SetManeuverLeg(portalSource.Position);
-                portalPhase=PortalPhase.Enter;
-                return;
-            }
             if(portalPhase==PortalPhase.Enter)
             {
                 if(!FlyManeuverLeg(dt))return;
+                SetPlayerHullVisible(false);
                 ActivatePortalArtwork(portalSource);
                 portalPhase=PortalPhase.Transit;
                 jumpTransitTimer=portalIsWormhole ? wormholeActivation.Length*WormholeFrameSeconds : JumpBridgeTransitSeconds;
@@ -104,6 +91,7 @@ namespace UniCom.Prototype
                 ship.position=jumpTransitDestination.Position;
                 ship.rotation=Quaternion.LookRotation(jumpTransitHeading,Vector3.up);
                 foreach(var trail in contrails)if(trail!=null)trail.Clear();
+                SetPlayerHullVisible(true);
                 ActivatePortalArtwork(jumpTransitDestination);
                 SetManeuverLeg(ship.position+jumpTransitHeading*JumpBridgeArrivalOffset);
                 portalPhase=PortalPhase.Exit;
@@ -126,27 +114,25 @@ namespace UniCom.Prototype
             float halfLength=activeShipDefinition!=null ? activeShipDefinition.visualLength*.5f : 2.5f;
             return (station!=null ? station.Radius : 28f)+halfLength+.5f;
         }
-        private void BeginStationApproach(GalaxyChunkPrototype.Body station)
+        private void SetPlayerHullVisible(bool visible)
         {
-            StopForManeuver();
-            galacticAutopilot=false;
-            maneuverStation=station;stationDeparting=false;stationManeuverActive=true;
-            Vector3 away=FlatDirection(ship.position-station.Position);
-            SetManeuverLeg(station.Position+away*StationTouchDistance(station));
+            var hull=ship.Find("Ship Sprite");
+            if(hull!=null) hull.gameObject.SetActive(visible);
         }
         private void BeginStationDeparture(GalaxyChunkPrototype.Body station)
         {
             StopForManeuver();
-            maneuverStation=station;stationDeparting=true;stationManeuverActive=true;
-            Vector3 away=FlatDirection(ship.position-station.Position);
-            SetManeuverLeg(station.Position+away*(StationTouchDistance(station)+40f));
+            stationManeuverActive=true;
+            Vector3 away=Quaternion.Euler(0f,UnityEngine.Random.Range(0f,360f),0f)*Vector3.forward;
+            ship.position=station.Position+away*StationTouchDistance(station);
+            ship.rotation=Quaternion.LookRotation(away,Vector3.up);
+            foreach(var trail in contrails)if(trail!=null)trail.Clear();
+            SetPlayerHullVisible(true);
+            SetManeuverLeg(ship.position+away*40f);
         }
         private void UpdateStationManeuver(float dt)
         {
-            if(!FlyManeuverLeg(dt))return;
-            stationManeuverActive=false;
-            if(!stationDeparting)EnterStationDock(maneuverStation);
-            maneuverStation=null;
+            if(FlyManeuverLeg(dt))stationManeuverActive=false;
         }
     }
 }

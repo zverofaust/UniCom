@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private DockMarketTab dockMarketTab = DockMarketTab.Commodities;
         private Vector3 dockedShipPosition;
         private Quaternion dockedShipRotation;
-        private float DockedShipOffset => StationTouchDistance(dockedStation);
+        private const float DockedShipOffset = 34f;
         private bool dockingWindowMinimized;
 
         // Expose these for future combat and standing systems. Docking itself
@@ -56,6 +56,9 @@ namespace UniCom.Prototype
             dockedShipPosition = station.Position + away * DockedShipOffset;
             dockedShipRotation = ship.rotation;
             ship.position = dockedShipPosition;
+            appliedConventionalThrust = false;
+            foreach(var trail in contrails) if(trail!=null)trail.Clear();
+            SetPlayerHullVisible(false);
             selectedNpc = null;
             selectedNavigationBody = station;
         }

@@ -49,6 +49,8 @@ namespace UniCom.Prototype
             public Vector3 Position, PreviousPosition, Velocity, A, B;
             public bool Relativistic;
             internal float Spool, Cooldown;
+            internal bool Undocking, RetireAfterUndock;
+            internal Vector3 UndockEnd;
             internal readonly List<Vector2> GravityIntervals = new List<Vector2>();
             public bool Returning;
             internal bool Retired;
@@ -204,6 +206,7 @@ namespace UniCom.Prototype
             npc.State = State.Transit;
             LoadContractCargo(npc, npc.Home, npc.Destination);
             ships.Add(npc);
+            if (!initial && npc.Home.Kind == GalaxyChunkPrototype.BodyKind.Station) BeginNpcUndock(npc,npc.Home);
             if (!initial && npc.Home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) Arrivals++;
             return true;
         }
@@ -786,6 +789,50 @@ namespace UniCom.Prototype
             npc.Cargo.Add(primary, quantity);
         }
 
+        private void BeginNpcUndock(Npc npc, GalaxyChunkPrototype.Body station)
+        {
+            float angle=(float)random.NextDouble()*360f;
+            float radius=station.Radius+Mathf.Max(5f,npc.Definition.visualLength*.5f)+.5f;
+            Vector3 goal=npc.Returning ? npc.A : npc.B;
+            Vector3 start=npc.Position,end=npc.Position;
+            bool found=false;
+            for(int i=0;i<36;i++)
+            {
+                Vector3 dir=Quaternion.Euler(0f,angle+i*10f,0f)*Vector3.forward;
+                start=station.Position+dir*radius;
+                end=start+dir*40f;
+                if(!Clear(start,end,npc) || (!npc.RetireAfterUndock && !Clear(end,goal,npc)))continue;
+                found=true;break;
+            }
+            if(!found)
+            {
+                Vector3 dir=(npc.Position-station.Position).normalized;
+                if(dir.sqrMagnitude<.01f)dir=Vector3.forward;
+                start=station.Position+dir*radius;end=start+dir*40f;
+                if(!Clear(start,end,npc) || (!npc.RetireAfterUndock && !Clear(end,goal,npc)))
+                {
+                    npc.Retired=true;return;
+                }
+            }
+            npc.Position=npc.PreviousPosition=start;
+            npc.UndockEnd=end;npc.Undocking=true;
+            npc.Velocity=Vector3.zero;npc.Relativistic=false;npc.Spool=0f;
+            if(npc.Returning)npc.B=end;else npc.A=end;
+            npc.GravityIntervals.Clear();BuildGravityIntervals(npc);
+        }
+        private void AdvanceNpcUndock(Npc npc,float dt)
+        {
+            Vector3 delta=npc.UndockEnd-npc.Position;
+            float speed=Mathf.Max(8f,Mathf.Min(30f,npc.Definition.maxSpeed));
+            if(delta.magnitude<=speed*dt)
+            {
+                npc.Position=npc.UndockEnd;npc.Velocity=Vector3.zero;npc.Undocking=false;
+                if(npc.RetireAfterUndock)npc.Retired=true;
+                return;
+            }
+            npc.Velocity=delta.normalized*speed;
+            npc.Position+=npc.Velocity*dt;
+        }
         private void Advance(Npc npc, float dt)
         {
             if (npc.Duty == Assignment.Guard) return;
@@ -797,6 +844,7 @@ namespace UniCom.Prototype
                 npc.Velocity = (npc.Position - npc.PreviousPosition) / dt;
                 return;
             }
+            if (npc.Undocking) { AdvanceNpcUndock(npc,dt); return; }
             npc.Cooldown = Mathf.Max(0f, npc.Cooldown - dt);
             if (npc.State == State.Jumping)
             {
@@ -812,8 +860,15 @@ namespace UniCom.Prototype
                 // Station turnaround represents unloading/loading contracted goods.
                 // A holding point or gate is not a station and cannot refill cargo.
                 if (npc.State == State.Docked)
-                    LoadContractCargo(npc, npc.Returning ? npc.Home : npc.Destination,
-                        npc.Returning ? npc.Destination : npc.Home);
+                {
+                    var station = npc.Returning ? npc.Home : npc.Destination;
+                    LoadContractCargo(npc, station, npc.Returning ? npc.Destination : npc.Home);
+                    npc.RetireAfterUndock = npc.Returning && !IsPersistent(npc);
+                    npc.Returning = !npc.Returning;
+                    npc.State = State.Transit;
+                    BeginNpcUndock(npc,station);
+                    return;
+                }
                 if (npc.Returning && !IsPersistent(npc)) { npc.Retired = true; return; }
                 npc.Returning = !npc.Returning;
                 npc.State = State.Transit;
@@ -941,7 +996,8 @@ namespace UniCom.Prototype
                 npc.Visual = obj.transform;
                 npc.Visual.SetParent(root, false);
                 npc.Visual.position = RenderPosition(npc);
-                Vector3 heading = npc.Returning ? npc.A-npc.B : npc.B-npc.A;
+                Vector3 heading = npc.Undocking ? npc.UndockEnd-npc.Position : npc.Returning ? npc.A-npc.B : npc.B-npc.A;
+                if(heading.sqrMagnitude<.001f)heading=Vector3.forward;
                 npc.Visual.rotation = Quaternion.LookRotation(heading, Vector3.up);
                 var visual = new GameObject("Ship Sprite");
                 visual.transform.SetParent(npc.Visual, false);

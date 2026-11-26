@@ -155,7 +155,7 @@ namespace UniCom.Prototype
             pendingStationDock = false;
             if (dock)
             {
-                BeginStationApproach(target);
+                EnterStationDock(target);
             }
             else
             {
