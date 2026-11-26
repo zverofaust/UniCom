@@ -13,8 +13,6 @@ namespace UniCom.Prototype
         private int index;
         private ShipDefinition definition;
         private ShipDurability durability;
-        private bool showRoster;
-        public static bool RosterExpanded { get; private set; }
 
         public void Initialize(SpaceMovementPrototype owner, SpriteRenderer renderer)
         {
@@ -54,41 +52,19 @@ namespace UniCom.Prototype
             durability.Initialize(definition);
         }
 
-        private void OnGUI()
+        public void DrawDamageTesting(Rect rect)
         {
-            if (flight == null || !flight.DevtoolsVisible) return;
-            const float x = 14f, y = 14f;
-            GUI.Box(new Rect(x, y, 230f, showRoster ? 396f : 146f), "SHIP TESTING");
-            if (sprites.Length == 0)
-            {
-                GUI.Label(new Rect(x + 10f, y + 28f, 210f, 40f), "No sprites installed in Resources/Ships.");
-                return;
-            }
-            GUI.Label(new Rect(x + 10f, y + 24f, 210f, 20f),
-                definition.displayName + "-class (" + definition.shipType + ")");
-            if (GUI.Button(new Rect(x + 10f, y + 49f, 62f, 25f), "Prev")) Select(index - 1);
-            if (GUI.Button(new Rect(x + 78f, y + 49f, 62f, 25f), "Next")) Select(index + 1);
-            if (GUI.Button(new Rect(x + 146f, y + 49f, 74f, 25f), "Roster"))
-            {
-                showRoster = !showRoster;
-                RosterExpanded = showRoster;
-            }
-            GUI.Label(new Rect(x + 10f, y + 82f, 210f, 20f),
-                "Hull " + durability.Hull.ToString("0") + "/" + durability.MaxHull.ToString("0") +
-                "   Armour " + durability.Armour.ToString("0") + "/" + durability.MaxArmour.ToString("0"));
-            GUI.Label(new Rect(x + 10f, y + 102f, 210f, 20f),
-                "Shields " + durability.Shields.ToString("0") + "/" + durability.MaxShields.ToString("0") +
-                "   Regen " + definition.shieldRegenRate.ToString("0.#") + "/s");
-            if (GUI.Button(new Rect(x + 10f, y + 123f, 210f, 20f), "TEST HIT: 100"))
+            if(definition==null||durability==null)return;
+            GUI.Label(new Rect(rect.x,rect.y,rect.width,22),
+                definition.displayName+"-class ("+definition.shipType+")");
+            GUI.Label(new Rect(rect.x,rect.y+23,rect.width,22),
+                "Hull "+durability.Hull.ToString("0")+"/"+durability.MaxHull.ToString("0")+
+                "   Armour "+durability.Armour.ToString("0")+"/"+durability.MaxArmour.ToString("0"));
+            GUI.Label(new Rect(rect.x,rect.y+46,rect.width,22),
+                "Shields "+durability.Shields.ToString("0")+"/"+durability.MaxShields.ToString("0")+
+                "   Regen "+definition.shieldRegenRate.ToString("0.#")+"/s");
+            if(GUI.Button(new Rect(rect.x,rect.y+72,rect.width,25),"TEST HIT: 100"))
                 durability.ApplyDamage(100f);
-            if (!showRoster) return;
-            int start = Mathf.Clamp(index - 5, 0, Mathf.Max(0, sprites.Length - 10));
-            for (int i = start; i < Mathf.Min(start + 10, sprites.Length); i++)
-            {
-                string label = sprites[i].name.Replace("ship_", "").Replace('_', ' ');
-                if (GUI.Button(new Rect(x + 10f, y + 150f + (i - start) * 23f, 210f, 22f), label))
-                    Select(i);
-            }
         }
     }
 }

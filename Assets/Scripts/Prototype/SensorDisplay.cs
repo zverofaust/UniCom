@@ -183,7 +183,7 @@ namespace UniCom.Prototype
             Event e = Event.current;
             Rect header = new Rect(panel.x, panel.y, panel.width - reservedRight, 32f);
             if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition) &&
-                (id==4 || !(CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition))))
+                (id==5 || ( !OverGlobalDevtools(e.mousePosition) && (id==4 || !(CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition))))))
             {
                 draggingPanel = id;
                 panelDragOffset = e.mousePosition - panel.position;
@@ -1205,7 +1205,9 @@ namespace UniCom.Prototype
                 DrawInjectFunds();
                 return;
             }
-            // Process inventory first so its overlay owns mouse input.
+            DrawGlobalDevtools();
+            if(injectFundsOpen)return;
+            // Process inventory after the developer overlay.
             GUI.depth=-50;
             DrawCargoInventory();
             GUI.depth=0;
@@ -1215,13 +1217,11 @@ namespace UniCom.Prototype
                 else DrawStarmapWindow();
                 if (IsDocked) DrawDockingWindow();
                 DrawCargoScanner();
-                DrawGlobalDevtools();
                 return;
             }
             if (IsDocked && !dockingWindowMinimized)
             {
                 DrawDockingWindow();
-                DrawGlobalDevtools();
                 return;
             }
             const float navigationWidth = 220f;
@@ -1263,7 +1263,6 @@ namespace UniCom.Prototype
             DrawWorldSelectionIndicator();
             if (IsDocked) DrawDockingWindow();
             DrawCargoScanner();
-            DrawGlobalDevtools();
 
         }
         private bool developmentNightShadows = true;
@@ -1271,28 +1270,37 @@ namespace UniCom.Prototype
         private bool showWormholesDev, showFleetsDev, showAllStarsDev;
         private Rect GlobalDevtoolsButton => new Rect(Screen.width - 114f, 12f, 100f, 26f);
         private bool freeShips,freeCommodities;
-        private Rect GlobalDevtoolsPanel => new Rect(Screen.width - 244f, 44f, 230f, 258f);
+        private Vector2? devtoolsPosition;
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,44f,270f,414f));
         private void DrawGlobalDevtools()
         {
             GUI.depth = -100;
             devtoolsVisible = GUI.Toggle(GlobalDevtoolsButton, devtoolsVisible, "Devtools", "Button");
             if (devtoolsVisible)
             {
-                Rect panel = GlobalDevtoolsPanel;
+                Rect panel = DragPanel(GlobalDevtoolsPanel,5,ref devtoolsPosition,0f);
+                DrawOpaqueDockingBackground(panel);
                 GUI.Box(panel, "DEVELOPER TOOLS");
-                teleportEnabled = GUI.Toggle(new Rect(panel.x+10f,panel.y+25f,210f,25f),teleportEnabled,"Teleport","Button");
-                showWormholesDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+53f,210f,25f),showWormholesDev,"Show Wormholes","Button");
-                showFleetsDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+81f,210f,25f),showFleetsDev,"Show Fleets","Button");
-                showAllStarsDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+109f,210f,25f),showAllStarsDev,"Show All Stars","Button");
-                if(GUI.Button(new Rect(panel.x+10f,panel.y+137f,210f,25f),"Inject Funds"))
+                teleportEnabled = GUI.Toggle(new Rect(panel.x+10f,panel.y+25f,250f,25f),teleportEnabled,"Teleport","Button");
+                showWormholesDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+53f,250f,25f),showWormholesDev,"Show Wormholes","Button");
+                showFleetsDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+81f,250f,25f),showFleetsDev,"Show Fleets","Button");
+                showAllStarsDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+109f,250f,25f),showAllStarsDev,"Show All Stars","Button");
+                if(GUI.Button(new Rect(panel.x+10f,panel.y+137f,250f,25f),"Inject Funds"))
                 {injectFundsOpen=true;injectFundsText="1000";}
-                freeShips=GUI.Toggle(new Rect(panel.x+10f,panel.y+165f,210f,25f),freeShips,"Free Ships","Button");
-                freeCommodities=GUI.Toggle(new Rect(panel.x+10f,panel.y+193f,210f,25f),freeCommodities,"Free Commodities","Button");
+                freeShips=GUI.Toggle(new Rect(panel.x+10f,panel.y+165f,250f,25f),freeShips,"Free Ships","Button");
+                freeCommodities=GUI.Toggle(new Rect(panel.x+10f,panel.y+193f,250f,25f),freeCommodities,"Free Commodities","Button");
                 bool oldEnabled=GUI.enabled;GUI.enabled=false;
-                GUI.Toggle(new Rect(panel.x+10f,panel.y+221f,210f,25f),false,"Free Upgrades","Button");
+                GUI.Toggle(new Rect(panel.x+10f,panel.y+221f,250f,25f),false,"Free Upgrades","Button");
                 GUI.enabled=oldEnabled;
+                long seconds=(long)System.Math.Max(0,marketTime);
+                GUI.Label(new Rect(panel.x+10f,panel.y+251f,250f,24f),
+                    string.Format("GAME TIME: {0:00}:{1:00}:{2:00}",seconds/3600,(seconds/60)%60,seconds%60));
+                GUI.Box(new Rect(panel.x+5f,panel.y+280f,260f,128f),"SHIP TESTING");
+                if(ship!=null)ship.GetComponent<ShipSpriteRuntime>()?.DrawDamageTesting(
+                    new Rect(panel.x+10f,panel.y+305f,250f,100f));
+                if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }
-            else teleportEnabled = false;
+            else {teleportEnabled=false;if(draggingPanel==5)draggingPanel=0;}
             GUI.depth = 0;
         }
         private bool injectFundsOpen;
@@ -1314,7 +1322,7 @@ namespace UniCom.Prototype
             if(Event.current.isMouse)Event.current.Use();
         }
         private bool OverGlobalDevtools(Vector2 point) =>
-            injectFundsOpen || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && GlobalDevtoolsPanel.Contains(point));
+            injectFundsOpen || draggingPanel==5 || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && GlobalDevtoolsPanel.Contains(point));
         private void DrawFleetDebugOverlay(Rect map, Rect bounds)
         {
             if (!showFleetsDev || worldTraffic == null) return;
@@ -1345,7 +1353,7 @@ namespace UniCom.Prototype
                 body.Kind != GalaxyChunkPrototype.BodyKind.Moon) return;
 
             const float x = 14f, width = 230f;
-            float y = ShipSpriteRuntime.RosterExpanded ? 424f : 174f;
+            float y = 174f;
             GUI.Box(new Rect(x, y, width, 290f), "PLANET DEVELOPMENT");
             GUI.Label(new Rect(x + 10f, y + 23f, width - 20f, 20f),
                 body.Name);
@@ -1388,7 +1396,7 @@ namespace UniCom.Prototype
         private void DrawStationDevelopmentTools(GalaxyChunkPrototype.Body station)
         {
             const float x = 14f, width = 230f;
-            float y = ShipSpriteRuntime.RosterExpanded ? 424f : 174f;
+            float y = 174f;
             if (station.Name == "Unity Station" && station.SystemIndex == 0)
             {
                 GUI.Box(new Rect(x, y, width, 76f), "STATION DEVELOPMENT");
@@ -1518,12 +1526,9 @@ namespace UniCom.Prototype
                 blocked = true;
             if (devtoolsVisible)
             {
-                blocked |= gui.x >= 14f && gui.x <= 244f &&
-                    gui.y >= 14f && gui.y <= (ShipSpriteRuntime.RosterExpanded ? 410f : 160f);
                 if (selectedNavigationBody != null)
                     blocked |= gui.x >= 14f && gui.x <= 244f &&
-                        gui.y >= (ShipSpriteRuntime.RosterExpanded ? 424f : 174f) &&
-                        gui.y <= (ShipSpriteRuntime.RosterExpanded ? 735f : 485f);
+                        gui.y >= 174f && gui.y <= 485f;
             }
             // Double-clicking the world is unavailable at FTL speed.
             if (blocked)
