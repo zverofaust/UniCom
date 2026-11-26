@@ -231,6 +231,10 @@ namespace UniCom.Prototype
             public bool Jumping;
         }
         private readonly List<NavalFleet> fleets = new List<NavalFleet>();
+        public IEnumerable<Vector3> RoamingFleetPositions()
+        {
+            foreach (var fleet in fleets) yield return fleet.Position;
+        }
         private readonly List<GalaxyChunkPrototype.Body>[] navalSites = {
             new List<GalaxyChunkPrototype.Body>(), new List<GalaxyChunkPrototype.Body>(), new List<GalaxyChunkPrototype.Body>() };
         private Npc CreateNavalShip(string type, GalaxyChunkPrototype.Body site, int fleetId)

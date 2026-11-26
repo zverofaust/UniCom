@@ -470,6 +470,7 @@ namespace UniCom.Prototype
                 }
             }
             DrawChartedWormholes(map, bounds);
+            DrawFleetDebugOverlay(map, bounds);
             if (showSectorGrid) DrawSectorGrid(map, bounds);
             if (autopilotActive && HasNavigationTarget)
             {
@@ -662,7 +663,7 @@ namespace UniCom.Prototype
         {
             Event e = Event.current;
             if (e.type != EventType.MouseDown || e.button != 0 ||
-                !radar.Contains(e.mousePosition) ||
+                !radar.Contains(e.mousePosition) || OverGlobalDevtools(e.mousePosition) ||
                 (CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition)) ||
                 (!sensorExpanded && !starmapExpanded && HasSelectedObject && SelectedObjectPanelRect().Contains(e.mousePosition))) return;
             Vector2 local = e.mousePosition - radar.position;
@@ -720,7 +721,7 @@ namespace UniCom.Prototype
         {
             Event e = Event.current;
             if (e.type != EventType.MouseDown || e.button != 0 ||
-                !map.Contains(e.mousePosition)) return;
+                !map.Contains(e.mousePosition) || OverGlobalDevtools(e.mousePosition)) return;
             GalaxyChunkPrototype.Body nearest = null;
             float best = 7f;
             foreach (var star in galaxy.Stars)
@@ -732,7 +733,7 @@ namespace UniCom.Prototype
                 best = dist;
                 nearest = star;
             }
-            foreach (var end in chartedWormholes)
+            foreach (var end in VisibleStarmapWormholes())
             {
                 Vector2 p = WormholeMapPoint(end, map, bounds) + map.position;
                 float dist = Vector2.Distance(e.mousePosition, p);
@@ -1017,57 +1018,22 @@ namespace UniCom.Prototype
             {
                 if (sensorExpanded) DrawSensorWindow();
                 else DrawStarmapWindow();
-                var panel = ExpandedNavigationRect();
-                float toolsX = panel.x + panel.width * 0.75f + 18f;
-                devtoolsVisible = GUI.Toggle(
-                    new Rect(toolsX, panel.yMax - 76f, 100f, 26f),
-                    devtoolsVisible, "Devtools", "Button");
-                if (devtoolsVisible)
-                    teleportEnabled = GUI.Toggle(
-                        new Rect(toolsX, panel.yMax - 44f, 116f, 26f),
-                        teleportEnabled, "Teleport", "Button");
-                else teleportEnabled = false;
                 if (IsDocked) DrawDockingWindow();
                 DrawCargoScanner();
+                DrawGlobalDevtools();
                 return;
             }
             if (IsDocked && !dockingWindowMinimized)
             {
                 DrawDockingWindow();
+                DrawGlobalDevtools();
                 return;
             }
-            var devToggleRect = new Rect(Screen.width - 114f, 12f, 100f, 26f);
-            devtoolsVisible = GUI.Toggle(devToggleRect, devtoolsVisible, "Devtools", "Button");
-            if (devtoolsVisible)
-                teleportEnabled = GUI.Toggle(new Rect(Screen.width - 240f, 12f, 116f, 26f),
-                    teleportEnabled, "Teleport", "Button");
-            else
-                teleportEnabled = false;
             const float navigationWidth = 220f;
             float navigationX = Screen.width - navigationWidth - 14f;
             float navigationY = Screen.height - 258f - 14f;
             GUI.Box(new Rect(navigationX, navigationY - 314f, navigationWidth, 28f),
                 string.Format("SPEED: {0:0.0} SU/s", velocity.magnitude));
-            float starmapPanelY = Screen.height - 258f - 14f;
-            {
-                GUI.Label(new Rect(14f, starmapPanelY - 258f, navigationWidth, 20f),
-                    "GALACTIC ROUTING");
-                string routingLabel = interstellarRouting == InterstellarRouting.Fastest ?
-                    "FASTEST" : interstellarRouting == InterstellarRouting.JumpOnly ?
-                    "GATES ONLY" : "NO GATES";
-                if (GUI.Button(new Rect(14f, starmapPanelY - 237f,
-                    navigationWidth, 24f), "ROUTING: " + routingLabel))
-                {
-                    interstellarRouting = interstellarRouting == InterstellarRouting.Fastest ?
-                        InterstellarRouting.JumpOnly :
-                        interstellarRouting == InterstellarRouting.JumpOnly ?
-                        InterstellarRouting.FreeFlight : InterstellarRouting.Fastest;
-                    if (galacticDestination != null) PlanGalacticRoute(galacticDestination);
-                }
-                if (galacticDestination != null)
-                    GUI.Label(new Rect(14f, starmapPanelY - 210f, navigationWidth, 20f),
-                        "EST. ETA: " + FormatGalacticEta(galacticEtaSeconds));
-            }
             var driveRect = new Rect(navigationX, navigationY - 140f, navigationWidth, 30f);
             string driveLabel = relativisticDriveEngaged ? "RELATIVISTIC DRIVE: ON"
                 : relativisticDriveCharging ? "RELATIVISTIC DRIVE: " + Mathf.CeilToInt(relativisticCountdown)
@@ -1102,10 +1068,42 @@ namespace UniCom.Prototype
             DrawWorldSelectionIndicator();
             if (IsDocked) DrawDockingWindow();
             DrawCargoScanner();
+            DrawGlobalDevtools();
 
         }
         private bool developmentNightShadows = true;
         private bool devtoolsVisible;
+        private bool showWormholesDev, showFleetsDev;
+        private Rect GlobalDevtoolsButton => new Rect(Screen.width - 114f, 12f, 100f, 26f);
+        private Rect GlobalDevtoolsPanel => new Rect(Screen.width - 244f, 44f, 230f, 116f);
+        private void DrawGlobalDevtools()
+        {
+            GUI.depth = -100;
+            devtoolsVisible = GUI.Toggle(GlobalDevtoolsButton, devtoolsVisible, "Devtools", "Button");
+            if (devtoolsVisible)
+            {
+                Rect panel = GlobalDevtoolsPanel;
+                GUI.Box(panel, "DEVELOPER TOOLS");
+                teleportEnabled = GUI.Toggle(new Rect(panel.x+10f,panel.y+25f,210f,25f),teleportEnabled,"Teleport","Button");
+                showWormholesDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+53f,210f,25f),showWormholesDev,"Show Wormholes","Button");
+                showFleetsDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+81f,210f,25f),showFleetsDev,"Show Fleets","Button");
+            }
+            else teleportEnabled = false;
+            GUI.depth = 0;
+        }
+        private bool OverGlobalDevtools(Vector2 point) =>
+            GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && GlobalDevtoolsPanel.Contains(point));
+        private void DrawFleetDebugOverlay(Rect map, Rect bounds)
+        {
+            if (!showFleetsDev || worldTraffic == null) return;
+            foreach (var fleet in worldTraffic.RoamingFleetPositions())
+            {
+                float x = (fleet.x-bounds.xMin)/bounds.width*map.width;
+                float y = (bounds.yMax-fleet.z)/bounds.height*map.height;
+                if (x<0 || y<0 || x>map.width || y>map.height) continue;
+                DrawMapGlyph(MapGlyph.Large,x,y,11f,UniComMapColor);
+            }
+        }
         private bool teleportEnabled;
         public bool DevtoolsVisible => devtoolsVisible;
         private static readonly char[] DevelopmentBiomes = { 'D', 'H', 'K', 'L', 'M', 'O', 'Y' };
@@ -1290,9 +1288,7 @@ namespace UniCom.Prototype
                 gui.y >= Screen.height - 620f;
             blocked |= SensorPanelRect().Contains(gui) || StarmapPanelRect().Contains(gui);
             blocked |= HasSelectedObject && SelectedObjectPanelRect().Contains(gui);
-            blocked |= gui.x >= Screen.width - (devtoolsVisible ? 245f : 125f) && gui.y <= 45f;
-            blocked |= gui.x >= 14f && gui.x <= 234f &&
-                gui.y >= Screen.height - 530f && gui.y <= Screen.height - 272f;
+            blocked |= OverGlobalDevtools(gui);
             blocked |= (sensorExpanded || starmapExpanded) &&
                 ExpandedNavigationRect().Contains(gui);
             if (IsDocked && DockingWindowRect().Contains(gui))

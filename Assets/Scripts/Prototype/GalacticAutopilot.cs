@@ -5,8 +5,6 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private enum InterstellarRouting { Fastest, FreeFlight, JumpOnly }
-        private InterstellarRouting interstellarRouting = InterstellarRouting.Fastest;
         private bool galacticAutopilot;
         private GalaxyChunkPrototype.Body galacticDestination;
         private readonly List<GalaxyChunkPrototype.Body> galacticGateStops =
@@ -115,14 +113,10 @@ namespace UniCom.Prototype
                     bool gateLink = current > 0 && current < finish &&
                         next < finish && jumpBridgePairs[gates[current - 1]] == gates[next - 1];
                     bool sameSystem = System(current) == System(next);
-                    // Jump-only still permits local flight to and between bridges.
-                    if (!gateLink && !sameSystem &&
-                        (interstellarRouting == InterstellarRouting.JumpOnly ||
-                         next != finish)) continue;
+                    if (!gateLink && !sameSystem && next != finish) continue;
                     float leg = gateLink ? 2.5f :
                         sameSystem ? Vector3.Distance(Position(current), Position(next)) / 350f + 8f :
                         FlightEta(Position(current), Position(next));
-                    if (interstellarRouting == InterstellarRouting.FreeFlight && gateLink) continue;
                     float candidate = cost[current] + leg;
                     if (candidate >= cost[next]) continue;
                     cost[next] = candidate;
@@ -135,7 +129,7 @@ namespace UniCom.Prototype
                 galacticAutopilot = false;
                 autopilotActive = false;
                 autoSpeedDeparturePending = false;
-                Debug.LogWarning("UniCom: no jump-only route to " + destination.Name);
+                Debug.LogWarning("UniCom: no galactic route to " + destination.Name);
                 return;
             }
             galacticEtaSeconds = cost[finish];
