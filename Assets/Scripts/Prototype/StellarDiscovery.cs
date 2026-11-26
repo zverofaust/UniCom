@@ -4,6 +4,8 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
+        private readonly HashSet<int> visitedSectors=new HashSet<int>();
+        private bool KnownSector(int sector)=>showAllStarsDev || visitedSectors.Contains(sector);
         private readonly HashSet<int> exploredSystems=new HashSet<int>();
         private readonly HashSet<int> knownSystems=new HashSet<int>();
         private readonly HashSet<int> scannedSystems=new HashSet<int>();
@@ -24,6 +26,8 @@ namespace UniCom.Prototype
         private void UpdateStellarDiscovery()
         {
             if(galaxy==null || ship==null)return;
+            if(ship.position.x*ship.position.x+ship.position.z*ship.position.z<=galaxy.SectorOuterRadius*galaxy.SectorOuterRadius)
+                visitedSectors.Add(galaxy.GetSector(ship.position));
             int system=ClosestStarIndex(ship.position);
             float radius=galaxy.SystemRadius(system);
             if((ship.position-galaxy.Stars[system].Position).sqrMagnitude>radius*radius)return;

@@ -529,39 +529,40 @@ namespace UniCom.Prototype
             Color gridColor = new Color(0.43f, 0.75f, 0.85f, 0.78f);
             float scaleX = map.width / bounds.width;
             float scaleY = map.height / bounds.height;
-            Vector2 center = new Vector2(-bounds.xMin * scaleX,
-                bounds.yMax * scaleY);
-            float[] radii = {
-                galaxy.FirstSectorRadius, galaxy.CoreOuterRadius,
-                galaxy.MidsOuterRadius, galaxy.SectorOuterRadius
-            };
-            foreach (float radius in radii)
+            Vector2 center = new Vector2(-bounds.xMin * scaleX, bounds.yMax * scaleY);
+            Vector2 Point(float radius,float angle) =>
+                center+new Vector2(Mathf.Sin(angle)*radius*scaleX,-Mathf.Cos(angle)*radius*scaleY);
+            // Draw each circular boundary only where at least one adjacent sector
+            // is known. A common 72-part angular grid aligns all three rings.
+            const int segments=144;
+            int SectorAt(int ring,int segment)
             {
-                const int segments = 120;
-                Vector2 previous = new Vector2(center.x + radius * scaleX, center.y);
-                for (int i = 1; i <= segments; i++)
+                if(ring==0)return 1;
+                int wedges=GalaxyChunkPrototype.SectorsPerRing*ring;
+                int offset=ring==1?2:ring==2?14:38;
+                return offset+segment*wedges/segments;
+            }
+            for(int boundary=0;boundary<=3;boundary++)
+            {
+                float radius=galaxy.RingBoundary(boundary);
+                for(int i=0;i<segments;i++)
                 {
-                    float angle = i * Mathf.PI * 2f / segments;
-                    Vector2 next = new Vector2(center.x + Mathf.Cos(angle) * radius * scaleX,
-                        center.y - Mathf.Sin(angle) * radius * scaleY);
-                    DrawStarmapConnection(previous, next, gridColor);
-                    previous = next;
+                    if(!KnownSector(SectorAt(boundary,i)) &&
+                       !(boundary<3 && KnownSector(SectorAt(boundary+1,i))))continue;
+                    DrawStarmapConnection(Point(radius,i*2f*Mathf.PI/segments),
+                        Point(radius,(i+1)*2f*Mathf.PI/segments),gridColor);
                 }
             }
-            for (int region = 1; region <= 3; region++)
+            for(int ring=1;ring<=3;ring++)
             {
-                int wedges = GalaxyChunkPrototype.SectorsPerRing * region;
-                float inner = region == 1 ? galaxy.FirstSectorRadius :
-                    region == 2 ? galaxy.CoreOuterRadius : galaxy.MidsOuterRadius;
-                float outer = region == 1 ? galaxy.CoreOuterRadius :
-                    region == 2 ? galaxy.MidsOuterRadius : galaxy.SectorOuterRadius;
-                for (int i = 0; i < wedges; i++)
+                int wedges=GalaxyChunkPrototype.SectorsPerRing*ring;
+                int offset=ring==1?2:ring==2?14:38;
+                for(int i=0;i<wedges;i++)
                 {
-                    float angle = i * Mathf.PI * 2f / wedges;
-                    Vector2 direction = new Vector2(Mathf.Sin(angle) * scaleX,
-                        -Mathf.Cos(angle) * scaleY);
-                    DrawStarmapConnection(center + direction * inner,
-                        center + direction * outer, gridColor);
+                    if(!KnownSector(offset+i) && !KnownSector(offset+(i+wedges-1)%wedges))continue;
+                    float angle=i*2f*Mathf.PI/wedges;
+                    DrawStarmapConnection(Point(galaxy.RingBoundary(ring-1),angle),
+                        Point(galaxy.RingBoundary(ring),angle),gridColor);
                 }
             }
         }
