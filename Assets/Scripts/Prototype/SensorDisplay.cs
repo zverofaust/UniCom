@@ -19,6 +19,9 @@ namespace UniCom.Prototype
         private bool selectionFromSensors;
         private bool starmapExpanded;
         private float expandedStarmapZoom = 0.4f;
+        private Vector2 starmapPanCenter, starmapPress;
+        private bool starmapPanned, starmapPointerDown, starmapDragging;
+        private int starmapClickCount;
         private Vector2 starmapClipSize = new Vector2(188f, 166f);
         // Full-galaxy view plus three progressively closer, ship-centered views.
         private static readonly float[] StarmapZoomFractions = { 1f, 0.4f, 0.15f };
@@ -35,6 +38,14 @@ namespace UniCom.Prototype
             float worldHeight = span * viewport.height / shortSide;
             Vector2 center = fraction >= 0.999f ? full.center :
                 new Vector2(ship.position.x, ship.position.z);
+            if(starmapExpanded && starmapPanned) center=starmapPanCenter;
+            if(starmapExpanded)
+            {
+                float limitX=Mathf.Max(0f,(full.width-worldWidth)*.5f);
+                float limitY=Mathf.Max(0f,(full.height-worldHeight)*.5f);
+                center.x=Mathf.Clamp(center.x,full.center.x-limitX,full.center.x+limitX);
+                center.y=Mathf.Clamp(center.y,full.center.y-limitY,full.center.y+limitY);
+            }
             return new Rect(center.x - worldWidth * 0.5f,
                 center.y - worldHeight * 0.5f, worldWidth, worldHeight);
         }
@@ -230,6 +241,7 @@ namespace UniCom.Prototype
                 starmapExpanded ? "-" : "+"))
             {
                 starmapExpanded = !starmapExpanded;
+                starmapPanned=false;starmapPointerDown=false;starmapDragging=false;
                 if (starmapExpanded) { sensorExpanded = false; sensorPanned=false; sensorPointerDown=false; }
             }
             DrawStarmap(panel);
@@ -330,7 +342,7 @@ namespace UniCom.Prototype
             {
                 sensorExpanded = !sensorExpanded;
                 sensorPanned=false; sensorPointerDown=false; sensorPanSystem=-1;
-                if (sensorExpanded) starmapExpanded = false;
+                if (sensorExpanded) { starmapExpanded = false; starmapPanned=false; starmapPointerDown=false; starmapDragging=false; }
             }
             var radar = sensorExpanded ? ExpandedRadarViewport(panel) :
                 new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
@@ -436,6 +448,44 @@ namespace UniCom.Prototype
             e.Use();
         }
 
+        private void HandleExpandedStarmapPan(Rect map)
+        {
+            if(!starmapExpanded)return;
+            Event e=Event.current;
+            bool allowed=map.Contains(e.mousePosition) && !OverGlobalDevtools(e.mousePosition) &&
+                !(CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition));
+            if(e.type==EventType.MouseDown && e.button==0 && allowed)
+            {
+                starmapPointerDown=true;starmapDragging=false;
+                starmapPress=e.mousePosition;starmapClickCount=e.clickCount;e.Use();
+            }
+            else if(e.type==EventType.MouseDrag && e.button==0 && starmapPointerDown)
+            {
+                Vector2 movement=Vector2.zero;
+                if(!starmapDragging && (e.mousePosition-starmapPress).sqrMagnitude>=16f)
+                {
+                    starmapDragging=true;movement=e.mousePosition-starmapPress;
+                }
+                else if(starmapDragging)movement=e.delta;
+                if(starmapDragging)
+                {
+                    Rect bounds=StarmapViewBounds(map);
+                    starmapPanned=true;
+                    starmapPanCenter=bounds.center+new Vector2(-movement.x*bounds.width/map.width,
+                        movement.y*bounds.height/map.height);
+                    starmapPanCenter=StarmapViewBounds(map).center;
+                }
+                e.Use();
+            }
+            else if(e.type==EventType.MouseUp && e.button==0)
+            {
+                bool click=starmapPointerDown && !starmapDragging && allowed;
+                starmapPointerDown=false;
+                if(!click && (allowed || starmapDragging))e.Use();
+                starmapDragging=false;
+            }
+        }
+
         private void DrawStarmap(Rect panel)
         {
             var map = starmapExpanded ? ExpandedRadarViewport(panel) :
@@ -443,6 +493,7 @@ namespace UniCom.Prototype
             if(starmapExpanded) DrawStarmapLegend(panel,map);
             GUI.Box(map, GUIContent.none);
             HandleExpandedStarmapZoom(map);
+            HandleExpandedStarmapPan(map);
             Rect bounds = StarmapViewBounds(map);
             starmapClipSize = map.size;
             HandleStarmapSelection(map, bounds);
@@ -773,7 +824,7 @@ namespace UniCom.Prototype
         private void HandleStarmapSelection(Rect map, Rect bounds)
         {
             Event e = Event.current;
-            if (e.type != EventType.MouseDown || e.button != 0 ||
+            if (e.type != (starmapExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
                 !map.Contains(e.mousePosition) || OverGlobalDevtools(e.mousePosition)) return;
             GalaxyChunkPrototype.Body nearest = null;
             float best = 7f;
@@ -801,7 +852,7 @@ namespace UniCom.Prototype
                 e.Use();
                 return;
             }
-            if (teleportEnabled && e.clickCount >= 2 && !IsDocked)
+            if (teleportEnabled && (starmapExpanded ? starmapClickCount : e.clickCount) >= 2 && !IsDocked)
             {
                 selectedNavigationBody = nearest;
                 // Teleport to the selected system's arrival area, not its star surface.
