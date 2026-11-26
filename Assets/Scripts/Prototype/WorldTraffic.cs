@@ -135,16 +135,13 @@ namespace UniCom.Prototype
             root = new GameObject("World Traffic").transform;
             root.SetParent(parent, false);
             foreach (var sprite in Resources.LoadAll<Sprite>("Ships"))
-                if (sprite.name.StartsWith("ship_shuttle_", StringComparison.Ordinal) ||
-                    sprite.name.StartsWith("ship_merchant_", StringComparison.Ordinal) ||
-                    sprite.name.StartsWith("ship_transport_", StringComparison.Ordinal) ||
-                    sprite.name.StartsWith("ship_freighter_", StringComparison.Ordinal))
+            {
+                if(sprite.name.EndsWith("_unicom",StringComparison.Ordinal))
+                    authorityCatalog.Add(sprite);
+                else if(sprite.name.StartsWith("ship_shuttle_") || sprite.name.StartsWith("ship_merchant_") ||
+                    sprite.name.StartsWith("ship_transport_") || sprite.name.StartsWith("ship_freighter_"))
                     catalog.Add(sprite);
-            foreach (var sprite in Resources.LoadAll<Sprite>("Ships"))
-                if (sprite.name.StartsWith("ship_shuttle_") || sprite.name.StartsWith("ship_cutter_") ||
-                    sprite.name.StartsWith("ship_corvette_") || sprite.name.StartsWith("ship_frigate_") ||
-                    sprite.name.StartsWith("ship_cruiser_") || sprite.name.StartsWith("ship_battlecruiser_") ||
-                    sprite.name.StartsWith("ship_dreadnought_")) authorityCatalog.Add(sprite);
+            }
             authorityCatalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
             catalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
             if (catalog.Count == 0) { Debug.LogWarning("UniCom traffic: no civilian sprites."); return; }
@@ -249,7 +246,7 @@ namespace UniCom.Prototype
             new List<GalaxyChunkPrototype.Body>(), new List<GalaxyChunkPrototype.Body>(), new List<GalaxyChunkPrototype.Body>() };
         private Npc CreateNavalShip(string type, GalaxyChunkPrototype.Body site, int fleetId)
         {
-            string prefix = type == "battleship" ? "dreadnought" : type;
+            string prefix = type;
             var choices = authorityCatalog.FindAll(x => x.name.StartsWith("ship_" + prefix + "_", StringComparison.Ordinal));
             if (choices.Count == 0) { Debug.LogWarning("UCN missing hull: " + type); return null; }
             var sprite = choices[random.Next(choices.Count)];
@@ -527,7 +524,7 @@ namespace UniCom.Prototype
         private void SpawnAuthorityShip(int system, Organization org, GalaxyChunkPrototype.Body site,
             List<GalaxyChunkPrototype.Body> local, int tier, int index)
         {
-            string type = org == Organization.PACE ? (tier >= 2 && random.NextDouble() < 0.25 ? "corvette" : random.Next(2) == 0 ? "shuttle" : "cutter") :
+            string type = org == Organization.PACE ? (tier >= 2 && random.NextDouble() < 0.25 ? "corvette" : "cutter") :
                 (tier >= 2 && random.NextDouble() < 0.08 ? "cruiser" : tier >= 1 && random.NextDouble() < 0.35 ? "frigate" : random.Next(2) == 0 ? "cutter" : "corvette");
             var choices = authorityCatalog.FindAll(x => x.name.StartsWith("ship_" + type + "_", StringComparison.Ordinal));
             if (choices.Count == 0)

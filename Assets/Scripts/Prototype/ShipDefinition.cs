@@ -7,10 +7,10 @@ namespace UniCom.Prototype
     [Serializable]
     public sealed class ShipDefinition
     {
-        public string id = "shuttle_axiom";
+        public string id = "shuttle_frankfurt";
         public string shipType = "shuttle";
-        public string displayName = "Axiom";
-        public string sprite = "ship_shuttle_axiom";
+        public string displayName = "Frankfurt";
+        public string sprite = "ship_shuttle_frankfurt";
         public float mass = 50f;
         public float cargoMass = 0f;
         public float hull = 100f;
@@ -35,6 +35,8 @@ namespace UniCom.Prototype
         public float visualLength = 5f;
         public float cargoCapacity = 0f;
         public int auxiliarySlots = 0;
+        public bool unicomVariant;
+        public string specializedCargo = "";
         public float CurrentMass => Mathf.Max(0.1f, mass + cargoMass);
 
         public static ShipDefinition Resolve(string id)
@@ -43,17 +45,37 @@ namespace UniCom.Prototype
             var def = new ShipDefinition();
             var global = Resources.Load<TextAsset>("ShipDefs/defaults");
             if (global != null) JsonUtility.FromJsonOverwrite(global.text, def);
-            string[] parts = id.Split('_');
+            bool unicom=id.EndsWith("_unicom",StringComparison.Ordinal);
+            string baseId=unicom ? id.Substring(0,id.Length-7) : id;
+            string[] parts = baseId.Split('_');
             string type = parts.Length > 1 ? parts[0] : "shuttle";
             var typeAsset = Resources.Load<TextAsset>("ShipDefs/types/" + type);
             if (typeAsset != null) JsonUtility.FromJsonOverwrite(typeAsset.text, def);
-            var classAsset = Resources.Load<TextAsset>("ShipDefs/classes/" + id);
+            var classAsset = Resources.Load<TextAsset>("ShipDefs/classes/" + baseId);
             if (classAsset != null) JsonUtility.FromJsonOverwrite(classAsset.text, def);
             def.id = id;
             // Legacy asset ID stays dreadnought_dreadnought; the role is Battleship.
             def.shipType = type == "dreadnought" ? "battleship" : type;
-            if (classAsset == null) def.displayName = parts.Length > 1 ? ToTitle(id.Substring(type.Length + 1)) : ToTitle(id);
+            if (classAsset == null) def.displayName = parts.Length > 1 ? ToTitle(baseId.Substring(type.Length + 1)) : ToTitle(id);
             def.sprite = "ship_" + id;
+            def.unicomVariant=unicom;
+            if(baseId=="transport_zeppelin")def.specializedCargo="Volatiles";
+            if(baseId=="freighter_startrotter")def.specializedCargo="Passengers";
+            // Pixel dimensions are the authored relative hull scale. Frankfurt anchors the world scale.
+            var sprite=Resources.Load<Sprite>("Ships/"+def.sprite);
+            var reference=Resources.Load<Sprite>("Ships/ship_shuttle_frankfurt");
+            if(sprite!=null && reference!=null && reference.rect.height>0f)
+                def.visualLength=5f*sprite.rect.height/reference.rect.height;
+            // Provisional maximum-improvement profile until the upgrade system is implemented.
+            if(unicom)
+            {
+                def.hull*=1.5f;def.armour*=1.5f;def.shields*=1.5f;
+                def.shieldRegenRate*=1.5f;def.shieldRegenDelay*=.75f;
+                def.forwardThrust*=1.5f;def.reverseThrust*=1.5f;def.lateralThrust*=1.5f;
+                def.assistedBrakingThrust*=1.5f;def.brakingThrust*=1.5f;
+                def.maxSpeed*=1.25f;def.angularAcceleration*=1.5f;def.maxTurnRate*=1.25f;def.angularBraking*=1.5f;
+                def.sensorRange*=1.5f;def.rdSpoolTime*=.6f;def.rdCooldown*=.6f;
+            }
             return def;
         }
 
