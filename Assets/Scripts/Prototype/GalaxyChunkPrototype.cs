@@ -698,8 +698,8 @@ namespace UniCom.Prototype
             int[] weights = region == GalacticRegion.Rim
                 ? new[] { 45, 30, 20, 5, 0, 0 }
                 : region == GalacticRegion.Mids
-                    ? new[] { 20, 25, 25, 20, 8, 2 }
-                    : new[] { 5, 10, 15, 30, 25, 15 };
+                    ? new[] { 20, 26, 26, 22, 5, 1 }
+                    : new[] { 5, 18, 23, 38, 15, 1 };
             int roll = (int)((uint)StableArtHash(body.SystemIndex, body.Name, 67) % 100u);
             int cumulative = 0;
             for (int level = 0; level < weights.Length; level++)
