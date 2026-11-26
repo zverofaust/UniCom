@@ -1076,9 +1076,9 @@ namespace UniCom.Prototype
         }
         private bool developmentNightShadows = true;
         private bool devtoolsVisible;
-        private bool showWormholesDev, showFleetsDev;
+        private bool showWormholesDev, showFleetsDev, showAllStarsDev;
         private Rect GlobalDevtoolsButton => new Rect(Screen.width - 114f, 12f, 100f, 26f);
-        private Rect GlobalDevtoolsPanel => new Rect(Screen.width - 244f, 44f, 230f, 116f);
+        private Rect GlobalDevtoolsPanel => new Rect(Screen.width - 244f, 44f, 230f, 144f);
         private void DrawGlobalDevtools()
         {
             GUI.depth = -100;
@@ -1090,6 +1090,7 @@ namespace UniCom.Prototype
                 teleportEnabled = GUI.Toggle(new Rect(panel.x+10f,panel.y+25f,210f,25f),teleportEnabled,"Teleport","Button");
                 showWormholesDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+53f,210f,25f),showWormholesDev,"Show Wormholes","Button");
                 showFleetsDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+81f,210f,25f),showFleetsDev,"Show Fleets","Button");
+                showAllStarsDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+109f,210f,25f),showAllStarsDev,"Show All Stars","Button");
             }
             else teleportEnabled = false;
             GUI.depth = 0;

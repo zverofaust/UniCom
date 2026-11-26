@@ -9,10 +9,10 @@ namespace UniCom.Prototype
         private readonly HashSet<int> scannedSystems=new HashSet<int>();
         private bool showJumpConnections=true,showChartedWormholes=true;
         private static readonly Color UnexploredStarColor=new Color(.56f,.58f,.61f,1f);
-        private bool KnownStar(int index)=>knownSystems.Contains(index);
-        private bool KnownJumpConnection(int a,int b)=>exploredSystems.Contains(a)||exploredSystems.Contains(b);
+        private bool KnownStar(int index)=>showAllStarsDev || knownSystems.Contains(index);
+        private bool KnownJumpConnection(int a,int b)=>showAllStarsDev || exploredSystems.Contains(a)||exploredSystems.Contains(b);
         private bool IsUnexploredStar(GalaxyChunkPrototype.Body body)=>
-            body!=null && body.Kind==GalaxyChunkPrototype.BodyKind.Star && !exploredSystems.Contains(body.SystemIndex);
+            body!=null && body.Kind==GalaxyChunkPrototype.BodyKind.Star && !showAllStarsDev && !exploredSystems.Contains(body.SystemIndex);
         private string ChartedObjectName(GalaxyChunkPrototype.Body body)=>
             IsUnexploredStar(body)?"Unexplored Star":body.Name;
         // Future cartography equipment can call this without marking a system visited.
@@ -48,7 +48,7 @@ namespace UniCom.Prototype
         }
         private void DrawChartedStar(int index,float x,float y)
         {
-            if(exploredSystems.Contains(index))DrawRadarDisc(x,y,3f,galaxy.Stars[index].Tint);
+            if(showAllStarsDev || exploredSystems.Contains(index))DrawRadarDisc(x,y,3f,galaxy.Stars[index].Tint);
             else DrawUnknownStar(x,y,!scannedSystems.Contains(index));
         }
         private void DrawStarmapLegend(Rect panel,Rect map)
