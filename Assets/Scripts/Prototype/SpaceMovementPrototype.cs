@@ -120,9 +120,10 @@ namespace UniCom.Prototype
             galaxy = new GalaxyChunkPrototype(transform, seed, starCount);
             CreateArena();
             galaxy.Generate();
-            galaxy.FinalizeSystemBoundaries();
             jumpNetwork = new JumpNetworkPrototype(galaxy.Stars, seed,
                 Mathf.RoundToInt(jumpConnectionDensity));
+            galaxy.GenerateColoniesAndStations(jumpNetwork);
+            galaxy.FinalizeSystemBoundaries();
             Debug.Log("UniCom jump network: " + jumpNetwork.Connections.Count +
                 " links, " + jumpNetwork.ConnectedSystems + " connected systems, " +
                 jumpNetwork.IsolatedSystems + " isolated systems.");

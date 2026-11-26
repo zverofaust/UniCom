@@ -383,20 +383,23 @@ namespace UniCom.Prototype
                 }
             }
 
-            // Colonies are generated independently of the galaxy-layout RNG.
-            // The existing First Sector/Core/Mids/Rim boundaries are reused.
-            // Stations are generated AFTER all colony levels are assigned.
-            foreach (var body in Bodies)
+        }
+
+        private JumpNetworkPrototype colonyNetwork;
+        private bool AllowsColonies(int system) =>
+            system==0 || (colonyNetwork!=null && system>=0 &&
+                system<colonyNetwork.Degree.Length && colonyNetwork.Degree[system]>0);
+
+        public void GenerateColoniesAndStations(JumpNetworkPrototype network)
+        {
+            colonyNetwork=network;
+            Body secondRocky=Bodies.Find(body=>body.SystemIndex==0 && body.Name=="UniCom Prime");
+            foreach(var body in Bodies)
             {
-                if (body.Kind != BodyKind.RockyPlanet && body.Kind != BodyKind.Moon)
-                    continue;
-                // Independently halve ordinary colony establishment while retaining
-                // each region's existing development-level distribution.
-                // A separate hash salt avoids correlating establishment with level.
-                bool establishesColony = ((uint)StableArtHash(
-                    body.SystemIndex, body.Name, 101) % 100u) < 50u;
-                body.ColonyLevel = body.PlanetClass == 'Y' ? 0 : body == secondRocky ? 5 :
-                    establishesColony ? RollColonyLevel(body) : 0;
+                if(body.Kind!=BodyKind.RockyPlanet && body.Kind!=BodyKind.Moon)continue;
+                bool establishesColony=((uint)StableArtHash(body.SystemIndex,body.Name,101)%100u)<50u;
+                body.ColonyLevel=!AllowsColonies(body.SystemIndex) || body.PlanetClass=='Y' ? 0 :
+                    body==secondRocky ? 5 : establishesColony ? RollColonyLevel(body) : 0;
                 CreateColonyOverlays(body);
             }
 
@@ -563,7 +566,7 @@ namespace UniCom.Prototype
         {
             if (body == null || (body.Kind != BodyKind.RockyPlanet &&
                 body.Kind != BodyKind.Moon)) return;
-            body.ColonyLevel = body.PlanetClass == 'Y' ? 0 : Mathf.Clamp(level, 0, 5);
+            body.ColonyLevel = !AllowsColonies(body.SystemIndex) || body.PlanetClass == 'Y' ? 0 : Mathf.Clamp(level, 0, 5);
             CreateColonyOverlays(body);
         }
 
@@ -677,6 +680,7 @@ namespace UniCom.Prototype
         private bool AddStation(Body host, int system, string name, float angleDegrees,
             float extraOrbit = 0f)
         {
+            if(!AllowsColonies(system))return false;
             float angle = angleDegrees * Mathf.Deg2Rad;
             float orbit = host.Radius + 115f + extraOrbit;
             var pos = host.Position + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);

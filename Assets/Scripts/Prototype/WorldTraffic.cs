@@ -345,38 +345,52 @@ namespace UniCom.Prototype
             fleet.Destination = next;
             fleet.Gates.Clear();
             if (start == end) return;
-            float drive = FleetDriveSpeed(fleet);
-            int n = galaxy.Stars.Count;
-            var costs = new float[n]; var done = new bool[n];
-            var via = new GalaxyChunkPrototype.Body[n];
-            for (int i = 0; i < n; i++) costs[i] = float.PositiveInfinity;
-            costs[start] = 0f;
-            for (int k = 0; k < n; k++)
+            // Search actual departure/receiving gate positions, rather than
+            // routing via stellar centers. Every node can finish by free flight.
+            var gates=new List<GalaxyChunkPrototype.Body>(bridgePairs.Keys);
+            int finish=gates.Count+1, count=finish+1;
+            float drive=FleetDriveSpeed(fleet), interstellar=drive*FleetMultiplier(fleet);
+            float spool=0f;
+            foreach(var npc in fleet.Members)spool=Mathf.Max(spool,npc.Definition.rdSpoolTime);
+            var costs=new float[count]; var done=new bool[count]; var prev=new int[count];
+            for(int i=0;i<count;i++){costs[i]=float.PositiveInfinity;prev[i]=-1;}
+            costs[0]=0f;
+            Vector3 Position(int i)=>i==0?fleet.Position:i==finish?NavalArrival(next):gates[i-1].Position;
+            int SystemAt(int i)=>i==0?start:i==finish?end:gates[i-1].SystemIndex;
+            for(int k=0;k<count;k++)
             {
-                int current = -1;
-                for (int i = 0; i < n; i++) if (!done[i] && (current < 0 || costs[i] < costs[current])) current = i;
-                if (current < 0 || float.IsInfinity(costs[current]) || current == end) break;
-                done[current] = true;
-                if (!ports.TryGetValue(current, out var local)) continue;
-                foreach (var gate in local)
+                int current=-1;
+                for(int i=0;i<count;i++)
+                    if(!done[i] && (current<0 || costs[i]<costs[current]))current=i;
+                if(current<0 || float.IsInfinity(costs[current]) || current==finish)break;
+                done[current]=true;
+                for(int j=1;j<count;j++)
                 {
-                    if (!bridgePairs.TryGetValue(gate, out var other)) continue;
-                    int dest = other.SystemIndex;
-                    float cost = costs[current] + 2.5f + (Vector3.Distance(gate.Position,galaxy.Stars[current].Position) +
-                        Vector3.Distance(other.Position,galaxy.Stars[dest].Position))/Mathf.Max(1f,drive);
-                    if (cost < costs[dest]) { costs[dest] = cost; via[dest] = gate; }
+                    if(done[j] || j==current)continue;
+                    bool jump=current>0 && j<finish && bridgePairs[gates[current-1]]==gates[j-1];
+                    bool local=SystemAt(current)==SystemAt(j);
+                    if(!jump && !local && j!=finish)continue;
+                    Vector3 origin=Position(current);
+                    if(current>0 && prev[current]>0 && bridgePairs[gates[prev[current]-1]]==gates[current-1])
+                        origin=NavalArrival(gates[current-1]);
+                    float distance=Vector3.Distance(origin,Position(j));
+                    // Prefer gates: free interstellar flight carries a 50% planning
+                    // penalty, plus estimated in-system departure/arrival time.
+                    float leg=jump?2.5f:local?distance/drive+spool+8f:
+                        (distance/interstellar+spool+16f+
+                         (galaxy.SystemRadius(SystemAt(current))+galaxy.SystemRadius(end))/drive)*1.5f;
+                    float candidate=costs[current]+leg;
+                    if(candidate>=costs[j])continue;
+                    costs[j]=candidate;prev[j]=current;
                 }
             }
-            float direct = Vector3.Distance(fleet.Position, NavalArrival(next))/Mathf.Max(1f,drive * FleetMultiplier(fleet));
-            if (costs[end] >= direct) return;
-            var stack = new Stack<GalaxyChunkPrototype.Body>();
-            for (int at = end; at != start;)
-            {
-                var gate = via[at];
-                if (gate == null) return;
-                stack.Push(gate); at = gate.SystemIndex;
-            }
-            while (stack.Count > 0) fleet.Gates.Enqueue(stack.Pop());
+            var route=new List<int>();
+            for(int at=finish;prev[at]>=0;at=prev[at])route.Add(at);
+            route.Reverse();
+            for(int i=0;i+1<route.Count;i++)
+                if(route[i]<finish && route[i+1]<finish &&
+                   bridgePairs[gates[route[i]-1]]==gates[route[i+1]-1])
+                    fleet.Gates.Enqueue(gates[route[i]-1]);
         }
         private float FleetDriveSpeed(NavalFleet fleet)
         {
