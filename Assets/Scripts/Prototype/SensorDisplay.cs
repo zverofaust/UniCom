@@ -853,12 +853,12 @@ namespace UniCom.Prototype
         private string SelectedAutopilotLabel()
         {
             var body = selectedNavigationBody;
-            if (body == null || ship == null) return "SET AUTOPILOT";
+            if (body == null || ship == null) return "AUTOPILOT";
             // Match the navigation controller's final-approach threshold,
             // using the actual arrival point rather than the object's center.
             return body.SystemIndex == ClosestStarIndex(ship.position) &&
                 Vector3.Distance(ship.position, ArrivalPoint(body)) <= 500f ?
-                "APPROACH" : "SET AUTOPILOT";
+                "APPROACH" : "AUTOPILOT";
         }
 
         private void DrawSelectionActions(Rect rect)
@@ -872,9 +872,8 @@ namespace UniCom.Prototype
                 EngageSelectedAutopilot();
             if (interact)
             {
-                string label = wormholePairs.ContainsKey(selectedNavigationBody) ? "TRAVERSE WORMHOLE" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ?
-                    "DOCK AT STATION" : "JUMP TO " + ChartedObjectName(galaxy.Stars[
-                        jumpBridgePairs[selectedNavigationBody].SystemIndex]).ToUpperInvariant();
+                string label = wormholePairs.ContainsKey(selectedNavigationBody) ? "TRAVERSE" :
+                    selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ? "DOCK" : "JUMP";
                 if (GUI.Button(new Rect(rect.x + width + 7f, rect.y,
                     width, rect.height), label))
                     RequestObjectInteraction(selectedNavigationBody);
