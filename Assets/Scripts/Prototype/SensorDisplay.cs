@@ -11,6 +11,11 @@ namespace UniCom.Prototype
         private int sensorZoomTier = 1;
         private int starmapZoomTier = 1;
         private bool sensorExpanded;
+        private Vector3 sensorPanCenter;
+        private int sensorPanSystem=-1;
+        private bool sensorPanned, sensorPointerDown, sensorDragging;
+        private Vector2 sensorPress;
+        private int sensorClickCount;
         private bool selectionFromSensors;
         private bool starmapExpanded;
         private float expandedStarmapZoom = 0.4f;
@@ -225,7 +230,7 @@ namespace UniCom.Prototype
                 starmapExpanded ? "-" : "+"))
             {
                 starmapExpanded = !starmapExpanded;
-                if (starmapExpanded) sensorExpanded = false;
+                if (starmapExpanded) { sensorExpanded = false; sensorPanned=false; sensorPointerDown=false; }
             }
             DrawStarmap(panel);
             if (starmapExpanded) DrawExpandedSelection(panel, false);
@@ -324,6 +329,7 @@ namespace UniCom.Prototype
                 sensorExpanded ? "-" : "+"))
             {
                 sensorExpanded = !sensorExpanded;
+                sensorPanned=false; sensorPointerDown=false; sensorPanSystem=-1;
                 if (sensorExpanded) starmapExpanded = false;
             }
             var radar = sensorExpanded ? ExpandedRadarViewport(panel) :
@@ -341,7 +347,10 @@ namespace UniCom.Prototype
             float scale = Mathf.Min(radar.width, radar.height) * 0.455f / range;
             galaxy.GetContacts(ship.position, BaseSensorRange, nearbyContacts);
             // Clip all celestial geometry to the sensor viewport, including large discs.
-            HandleSensorSelection(radar, scale);
+            Vector3 center = SensorMapCenter(radar,scale);
+            HandleSensorSelection(radar, scale,center);
+            float playerX = (ship.position.x-center.x)*scale;
+            float playerY = -(ship.position.z-center.z)*scale;
             GUI.BeginGroup(radar);
             float localCx = radar.width * 0.5f;
             float localCy = radar.height * 0.5f;
@@ -351,7 +360,7 @@ namespace UniCom.Prototype
                     (body.Kind != GalaxyChunkPrototype.BodyKind.RockyPlanet &&
                      body.Kind != GalaxyChunkPrototype.BodyKind.GasGiant &&
                      body.Kind != GalaxyChunkPrototype.BodyKind.Moon)) continue;
-                Vector3 parentDelta = body.Parent.Position - ship.position;
+                Vector3 parentDelta = body.Parent.Position - center;
                 float orbitX = localCx + parentDelta.x * scale;
                 float orbitY = localCy - parentDelta.z * scale;
                 float orbitRadius = body.OrbitRadius * scale;
@@ -369,7 +378,7 @@ namespace UniCom.Prototype
                     body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
                 if (!major && !nearbyContacts.Contains(body)) continue;
-                Vector3 delta = body.Position - ship.position;
+                Vector3 delta = body.Position - center;
                 float px = localCx + delta.x * scale;
                 float py = localCy - delta.z * scale;
                 float radius = MapBodySize(body,scale)*.5f;
@@ -384,10 +393,11 @@ namespace UniCom.Prototype
             // Draw the true physical range at this zoom. The GUI group clips
             // the circle naturally; close zooms may show no boundary at all.
             float sensorRadiusPixels = BaseSensorRange * scale;
-            if (RadarOn(RadarFilter.Range)) DrawRadarCircle(localCx, localCy, sensorRadiusPixels,
+            if (RadarOn(RadarFilter.Range)) DrawRadarCircle(localCx+playerX, localCy+playerY, sensorRadiusPixels,
                 new Color(0.32f, 0.95f, 0.72f, 0.72f));
-            int npcContacts = DrawWorldTrafficContacts(scale, localCx, localCy, radar.width, radar.height);
-            if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(ship.position, scale, localCx, localCy);
+            int npcContacts = DrawWorldTrafficContacts(scale, localCx+playerX, localCy+playerY, radar.width, radar.height);
+            if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(center, scale, localCx, localCy);
+            DrawMapGlyph(MapGlyph.Player,localCx+playerX,localCy+playerY,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg);
             GUI.EndGroup();
             for (int i = 0; i < 3; i++)
             {
@@ -396,8 +406,6 @@ namespace UniCom.Prototype
                 DrawRadarLine(new Rect(buttonRect.x + 3f, buttonRect.y + 3f, 7f, 7f),
                     i == sensorZoomTier ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
             }
-            // North-up tactical display; player position is fixed at the center.
-            DrawMapGlyph(MapGlyph.Player,cx,cy,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg);
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 39f, width - 24f, 18f),
                 "View: " + SensorRanges[sensorZoomTier].ToString("0") + " u  Sensor: 10000 u");
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 21f, width - 24f, 18f), "Contacts: " + (nearbyContacts.Count + npcContacts) + " (" + npcContacts + " ships)");
@@ -660,10 +668,54 @@ namespace UniCom.Prototype
             PositionCamera(true);
         }
 
-        private void HandleSensorSelection(Rect radar, float scale)
+        private Vector3 SensorMapCenter(Rect radar,float scale)
+        {
+            if(!sensorExpanded)return ship.position;
+            int system=ClosestStarIndex(ship.position);
+            if(system!=sensorPanSystem)
+            {
+                sensorPanSystem=system;sensorPanned=false;sensorPointerDown=false;
+            }
+            Vector3 star=galaxy.Stars[system].Position;
+            float radius=galaxy.SystemRadius(system);
+            Event e=Event.current;
+            bool allowed=radar.Contains(e.mousePosition) && !OverGlobalDevtools(e.mousePosition) &&
+                !(CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition));
+            if(e.type==EventType.MouseDown && e.button==0 && allowed)
+            {
+                sensorPointerDown=true;sensorDragging=false;sensorPress=e.mousePosition;
+                sensorClickCount=e.clickCount;e.Use();
+            }
+            else if(e.type==EventType.MouseDrag && e.button==0 && sensorPointerDown)
+            {
+                if(!sensorDragging && (e.mousePosition-sensorPress).sqrMagnitude>=16f)
+                {
+                    sensorDragging=true;
+                    if(!sensorPanned)sensorPanCenter=ship.position;
+                    sensorPanned=true;
+                    Vector2 movement=e.mousePosition-sensorPress;
+                    sensorPanCenter+=new Vector3(-movement.x/scale,0f,movement.y/scale);
+                }
+                else if(sensorDragging)
+                    sensorPanCenter+=new Vector3(-e.delta.x/scale,0f,e.delta.y/scale);
+                e.Use();
+            }
+            else if(e.type==EventType.MouseUp && e.button==0)
+            {
+                bool click=sensorPointerDown && !sensorDragging && allowed;
+                sensorPointerDown=false;
+                if(!click && (allowed || sensorDragging))e.Use();
+                sensorDragging=false;
+            }
+            if(!sensorPanned)return ship.position;
+            sensorPanCenter=star+Vector3.ClampMagnitude(sensorPanCenter-star,radius);
+            return sensorPanCenter;
+        }
+
+        private void HandleSensorSelection(Rect radar, float scale, Vector3 center)
         {
             Event e = Event.current;
-            if (e.type != EventType.MouseDown || e.button != 0 ||
+            if (e.type != (sensorExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
                 !radar.Contains(e.mousePosition) || OverGlobalDevtools(e.mousePosition) ||
                 (CargoScannerVisible && CargoScannerRect().Contains(e.mousePosition)) ||
                 (!sensorExpanded && !starmapExpanded && HasSelectedObject && SelectedObjectPanelRect().Contains(e.mousePosition))) return;
@@ -675,7 +727,7 @@ namespace UniCom.Prototype
                 if (!RadarBodyVisible(body)) continue;
                 bool major = body.Kind != GalaxyChunkPrototype.BodyKind.Station && body.Kind != GalaxyChunkPrototype.BodyKind.Wormhole;
                 if (!major && !nearbyContacts.Contains(body)) continue;
-                Vector3 delta = body.Position - ship.position;
+                Vector3 delta = body.Position - center;
                 Vector2 p = new Vector2(radar.width * 0.5f + delta.x * scale,
                     radar.height * 0.5f - delta.z * scale);
                 float dist = Vector2.Distance(p, local);
@@ -684,7 +736,7 @@ namespace UniCom.Prototype
                 nearest = body;
                 best = dist;
             }
-            var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f, radar.height * 0.5f, BaseSensorRange, radarFiltersOnly: true);
+            var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f+(ship.position.x-center.x)*scale, radar.height * 0.5f-(ship.position.z-center.z)*scale, BaseSensorRange, radarFiltersOnly: true);
             if (npc != null)
             {
                 SelectNpc(npc);
@@ -696,9 +748,9 @@ namespace UniCom.Prototype
             if (nearest == null)
             {
                 selectedNavigationBody = null;
-                if (e.clickCount >= 2)
+                if ((sensorExpanded ? sensorClickCount : e.clickCount) >= 2)
                 {
-                    Vector3 point = ship.position + new Vector3(
+                    Vector3 point = center + new Vector3(
                         (local.x - radar.width * 0.5f) / scale, 0f,
                         -(local.y - radar.height * 0.5f) / scale);
                     selectedNavigationBody = null;
@@ -709,12 +761,12 @@ namespace UniCom.Prototype
                 e.Use();
                 return;
             }
-            if (teleportEnabled && e.clickCount >= 2 && !IsDocked)
+            if (teleportEnabled && (sensorExpanded ? sensorClickCount : e.clickCount) >= 2 && !IsDocked)
             {
                 selectedNavigationBody = nearest;
                 TeleportTo(ArrivalPoint(nearest));
             }
-            else SelectNavigationBody(nearest, e.clickCount >= 2);
+            else SelectNavigationBody(nearest, (sensorExpanded ? sensorClickCount : e.clickCount) >= 2);
             e.Use();
         }
 
