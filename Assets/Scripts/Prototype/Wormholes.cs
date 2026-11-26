@@ -113,7 +113,7 @@ namespace UniCom.Prototype
         private IEnumerable<GalaxyChunkPrototype.Body> VisibleStarmapWormholes()
         {
             foreach (var end in wormholePairs.Keys)
-                if (showWormholesDev || chartedWormholes.Contains(end)) yield return end;
+                if (showWormholesDev || (showChartedWormholes && chartedWormholes.Contains(end))) yield return end;
         }
         private void DrawChartedWormholes(Rect map,Rect bounds)
         {

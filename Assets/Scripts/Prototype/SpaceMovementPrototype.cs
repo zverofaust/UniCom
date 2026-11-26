@@ -137,6 +137,7 @@ namespace UniCom.Prototype
             CreateFireArcOverlay();
             InitializeWorldTraffic();
             galaxyStarted = true;
+            UpdateStellarDiscovery();
         }
         private void DrawGalaxySetup()
         {
@@ -369,6 +370,7 @@ namespace UniCom.Prototype
         private void FixedUpdate()
         {
             if (!galaxyStarted) return;
+            UpdateStellarDiscovery();
             worldTraffic?.Tick(Time.fixedDeltaTime, ship.position);
             if (selectedNpc != null && selectedNpc.Retired) selectedNpc = null;
             if (IsDocked)

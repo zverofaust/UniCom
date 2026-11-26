@@ -151,7 +151,7 @@ namespace UniCom.Prototype
         private bool HasSelectedObject => selectedNpc != null || selectedNavigationBody != null;
         private bool selectedObjectMinimized;
         private string SelectedObjectName => selectedNpc != null ? selectedNpc.Definition.displayName + "-class" :
-            selectedNavigationBody != null ? selectedNavigationBody.Name : "No object selected";
+            selectedNavigationBody != null ? ChartedObjectName(selectedNavigationBody) : "No object selected";
         private Rect SelectedObjectPanelRect()
         {
             float h = selectedNpc != null ? NpcInfoHeight + 42f :
@@ -377,7 +377,7 @@ namespace UniCom.Prototype
                     py + radius < 0f || py - radius > radar.height) continue;
                 DrawMapBody(body,px,py,radius*2f);
                 if (RadarOn(RadarFilter.Labels) && sensorExpanded && (body == selectedNavigationBody || new Rect(px-radius-5f, py-radius-5f, radius*2f+10f, radius*2f+10f).Contains(Event.current.mousePosition)))
-                    GUI.Label(new Rect(px + radius + 4f, py - 10f, 180f, 20f), body.Name);
+                    GUI.Label(new Rect(px + radius + 4f, py - 10f, 180f, 20f), ChartedObjectName(body));
                 if (body == selectedNavigationBody)
                     DrawSelectionCorners(px, py, Mathf.Max(7f, radius + 4f));
             }
@@ -430,19 +430,21 @@ namespace UniCom.Prototype
 
         private void DrawStarmap(Rect panel)
         {
-            var map = starmapExpanded ? ExpandedMapViewport(panel, 75f) :
+            var map = starmapExpanded ? ExpandedRadarViewport(panel) :
                 new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
+            if(starmapExpanded) DrawStarmapLegend(panel,map);
             GUI.Box(map, GUIContent.none);
             HandleExpandedStarmapZoom(map);
             Rect bounds = StarmapViewBounds(map);
             starmapClipSize = map.size;
             HandleStarmapSelection(map, bounds);
             GUI.BeginGroup(map);
-            if (jumpNetwork != null)
+            if (showJumpConnections && jumpNetwork != null)
             {
                 Color linkColor = new Color(0.48f, 0.52f, 0.55f, 0.52f);
                 foreach (var link in jumpNetwork.Connections)
                 {
+                    if(!KnownJumpConnection(link.From,link.To))continue;
                     Vector3 from = galaxy.Stars[link.From].Position;
                     Vector3 to = galaxy.Stars[link.To].Position;
                     Vector2 a = new Vector2(
@@ -460,10 +462,11 @@ namespace UniCom.Prototype
             }
             foreach (var star in galaxy.Stars)
             {
+                if(!KnownStar(star.SystemIndex))continue;
                 float x = (star.Position.x - bounds.xMin) / bounds.width * map.width;
                 float y = (bounds.yMax - star.Position.z) / bounds.height * map.height;
                 if (x < 0f || x > map.width || y < 0f || y > map.height) continue;
-                DrawRadarDisc(x, y, 3f, star.Tint);
+                DrawChartedStar(star.SystemIndex,x,y);
                 if (star == selectedNavigationBody)
                 {
                     DrawSelectionCorners(x, y, 7f);
@@ -500,9 +503,6 @@ namespace UniCom.Prototype
                             : new Color(0.25f, 0.39f, 0.43f));
                 }
             }
-            var sectorsButton = new Rect(map.xMax + 2f, map.yMax - 29f, 15f, 22f);
-            if (GUI.Button(sectorsButton, showSectorGrid ? "S" : "s"))
-                showSectorGrid = !showSectorGrid;
             float controlWidth = starmapExpanded ?
                 panel.width * 0.75f - 30f : panel.width - 24f;
             if (starmapExpanded && selectedNavigationBody != null &&
@@ -726,6 +726,7 @@ namespace UniCom.Prototype
             float best = 7f;
             foreach (var star in galaxy.Stars)
             {
+                if(!KnownStar(star.SystemIndex))continue;
                 float x = map.x + (star.Position.x - bounds.xMin) / bounds.width * map.width;
                 float y = map.y + (bounds.yMax - star.Position.z) / bounds.height * map.height;
                 float dist = Vector2.Distance(e.mousePosition, new Vector2(x, y));
@@ -763,6 +764,7 @@ namespace UniCom.Prototype
         private float SelectedInfoHeight(GalaxyChunkPrototype.Body body, bool showDistance)
         {
             if (body == null) return 70f;
+            if(IsUnexploredStar(body))return 38f;
             bool star = body.Kind == GalaxyChunkPrototype.BodyKind.Star;
             bool bridge = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge;
             bool planet = body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
@@ -789,7 +791,8 @@ namespace UniCom.Prototype
         {
             var body = selectedNavigationBody;
             if (body == null) return;
-            GUI.Box(info, body.Name);
+            GUI.Box(info, ChartedObjectName(body));
+            if(IsUnexploredStar(body))return;
             bool star = body.Kind == GalaxyChunkPrototype.BodyKind.Star;
             bool bridge = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge;
             bool planet = body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
@@ -824,7 +827,7 @@ namespace UniCom.Prototype
             {
                 var destination = jumpBridgePairs[body];
                 GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
-                    "DESTINATION: " + galaxy.Stars[destination.SystemIndex].Name, style);
+                    "DESTINATION: " + ChartedObjectName(galaxy.Stars[destination.SystemIndex]), style);
                 y += 22f;
             }
             if (star)
@@ -869,8 +872,8 @@ namespace UniCom.Prototype
             if (interact)
             {
                 string label = wormholePairs.ContainsKey(selectedNavigationBody) ? "TRAVERSE WORMHOLE" : selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ?
-                    "DOCK AT STATION" : "JUMP TO " + galaxy.Stars[
-                        jumpBridgePairs[selectedNavigationBody].SystemIndex].Name.ToUpperInvariant();
+                    "DOCK AT STATION" : "JUMP TO " + ChartedObjectName(galaxy.Stars[
+                        jumpBridgePairs[selectedNavigationBody].SystemIndex]).ToUpperInvariant();
                 if (GUI.Button(new Rect(rect.x + width + 7f, rect.y,
                     width, rect.height), label))
                     RequestObjectInteraction(selectedNavigationBody);

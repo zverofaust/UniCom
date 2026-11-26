@@ -81,7 +81,9 @@ namespace UniCom.Prototype
 
             // Nodes: ship, every gate, destination. Edges: physical gate
             // transit, local flight between gates, and permitted free flight.
-            var gates = new List<GalaxyChunkPrototype.Body>(jumpBridgePairs.Keys);
+            var gates = new List<GalaxyChunkPrototype.Body>();
+            foreach(var gate in jumpBridgePairs.Keys)
+                if(KnownJumpConnection(gate.SystemIndex,jumpBridgePairs[gate].SystemIndex))gates.Add(gate);
             int count = gates.Count + 2;
             int finish = count - 1;
             var cost = new float[count];
@@ -114,6 +116,7 @@ namespace UniCom.Prototype
                         next < finish && jumpBridgePairs[gates[current - 1]] == gates[next - 1];
                     bool sameSystem = System(current) == System(next);
                     if (!gateLink && !sameSystem && next != finish) continue;
+                    if (!gateLink && !sameSystem && next == finish && !KnownStar(destination.SystemIndex))continue;
                     float leg = gateLink ? 2.5f :
                         sameSystem ? Vector3.Distance(Position(current), Position(next)) / 350f + 8f :
                         FlightEta(Position(current), Position(next));

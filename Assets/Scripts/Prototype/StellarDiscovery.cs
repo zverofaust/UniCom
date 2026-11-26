@@ -1,0 +1,75 @@
+using System.Collections.Generic;
+using UnityEngine;
+namespace UniCom.Prototype
+{
+    public sealed partial class SpaceMovementPrototype
+    {
+        private readonly HashSet<int> exploredSystems=new HashSet<int>();
+        private readonly HashSet<int> knownSystems=new HashSet<int>();
+        private readonly HashSet<int> scannedSystems=new HashSet<int>();
+        private bool showJumpConnections=true,showChartedWormholes=true;
+        private static readonly Color UnexploredStarColor=new Color(.56f,.58f,.61f,1f);
+        private bool KnownStar(int index)=>knownSystems.Contains(index);
+        private bool KnownJumpConnection(int a,int b)=>exploredSystems.Contains(a)||exploredSystems.Contains(b);
+        private bool IsUnexploredStar(GalaxyChunkPrototype.Body body)=>
+            body!=null && body.Kind==GalaxyChunkPrototype.BodyKind.Star && !exploredSystems.Contains(body.SystemIndex);
+        private string ChartedObjectName(GalaxyChunkPrototype.Body body)=>
+            IsUnexploredStar(body)?"Unexplored Star":body.Name;
+        // Future cartography equipment can call this without marking a system visited.
+        public void RecordStellarScan(int system)
+        {
+            if(galaxy==null || system<0 || system>=galaxy.Stars.Count)return;
+            knownSystems.Add(system);scannedSystems.Add(system);
+        }
+        private void UpdateStellarDiscovery()
+        {
+            if(galaxy==null || ship==null)return;
+            int system=ClosestStarIndex(ship.position);
+            float radius=galaxy.SystemRadius(system);
+            if((ship.position-galaxy.Stars[system].Position).sqrMagnitude>radius*radius)return;
+            if(!exploredSystems.Add(system))return;
+            knownSystems.Add(system);
+            if(jumpNetwork==null)return;
+            foreach(var link in jumpNetwork.Connections)
+            {
+                if(link.From==system)knownSystems.Add(link.To);
+                if(link.To==system)knownSystems.Add(link.From);
+            }
+        }
+        private void DrawUnknownStar(float x,float y,bool question)
+        {
+            DrawRadarDisc(x,y,3f,UnexploredStarColor);
+            if(question)
+            {
+                var style=new GUIStyle(GUI.skin.label){fontSize=10,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter};
+                style.normal.textColor=new Color(.86f,.88f,.9f);
+                GUI.Label(new Rect(x-6f,y-16f,12f,12f),"?",style);
+            }
+        }
+        private void DrawChartedStar(int index,float x,float y)
+        {
+            if(exploredSystems.Contains(index))DrawRadarDisc(x,y,3f,galaxy.Stars[index].Tint);
+            else DrawUnknownStar(x,y,!scannedSystems.Contains(index));
+        }
+        private void DrawStarmapLegend(Rect panel,Rect map)
+        {
+            var rect=new Rect(panel.x+12f,panel.y+39f,map.x-panel.x-24f,panel.height-101f);
+            GUI.Box(rect,GUIContent.none);
+            var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,fontSize=12};
+            float y=rect.y+8f;
+            GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,22f),"FILTERS",heading);y+=24f;
+            showJumpConnections=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showJumpConnections,"Jump Connections");y+=24f;
+            showSectorGrid=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showSectorGrid,"Sector Lines");y+=24f;
+            showChartedWormholes=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showChartedWormholes,"Wormholes");y+=32f;
+            GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,22f),"DISCOVERY",heading);y+=28f;
+            DrawRadarDisc(rect.x+17f,y+10f,3f,new Color(1f,.8f,.35f));
+            GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Explored");y+=26f;
+            DrawUnknownStar(rect.x+17f,y+10f,false);
+            GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Scanned");y+=26f;
+            DrawUnknownStar(rect.x+17f,y+13f,true);
+            GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Unexplored");y+=30f;
+            if(GUI.Button(new Rect(rect.x+8f,y,rect.width-16f,24f),"Reset Filters"))
+                showJumpConnections=showSectorGrid=showChartedWormholes=true;
+        }
+    }
+}
