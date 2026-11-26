@@ -356,6 +356,14 @@ namespace UniCom.Prototype
             DrawRadarLine(new Rect(cx - 0.5f, radar.y + 3f, 1f, radar.height - 6f), grid);
             DrawRadarLine(new Rect(radar.x + 3f, cy - 0.5f, radar.width - 6f, 1f), grid);
             }
+            Event zoomEvent=Event.current;
+            if(sensorExpanded && zoomEvent.type==EventType.ScrollWheel &&
+                radar.Contains(zoomEvent.mousePosition) && !OverGlobalDevtools(zoomEvent.mousePosition) &&
+                !(CargoScannerVisible && CargoScannerRect().Contains(zoomEvent.mousePosition)))
+            {
+                sensorZoomTier=Mathf.Clamp(sensorZoomTier+(zoomEvent.delta.y>0f ? 1 : zoomEvent.delta.y<0f ? -1 : 0),0,SensorRanges.Length-1);
+                zoomEvent.Use();
+            }
             float range = SensorRanges[sensorZoomTier];
             float scale = Mathf.Min(radar.width, radar.height) * 0.455f / range;
             galaxy.GetContacts(ship.position, BaseSensorRange, nearbyContacts);
