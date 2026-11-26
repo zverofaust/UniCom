@@ -50,6 +50,10 @@ namespace UniCom.Prototype
             public bool Relativistic;
             internal float Spool, Cooldown;
             internal bool Undocking;
+            internal List<Vector3> Path;
+            internal int PathIndex;
+            internal Vector3 PathGoal, SegmentStart;
+            internal bool PathReturning;
             internal Vector3 UndockEnd;
             internal readonly List<Vector2> GravityIntervals = new List<Vector2>();
             public bool Returning;
@@ -200,7 +204,7 @@ namespace UniCom.Prototype
             }
             if (!assigned) return false;
             npc.Id = ++nextId;
-            npc.Position = initial ? Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.85f) : npc.A;
+            npc.Position = initial && Clear(npc.A,npc.B,npc) ? Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.85f) : npc.A;
             npc.PreviousPosition = npc.Position;
             BuildGravityIntervals(npc);
             npc.State = State.Transit;
@@ -621,7 +625,7 @@ namespace UniCom.Prototype
                 Vector3 a = home.Position + dir * (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 40f : home.Radius + 12f);
                 Vector3 b = dest.Position - dir * (dest.Kind == GalaxyChunkPrototype.BodyKind.Station ?
                     dest.Radius + 12f : 40f);
-                if (Vector3.Dot(b-a, dir) < 100f || !Clear(a,b,npc)) continue;
+                if (Vector3.Dot(b-a, dir) < 100f || FindNpcPath(a,b,npc)==null) continue;
                 npc.A = a; npc.B = b; npc.Destination = dest; return true;
             }
             if (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) return false;
@@ -635,6 +639,83 @@ namespace UniCom.Prototype
                 npc.A = a; npc.B = b; npc.Destination = null; return true;
             }
             return false;
+        }
+
+        // Visibility graph over clearance rings around local obstacles.
+        // Direct legs are cheap; graph search is only needed for blocked routes.
+        private List<Vector3> FindNpcPath(Vector3 start, Vector3 goal, Npc npc)
+        {
+            if(Clear(start,goal,npc))return new List<Vector3>{goal};
+            var nodes=new List<Vector3>{start,goal};
+            float padding=Mathf.Max(5f,npc.Definition.visualLength*.5f);
+            float extent=Vector3.Distance(start,goal);
+            foreach(var body in galaxy.Bodies)
+            {
+                if(body.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind==GalaxyChunkPrototype.BodyKind.Wormhole)continue;
+                if(Vector3.Distance(start,body.Position)>extent+body.Radius+5000f &&
+                   Vector3.Distance(goal,body.Position)>extent+body.Radius+5000f)continue;
+                float radius=(body.Radius+padding)/Mathf.Cos(Mathf.PI/16f)+12f;
+                for(int k=0;k<16;k++)
+                {
+                    float angle=k*2f*Mathf.PI/16f;
+                    Vector3 p=body.Position+new Vector3(Mathf.Cos(angle),0f,Mathf.Sin(angle))*radius;
+                    if(Clear(p,p,npc))nodes.Add(p);
+                }
+            }
+            int n=nodes.Count;
+            var cost=new float[n];var prev=new int[n];var done=new bool[n];
+            for(int k=0;k<n;k++){cost[k]=float.PositiveInfinity;prev[k]=-1;}
+            cost[0]=0f;
+            for(int k=0;k<n;k++)
+            {
+                int current=-1;float best=float.PositiveInfinity;
+                for(int j=0;j<n;j++)
+                {
+                    float score=cost[j]+Vector3.Distance(nodes[j],goal);
+                    if(!done[j] && score<best){best=score;current=j;}
+                }
+                if(current<0)return null;
+                if(current==1)
+                {
+                    var route=new List<Vector3>();
+                    for(int at=1;at!=0;at=prev[at])route.Add(nodes[at]);
+                    route.Reverse();return route;
+                }
+                done[current]=true;
+                for(int j=1;j<n;j++)
+                {
+                    if(done[j] || j==current)continue;
+                    float next=cost[current]+Vector3.Distance(nodes[current],nodes[j]);
+                    if(next>=cost[j] || !Clear(nodes[current],nodes[j],npc))continue;
+                    cost[j]=next;prev[j]=current;
+                }
+            }
+            return null;
+        }
+        private void SetNpcPath(Npc npc,List<Vector3> path,Vector3 start,Vector3 goal)
+        {
+            npc.Path=path;npc.PathIndex=0;npc.PathGoal=goal;
+            npc.PathReturning=npc.Returning;npc.SegmentStart=start;
+        }
+        private float SegmentDriveClearance(Npc npc,Vector3 goal)
+        {
+            Vector3 delta=goal-npc.Position;
+            float length=delta.magnitude;
+            if(length<.01f)return 0f;
+            Vector3 dir=delta/length;
+            float clear=length;
+            foreach(var body in galaxy.Bodies)
+            {
+                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station || body.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind==GalaxyChunkPrototype.BodyKind.Wormhole)continue;
+                Vector3 relative=body.Position-npc.Position;
+                float projection=Vector3.Dot(relative,dir), radius=body.Radius*3f+10f;
+                float perpendicular=(relative-dir*projection).sqrMagnitude;
+                if(perpendicular>=radius*radius)continue;
+                float half=Mathf.Sqrt(radius*radius-perpendicular);
+                if(projection+half<0f)continue;
+                clear=Mathf.Min(clear,Mathf.Max(0f,projection-half));
+            }
+            return clear;
         }
 
         private bool Clear(Vector3 a, Vector3 b, Npc npc)
@@ -810,12 +891,13 @@ namespace UniCom.Prototype
             Vector3 goal=npc.Returning ? npc.A : npc.B;
             Vector3 start=npc.Position,end=npc.Position;
             bool found=false;
+            List<Vector3> path=null;
             for(int i=0;i<36;i++)
             {
                 Vector3 dir=Quaternion.Euler(0f,angle+i*10f,0f)*Vector3.forward;
                 start=station.Position+dir*radius;
                 end=start+dir*40f;
-                if(!Clear(start,end,npc) || !Clear(end,goal,npc))continue;
+                if(!Clear(start,end,npc) || (path=FindNpcPath(end,goal,npc))==null)continue;
                 found=true;break;
             }
             if(!found)
@@ -823,13 +905,14 @@ namespace UniCom.Prototype
                 Vector3 dir=(npc.Position-station.Position).normalized;
                 if(dir.sqrMagnitude<.01f)dir=Vector3.forward;
                 start=station.Position+dir*radius;end=start+dir*40f;
-                if(!Clear(start,end,npc) || !Clear(end,goal,npc))
+                if(!Clear(start,end,npc) || (path=FindNpcPath(end,goal,npc))==null)
                 {
                     return false;
                 }
             }
             npc.Position=npc.PreviousPosition=start;
             npc.UndockEnd=end;npc.Undocking=true;
+            SetNpcPath(npc,path,end,goal);
             npc.Velocity=Vector3.zero;npc.Relativistic=false;npc.Spool=0f;
             if(npc.Returning)npc.B=end;else npc.A=end;
             npc.GravityIntervals.Clear();BuildGravityIntervals(npc);
@@ -896,7 +979,11 @@ namespace UniCom.Prototype
                 npc.Returning = !npc.Returning;
                 npc.State = State.Transit;
             }
-            Vector3 goal = npc.Returning ? npc.A : npc.B;
+            Vector3 destination = npc.Returning ? npc.A : npc.B;
+            if(npc.Path==null || npc.PathReturning!=npc.Returning || npc.PathGoal!=destination || npc.PathIndex>=npc.Path.Count)
+                SetNpcPath(npc,FindNpcPath(npc.Position,destination,npc),npc.Position,destination);
+            if(npc.Path==null){npc.Velocity=Vector3.zero;npc.Relativistic=false;npc.Spool=0f;return;}
+            Vector3 goal=npc.Path[npc.PathIndex];
             Vector3 delta = goal - npc.Position;
             float distance = delta.magnitude;
             float brake = Mathf.Max(1f, npc.Definition.brakingThrust / npc.Definition.CurrentMass);
@@ -905,13 +992,13 @@ namespace UniCom.Prototype
             float driveSpeed = Mathf.Max(cruise, npc.Definition.rdInSystemSpeed);
             float exitDistance = FinalApproach + Mathf.Max(0f,
                 (driveSpeed * driveSpeed - cruise * cruise) / (2f * DriveExitBraking)) + driveSpeed * dt;
-            float clearDistance = ClearDriveDistance(npc, distance);
+            float clearDistance = SegmentDriveClearance(npc,goal);
             float wellExitDistance = Mathf.Max(0f,
                 (driveSpeed * driveSpeed - cruise * cruise) / (2f * DriveExitBraking)) +
                 driveSpeed * dt + 20f;
             float spoolDistance = cruise * Mathf.Max(0f, npc.Definition.rdSpoolTime - npc.Spool);
             bool eligible = npc.Destination != null &&
-                Vector3.Distance(npc.A,npc.B) >= MinimumDriveLeg &&
+                Vector3.Distance(npc.SegmentStart,goal) >= MinimumDriveLeg &&
                 distance > exitDistance + spoolDistance &&
                 clearDistance > wellExitDistance + spoolDistance + driveSpeed * 2f &&
                 driveSpeed > cruise && npc.Cooldown <= 0f;
@@ -940,6 +1027,9 @@ namespace UniCom.Prototype
                 npc.Velocity = Vector3.zero;
                 npc.Relativistic = false;
                 npc.Spool = 0f;
+                npc.PathIndex++;
+                if(npc.PathIndex<npc.Path.Count){npc.SegmentStart=goal;return;}
+                npc.Path=null;
                 if (npc.Duty == Assignment.Patrol)
                 {
                     npc.Returning = !npc.Returning;
@@ -993,6 +1083,7 @@ namespace UniCom.Prototype
             npc.Velocity = Vector3.zero;
             npc.Returning = false;
             npc.ReceivingBridge = null;
+            npc.Path=null;
             npc.State = State.Transit;
             Arrivals++;
         }
