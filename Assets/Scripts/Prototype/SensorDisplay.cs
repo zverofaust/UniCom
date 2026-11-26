@@ -1073,7 +1073,7 @@ namespace UniCom.Prototype
 
         private Vector2? cargoInventoryPosition;
         private bool cargoInventoryMinimized;
-        private bool CargoInventoryVisible => galaxyStarted && transactionOrder==null;
+        private bool CargoInventoryVisible => galaxyStarted && transactionOrder==null && shipPurchase==null;
         private Rect CargoInventoryRect()
         {
             int rows=0;

@@ -144,11 +144,13 @@ namespace UniCom.Prototype
             foreach(var body in galaxy.Bodies)
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station)
                     commodityMarkets.Add(body,new CommodityMarket(body,rng.Next()));
+            InitializeShipMarkets(seed);
             ResetMarketSelection();
         }
         private void ResetMarketSelection()
         {
             selectedSale=selectedOffer=transactionOrder=null;
+            selectedShipOffer=shipPurchase=null;shipMarketScroll=Vector2.zero;
             salesScroll=offersScroll=Vector2.zero;marketMessage="";
         }
         private CommodityMarket CurrentMarket()

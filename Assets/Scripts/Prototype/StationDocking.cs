@@ -158,6 +158,7 @@ namespace UniCom.Prototype
             DrawOpaqueDockingBackground(outer);
             GUI.Box(outer, GUIContent.none);
             if(transactionOrder!=null){DrawCommodityTransaction(outer);return;}
+            if(shipPurchase!=null){DrawShipPurchase(outer);return;}
             float headerHeight = 94f;
             GUI.Box(new Rect(outer.x + 8f, outer.y + 8f, width - 16f, headerHeight), GUIContent.none);
             var portrait = new Rect(outer.x + 38f, outer.y + 17f, 76f, 76f);
@@ -247,6 +248,8 @@ namespace UniCom.Prototype
                         dockMarketTab = (DockMarketTab)i;
                 if(dockMarketTab==DockMarketTab.Commodities)
                     DrawCommodityMarket(new Rect(x,y+40f,w,body.yMax-y-46f));
+                else if(dockMarketTab==DockMarketTab.Ships)
+                    DrawShipMarket(new Rect(x,y+40f,w,body.yMax-y-46f));
                 else
                 {
                 GUI.Label(new Rect(x, y + 52f, w, 28f), tabs[(int)dockMarketTab], heading);
