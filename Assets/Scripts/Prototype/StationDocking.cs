@@ -278,6 +278,10 @@ namespace UniCom.Prototype
                 UndockFromStation();
         }
         private bool telemetryLegendMinimized;
+        private Vector2 telemetryPan;
+        private float telemetryZoom=1f;
+        private int telemetrySystem=-1;
+        private bool telemetryDragging;
 
         private void DrawSystemTelemetry(Rect body, GUIStyle heading)
         {
@@ -292,28 +296,47 @@ namespace UniCom.Prototype
                 if (obj.SystemIndex == system)
                     extent = Mathf.Max(extent, Vector3.Distance(center, obj.Position) + obj.Radius);
 
-            var map = new Rect(body.x + 4f, body.y + 4f, body.width - 8f, body.height - 8f);
+            if(telemetrySystem!=system)
+            {
+                telemetrySystem=system;telemetryPan=Vector2.zero;telemetryZoom=1f;telemetryDragging=false;
+            }
+            float legendWidth=telemetryLegendMinimized ? 0f : Mathf.Clamp(body.width*.24f,145f,220f);
+            var map = new Rect(body.x + 4f+legendWidth, body.y + 4f, body.width - 8f-legendWidth, body.height - 8f);
             float side = Mathf.Max(1f, Mathf.Min(map.width, map.height));
             float cx = map.width * 0.5f, cy = map.height * 0.5f;
-            var legend = new Rect(map.x + 8f, map.y + 8f, Mathf.Min(220f, map.width - 16f),
-                telemetryLegendMinimized ? 34f : 124f);
+            var legend = new Rect(body.x+4f,body.y+4f,telemetryLegendMinimized ? 110f : legendWidth-4f,34f);
             bool overLegend = legend.Contains(Event.current.mousePosition);
             GUI.Box(map, GUIContent.none);
             float half = side * 0.5f;
-            float scale = half * 0.92f / extent;
-            // Telemetry is read-only; consume map clicks without changing selection.
-            if (Event.current.type == EventType.MouseDown && map.Contains(Event.current.mousePosition) && !overLegend)
-                Event.current.Use();
+            Event e=Event.current;
+            bool overMap=map.Contains(e.mousePosition) && !overLegend;
+            if(e.type==EventType.ScrollWheel && overMap)
+            {
+                telemetryZoom=Mathf.Clamp(telemetryZoom*Mathf.Pow(1.12f,-e.delta.y),1f,12f);
+                e.Use();
+            }
+            float scale = half * 0.92f / extent * telemetryZoom;
+            if(e.type==EventType.MouseDown && e.button==0 && overMap)
+            { telemetryDragging=true;e.Use(); }
+            else if(e.type==EventType.MouseDrag && e.button==0 && telemetryDragging)
+            { telemetryPan+=new Vector2(-e.delta.x/scale,e.delta.y/scale);e.Use(); }
+            else if(e.type==EventType.MouseUp && e.button==0 && telemetryDragging)
+            { telemetryDragging=false;e.Use(); }
+            telemetryPan=Vector2.ClampMagnitude(telemetryPan,extent*(1f-1f/telemetryZoom));
+            cx-=telemetryPan.x*scale;cy+=telemetryPan.y*scale;
             int active = 0, relativistic = 0, docked = 0;
             GUI.BeginGroup(map);
             string hoverName = null;
             float hoverDistance = float.PositiveInfinity;
             Vector2 mouse = Event.current.mousePosition;
             var grid = new Color(0.25f, 0.55f, 0.65f, 0.22f);
-            DrawRadarLine(new Rect(cx - 0.5f, 0f, 1f, map.height), grid);
-            DrawRadarLine(new Rect(0f, cy - 0.5f, map.width, 1f), grid);
-            DrawRadarCircle(cx, cy, radius * scale, grid);
-            foreach (var obj in galaxy.Bodies)
+            if(RadarOn(RadarFilter.Grid))
+            {
+                DrawRadarLine(new Rect(cx - 0.5f, 0f, 1f, map.height), grid);
+                DrawRadarLine(new Rect(0f, cy - 0.5f, map.width, 1f), grid);
+                DrawRadarCircle(cx, cy, radius * scale, grid);
+            }
+            if(RadarOn(RadarFilter.Orbits)) foreach (var obj in galaxy.Bodies)
             {
                 if (obj.SystemIndex != system || obj.Parent == null || obj.OrbitRadius <= 0f ||
                     (obj.Kind != GalaxyChunkPrototype.BodyKind.RockyPlanet &&
@@ -325,18 +348,19 @@ namespace UniCom.Prototype
             }
             foreach (var obj in galaxy.Bodies)
             {
-                if (obj.SystemIndex != system) continue;
+                if (obj.SystemIndex != system || !RadarBodyVisible(obj)) continue;
                 Vector3 p = obj.Position - center;
                 float x = cx + p.x * scale, y = cy - p.z * scale;
-                float size = Mathf.Max(2f, obj.Radius * scale);
-                DrawRadarDisc(x, y, size, obj.Tint);
+                float size = MapBodySize(obj,scale)*.5f;
+                if(x+size<0f || y+size<0f || x-size>map.width || y-size>map.height)continue;
+                DrawMapBody(obj,x,y,size*2f);
                 float hit = Vector2.Distance(mouse, new Vector2(x, y));
                 if (!overLegend && hit <= Mathf.Max(6f, size + 2f) && hit < hoverDistance)
                 { hoverDistance = hit; hoverName = obj.Name; }
                 if (obj.Kind == GalaxyChunkPrototype.BodyKind.Station ||
                     obj.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge)
                 {
-                    DrawRadarCircle(x, y, Mathf.Max(4f, size + 2f), obj.Tint);
+
                     if (obj == dockedStation)
                         DrawRadarCircle(x, y, 8f, new Color(0.25f, 1f, 0.9f));
 
@@ -350,21 +374,16 @@ namespace UniCom.Prototype
                     Vector3 p = worldTraffic.RenderPosition(npc, frameOffset) - center;
                     // Local traffic currently stays in its home system; also
                     // include visitors physically within the system boundary.
-                    if (npc.Home.SystemIndex != system && p.sqrMagnitude > radius * radius) continue;
+                    if (p.sqrMagnitude > extent * extent) continue;
                     if (npc.State == WorldTraffic.State.Jumping) continue;
                     if (npc.State == WorldTraffic.State.Docked) { docked++; continue; }
                     float x = cx + p.x * scale, y = cy - p.z * scale;
-                    if (x < 0f || y < 0f || x > map.width || y > map.height) continue;
                     active++;
                     if (npc.Relativistic) relativistic++;
-                    Color tint = npc.Relativistic ? new Color(0.55f, 0.8f, 1f) :
-                        new Color(0.95f, 0.85f, 0.42f);
-                    DrawRadarLine(new Rect(x - 2f, y - 2f, 4f, 4f), tint);
-                    if (npc.Velocity.sqrMagnitude > 0.01f)
-                    {
-                        Vector3 d = npc.Velocity.normalized;
-                        DrawRadarLine(new Rect(x + d.x * 6f - 1f, y - d.z * 6f - 1f, 2f, 2f), tint);
-                    }
+                    if(!RadarNpcVisible(npc) || x<0f || y<0f || x>map.width || y>map.height)continue;
+                    Color tint=npc.Affiliation==WorldTraffic.Npc.Allegiance.UniCom ? UniComMapColor : NeutralMapColor;
+                    MapGlyph glyph=ShipMapGlyph(npc.Definition.shipType);
+                    DrawMapGlyph(glyph,x,y,glyph==MapGlyph.Light ? 9f : glyph==MapGlyph.Large || glyph==MapGlyph.Freighter ? 14f : 12f,tint,NpcMapAngle(npc));
                     float hit = Vector2.Distance(mouse, new Vector2(x, y));
                     if (!overLegend && hit <= 6f && hit < hoverDistance)
                     { hoverDistance = hit; hoverName = npc.Definition.displayName + "-class"; }
@@ -372,11 +391,11 @@ namespace UniCom.Prototype
             }
             Vector3 player = ship.position - center;
             Vector2 playerPoint = new Vector2(cx + player.x * scale, cy - player.z * scale);
-            DrawRadarLine(new Rect(playerPoint.x - 2f, playerPoint.y - 2f, 4f, 4f), new Color(0.25f, 1f, 0.9f));
+            DrawMapGlyph(MapGlyph.Player,playerPoint.x,playerPoint.y,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg);
             float playerHit = Vector2.Distance(mouse, playerPoint);
             if (!overLegend && playerHit <= 6f && playerHit < hoverDistance)
                 hoverName = "Your ship";
-            if (hoverName != null)
+            if (hoverName != null && RadarOn(RadarFilter.Labels))
             {
                 float labelWidth = Mathf.Min(map.width, Mathf.Max(90f, GUI.skin.label.CalcSize(new GUIContent(hoverName)).x + 12f));
                 var tooltip = new Rect(Mathf.Clamp(mouse.x + 9f, 0f, Mathf.Max(0f, map.width - labelWidth)),
@@ -392,17 +411,14 @@ namespace UniCom.Prototype
                 telemetryLegendMinimized = !telemetryLegendMinimized;
             if (!telemetryLegendMinimized)
             {
-                GUI.Label(new Rect(legend.x + 8f, legend.y + 34f, legend.width - 16f, 20f),
-                    "Live: " + active + "   RD: " + relativistic + "   Docked: " + docked);
-                string[] labels = { "Sublight", "Relativistic Drive", "Your ship" };
-                Color[] colors = { new Color(0.95f, 0.85f, 0.42f), new Color(0.55f, 0.8f, 1f), new Color(0.25f, 1f, 0.9f) };
-                for (int i = 0; i < labels.Length; i++)
-                {
-                    float y = legend.y + 56f + i * 20f;
-                    DrawRadarLine(new Rect(legend.x + 10f, y + 7f, 8f, 8f), colors[i]);
-                    GUI.Label(new Rect(legend.x + 24f, y, legend.width - 30f, 20f), labels[i]);
-                }
+                // Reuse the Sensors legend with a synthetic panel matching this sidebar.
+                var filterPanel=new Rect(body.x-8f,body.y,body.width,body.height+60f);
+                var filterRadar=new Rect(map.x+12f,map.y,map.width,map.height);
+                DrawRadarLegend(filterPanel,filterRadar);
             }
+            GUI.Label(new Rect(map.x+8f,map.yMax-24f,map.width-16f,20f),
+                "Live: "+active+"   RD: "+relativistic+"   Docked: "+docked);
+
         }
 
     }
