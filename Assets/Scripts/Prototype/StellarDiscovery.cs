@@ -43,7 +43,7 @@ namespace UniCom.Prototype
             {
                 var style=new GUIStyle(GUI.skin.label){fontSize=10,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter};
                 style.normal.textColor=new Color(.86f,.88f,.9f);
-                GUI.Label(new Rect(x-6f,y-16f,12f,12f),"?",style);
+                GUI.Label(new Rect(x-6f,y-6f,12f,12f),"?",style);
             }
         }
         private void DrawChartedStar(int index,float x,float y)
