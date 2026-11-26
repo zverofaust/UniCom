@@ -422,16 +422,15 @@ namespace UniCom.Prototype
             if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(center, scale, localCx, localCy);
             DrawMapGlyph(MapGlyph.Player,localCx+playerX,localCy+playerY,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg);
             GUI.EndGroup();
-            for (int i = 0; i < 3; i++)
+            if (!sensorExpanded)
             {
-                var buttonRect = new Rect(radar.xMax + 3f, radar.y + 7f + i * 20f, 13f, 13f);
-                if (GUI.Button(buttonRect, GUIContent.none))
+                for (int i = 0; i < 3; i++)
                 {
-                    if(sensorExpanded) expandedSensorRange=SensorRanges[i];
-                    else sensorZoomTier=i;
+                    var buttonRect = new Rect(radar.xMax + 3f, radar.y + 7f + i * 20f, 13f, 13f);
+                    if (GUI.Button(buttonRect, GUIContent.none)) sensorZoomTier=i;
+                    DrawRadarLine(new Rect(buttonRect.x + 3f, buttonRect.y + 3f, 7f, 7f),
+                        i == sensorZoomTier ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
                 }
-                DrawRadarLine(new Rect(buttonRect.x + 3f, buttonRect.y + 3f, 7f, 7f),
-                    (sensorExpanded ? Mathf.Approximately(expandedSensorRange,SensorRanges[i]) : i == sensorZoomTier) ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
             }
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 39f, width - 24f, 18f),
                 "View: " + (sensorExpanded ? expandedSensorRange : SensorRanges[sensorZoomTier]).ToString("0") + " u  Sensor: 10000 u");
