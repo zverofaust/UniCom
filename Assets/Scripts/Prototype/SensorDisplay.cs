@@ -9,6 +9,7 @@ namespace UniCom.Prototype
         private bool showStarmap;
         private bool showSectorGrid = true;
         private int sensorZoomTier = 1;
+        private float expandedSensorRange = 8000f;
         private int starmapZoomTier = 1;
         private bool sensorExpanded;
         private Vector3 sensorPanCenter;
@@ -342,6 +343,7 @@ namespace UniCom.Prototype
                 sensorExpanded ? "-" : "+"))
             {
                 sensorExpanded = !sensorExpanded;
+                if(sensorExpanded) expandedSensorRange=SensorRanges[sensorZoomTier];
                 sensorPanned=false; sensorPointerDown=false; sensorPanSystem=-1;
                 if (sensorExpanded) { starmapExpanded = false; starmapPanned=false; starmapPointerDown=false; starmapDragging=false; }
             }
@@ -361,10 +363,10 @@ namespace UniCom.Prototype
                 radar.Contains(zoomEvent.mousePosition) && !OverGlobalDevtools(zoomEvent.mousePosition) &&
                 !(CargoScannerVisible && CargoScannerRect().Contains(zoomEvent.mousePosition)))
             {
-                sensorZoomTier=Mathf.Clamp(sensorZoomTier+(zoomEvent.delta.y>0f ? 1 : zoomEvent.delta.y<0f ? -1 : 0),0,SensorRanges.Length-1);
+                expandedSensorRange=Mathf.Clamp(expandedSensorRange*Mathf.Pow(1.12f,zoomEvent.delta.y),1000f,Mathf.Max(20000f,galaxy.SystemRadius(ClosestStarIndex(ship.position))*1.1f));
                 zoomEvent.Use();
             }
-            float range = SensorRanges[sensorZoomTier];
+            float range = sensorExpanded ? expandedSensorRange : SensorRanges[sensorZoomTier];
             float scale = Mathf.Min(radar.width, radar.height) * 0.455f / range;
             galaxy.GetContacts(ship.position, BaseSensorRange, nearbyContacts);
             // Clip all celestial geometry to the sensor viewport, including large discs.
@@ -423,12 +425,16 @@ namespace UniCom.Prototype
             for (int i = 0; i < 3; i++)
             {
                 var buttonRect = new Rect(radar.xMax + 3f, radar.y + 7f + i * 20f, 13f, 13f);
-                if (GUI.Button(buttonRect, GUIContent.none)) sensorZoomTier = i;
+                if (GUI.Button(buttonRect, GUIContent.none))
+                {
+                    if(sensorExpanded) expandedSensorRange=SensorRanges[i];
+                    else sensorZoomTier=i;
+                }
                 DrawRadarLine(new Rect(buttonRect.x + 3f, buttonRect.y + 3f, 7f, 7f),
-                    i == sensorZoomTier ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
+                    (sensorExpanded ? Mathf.Approximately(expandedSensorRange,SensorRanges[i]) : i == sensorZoomTier) ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
             }
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 39f, width - 24f, 18f),
-                "View: " + SensorRanges[sensorZoomTier].ToString("0") + " u  Sensor: 10000 u");
+                "View: " + (sensorExpanded ? expandedSensorRange : SensorRanges[sensorZoomTier]).ToString("0") + " u  Sensor: 10000 u");
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 21f, width - 24f, 18f), "Contacts: " + (nearbyContacts.Count + npcContacts) + " (" + npcContacts + " ships)");
             if (sensorExpanded) DrawExpandedSelection(panel, true);
         }

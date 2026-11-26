@@ -46,7 +46,7 @@ namespace UniCom.Prototype
             if (mouse == null) { hoveredArc = -1; return; }
 
             float scroll = mouse.scroll.ReadValue().y;
-            if (Mathf.Abs(scroll) > 0.01f)
+            if (!sensorExpanded && !starmapExpanded && Mathf.Abs(scroll) > 0.01f)
                 viewCamera.orthographicSize = Mathf.Clamp(
                     viewCamera.orthographicSize - Mathf.Sign(scroll) * zoomStep,
                     minimumZoom, maximumZoom);
