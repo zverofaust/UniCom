@@ -122,6 +122,11 @@ namespace UniCom.Prototype
     {
         private readonly Dictionary<Body,CommodityMarket> commodityMarkets=new Dictionary<Body,CommodityMarket>();
         private readonly WorldTraffic.CargoManifest playerCargo=new WorldTraffic.CargoManifest();
+        private readonly decimal[] playerAverageCosts=new decimal[CommodityMarket.Names.Length];
+        private string AverageCostLabel(Commodity commodity)
+        {
+            return playerCargo.Quantity(commodity)>0 ? playerAverageCosts[(int)commodity].ToString("0.00") : "—";
+        }
         private long playerCredits=500;
         private double marketTime;
         private CommodityMarket.Order selectedSale,selectedOffer,transactionOrder;
@@ -134,7 +139,7 @@ namespace UniCom.Prototype
         public int PlayerCargoCapacity=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.cargoCapacity));
         private void InitializeCommodityMarkets(int seed)
         {
-            commodityMarkets.Clear();playerCargo.Clear();playerCredits=500;marketTime=0;
+            commodityMarkets.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=500;marketTime=0;
             var rng=new System.Random(unchecked(seed^0x4D41524B));
             foreach(var body in galaxy.Bodies)
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station)
@@ -157,15 +162,28 @@ namespace UniCom.Prototype
             if(order.StationSells)
                 return Mathf.Max(0,Mathf.Min(order.Quantity,Mathf.Min(PlayerCargoCapacity-PlayerCargoUsed,
                     (int)Math.Min(int.MaxValue,playerCredits/order.Price))));
-            return Mathf.Min(order.Quantity,playerCargo.Quantity(order.Commodity));
+            return Mathf.Min(order.Quantity,Mathf.Min(playerCargo.Quantity(order.Commodity),(int)Math.Min(int.MaxValue,(long.MaxValue-playerCredits)/order.Price)));
         }
         private bool ExecuteTransaction(CommodityMarket.Order order,int quantity)
         {
             var market=CurrentMarket();
             if(market==null || !market.Orders.Contains(order) || quantity<=0 || quantity>MaxTransaction(order))return false;
             long total=(long)quantity*order.Price;
-            if(order.StationSells){playerCredits-=total;playerCargo.Add(order.Commodity,quantity);}
-            else{playerCargo.Remove(order.Commodity,quantity);playerCredits+=total;}
+            int index=(int)order.Commodity;
+            if(order.StationSells)
+            {
+                int held=playerCargo.Quantity(order.Commodity);
+                playerAverageCosts[index]=(playerAverageCosts[index]*held+total)/(held+quantity);
+                playerCredits-=total;
+                playerCargo.Add(order.Commodity,quantity);
+            }
+            else
+            {
+                if(total>long.MaxValue-playerCredits)return false;
+                playerCargo.Remove(order.Commodity,quantity);
+                playerCredits+=total;
+                if(playerCargo.Quantity(order.Commodity)==0)playerAverageCosts[index]=0;
+            }
             order.Quantity-=quantity;
             marketMessage=(order.StationSells?"Purchased ":"Sold ")+quantity+" "+CommodityMarket.Names[(int)order.Commodity]+" for "+total+" Cr.";
             return true;
@@ -186,22 +204,26 @@ namespace UniCom.Prototype
         {
             GUI.Box(rect,GUIContent.none);
             GUI.Label(new Rect(rect.x+5,rect.y+3,rect.width-10,22),sells?"STATION SALES":"STATION OFFERS");
-            float w=rect.width-25;
+            // Minimum column widths preserve long commodity names and the average-cost heading.
+            float w=Mathf.Max(282f,rect.width-25);
             var style=new GUIStyle(GUI.skin.label){fontSize=11};
-            GUI.Label(new Rect(rect.x+5,rect.y+25,w*.56f,20),"Commodity",style);
-            GUI.Label(new Rect(rect.x+5+w*.56f,rect.y+25,w*.20f,20),"Qty",style);
-            GUI.Label(new Rect(rect.x+5+w*.76f,rect.y+25,w*.24f,20),"Cr/unit",style);
+            float nameWidth=w-151f;
+            var viewport=new Rect(rect.x+4,rect.y+25,rect.width-8,Mathf.Max(1,rect.height-61));
             var orders=market.Orders.FindAll(o=>o.StationSells==sells);
             orders.Sort((a,b)=>a.Commodity.CompareTo(b.Commodity));
-            var viewport=new Rect(rect.x+4,rect.y+46,rect.width-8,Mathf.Max(1,rect.height-82));
-            scroll=GUI.BeginScrollView(viewport,scroll,new Rect(0,0,w,Mathf.Max(viewport.height,orders.Count*26)));
+            scroll=GUI.BeginScrollView(viewport,scroll,new Rect(0,0,w,Mathf.Max(20,orders.Count*26+22)));
+            GUI.Label(new Rect(4,0,nameWidth-4,20),"Commodity",style);
+            GUI.Label(new Rect(nameWidth,0,34,20),"Qty",style);
+            GUI.Label(new Rect(nameWidth+34,0,47,20),"Cr/unit",style);
+            GUI.Label(new Rect(nameWidth+81,0,70,20),"Avg Cr/unit",style);
             for(int i=0;i<orders.Count;i++)
             {
-                var o=orders[i];float y=i*26;
+                var o=orders[i];float y=22+i*26;
                 if(GUI.Toggle(new Rect(0,y,w,25),selected==o,GUIContent.none,"Button"))selected=o;
-                GUI.Label(new Rect(4,y,w*.56f-4,25),CommodityMarket.Names[(int)o.Commodity],style);
-                GUI.Label(new Rect(w*.56f,y,w*.20f,25),o.Quantity.ToString(),style);
-                GUI.Label(new Rect(w*.76f,y,w*.24f,25),o.Price.ToString(),style);
+                GUI.Label(new Rect(4,y,nameWidth-4,25),CommodityMarket.Names[(int)o.Commodity],style);
+                GUI.Label(new Rect(nameWidth,y,34,25),o.Quantity.ToString(),style);
+                GUI.Label(new Rect(nameWidth+34,y,47,25),o.Price.ToString(),style);
+                GUI.Label(new Rect(nameWidth+81,y,70,25),AverageCostLabel(o.Commodity),style);
             }
             GUI.EndScrollView();
             bool enabled=GUI.enabled;GUI.enabled=enabled && MaxTransaction(selected)>0;
@@ -221,9 +243,9 @@ namespace UniCom.Prototype
             DrawOpaqueDockingBackground(rect);GUI.Box(rect,order.StationSells?"BUY COMMODITY":"SELL COMMODITY");
             float x=rect.x+16,y=rect.y+32,inner=w-32;
             int max=MaxTransaction(order);
-            GUI.Label(new Rect(x,y,inner,24),CommodityMarket.Names[(int)order.Commodity]+" — "+order.Price+" Cr/unit");
+            GUI.Label(new Rect(x,y,inner,24),CommodityMarket.Names[(int)order.Commodity]+" — "+order.Price+" Cr/unit (avg: "+AverageCostLabel(order.Commodity)+" Cr/unit)");
             GUI.Label(new Rect(x,y+28,inner,24),"Order available: "+order.Quantity+"    In cargo: "+playerCargo.Quantity(order.Commodity));
-            GUI.Label(new Rect(x,y+54,inner,24),"Credits: "+playerCredits+"    Free cargo: "+Mathf.Max(0,PlayerCargoCapacity-PlayerCargoUsed));
+            GUI.Label(new Rect(x,y+54,inner,24),"Credits: "+playerCredits+"    Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
             GUI.Label(new Rect(x,y+80,inner,22),"Maximum transaction: "+max);
             int slider=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(x,y+110,inner-90,22),Mathf.Clamp(transactionQuantity,0,max),0,Mathf.Max(1,max)));
             slider=Mathf.Clamp(slider,0,max);
