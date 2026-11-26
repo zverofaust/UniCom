@@ -76,23 +76,17 @@ namespace UniCom.Prototype
 
         private void CreateJumpBridgeVisual(GalaxyChunkPrototype.Body gate, Vector3 direction)
         {
-            // Load every sprite in Resources/Gates so future gate variations can
-            // be added without modifying the generation code.
-            Sprite[] sprites = Resources.LoadAll<Sprite>("Gates");
-            if (sprites.Length == 0)
-            {
-                Debug.LogWarning("UniCom: no gate sprites found in Resources/Gates.");
-                return;
-            }
-            System.Array.Sort(sprites, (a, b) => string.CompareOrdinal(a.name, b.name));
-            // Stable per gate; independent of the global random state.
+            if (gateDesigns == null) LoadGateDesigns();
+            if (gateDesigns.Count == 0) return;
             uint hash = 2166136261u;
             unchecked
             {
+                hash = (hash ^ (uint)galaxy.GalaxySeed) * 16777619u;
                 foreach (char c in gate.Name) hash = (hash ^ c) * 16777619u;
                 hash = (hash ^ (uint)gate.SystemIndex) * 16777619u;
             }
-            Sprite artwork = sprites[(int)(hash % (uint)sprites.Length)];
+            Sprite[] frames = gateDesigns[(int)(hash % (uint)gateDesigns.Count)];
+            Sprite artwork = frames[0];
             var visual = new GameObject(gate.Name + " Artwork");
             visual.transform.SetParent(transform);
             visual.transform.position = gate.Position + Vector3.up * 0.03f;
@@ -121,6 +115,7 @@ namespace UniCom.Prototype
             renderer.color = Color.white;
             gate.ArtworkVisual = visual.transform;
             gate.ArtworkSprite = artwork;
+            gateAnimations.Add(new GateAnimation { Body = gate, Renderer = renderer, Frames = frames, Phase = (int)(hash % (uint)frames.Length) });
         }
 
         private GalaxyChunkPrototype.Body pendingInteractionBody;

@@ -356,6 +356,7 @@ namespace UniCom.Prototype
         {
             if (!galaxyStarted) return;
             UpdateWormholeVisuals();
+            UpdateGateAnimations();
             worldTraffic?.Render(Time.deltaTime, Mathf.Max(0f, Time.time - Time.fixedTime));
             // Follow after the physics step and all frame movement updates.
             PositionCamera(true);
