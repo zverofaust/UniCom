@@ -4,7 +4,7 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private enum PortalPhase { Enter, Transit, Arrival, Exit }
+        private enum PortalPhase { Enter, Transit, Exit }
         private PortalPhase portalPhase;
         private GalaxyChunkPrototype.Body portalSource;
         private Vector3 maneuverStart, maneuverEnd;
@@ -89,14 +89,6 @@ namespace UniCom.Prototype
                 ship.rotation=Quaternion.LookRotation(jumpTransitHeading,Vector3.up);
                 foreach(var trail in contrails)if(trail!=null)trail.Clear();
                 ActivatePortalArtwork(jumpTransitDestination, true);
-                portalPhase=PortalPhase.Arrival;
-                jumpTransitTimer=PortalPulseSeconds;
-                return;
-            }
-            if(portalPhase==PortalPhase.Arrival)
-            {
-                jumpTransitTimer-=dt;
-                if(jumpTransitTimer>0f)return;
                 SetPlayerHullVisible(true);
                 SetManeuverLeg(ship.position+jumpTransitHeading*JumpBridgeArrivalOffset);
                 portalPhase=PortalPhase.Exit;

@@ -193,7 +193,7 @@ namespace UniCom.Prototype
 
         public Body AddWormhole(Vector3 position, string name)
         {
-            var body = new Body { Kind = BodyKind.Wormhole, Position = position, Radius = 28f,
+            var body = new Body { Kind = BodyKind.Wormhole, Position = position, Radius = 12.5f,
                 SystemIndex = -1, Name = name, Tint = new Color(.72f,.55f,1f) };
             Bodies.Add(body);
             return body;

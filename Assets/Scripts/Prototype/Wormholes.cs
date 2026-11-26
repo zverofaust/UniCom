@@ -6,7 +6,7 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private const float WormholeFrameSeconds = .12f;
-        private const float WormholeDiameter = 50f;
+        private const float WormholeDiameter = 25f;
         private readonly Dictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body> wormholePairs =
             new Dictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body>();
         private readonly HashSet<GalaxyChunkPrototype.Body> chartedWormholes = new HashSet<GalaxyChunkPrototype.Body>();
@@ -67,7 +67,12 @@ namespace UniCom.Prototype
             var obj=new GameObject(body.Name);
             obj.transform.SetParent(transform);
             obj.transform.position=body.Position+Vector3.up*.05f;
-            obj.transform.rotation=Quaternion.Euler(90f,0,0);
+            Vector3 inward=FlatDirection(body.Position-wormholePairs[body].Position);
+            Quaternion cameraFacing=Quaternion.Euler(65f,0f,0f)*Quaternion.Euler(0f,180f,0f);
+            Vector3 spriteUpAtZero=cameraFacing*Vector3.up;
+            float baseAngle=Mathf.Atan2(spriteUpAtZero.x,spriteUpAtZero.z)*Mathf.Rad2Deg;
+            float targetAngle=Mathf.Atan2(inward.x,inward.z)*Mathf.Rad2Deg;
+            obj.transform.rotation=Quaternion.Euler(0f,targetAngle-baseAngle,0f)*cameraFacing;
             var renderer=obj.AddComponent<SpriteRenderer>();
             renderer.sortingOrder=1;
             wormholeVisuals.Add(body,renderer);
@@ -100,7 +105,7 @@ namespace UniCom.Prototype
             if (entry.sqrMagnitude < .01f) entry = ship.forward;
             galacticAutopilot = false;
             wormholeTransitSource = source;
-            BeginPortalTransit(source, destination, entry, entry, true);
+            BeginPortalTransit(source, destination, entry, destination.Position-source.Position, true);
         }
         private void UpdateWormholeTransit(float dt) => UpdatePortalTransit(dt);
         private Vector2 WormholeMapPoint(GalaxyChunkPrototype.Body end,Rect map,Rect bounds) =>
