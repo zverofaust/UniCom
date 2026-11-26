@@ -78,7 +78,8 @@ namespace UniCom.Prototype
             }
             return stock;
         }
-        private long TradeInValue()=>activeShipDefinition==null?0:BaseShipValue(activeShipDefinition)/2;
+        private long TradeInValue()=>freeShips||activeShipDefinition==null?0:BaseShipValue(activeShipDefinition)/2;
+        private long EffectiveShipPrice(ShipOffer offer)=>freeShips?0:offer.Price;
         private int[] ExcessCargo(ShipDefinition d,out long credit)
         {
             int remaining=Mathf.Max(0,PlayerCargoUsed-Mathf.FloorToInt(d.cargoCapacity));
@@ -91,12 +92,12 @@ namespace UniCom.Prototype
                 int n=Math.Min(remaining,playerCargo.Quantity((Commodity)i));
                 excess[i]=n;remaining-=n;value+=n*playerAverageCosts[i]*.5m;
             }
-            credit=(long)Math.Floor(value);return excess;
+            credit=freeShips?0:(long)Math.Floor(value);return excess;
         }
         private long NetShipPrice(ShipOffer offer,out long cargoCredit)
         {
             ExcessCargo(offer.Definition,out cargoCredit);
-            return offer.Price-TradeInValue()-cargoCredit;
+            return EffectiveShipPrice(offer)-TradeInValue()-cargoCredit;
         }
         private bool CanPurchaseShip(ShipOffer offer,long net)
         {
@@ -109,7 +110,7 @@ namespace UniCom.Prototype
             var stock=CurrentShipStock();
             if(stock==null||!stock.Offers.Contains(offer))return false;
             var excess=ExcessCargo(offer.Definition,out long credit);
-            long net=offer.Price-TradeInValue()-credit;
+            long net=EffectiveShipPrice(offer)-TradeInValue()-credit;
             if(!CanPurchaseShip(offer,net))return false;
             if(!ship.GetComponent<ShipSpriteRuntime>().SelectShip(offer.Definition.id))return false;
             for(int i=0;i<excess.Length;i++)
@@ -140,7 +141,7 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(5,y,w*.38f,25),o.Definition.displayName+"-class");
                 GUI.Label(new Rect(w*.40f,y,w*.24f,25),ShipTypeLabel(o.Definition));
                 GUI.Label(new Rect(w*.65f,y,w*.12f,25),o.Stock.ToString());
-                GUI.Label(new Rect(w*.78f,y,w*.22f,25),o.Price.ToString("N0"));
+                GUI.Label(new Rect(w*.78f,y,w*.22f,25),EffectiveShipPrice(o).ToString("N0"));
                 GUI.enabled=enabled;
             }
             if(stock.Offers.Count==0)GUI.Label(new Rect(5,24,w-10,24),"No ships available.");
@@ -176,12 +177,12 @@ namespace UniCom.Prototype
                 "RDrive spool / cooldown: "+d.rdSpoolTime.ToString("0.#")+" / "+d.rdCooldown.ToString("0.#")+" s"};
             for(int i=0;i<stats.Length;i++)GUI.Label(new Rect(x+(i%2)*inner*.5f,y+30+(i/2)*22,inner*.5f,22),stats[i]);
             long net=NetShipPrice(o,out long cargoCredit);
-            GUI.Label(new Rect(x,y+170,inner,22),"Purchase price: "+o.Price.ToString("N0")+" Cr");
+            GUI.Label(new Rect(x,y+170,inner,22),"Purchase price: "+EffectiveShipPrice(o).ToString("N0")+" Cr");
             GUI.Label(new Rect(x,y+194,inner,22),"Current ship trade-in: "+TradeInValue().ToString("N0")+" Cr");
             GUI.Label(new Rect(x,y+218,inner,22),"Excess cargo credit: "+cargoCredit.ToString("N0")+" Cr");
             GUI.Label(new Rect(x,y+244,inner,24),(net<0?"Net reimbursement: "+(-net).ToString("N0"):"Final cost: "+net.ToString("N0"))+" Cr    Wallet: "+playerCredits.ToString("N0")+" Cr",heading);
             var wrap=new GUIStyle(GUI.skin.label){wordWrap=true};
-            GUI.Label(new Rect(x,y+275,inner,82),"Your current ship will be surrendered at 50% of its base value. Cargo transfers highest acquisition value first; excess cargo is liquidated at 50% of its weighted acquisition cost and credited toward the purchase.",wrap);
+            GUI.Label(new Rect(x,y+275,inner,82),freeShips?"Free Ships enabled: current ship surrendered without reimbursement. Highest-value cargo transfers first; excess cargo is removed without credit.":"Your current ship will be surrendered at 50% of its base value. Cargo transfers highest acquisition value first; excess cargo is liquidated at 50% of its weighted acquisition cost and credited toward the purchase.",wrap);
             bool old=GUI.enabled;GUI.enabled=old&&CanPurchaseShip(o,net);
             if(GUI.Button(new Rect(x,rect.yMax-44,inner*.5f-4,34),"Confirm"))ExecuteShipPurchase(o);
             GUI.enabled=old;

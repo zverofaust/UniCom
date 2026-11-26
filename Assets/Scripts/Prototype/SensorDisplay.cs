@@ -1270,7 +1270,8 @@ namespace UniCom.Prototype
         private bool devtoolsVisible;
         private bool showWormholesDev, showFleetsDev, showAllStarsDev;
         private Rect GlobalDevtoolsButton => new Rect(Screen.width - 114f, 12f, 100f, 26f);
-        private Rect GlobalDevtoolsPanel => new Rect(Screen.width - 244f, 44f, 230f, 174f);
+        private bool freeShips,freeCommodities;
+        private Rect GlobalDevtoolsPanel => new Rect(Screen.width - 244f, 44f, 230f, 258f);
         private void DrawGlobalDevtools()
         {
             GUI.depth = -100;
@@ -1285,6 +1286,11 @@ namespace UniCom.Prototype
                 showAllStarsDev = GUI.Toggle(new Rect(panel.x+10f,panel.y+109f,210f,25f),showAllStarsDev,"Show All Stars","Button");
                 if(GUI.Button(new Rect(panel.x+10f,panel.y+137f,210f,25f),"Inject Funds"))
                 {injectFundsOpen=true;injectFundsText="1000";}
+                freeShips=GUI.Toggle(new Rect(panel.x+10f,panel.y+165f,210f,25f),freeShips,"Free Ships","Button");
+                freeCommodities=GUI.Toggle(new Rect(panel.x+10f,panel.y+193f,210f,25f),freeCommodities,"Free Commodities","Button");
+                bool oldEnabled=GUI.enabled;GUI.enabled=false;
+                GUI.Toggle(new Rect(panel.x+10f,panel.y+221f,210f,25f),false,"Free Upgrades","Button");
+                GUI.enabled=oldEnabled;
             }
             else teleportEnabled = false;
             GUI.depth = 0;
