@@ -361,6 +361,7 @@ namespace UniCom.Prototype
             worldTraffic?.Render(Time.deltaTime, Mathf.Max(0f, Time.time - Time.fixedTime));
             // Follow after the physics step and all frame movement updates.
             PositionCamera(true);
+            UpdateStellarCoronae();
             UpdateScrollingBackground();
             // Read thrust outputs after FixedUpdate: autopilot writes these inputs in
             // the physics step, not during Update.
