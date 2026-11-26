@@ -85,7 +85,8 @@ namespace UniCom.Prototype
                 foreach (char c in gate.Name) hash = (hash ^ c) * 16777619u;
                 hash = (hash ^ (uint)gate.SystemIndex) * 16777619u;
             }
-            Sprite[] frames = gateDesigns[(int)(hash % (uint)gateDesigns.Count)];
+            int design = (int)(hash % (uint)gateDesigns.Count);
+            Sprite[] frames = gateDesigns[design];
             Sprite artwork = frames[0];
             var visual = new GameObject(gate.Name + " Artwork");
             visual.transform.SetParent(transform);
@@ -115,7 +116,7 @@ namespace UniCom.Prototype
             renderer.color = Color.white;
             gate.ArtworkVisual = visual.transform;
             gate.ArtworkSprite = artwork;
-            gateAnimations.Add(new GateAnimation { Body = gate, Renderer = renderer, Frames = frames, Phase = (int)(hash % (uint)frames.Length) });
+            gateAnimations.Add(new GateAnimation { Body = gate, Renderer = renderer, Frames = frames, Activation = gateActivationDesigns[design], Phase = (int)(hash % (uint)frames.Length) });
         }
 
         private GalaxyChunkPrototype.Body pendingInteractionBody;
@@ -202,6 +203,7 @@ namespace UniCom.Prototype
             angularVelocity = 0f;
             jumpTransitTimer = JumpBridgeTransitSeconds;
             jumpTransitActive = true;
+            TriggerGateActivation(selectedNavigationBody);
             if (jumpTransitEffect == null)
             {
                 var effect = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -238,6 +240,7 @@ namespace UniCom.Prototype
                 jumpTransitHeading * JumpBridgeArrivalOffset;
             ship.position = arrival;
             ship.rotation = Quaternion.LookRotation(jumpTransitHeading, Vector3.up);
+            TriggerGateActivation(jumpTransitDestination);
             selectedNavigationBody = jumpTransitDestination;
             autopilotDestination = null;
             autopilotPointValid = false;
