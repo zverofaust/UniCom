@@ -379,14 +379,12 @@ namespace UniCom.Prototype
             var next = ChooseNavalSite(candidates);
             if (next == fleet.Destination) return;
             int start = fleet.Destination.SystemIndex, end = next.SystemIndex;
-            fleet.Destination = next;
             fleet.Gates.Clear();
-            if (start == end) return;
-            // Search actual departure/receiving gate positions, rather than
-            // routing via stellar centers. Every node can finish by free flight.
+            if (start == end) {fleet.Destination=next;return;}
+            // Only paired gate traversals may cross system boundaries.
             var gates=new List<GalaxyChunkPrototype.Body>(bridgePairs.Keys);
             int finish=gates.Count+1, count=finish+1;
-            float drive=FleetDriveSpeed(fleet), interstellar=drive*FleetMultiplier(fleet);
+            float drive=FleetDriveSpeed(fleet);
             float spool=0f;
             foreach(var npc in fleet.Members)spool=Mathf.Max(spool,npc.Definition.rdSpoolTime);
             var costs=new float[count]; var done=new bool[count]; var prev=new int[count];
@@ -406,21 +404,18 @@ namespace UniCom.Prototype
                     if(done[j] || j==current)continue;
                     bool jump=current>0 && j<finish && bridgePairs[gates[current-1]]==gates[j-1];
                     bool local=SystemAt(current)==SystemAt(j);
-                    if(!jump && !local && j!=finish)continue;
+                    if(!jump && !local)continue;
                     Vector3 origin=Position(current);
                     if(current>0 && prev[current]>0 && bridgePairs[gates[prev[current]-1]]==gates[current-1])
                         origin=NavalArrival(gates[current-1]);
                     float distance=Vector3.Distance(origin,Position(j));
-                    // Prefer gates: free interstellar flight carries a 50% planning
-                    // penalty, plus estimated in-system departure/arrival time.
-                    float leg=jump?2.5f:local?distance/drive+spool+8f:
-                        (distance/interstellar+spool+16f+
-                         (galaxy.SystemRadius(SystemAt(current))+galaxy.SystemRadius(end))/drive)*1.5f;
+                    float leg=jump?2.5f:distance/drive+spool+8f;
                     float candidate=costs[current]+leg;
                     if(candidate>=costs[j])continue;
                     costs[j]=candidate;prev[j]=current;
                 }
             }
+            if(float.IsInfinity(costs[finish]))return;
             var route=new List<int>();
             for(int at=finish;prev[at]>=0;at=prev[at])route.Add(at);
             route.Reverse();
@@ -428,6 +423,7 @@ namespace UniCom.Prototype
                 if(route[i]<finish && route[i+1]<finish &&
                    bridgePairs[gates[route[i]-1]]==gates[route[i+1]-1])
                     fleet.Gates.Enqueue(gates[route[i]-1]);
+            if(fleet.Gates.Count>0)fleet.Destination=next;
         }
         private float FleetDriveSpeed(NavalFleet fleet)
         {
@@ -480,7 +476,7 @@ namespace UniCom.Prototype
                 foreach (var npc in fleet.Members) { cruise = Mathf.Min(cruise,npc.Definition.maxSpeed*0.75f); spool = Mathf.Max(spool,npc.Definition.rdSpoolTime); }
                 bool clear = !galaxy.IsInGravityWell(fleet.Position);
                 float drive = FleetDriveSpeed(fleet);
-                if (!galaxy.IsInsideSolarSystem(fleet.Position)) drive *= FleetMultiplier(fleet);
+                // Naval fleets never use interstellar RD speed; gates connect systems.
                 bool eligible = clear && distance > 500f + drive*dt + drive*drive/1400f;
                 fleet.Spool = eligible ? fleet.Spool + dt : 0f;
                 bool rd = eligible && fleet.Spool >= spool;

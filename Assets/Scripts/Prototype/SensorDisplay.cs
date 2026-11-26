@@ -860,17 +860,18 @@ namespace UniCom.Prototype
             }
             selectedNpc = null;
             selectionFromSensors = false;
-            if (nearest == null)
+            if (teleportEnabled && (starmapExpanded ? starmapClickCount : e.clickCount) >= 2 && !IsDocked)
             {
-                selectedNavigationBody = null;
+                selectedNavigationBody=nearest;
+                Vector3 point=new Vector3(bounds.xMin+(e.mousePosition.x-map.x)/map.width*bounds.width,
+                    0f,bounds.yMax-(e.mousePosition.y-map.y)/map.height*bounds.height);
+                TeleportTo(nearest!=null?ArrivalPoint(nearest):point);
                 e.Use();
                 return;
             }
-            if (teleportEnabled && (starmapExpanded ? starmapClickCount : e.clickCount) >= 2 && !IsDocked)
+            if (nearest == null)
             {
-                selectedNavigationBody = nearest;
-                // Teleport to the selected system's arrival area, not its star surface.
-                TeleportTo(ArrivalPoint(nearest));
+                selectedNavigationBody = null;
                 e.Use();
                 return;
             }

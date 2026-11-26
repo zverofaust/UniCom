@@ -22,11 +22,13 @@ namespace UniCom.Prototype
         private readonly List<GalaxyChunkPrototype.Body> stars;
         private readonly System.Random rng;
         private readonly int density;
+        private readonly GalaxyChunkPrototype galaxy;
         private readonly HashSet<long> edgeKeys = new HashSet<long>();
 
-        public JumpNetworkPrototype(List<GalaxyChunkPrototype.Body> stars, int seed, int density)
+        public JumpNetworkPrototype(GalaxyChunkPrototype galaxy, int seed, int density)
         {
-            this.stars = stars;
+            this.galaxy=galaxy;
+            this.stars = galaxy.Stars;
             this.density = Mathf.Clamp(density, 0, 100);
             rng = new System.Random(unchecked(seed ^ 0x4A554D50));
             Degree = new int[stars.Count];
@@ -65,9 +67,44 @@ namespace UniCom.Prototype
         private void Generate()
         {
             if (stars.Count < 2) return;
-            var active = new List<int> { 0 }; // Capital is the anchor of the commercial network.
-            for (int i = 1; i < stars.Count; i++)
-                if (rng.NextDouble() < Eligibility(stars[i].StarType)) active.Add(i);
+            // Retain half the expected isolation at the selected density.
+            double expected=0;
+            var buckets=new List<int>[] {new List<int>(),new List<int>(),new List<int>()};
+            var priority=new double[stars.Count];
+            for(int i=1;i<stars.Count;i++)
+            {
+                expected+=1-Eligibility(stars[i].StarType);
+                var region=galaxy.GetRegion(stars[i].Position);
+                int ring=region==GalaxyChunkPrototype.GalacticRegion.Rim?0:
+                    region==GalaxyChunkPrototype.GalacticRegion.Mids?1:2;
+                buckets[ring].Add(i);
+                bool dangerous=stars[i].StarType==GalaxyChunkPrototype.StellarType.Neutron ||
+                    stars[i].StarType==GalaxyChunkPrototype.StellarType.Protostar;
+                priority[i]=(dangerous?2.0:0.0)+rng.NextDouble();
+            }
+            int total=Mathf.Clamp(Mathf.RoundToInt((float)(expected*.5)),0,Mathf.Max(0,stars.Count-2));
+            double[] weights={.70,.25,.05};
+            int[] quotas=new int[3];
+            // Largest deficit allocation rounds the target shares and redistributes
+            // unavailable slots when a ring has too few systems.
+            for(int n=0;n<total;n++)
+            {
+                int best=-1;
+                for(int j=0;j<3;j++)
+                    if(quotas[j]<buckets[j].Count &&
+                        (best<0 || total*weights[j]-quotas[j]>total*weights[best]-quotas[best]))best=j;
+                if(best<0)break;
+                quotas[best]++;
+            }
+            var isolated=new HashSet<int>();
+            for(int j=0;j<3;j++)
+            {
+                buckets[j].Sort((a,b)=>priority[b].CompareTo(priority[a]));
+                for(int k=0;k<quotas[j];k++)isolated.Add(buckets[j][k]);
+            }
+            var active=new List<int>{0};
+            for(int i=1;i<stars.Count;i++)if(!isolated.Contains(i))active.Add(i);
+            Debug.Log("UniCom isolation targets | Rim "+quotas[0]+" | Mids "+quotas[1]+" | Core "+quotas[2]);
 
             // Minimum spanning tree: all gate-enabled systems belong to one usable
             // network, without requiring every star to have a gate.
