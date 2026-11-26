@@ -4,14 +4,12 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private enum PortalPhase { Enter, Transit, Exit }
+        private enum PortalPhase { Enter, Transit, Arrival, Exit }
         private PortalPhase portalPhase;
         private GalaxyChunkPrototype.Body portalSource;
         private Vector3 maneuverStart, maneuverEnd;
         private float maneuverElapsed, maneuverDuration;
         private bool portalIsWormhole, stationManeuverActive;
-        private readonly Dictionary<GalaxyChunkPrototype.Body,float> wormholeActivationTimes =
-            new Dictionary<GalaxyChunkPrototype.Body,float>();
         private Vector3 FlatDirection(Vector3 direction)
         {
             direction.y=0f;
@@ -66,10 +64,9 @@ namespace UniCom.Prototype
             portalPhase=PortalPhase.Enter;
             SetManeuverLeg(source.Position);
         }
-        private void ActivatePortalArtwork(GalaxyChunkPrototype.Body body)
+        private void ActivatePortalArtwork(GalaxyChunkPrototype.Body body, bool arrival)
         {
-            if(portalIsWormhole) wormholeActivationTimes[body]=Time.time;
-            else TriggerGateActivation(body);
+            PlayPortalEffect(body, arrival);
         }
         private void UpdatePortalTransit(float dt)
         {
@@ -77,9 +74,9 @@ namespace UniCom.Prototype
             {
                 if(!FlyManeuverLeg(dt))return;
                 SetPlayerHullVisible(false);
-                ActivatePortalArtwork(portalSource);
+                ActivatePortalArtwork(portalSource, false);
                 portalPhase=PortalPhase.Transit;
-                jumpTransitTimer=portalIsWormhole ? wormholeActivation.Length*WormholeFrameSeconds : JumpBridgeTransitSeconds;
+                jumpTransitTimer=portalIsWormhole ? 1.44f : JumpBridgeTransitSeconds;
                 return;
             }
             if(portalPhase==PortalPhase.Transit)
@@ -91,8 +88,16 @@ namespace UniCom.Prototype
                 ship.position=jumpTransitDestination.Position;
                 ship.rotation=Quaternion.LookRotation(jumpTransitHeading,Vector3.up);
                 foreach(var trail in contrails)if(trail!=null)trail.Clear();
+                ActivatePortalArtwork(jumpTransitDestination, true);
+                portalPhase=PortalPhase.Arrival;
+                jumpTransitTimer=PortalPulseSeconds;
+                return;
+            }
+            if(portalPhase==PortalPhase.Arrival)
+            {
+                jumpTransitTimer-=dt;
+                if(jumpTransitTimer>0f)return;
                 SetPlayerHullVisible(true);
-                ActivatePortalArtwork(jumpTransitDestination);
                 SetManeuverLeg(ship.position+jumpTransitHeading*JumpBridgeArrivalOffset);
                 portalPhase=PortalPhase.Exit;
                 return;

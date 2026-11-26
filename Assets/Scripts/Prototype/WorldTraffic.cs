@@ -114,10 +114,10 @@ namespace UniCom.Prototype
         private const float DriveExitBraking = 700f;
         private readonly List<Npc> nearby = new List<Npc>();
 
-        private readonly System.Action<GalaxyChunkPrototype.Body> gateActivated;
+        private readonly System.Action<GalaxyChunkPrototype.Body,bool> gateActivated;
         public WorldTraffic(GalaxyChunkPrototype galaxy, Transform parent, int perStation,
             int visualLimit, float activationRange,
-            IReadOnlyDictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body> bridgePairs, MonoBehaviour effectHost, System.Action<GalaxyChunkPrototype.Body> gateActivated = null)
+            IReadOnlyDictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body> bridgePairs, MonoBehaviour effectHost, System.Action<GalaxyChunkPrototype.Body,bool> gateActivated = null)
         {
             this.effectHost = effectHost;
             this.gateActivated = gateActivated;
@@ -402,7 +402,7 @@ namespace UniCom.Prototype
                     {
                         var gate = fleet.Gates.Dequeue();
                         var receiving = bridgePairs[gate];
-                        gateActivated?.Invoke(receiving);
+                        gateActivated?.Invoke(receiving,true);
                         fleet.Position = NavalArrival(receiving);
                         foreach (var npc in fleet.Members) npc.Home = receiving;
                         fleet.Jumping = false;
@@ -419,7 +419,7 @@ namespace UniCom.Prototype
                 {
                     fleet.Speed = fleet.Spool = 0f;
                     foreach (var npc in fleet.Members) npc.Relativistic = false;
-                    if (fleet.Gates.Count > 0) { gateActivated?.Invoke(target); fleet.Jumping = true; fleet.Wait = 2.5f; }
+                    if (fleet.Gates.Count > 0) { gateActivated?.Invoke(target,false); fleet.Jumping = true; fleet.Wait = 2.5f; }
                     else { fleet.Wait = 60f + (float)random.NextDouble()*120f; foreach (var npc in fleet.Members) npc.Home = target; }
                     PlaceFleet(fleet,false,dt); continue;
                 }
@@ -925,7 +925,7 @@ namespace UniCom.Prototype
                 var arrival = npc.Returning ? npc.Home : npc.Destination;
                 if (arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge)
                 {
-                    gateActivated?.Invoke(arrival);
+                    gateActivated?.Invoke(arrival,false);
                     Departures++;
                     if (IsPersistent(npc) && bridgePairs.TryGetValue(arrival, out var receiving))
                     {
@@ -950,7 +950,7 @@ namespace UniCom.Prototype
         private void CompleteNpcJump(Npc npc)
         {
             var receiving = npc.ReceivingBridge;
-            gateActivated?.Invoke(receiving);
+            gateActivated?.Invoke(receiving,true);
             int previousSystem = npc.Home.SystemIndex;
             npc.Home = receiving;
             if (!AssignRoute(npc, ports[receiving.SystemIndex]))
@@ -1089,7 +1089,7 @@ namespace UniCom.Prototype
         private void InitializeWorldTraffic()
         {
             worldTraffic = new WorldTraffic(galaxy, transform, trafficShipsPerStation,
-                trafficVisualLimit, trafficActivationRange, jumpBridgePairs, this, TriggerGateActivation);
+                trafficVisualLimit, trafficActivationRange, jumpBridgePairs, this, PlayPortalEffect);
         }
 
         private int DrawWorldTrafficContacts(float scale, float cx, float cy, float width, float height)

@@ -116,7 +116,7 @@ namespace UniCom.Prototype
             renderer.color = Color.white;
             gate.ArtworkVisual = visual.transform;
             gate.ArtworkSprite = artwork;
-            gateAnimations.Add(new GateAnimation { Body = gate, Renderer = renderer, Frames = frames, Activation = gateActivationDesigns[design], Phase = (int)(hash % (uint)frames.Length) });
+            gateAnimations.Add(new GateAnimation { Body = gate, Renderer = renderer, Frames = frames, Phase = (int)(hash % (uint)frames.Length) });
         }
 
         private GalaxyChunkPrototype.Body pendingInteractionBody;

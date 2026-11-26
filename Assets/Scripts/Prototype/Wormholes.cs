@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private readonly HashSet<GalaxyChunkPrototype.Body> chartedWormholes = new HashSet<GalaxyChunkPrototype.Body>();
         private readonly Dictionary<GalaxyChunkPrototype.Body, SpriteRenderer> wormholeVisuals =
             new Dictionary<GalaxyChunkPrototype.Body, SpriteRenderer>();
-        private Sprite[] wormholeIdle, wormholeActivation;
+        private Sprite[] wormholeIdle;
         private GalaxyChunkPrototype.Body wormholeTransitSource;
         private bool WormholeInSensorRange(GalaxyChunkPrototype.Body body) =>
             ship != null && (body.Position-ship.position).sqrMagnitude <= BaseSensorRange*BaseSensorRange;
@@ -49,7 +49,6 @@ namespace UniCom.Prototype
         private void CreateWormholes()
         {
             wormholeIdle=LoadWormholeFrames("",8);
-            wormholeActivation=LoadWormholeFrames("Activation/",12);
             var rng=new System.Random(unchecked(galaxy.GalaxySeed ^ 0x574F524D));
             int count=1+galaxy.Stars.Count/100;
             for(int i=0;i<count;i++)
@@ -89,11 +88,8 @@ namespace UniCom.Prototype
                 bool visible=WormholeInSensorRange(pair.Key);
                 pair.Value.gameObject.SetActive(visible);
                 if(!visible)continue;
-                float elapsed = wormholeActivationTimes.TryGetValue(pair.Key,out float started) ? Time.time-started : float.PositiveInfinity;
-                bool activating = elapsed >= 0f && elapsed < wormholeActivation.Length*WormholeFrameSeconds;
-                int frame=activating ? Mathf.Clamp((int)(elapsed/WormholeFrameSeconds),0,wormholeActivation.Length-1)
-                    : (int)(Time.time/WormholeFrameSeconds)%wormholeIdle.Length;
-                SetWormholeFrame(pair.Key,pair.Value,activating?wormholeActivation[frame]:wormholeIdle[frame]);
+                int frame=(int)(Time.time/WormholeFrameSeconds)%wormholeIdle.Length;
+                SetWormholeFrame(pair.Key,pair.Value,wormholeIdle[frame]);
             }
         }
         private void ActivateWormhole(GalaxyChunkPrototype.Body source)

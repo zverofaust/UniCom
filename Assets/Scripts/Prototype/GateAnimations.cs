@@ -12,11 +12,8 @@ namespace UniCom.Prototype
             public SpriteRenderer Renderer;
             public Sprite[] Frames;
             public int Phase;
-            public Sprite[] Activation;
-            public float ActivatedAt = float.NegativeInfinity;
         }
         private List<Sprite[]> gateDesigns;
-        private readonly List<Sprite[]> gateActivationDesigns = new List<Sprite[]>();
         private readonly List<GateAnimation> gateAnimations = new List<GateAnimation>();
         private static int FrameNumber(string name)
         {
@@ -41,12 +38,11 @@ namespace UniCom.Prototype
                 var frames = LoadGateFrames(folder, false);
                 if (frames.Length == 0) continue;
                 gateDesigns.Add(frames);
-                gateActivationDesigns.Add(LoadGateFrames(folder+"/Activation", true));
             }
             if(gateDesigns.Count==0)
             {
                 var legacy=Resources.Load<Sprite>("Gates/gate_1");
-                if(legacy!=null) { gateDesigns.Add(new[]{legacy}); gateActivationDesigns.Add(new Sprite[0]); }
+                if(legacy!=null) gateDesigns.Add(new[]{legacy});
             }
             Debug.Log("UniCom: loaded "+gateDesigns.Count+" Jump Bridge designs.");
         }
@@ -73,28 +69,13 @@ namespace UniCom.Prototype
             }
             return frames;
         }
-        private void TriggerGateActivation(GalaxyChunkPrototype.Body body)
-        {
-            foreach (var gate in gateAnimations)
-            {
-                if (gate.Body != body) continue;
-                if (gate.Activation != null && gate.Activation.Length > 0)
-                    gate.ActivatedAt = Time.time;
-                return;
-            }
-        }
         private void UpdateGateAnimations()
         {
             int tick=Mathf.FloorToInt(Time.time/GateFrameSeconds);
             foreach(var gate in gateAnimations)
             {
                 if(gate.Renderer==null || !gate.Renderer.isVisible) continue;
-                float elapsed = Time.time - gate.ActivatedAt;
-                bool activating = gate.Activation != null && elapsed >= 0f &&
-                    elapsed < gate.Activation.Length * GateFrameSeconds;
-                var frame = activating ? gate.Activation[Mathf.Min(gate.Activation.Length-1,
-                    Mathf.FloorToInt(elapsed/GateFrameSeconds))] :
-                    gate.Frames[(tick+gate.Phase)%gate.Frames.Length];
+                var frame=gate.Frames[(tick+gate.Phase)%gate.Frames.Length];
                 if(gate.Renderer.sprite==frame) continue;
                 gate.Renderer.sprite=frame;
                 gate.Body.ArtworkSprite=frame;
