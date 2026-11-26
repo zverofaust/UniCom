@@ -390,9 +390,42 @@ namespace UniCom.Prototype
             system==0 || (colonyNetwork!=null && system>=0 &&
                 system<colonyNetwork.Degree.Length && colonyNetwork.Degree[system]>0);
 
+        private void AssignNetworkStarNames(JumpNetworkPrototype network)
+        {
+            // Separate RNG preserves the seeded physical galaxy layout.
+            var names=new HashSet<string>(System.StringComparer.OrdinalIgnoreCase) { "UniCom" };
+            var namingRandom=new System.Random(unchecked(GalaxySeed ^ 0x4E414D45));
+            for(int i=1;i<Stars.Count;i++)
+            {
+                var star=Stars[i];
+                string old=star.Name;
+                string name;
+                if(network.Degree[i]==0)name="Uncharted-"+i.ToString("D3");
+                else if(!old.StartsWith("Uncharted-") && names.Add(old))name=old;
+                else
+                {
+                    do
+                    {
+                        name=StarPrefixes[namingRandom.Next(StarPrefixes.Length)] +
+                            StarSuffixes[namingRandom.Next(StarSuffixes.Length)] +
+                            StarSuffixes[namingRandom.Next(StarSuffixes.Length)];
+                    }while(!names.Add(name));
+                }
+                if(old==name)continue;
+                foreach(var body in Bodies)
+                {
+                    if(body.SystemIndex!=i)continue;
+                    string previous=body.Name;
+                    body.Name=body==star?name:name+previous.Substring(old.Length);
+                    if(body.ArtworkVisual!=null)body.ArtworkVisual.name=body.Name+" Artwork";
+                }
+            }
+        }
+
         public void GenerateColoniesAndStations(JumpNetworkPrototype network)
         {
             colonyNetwork=network;
+            AssignNetworkStarNames(network);
             Body secondRocky=Bodies.Find(body=>body.SystemIndex==0 && body.Name=="UniCom Prime");
             foreach(var body in Bodies)
             {

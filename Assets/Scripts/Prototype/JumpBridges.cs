@@ -191,6 +191,13 @@ namespace UniCom.Prototype
             if (!SelectedJumpBridgeInRange) return;
             var source = selectedNavigationBody;
             var destination = jumpBridgePairs[source];
+            if (galacticAutopilot && galacticStopIndex < galacticGateStops.Count &&
+                galacticGateStops[galacticStopIndex] == source) galacticStopIndex++;
+            if (pendingInteractionBody == source)
+            {
+                pendingInteractionBody = null;
+                pendingStationDock = false;
+            }
             Vector3 entry = source.Position - galaxy.Stars[source.SystemIndex].Position;
             Vector3 exit = galaxy.Stars[destination.SystemIndex].Position - destination.Position;
             BeginPortalTransit(source, destination, entry, exit, false);

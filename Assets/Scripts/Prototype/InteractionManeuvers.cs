@@ -100,11 +100,13 @@ namespace UniCom.Prototype
                 chartedWormholes.Add(portalSource);
                 chartedWormholes.Add(jumpTransitDestination);
             }
+            var completedSource=portalSource;
             selectedNavigationBody=jumpTransitDestination;
             autopilotDestination=null;autopilotPointValid=false;autopilotBodyArrivalValid=false;
             navigationRoute.Clear();
             jumpTransitActive=false;wormholeTransitSource=null;jumpTransitDestination=null;portalSource=null;
-            if(!portalIsWormhole)ResumeGalacticAutopilotAfterJump();
+            UpdateStellarDiscovery();
+            if(!portalIsWormhole)ResumeGalacticAutopilotAfterJump(completedSource);
         }
         private float StationTouchDistance(GalaxyChunkPrototype.Body station)
         {

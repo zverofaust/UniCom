@@ -142,8 +142,11 @@ namespace UniCom.Prototype
             reverse.Reverse();
             // A paired receiving gate is a transit endpoint, not an approach stop.
             for (int i = 0; i < reverse.Count; i++)
-                if (i == 0 || jumpBridgePairs[reverse[i - 1]] != reverse[i])
+                if (i + 1 < reverse.Count && jumpBridgePairs[reverse[i]] == reverse[i + 1])
+                {
                     galacticGateStops.Add(reverse[i]);
+                    i++;
+                }
             SetGalacticLeg();
             RefreshGalacticEta();
         }
@@ -190,7 +193,6 @@ namespace UniCom.Prototype
                     JumpBridgeActivationRange)
                 {
                     selectedNavigationBody = gate;
-                    galacticStopIndex++;
                     ActivateSelectedJumpBridge();
                 }
             }
@@ -231,10 +233,21 @@ namespace UniCom.Prototype
                 galacticEtaSeconds += Mathf.Max(0f, relativisticCountdown);
         }
 
-        private void ResumeGalacticAutopilotAfterJump()
+        private void ResumeGalacticAutopilotAfterJump(GalaxyChunkPrototype.Body source)
         {
+            if (!galacticAutopilot) return;
+            if (galacticDestination == source)
+            {
+                galacticAutopilot=false;
+                galacticDestination=null;
+                galacticGateStops.Clear();
+                galacticStopIndex=0;
+                autopilotActive=false;
+                return;
+            }
             if (FinishGalacticSystemArrival()) return;
-            if (galacticAutopilot) SetGalacticLeg();
+            // Replan from the actual receiving system, including newly discovered links.
+            PlanGalacticRoute(galacticDestination);
         }
 
         private static string FormatGalacticEta(float seconds)
