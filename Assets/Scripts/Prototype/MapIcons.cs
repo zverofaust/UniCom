@@ -142,8 +142,8 @@ namespace UniCom.Prototype
                 case 12: DrawCelestialMapIcon("planet_d",x,y,size*.7f,NeutralMapColor); break;
                 case 13: DrawCelestialMapIcon("star",x,y,size,NeutralMapColor); break;
                 case 14: DrawMapGlyph(MapGlyph.Asteroid,x,y,size,NeutralMapColor); break;
-                case 21: DrawMapGlyph(MapGlyph.Unknown,x,y,size,NeutralMapColor); break;
-                case 22: DrawMapGlyph(MapGlyph.Anomaly,x,y,size,NeutralMapColor); break;
+                case 20: DrawMapGlyph(MapGlyph.Unknown,x,y,size,NeutralMapColor); break;
+                case 21: DrawMapGlyph(MapGlyph.Anomaly,x,y,size,NeutralMapColor); break;
             }
         }
     }

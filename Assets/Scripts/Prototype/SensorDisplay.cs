@@ -232,15 +232,15 @@ namespace UniCom.Prototype
         }
 
 
-        private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, Heading, UnknownSignals, Anomalies }
-        private uint radarFilters = (1u << 23) - 1u;
+        private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, UnknownSignals, Anomalies }
+        private uint radarFilters = (1u << 22) - 1u;
         private bool RadarOn(RadarFilter filter) => (radarFilters & (1u << (int)filter)) != 0;
         private static readonly string[] RadarSectionNames = { "SHIPS & STATIONS", "AFFILIATION", "CELESTIAL BODIES", "UI", "SIGNALS" };
         private static readonly string[][] RadarSectionLabels = {
             new[] { "Light Craft", "Medium Ships", "Large Ships", "Stations", "Jump Bridges", "Outposts", "Derelicts & Wrecks" },
             new[] { "UniCom", "Civilian", "Hostile", "Unidentified" },
             new[] { "Planets", "Moons", "Stars", "Small Objects", "Orbital Lines" },
-            new[] { "Sensor Range", "Grid Lines", "Object Labels", "Navigation Route", "Heading Indicators" },
+            new[] { "Sensor Range", "Grid Lines", "Object Labels", "Navigation Route" },
             new[] { "Unknown Signals", "Anomalies" }
         };
         private Rect ExpandedRadarViewport(Rect panel)
@@ -256,7 +256,7 @@ namespace UniCom.Prototype
             var rect = new Rect(panel.x + 12f, panel.y + 39f,
                 radar.x - panel.x - 24f, panel.height - 101f);
             GUI.Box(rect, GUIContent.none);
-            float row = Mathf.Clamp((rect.height - 38f) / 28f, 10f, 22f);
+            float row = Mathf.Clamp((rect.height - 38f) / 27f, 10f, 22f);
             int font = row < 18f ? 10 : 12;
             var toggle = new GUIStyle(GUI.skin.toggle) { fontSize = font };
             var heading = new GUIStyle(GUI.skin.label) { fontSize = font, fontStyle = FontStyle.Bold };
@@ -283,7 +283,7 @@ namespace UniCom.Prototype
                 }
             }
             if (GUI.Button(new Rect(rect.x + 7f, y + 3f, rect.width - 14f, 24f), "Reset Filters"))
-                radarFilters = (1u << 23) - 1u;
+                radarFilters = (1u << 22) - 1u;
         }
         private bool RadarBodyVisible(GalaxyChunkPrototype.Body body)
         {
@@ -377,7 +377,7 @@ namespace UniCom.Prototype
                 if (RadarOn(RadarFilter.Labels) && sensorExpanded && (body == selectedNavigationBody || new Rect(px-radius-5f, py-radius-5f, radius*2f+10f, radius*2f+10f).Contains(Event.current.mousePosition)))
                     GUI.Label(new Rect(px + radius + 4f, py - 10f, 180f, 20f), body.Name);
                 if (body == selectedNavigationBody)
-                    DrawRadarCircle(px, py, radius + 4f, new Color(0.30f, 1f, 1f, 0.95f));
+                    DrawSelectionCorners(px, py, Mathf.Max(7f, radius + 4f));
             }
             // Draw the true physical range at this zoom. The GUI group clips
             // the circle naturally; close zooms may show no boundary at all.
@@ -461,10 +461,10 @@ namespace UniCom.Prototype
                 float x = (star.Position.x - bounds.xMin) / bounds.width * map.width;
                 float y = (bounds.yMax - star.Position.z) / bounds.height * map.height;
                 if (x < 0f || x > map.width || y < 0f || y > map.height) continue;
-                DrawCelestialMapIcon("star",x,y,10f,star.Tint);
+                DrawRadarDisc(x, y, 3f, star.Tint);
                 if (star == selectedNavigationBody)
                 {
-                    DrawRadarCircle(x, y, 7f, new Color(0.3f, 1f, 1f));
+                    DrawSelectionCorners(x, y, 7f);
                 }
             }
             if (showSectorGrid) DrawSectorGrid(map, bounds);
