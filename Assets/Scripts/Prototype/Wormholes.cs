@@ -6,7 +6,7 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private const float WormholeFrameSeconds = .12f;
-        private const float WormholeDiameter = 100f;
+        private const float WormholeDiameter = 50f;
         private readonly Dictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body> wormholePairs =
             new Dictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body>();
         private readonly HashSet<GalaxyChunkPrototype.Body> chartedWormholes = new HashSet<GalaxyChunkPrototype.Body>();
