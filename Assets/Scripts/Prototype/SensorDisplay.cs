@@ -888,7 +888,7 @@ namespace UniCom.Prototype
             bool planet = body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
                 body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
                 body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
-            return (star ? 236f : bridge ? 112f : planet ? 90f : 70f) +
+            return (star ? (body.SystemIndex == 0 ? 214f : 236f) : bridge ? 112f : planet ? 90f : 70f) +
                 (showDistance && !bridge ? 23f : 0f);
         }
 
@@ -967,10 +967,13 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
                     "SECTOR: " + galaxy.GetSector(body.Position).ToString("000"), style);
                 y += 22f;
-                GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
-                    "RING: " + GalaxyChunkPrototype.RegionName(
-                        galaxy.GetRegion(body.Position)), style);
-                y += 22f;
+                if(body.SystemIndex != 0)
+                {
+                    GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
+                        "RING: " + GalaxyChunkPrototype.RegionName(
+                            galaxy.GetRegion(body.Position)), style);
+                    y += 22f;
+                }
                 GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
                     "JUMPS: " + JumpDistanceToSystem(body.SystemIndex), style);
                 y += 22f;
