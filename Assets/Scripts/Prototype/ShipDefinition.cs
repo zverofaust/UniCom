@@ -59,6 +59,23 @@ namespace UniCom.Prototype
             if (classAsset == null) def.displayName = parts.Length > 1 ? ToTitle(baseId.Substring(type.Length + 1)) : ToTitle(id);
             def.sprite = "ship_" + id;
             def.unicomVariant=unicom;
+            if(def.cargoCapacity<=0f)
+            {
+                switch(def.shipType)
+                {
+                    case "shuttle": def.cargoCapacity=25;break;
+                    case "cutter": def.cargoCapacity=40;break;
+                    case "merchant": def.cargoCapacity=100;break;
+                    case "transport": def.cargoCapacity=250;break;
+                    case "freighter": def.cargoCapacity=500;break;
+                    case "corvette": def.cargoCapacity=60;break;
+                    case "frigate": def.cargoCapacity=80;break;
+                    case "cruiser": def.cargoCapacity=120;break;
+                    case "battlecruiser": def.cargoCapacity=160;break;
+                    case "battleship": def.cargoCapacity=200;break;
+                    default: def.cargoCapacity=25;break;
+                }
+            }
             if(baseId=="transport_zeppelin")def.specializedCargo="Volatiles";
             if(baseId=="freighter_startrotter")def.specializedCargo="Passengers";
             // Pixel dimensions are the authored relative hull scale. Frankfurt anchors the world scale.

@@ -123,6 +123,7 @@ namespace UniCom.Prototype
             jumpNetwork = new JumpNetworkPrototype(galaxy, seed,
                 Mathf.RoundToInt(jumpConnectionDensity));
             galaxy.GenerateColoniesAndStations(jumpNetwork);
+            InitializeCommodityMarkets(seed);
             galaxy.FinalizeSystemBoundaries();
             Debug.Log("UniCom jump network: " + jumpNetwork.Connections.Count +
                 " links, " + jumpNetwork.ConnectedSystems + " connected systems, " +
@@ -372,6 +373,7 @@ namespace UniCom.Prototype
         private void FixedUpdate()
         {
             if (!galaxyStarted) return;
+            marketTime+=Time.fixedDeltaTime;
             UpdateStellarDiscovery();
             worldTraffic?.Tick(Time.fixedDeltaTime, ship.position);
             if (selectedNpc != null && (selectedNpc.Retired || selectedNpc.State == WorldTraffic.State.Docked)) selectedNpc = null;

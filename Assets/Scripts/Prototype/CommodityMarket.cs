@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Commodity = UniCom.Prototype.WorldTraffic.Commodity;
+using Body = UniCom.Prototype.GalaxyChunkPrototype.Body;
+using Archetype = UniCom.Prototype.GalaxyChunkPrototype.StationArchetype;
+
+namespace UniCom.Prototype
+{
+    // Spot orders are independent of contracted NPC cargo and production.
+    public sealed class CommodityMarket
+    {
+        public static readonly string[] Names={"Raw Materials","Volatiles","Manufactured Goods","Provisions","Fuel","Advanced Components","Black Market Goods"};
+        private static readonly int[] Values={10,15,50,20,30,100,200};
+        private static readonly int[] Minimum={10,51,151,401,1001}, Maximum={50,150,400,1000,2500};
+        private static readonly int[,] Weights={
+            {65,25,8,2,0},{50,30,15,4,1},{35,32,23,8,2},
+            {22,30,30,14,4},{12,23,32,24,9},{5,15,30,32,18}};
+        public sealed class Order
+        {
+            public Commodity Commodity;
+            public bool StationSells;
+            public int Quantity, Capacity, BasePrice;
+            internal double Expiry, Recovery, LastUpdate;
+            public int Price
+            {
+                get
+                {
+                    float remaining=(float)Quantity/Mathf.Max(1,Capacity);
+                    return Mathf.Max(1,Mathf.RoundToInt(BasePrice*(StationSells?1f+.5f*(1f-remaining):1f-.5f*(1f-remaining))));
+                }
+            }
+        }
+        public readonly List<Order> Orders=new List<Order>();
+        private readonly System.Random rng;
+        private readonly Body station;
+        public CommodityMarket(Body station,int seed)
+        {
+            this.station=station;rng=new System.Random(seed);
+            Generate(0);
+        }
+        private bool Wildcard=>station.StationType==Archetype.CommercialHub || (station.SystemIndex==0 && station.Name=="Unity Station");
+        private bool PrimaryExport(Commodity c)
+        {
+            switch(station.StationType)
+            {
+                case Archetype.MiningStation:return c==Commodity.RawMaterials;
+                case Archetype.VolatileExtractionPlant:return c==Commodity.Volatiles;
+                case Archetype.ManufacturingFacility:return c==Commodity.ManufacturedGoods;
+                case Archetype.HighTechManufacturingFacility:return c==Commodity.AdvancedComponents;
+                case Archetype.FuelRefinery:return c==Commodity.Fuel;
+                case Archetype.AgriculturalStation:return c==Commodity.Provisions;
+                default:return false;
+            }
+        }
+        private bool PrimaryImport(Commodity c)
+        {
+            switch(station.StationType)
+            {
+                case Archetype.MiningStation:case Archetype.VolatileExtractionPlant:return c==Commodity.Fuel||c==Commodity.Provisions;
+                case Archetype.ManufacturingFacility:return c==Commodity.RawMaterials||c==Commodity.Fuel;
+                case Archetype.HighTechManufacturingFacility:return c==Commodity.ManufacturedGoods||c==Commodity.RawMaterials;
+                case Archetype.FuelRefinery:return c==Commodity.Volatiles;
+                case Archetype.AgriculturalStation:return c==Commodity.ManufacturedGoods||c==Commodity.Fuel;
+                case Archetype.Shipyard:return c==Commodity.ManufacturedGoods||c==Commodity.AdvancedComponents;
+                case Archetype.ResearchOutpost:return c==Commodity.AdvancedComponents||c==Commodity.Provisions;
+                default:return false;
+            }
+        }
+        private Order Create(Commodity c,bool sells,double now)
+        {
+            int level=Mathf.Clamp(station.Parent==null?0:station.Parent.ColonyLevel,0,5);
+            int roll=rng.Next(100),tier=0;
+            while(tier<4 && roll>=Weights[level,tier]){roll-=Weights[level,tier];tier++;}
+            int capacity=rng.Next(Minimum[tier],Maximum[tier]+1);
+            float factor=(sells?.90f:1.10f)*(.8f+(float)rng.NextDouble()*.4f);
+            return new Order{Commodity=c,StationSells=sells,Capacity=capacity,Quantity=capacity,
+                BasePrice=Mathf.Max(1,Mathf.RoundToInt(Values[(int)c]*factor)),
+                Expiry=now+900+rng.Next(1801),LastUpdate=now};
+        }
+        private bool Eligible(Commodity c,bool sells)
+        {
+            if(Wildcard)return rng.NextDouble()<.65;
+            if(sells)return PrimaryExport(c) || (c==Commodity.BlackMarketGoods && rng.NextDouble()<.12);
+            return rng.NextDouble()<(PrimaryImport(c)?.90:PrimaryExport(c)?.08:.25);
+        }
+        private void Generate(double now)
+        {
+            for(int i=0;i<Names.Length;i++)
+                for(int side=0;side<2;side++)
+                {
+                    var c=(Commodity)i;bool sells=side==0;
+                    if(Eligible(c,sells))Orders.Add(Create(c,sells,now));
+                }
+        }
+        private double nextRefresh=300;
+        public void Advance(double now)
+        {
+            for(int i=Orders.Count-1;i>=0;i--)
+            {
+                var o=Orders[i];
+                if(now>=o.Expiry){Orders.RemoveAt(i);continue;}
+                // Equal absolute recovery rate for every colony level.
+                o.Recovery+=(now-o.LastUpdate)/12.0;o.LastUpdate=now;
+                int units=(int)Math.Min(o.Recovery,int.MaxValue);
+                if(units>0){o.Quantity=Mathf.Min(o.Capacity,o.Quantity+units);o.Recovery-=units;}
+                if(o.Quantity==o.Capacity)o.Recovery=0;
+            }
+            if(now<nextRefresh)return;
+            nextRefresh=now+300;
+            for(int i=0;i<Names.Length;i++)
+                for(int side=0;side<2;side++)
+                {
+                    var c=(Commodity)i;bool sells=side==0;
+                    if(!Orders.Exists(o=>o.Commodity==c && o.StationSells==sells) && Eligible(c,sells))
+                        Orders.Add(Create(c,sells,now));
+                }
+        }
+    }
+
+    public sealed partial class SpaceMovementPrototype
+    {
+        private readonly Dictionary<Body,CommodityMarket> commodityMarkets=new Dictionary<Body,CommodityMarket>();
+        private readonly WorldTraffic.CargoManifest playerCargo=new WorldTraffic.CargoManifest();
+        private long playerCredits=500;
+        private double marketTime;
+        private CommodityMarket.Order selectedSale,selectedOffer,transactionOrder;
+        private int transactionQuantity=1;
+        private string transactionText="1",marketMessage="";
+        private Vector2 salesScroll,offersScroll;
+        public long PlayerCredits=>playerCredits;
+        public int PlayerCargoQuantity(Commodity commodity)=>playerCargo.Quantity(commodity);
+        public int PlayerCargoUsed=>playerCargo.Total;
+        public int PlayerCargoCapacity=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.cargoCapacity));
+        private void InitializeCommodityMarkets(int seed)
+        {
+            commodityMarkets.Clear();playerCargo.Clear();playerCredits=500;marketTime=0;
+            var rng=new System.Random(unchecked(seed^0x4D41524B));
+            foreach(var body in galaxy.Bodies)
+                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station)
+                    commodityMarkets.Add(body,new CommodityMarket(body,rng.Next()));
+            ResetMarketSelection();
+        }
+        private void ResetMarketSelection()
+        {
+            selectedSale=selectedOffer=transactionOrder=null;
+            salesScroll=offersScroll=Vector2.zero;marketMessage="";
+        }
+        private CommodityMarket CurrentMarket()
+        {
+            if(dockedStation==null || !commodityMarkets.TryGetValue(dockedStation,out var market))return null;
+            market.Advance(marketTime);return market;
+        }
+        private int MaxTransaction(CommodityMarket.Order order)
+        {
+            if(order==null)return 0;
+            if(order.StationSells)
+                return Mathf.Max(0,Mathf.Min(order.Quantity,Mathf.Min(PlayerCargoCapacity-PlayerCargoUsed,
+                    (int)Math.Min(int.MaxValue,playerCredits/order.Price))));
+            return Mathf.Min(order.Quantity,playerCargo.Quantity(order.Commodity));
+        }
+        private bool ExecuteTransaction(CommodityMarket.Order order,int quantity)
+        {
+            var market=CurrentMarket();
+            if(market==null || !market.Orders.Contains(order) || quantity<=0 || quantity>MaxTransaction(order))return false;
+            long total=(long)quantity*order.Price;
+            if(order.StationSells){playerCredits-=total;playerCargo.Add(order.Commodity,quantity);}
+            else{playerCargo.Remove(order.Commodity,quantity);playerCredits+=total;}
+            order.Quantity-=quantity;
+            marketMessage=(order.StationSells?"Purchased ":"Sold ")+quantity+" "+CommodityMarket.Names[(int)order.Commodity]+" for "+total+" Cr.";
+            return true;
+        }
+        private void DrawCommodityMarket(Rect rect)
+        {
+            var market=CurrentMarket();
+            if(market==null){GUI.Label(rect,"No commodity market available.");return;}
+            if(!market.Orders.Contains(selectedSale))selectedSale=null;
+            if(!market.Orders.Contains(selectedOffer))selectedOffer=null;
+            GUI.Label(new Rect(rect.x,rect.y,rect.width,22),"Credits: "+playerCredits+" Cr     Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
+            float width=(rect.width-8)/2;
+            DrawOrderSheet(new Rect(rect.x,rect.y+26,width,rect.height-50),market,true,ref selectedSale,ref salesScroll);
+            DrawOrderSheet(new Rect(rect.x+width+8,rect.y+26,width,rect.height-50),market,false,ref selectedOffer,ref offersScroll);
+            GUI.Label(new Rect(rect.x,rect.yMax-22,rect.width,22),marketMessage);
+        }
+        private void DrawOrderSheet(Rect rect,CommodityMarket market,bool sells,ref CommodityMarket.Order selected,ref Vector2 scroll)
+        {
+            GUI.Box(rect,GUIContent.none);
+            GUI.Label(new Rect(rect.x+5,rect.y+3,rect.width-10,22),sells?"STATION SALES":"STATION OFFERS");
+            float w=rect.width-25;
+            var style=new GUIStyle(GUI.skin.label){fontSize=11};
+            GUI.Label(new Rect(rect.x+5,rect.y+25,w*.56f,20),"Commodity",style);
+            GUI.Label(new Rect(rect.x+5+w*.56f,rect.y+25,w*.20f,20),"Qty",style);
+            GUI.Label(new Rect(rect.x+5+w*.76f,rect.y+25,w*.24f,20),"Cr/unit",style);
+            var orders=market.Orders.FindAll(o=>o.StationSells==sells);
+            orders.Sort((a,b)=>a.Commodity.CompareTo(b.Commodity));
+            var viewport=new Rect(rect.x+4,rect.y+46,rect.width-8,Mathf.Max(1,rect.height-82));
+            scroll=GUI.BeginScrollView(viewport,scroll,new Rect(0,0,w,Mathf.Max(viewport.height,orders.Count*26)));
+            for(int i=0;i<orders.Count;i++)
+            {
+                var o=orders[i];float y=i*26;
+                if(GUI.Toggle(new Rect(0,y,w,25),selected==o,GUIContent.none,"Button"))selected=o;
+                GUI.Label(new Rect(4,y,w*.56f-4,25),CommodityMarket.Names[(int)o.Commodity],style);
+                GUI.Label(new Rect(w*.56f,y,w*.20f,25),o.Quantity.ToString(),style);
+                GUI.Label(new Rect(w*.76f,y,w*.24f,25),o.Price.ToString(),style);
+            }
+            GUI.EndScrollView();
+            bool enabled=GUI.enabled;GUI.enabled=enabled && MaxTransaction(selected)>0;
+            if(GUI.Button(new Rect(rect.x+5,rect.yMax-31,rect.width-10,26),sells?"Buy":"Sell"))
+            {
+                transactionOrder=selected;transactionQuantity=1;transactionText="1";
+            }
+            GUI.enabled=enabled;
+        }
+        private void DrawCommodityTransaction(Rect outer)
+        {
+            var market=CurrentMarket();var order=transactionOrder;
+            if(market==null || !market.Orders.Contains(order))
+            {transactionOrder=null;marketMessage="Order expired.";return;}
+            float w=Mathf.Min(440,outer.width-20),h=Mathf.Min(300,outer.height-20);
+            var rect=new Rect(outer.center.x-w/2,outer.center.y-h/2,w,h);
+            DrawOpaqueDockingBackground(rect);GUI.Box(rect,order.StationSells?"BUY COMMODITY":"SELL COMMODITY");
+            float x=rect.x+16,y=rect.y+32,inner=w-32;
+            int max=MaxTransaction(order);
+            GUI.Label(new Rect(x,y,inner,24),CommodityMarket.Names[(int)order.Commodity]+" — "+order.Price+" Cr/unit");
+            GUI.Label(new Rect(x,y+28,inner,24),"Order available: "+order.Quantity+"    In cargo: "+playerCargo.Quantity(order.Commodity));
+            GUI.Label(new Rect(x,y+54,inner,24),"Credits: "+playerCredits+"    Free cargo: "+Mathf.Max(0,PlayerCargoCapacity-PlayerCargoUsed));
+            GUI.Label(new Rect(x,y+80,inner,22),"Maximum transaction: "+max);
+            int slider=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(x,y+110,inner-90,22),Mathf.Clamp(transactionQuantity,0,max),0,Mathf.Max(1,max)));
+            slider=Mathf.Clamp(slider,0,max);
+            if(slider!=Mathf.Clamp(transactionQuantity,0,max)){transactionQuantity=slider;transactionText=slider.ToString();}
+            string entered=GUI.TextField(new Rect(x+inner-80,y+103,80,27),transactionText,10);
+            if(entered!=transactionText){transactionText=entered;int.TryParse(entered,out transactionQuantity);}
+            bool valid=int.TryParse(transactionText,out int amount)&&amount>0&&amount<=max;
+            GUI.Label(new Rect(x,y+140,inner,24),"Total: "+(valid?((long)amount*order.Price)+" Cr":"Invalid quantity"));
+            bool enabled=GUI.enabled;GUI.enabled=enabled&&valid;
+            if(GUI.Button(new Rect(x,rect.yMax-48,inner*.55f-4,34),"Confirm "+(order.StationSells?"Buy":"Sell")))
+            {
+                if(ExecuteTransaction(order,amount))transactionOrder=null;
+                else marketMessage="Order changed. Review quantity.";
+            }
+            GUI.enabled=enabled;
+            if(GUI.Button(new Rect(x+inner*.55f,rect.yMax-48,inner*.45f,34),"Cancel"))transactionOrder=null;
+        }
+    }
+}

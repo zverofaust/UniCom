@@ -33,6 +33,7 @@ namespace UniCom.Prototype
         {
             if (station == null || station.Kind != GalaxyChunkPrototype.BodyKind.Station) return;
             dockedStation = station;
+            ResetMarketSelection();
             dockPage = DockPage.Overview;
             dockingWindowMinimized = false;
             dockMarketTab = DockMarketTab.Commodities;
@@ -77,6 +78,7 @@ namespace UniCom.Prototype
         private void UndockFromStation()
         {
             if (!IsDocked) return;
+            ResetMarketSelection();
             BeginStationDeparture(dockedStation);
             dockedStation = null;
             dockingWindowMinimized = false;
@@ -155,6 +157,7 @@ namespace UniCom.Prototype
             float width = outer.width, height = outer.height;
             DrawOpaqueDockingBackground(outer);
             GUI.Box(outer, GUIContent.none);
+            if(transactionOrder!=null){DrawCommodityTransaction(outer);return;}
             float headerHeight = 94f;
             GUI.Box(new Rect(outer.x + 8f, outer.y + 8f, width - 16f, headerHeight), GUIContent.none);
             var portrait = new Rect(outer.x + 38f, outer.y + 17f, 76f, 76f);
@@ -242,10 +245,15 @@ namespace UniCom.Prototype
                     if (GUI.Toggle(new Rect(x + i * (tabWidth + 6f), y, tabWidth, 32f),
                         (int)dockMarketTab == i, tabs[i], "Button"))
                         dockMarketTab = (DockMarketTab)i;
+                if(dockMarketTab==DockMarketTab.Commodities)
+                    DrawCommodityMarket(new Rect(x,y+40f,w,body.yMax-y-46f));
+                else
+                {
                 GUI.Label(new Rect(x, y + 52f, w, 28f), tabs[(int)dockMarketTab], heading);
                 GUI.Label(new Rect(x, y + 93f, w, 90f),
                     "Station market inventory, prices and transactions will appear here " +
                     "when the economy and purchasing systems are connected.", paragraph);
+                }
             }
             else if (dockPage == DockPage.Hangar)
             {
