@@ -1072,6 +1072,7 @@ namespace UniCom.Prototype
                 cargoInventoryMinimized=!cargoInventoryMinimized;
             }
             float x=panel.x+10f,y=panel.y+30f,w=panel.width-20f;
+            DrawReadoutInset(new Rect(x-4,y-2,w+8,panel.yMax-y-4));
             GUI.Label(new Rect(x,y,w,20f),"Credits: "+PlayerCredits.ToString("N0")+" ₵");
             GUI.Label(new Rect(x,y+20f,w,20f),"Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
             if(!cargoInventoryMinimized)
@@ -1121,39 +1122,6 @@ namespace UniCom.Prototype
         private void DrawFlightHud()
         {
             if(sensorExpanded || starmapExpanded || (IsDocked&&!dockingWindowMinimized))return;
-            const float navigationWidth = 220f;
-            float navigationX = Screen.width - navigationWidth - 14f;
-            float navigationY = Screen.height - 258f - 14f;
-            GUI.Box(new Rect(navigationX, navigationY - 314f, navigationWidth, 28f),
-                string.Format("SPEED: {0:0.0} SU/s", velocity.magnitude));
-            var driveRect = new Rect(navigationX, navigationY - 140f, navigationWidth, 30f);
-            string driveLabel = relativisticDriveEngaged ? "RELATIVISTIC DRIVE: ON"
-                : relativisticDriveCharging ? "RELATIVISTIC DRIVE: " + Mathf.CeilToInt(relativisticCountdown)
-                : "ENGAGE RELATIVISTIC DRIVE";
-            if (GUI.Button(driveRect, driveLabel) && !jumpTransitActive && !IsDocked)
-            {
-                if (autopilotActive && (relativisticDriveEngaged || relativisticDriveCharging))
-                {
-                    Log(ShipLog.Category.Navigation,"Autopilot disengaged.");
-                    autopilotActive = false;
-                    galacticAutopilot = false;
-                    autoSpeedDeparturePending = false;
-                    autopilotFtlRealignment = false;
-                }
-                ToggleRelativisticDrive();
-            }
-            GUI.Label(new Rect(navigationX + 4f, navigationY - 107f, navigationWidth - 8f, 20f),
-                autopilotActive ? "AUTOPILOT ENGAGED" : "AUTOPILOT DISENGAGED");
-            GUI.Label(new Rect(navigationX + 4f, navigationY - 87f, navigationWidth - 8f, 40f),
-                autopilotActive && HasNavigationTarget
-                    ? "DESTINATION: " + DestinationLabel : "DESTINATION: NONE");
-            if (GUI.Button(new Rect(navigationX, navigationY - 49f, 128f, 27f),
-                autopilotActive ? "STOP AUTOPILOT" : "AUTOPILOT"))
-            {
-                galacticAutopilot = false;
-                ToggleAutopilot();
-            }
-
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawWorldSelectionIndicator();
 
@@ -1408,7 +1376,7 @@ namespace UniCom.Prototype
             Vector2 gui = new Vector2(position.x, Screen.height - position.y);
             bool blocked = WindowBarRect().Contains(gui) || OverGlobalDevtools(gui);
             foreach(int id in windowOrder)if(WindowVisible(id)&&WindowRect(id).Contains(gui))blocked=true;
-            blocked |= gui.x >= Screen.width - 246f && gui.y >= Screen.height - 620f;
+
             if (devtoolsVisible)
             {
                 if (selectedNavigationBody != null)

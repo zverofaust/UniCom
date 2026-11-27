@@ -140,7 +140,7 @@ namespace UniCom.Prototype
         public int PlayerCargoCapacity=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.cargoCapacity));
         private void InitializeCommodityMarkets(int seed)
         {
-            commodityMarkets.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=500;marketTime=0;ResetShipLog();
+            commodityMarkets.Clear();stationContactRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=500;marketTime=0;ResetShipLog();
             var rng=new System.Random(unchecked(seed^0x4D41524B));
             foreach(var body in galaxy.Bodies)
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station)

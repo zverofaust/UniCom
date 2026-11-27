@@ -82,7 +82,7 @@ namespace UniCom.Prototype
         {
             if (!IsDocked) return;
             ResetMarketSelection();
-            Log(ShipLog.Category.Navigation,"Departure ordered: "+dockedStation.Name+".");
+            Log(ShipLog.Category.Navigation,"Undocking initiated: "+dockedStation.Name+".");
             BeginStationDeparture(dockedStation);
             dockedStation = null;
             dockingWindowMinimized = false;
@@ -273,10 +273,7 @@ namespace UniCom.Prototype
             }
             else if (dockPage == DockPage.Contacts)
             {
-                GUI.Label(new Rect(x, y, w, 26f), "Contacts", heading);
-                GUI.Label(new Rect(x, y + 38f, w, 110f),
-                    "Station contacts, rumours, side missions, UniCom commissions " +
-                    "and charters will appear here as their systems are implemented.", paragraph);
+                DrawStationContacts(body);
             }
             else if (dockPage == DockPage.SystemTelemetry)
             {

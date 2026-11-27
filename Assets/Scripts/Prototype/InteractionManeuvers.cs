@@ -133,7 +133,7 @@ namespace UniCom.Prototype
         }
         private void UpdateStationManeuver(float dt)
         {
-            if(FlyManeuverLeg(dt)){stationManeuverActive=false;Log(ShipLog.Category.Navigation,"Departure complete.");}
+            if(FlyManeuverLeg(dt)){stationManeuverActive=false;Log(ShipLog.Category.Navigation,"Undocking complete.");}
         }
     }
 }

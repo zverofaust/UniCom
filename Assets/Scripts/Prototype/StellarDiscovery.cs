@@ -16,7 +16,7 @@ namespace UniCom.Prototype
         private bool IsUnexploredStar(GalaxyChunkPrototype.Body body)=>
             body!=null && body.Kind==GalaxyChunkPrototype.BodyKind.Star && !showAllStarsDev && !exploredSystems.Contains(body.SystemIndex);
         private string ChartedObjectName(GalaxyChunkPrototype.Body body)=>
-            IsUnexploredStar(body)?"Unexplored Star":body.Name;
+            body.Name;
         // Future cartography equipment can call this without marking a system visited.
         public void RecordStellarScan(int system)
         {

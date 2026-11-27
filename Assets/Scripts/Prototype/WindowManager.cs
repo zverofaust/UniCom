@@ -5,7 +5,7 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private readonly List<int> windowOrder=new List<int>{1,2,3,4,6,7};
+        private readonly List<int> windowOrder=new List<int>{1,2,3,4,6,7,9};
         private readonly HashSet<int> hiddenWindows=new HashSet<int>();
         private Vector2? windowBarPosition;
         private int activeWindowInput,windowCapture=-1;
@@ -15,11 +15,11 @@ namespace UniCom.Prototype
         {
             switch(id){case 3:return HasSelectedObject;case 4:return CargoInventoryVisible;case 7:return IsDocked;default:return true;}
         }
-        private static bool CanCollapseWindow(int id)=>id==1||id==2||id==4||id==6;
+        private static bool CanCollapseWindow(int id)=>id==1||id==2||id==4||id==6||id==9;
         private bool WindowVisible(int id)=>WindowEligible(id)&&(!CanCollapseWindow(id)||!hiddenWindows.Contains(id));
         private Rect WindowRect(int id)
         {
-            switch(id){case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();default:return WindowBarRect();}
+            switch(id){case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();default:return WindowBarRect();}
         }
         private void RaiseWindow(int id){if(windowOrder.Remove(id))windowOrder.Add(id);}
         private bool restoreExpandedStarmap,restoreExpandedSensors;
@@ -39,8 +39,8 @@ namespace UniCom.Prototype
         private void EnsureWindowBarIcons()
         {
             if(windowBarIcons!=null)return;
-            windowBarIcons=new Texture2D[6];
-            for(int i=0;i<6;i++)
+            windowBarIcons=new Texture2D[7];
+            for(int i=0;i<7;i++)
             {
                 const int size=64;
                 var tex=new Texture2D(size,size,TextureFormat.RGBA32,false);
@@ -73,6 +73,7 @@ namespace UniCom.Prototype
                         case 3:
                             for(int j=0;j<3;j++){float yy=5+j*7;Line(4,yy,5,yy);Line(9,yy,20,yy);}break;
                         case 4:Line(5,5,12,12);Line(12,12,19,5);Line(5,12,12,19);Line(12,19,19,12);break;
+                        case 6:Line(12,2,21,21);Line(21,21,12,16);Line(12,16,3,21);Line(3,21,12,2);Line(12,2,12,16);break;
                         case 5:Line(5,12,12,5);Line(12,5,19,12);Line(5,19,12,12);Line(12,12,19,19);break;
                     }
                     pixels[y*size+x]=new Color32(166,194,214,(byte)Mathf.RoundToInt(255*Mathf.Clamp01((1.05f-d)*3)));
@@ -86,11 +87,11 @@ namespace UniCom.Prototype
         }
         private void DrawManagedWindow(int id)
         {
-            switch(id){case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;}
+            switch(id){case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;}
         }
         private Rect WindowBarRect()
         {
-            return FloatingRect(windowBarPosition,new Rect(14,Screen.height-35,190,31));
+            return FloatingRect(windowBarPosition,new Rect(14,Screen.height-35,218,31));
         }
         private void DrawWindowBar()
         {
@@ -103,22 +104,22 @@ namespace UniCom.Prototype
             if(draggingPanel==8&&e.type==EventType.MouseUp){draggingPanel=0;e.Use();}
             DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
             GUI.Label(new Rect(p.x+3,p.y+3,15,25),"::");
-            string[] names={"Starmap","Sensors","Cargo Inventory","Ship Log","Collapse All","Show All"};
+            string[] names={"Starmap","Sensors","Cargo Inventory","Ship Log","Navigation","Collapse All","Show All"};
             EnsureWindowBarIcons();
-            int[] ids={1,2,4,6};
+            int[] ids={1,2,4,6,9};
             string tooltip=null;
             for(int i=0;i<names.Length;i++)
             {
                 Rect button=new Rect(p.x+19+i*28,p.y+4,23,23);
                 bool old=GUI.enabled;
-                GUI.enabled=old&&(i>=4||WindowEligible(ids[i]));
+                GUI.enabled=old&&(i>=5||WindowEligible(ids[i]));
                 if(GUI.Button(button,new GUIContent("",names[i])))
                 {
-                    if(i<4){RestoreWindow(ids[i]);RaiseWindow(ids[i]);}
-                    else if(i==4){foreach(int id in ids)if(WindowEligible(id))CollapseWindow(id);}
+                    if(i<5){RestoreWindow(ids[i]);RaiseWindow(ids[i]);}
+                    else if(i==5){foreach(int id in ids)if(WindowEligible(id))CollapseWindow(id);}
                     else {foreach(int id in ids)if(WindowEligible(id))RestoreWindow(id);}
                 }
-                if(e.type==EventType.Repaint)GUI.DrawTexture(new Rect(button.x+3,button.y+3,17,17),windowBarIcons[i]);
+                if(e.type==EventType.Repaint)GUI.DrawTexture(new Rect(button.x+3,button.y+3,17,17),windowBarIcons[i==4?6:i>=5?i-1:i]);
                 GUI.enabled=old;
                 if(button.Contains(e.mousePosition))tooltip=names[i];
             }

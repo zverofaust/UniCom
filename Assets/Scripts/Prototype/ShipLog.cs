@@ -77,6 +77,7 @@ namespace UniCom.Prototype
                 }
                 if(shipLogResizing&&e.type==EventType.MouseUp){shipLogResizing=false;e.Use();}
                 Rect view=new Rect(panel.x+7,panel.y+30,panel.width-14,Mathf.Max(1,panel.height-51));
+                DrawReadoutInset(view);
                 float width=Mathf.Max(1,view.width-20);
                 var style=new GUIStyle(GUI.skin.label){fontSize=11,wordWrap=true,richText=false};
                 var timeStyle=new GUIStyle(style);timeStyle.normal.textColor=new Color(.55f,.60f,.66f);
