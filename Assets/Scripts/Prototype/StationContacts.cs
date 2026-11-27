@@ -38,7 +38,7 @@ foreach(var pair in commodityMarkets){
 if(pair.Key==dockedStation)continue;pair.Value.Advance(marketTime);
 foreach(var order in pair.Value.Orders){
 if(order.Commodity!=c||order.StationSells!=prospectBuy||order.Quantity<=0||!(prospectBuy?order.Price<reference:order.Price>reference))continue;
-int system=pair.Key.SystemIndex;string name=galaxy.Stars[system].Name;
+int system=pair.Key.SystemIndex;string name=pair.Key.Name;
 result.Add(new ContactLead{System=system,Key=ProspectKey(),Distance=(pair.Key.Position-origin).sqrMagnitude,Message=prospectBuy?"I hear there's a great deal on "+CommodityMarket.Names[prospectCommodity]+" at "+name+".":"I hear they're paying well for "+CommodityMarket.Names[prospectCommodity]+" at "+name+"."});break;}}
 }
 result.Sort((a,b)=>a.Distance.CompareTo(b.Distance));return result;}
