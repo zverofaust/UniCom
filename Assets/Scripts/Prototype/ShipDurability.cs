@@ -34,6 +34,7 @@ namespace UniCom.Prototype
         }
 
         /// <summary>Simple shield -> armour -> hull damage order; resistances are future work.</summary>
+        public System.Func<float,float> DefensiveAbsorption;
         public void ApplyDamage(float amount)
         {
             if (definition == null || amount <= 0f || IsDestroyed) return;
@@ -47,6 +48,7 @@ namespace UniCom.Prototype
                 remaining -= absorbed;
                 lastShieldHitTime = Time.time;
             }
+            if (remaining > 0f && DefensiveAbsorption != null) remaining = Mathf.Clamp(DefensiveAbsorption(remaining),0f,remaining);
             if (remaining > 0f && Armour > 0f)
             {
                 float absorbed = Mathf.Min(Armour, remaining);

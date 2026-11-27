@@ -5,7 +5,7 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private readonly List<int> windowOrder=new List<int>{1,2,3,4,6,7,9};
+        private readonly List<int> windowOrder=new List<int>{1,2,3,4,6,7,9,10};
         private readonly HashSet<int> hiddenWindows=new HashSet<int>();
         private Vector2? windowBarPosition;
         private int activeWindowInput,windowCapture=-1;
@@ -13,13 +13,13 @@ namespace UniCom.Prototype
         private bool routingPointer;
         private bool WindowEligible(int id)
         {
-            switch(id){case 3:return HasSelectedObject;case 4:return CargoInventoryVisible;case 7:return IsDocked;default:return true;}
+            switch(id){case 3:return HasSelectedObject;case 4:return CargoInventoryVisible;case 7:return IsDocked;case 10:return !IsDocked;default:return true;}
         }
-        private static bool CanCollapseWindow(int id)=>id==1||id==2||id==4||id==6||id==9;
+        private static bool CanCollapseWindow(int id)=>id==1||id==2||id==4||id==6||id==9||id==10;
         private bool WindowVisible(int id)=>WindowEligible(id)&&(!CanCollapseWindow(id)||!hiddenWindows.Contains(id));
         private Rect WindowRect(int id)
         {
-            switch(id){case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();default:return WindowBarRect();}
+            switch(id){case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return DroneCombatRect();default:return WindowBarRect();}
         }
         private void RaiseWindow(int id){if(windowOrder.Remove(id))windowOrder.Add(id);}
         private bool restoreExpandedStarmap,restoreExpandedSensors;
@@ -87,11 +87,11 @@ namespace UniCom.Prototype
         }
         private void DrawManagedWindow(int id)
         {
-            switch(id){case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;}
+            switch(id){case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDroneCombat();break;}
         }
         private Rect WindowBarRect()
         {
-            return FloatingRect(windowBarPosition,new Rect(14,Screen.height-35,218,31));
+            return FloatingRect(windowBarPosition,new Rect(14,Screen.height-35,246,31));
         }
         private void DrawWindowBar()
         {
@@ -104,22 +104,22 @@ namespace UniCom.Prototype
             if(draggingPanel==8&&e.type==EventType.MouseUp){draggingPanel=0;e.Use();}
             DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
             GUI.Label(new Rect(p.x+3,p.y+3,15,25),"::");
-            string[] names={"Starmap","Sensors","Ship Cargo","Ship Log","Navigation","Collapse All","Show All"};
+            string[] names={"Starmap","Sensors","Ship Cargo","Ship Log","Navigation","Combat","Collapse All","Show All"};
             EnsureWindowBarIcons();
-            int[] ids={1,2,4,6,9};
+            int[] ids={1,2,4,6,9,10};
             string tooltip=null;
             for(int i=0;i<names.Length;i++)
             {
                 Rect button=new Rect(p.x+19+i*28,p.y+4,23,23);
                 bool old=GUI.enabled;
-                GUI.enabled=old&&(i>=5||WindowEligible(ids[i]));
+                GUI.enabled=old&&(i>=6||WindowEligible(ids[i]));
                 if(GUI.Button(button,new GUIContent("",names[i])))
                 {
-                    if(i<5){RestoreWindow(ids[i]);RaiseWindow(ids[i]);}
-                    else if(i==5){foreach(int id in ids)if(WindowEligible(id))CollapseWindow(id);}
+                    if(i<6){RestoreWindow(ids[i]);RaiseWindow(ids[i]);}
+                    else if(i==6){foreach(int id in ids)if(WindowEligible(id))CollapseWindow(id);}
                     else {foreach(int id in ids)if(WindowEligible(id))RestoreWindow(id);}
                 }
-                if(e.type==EventType.Repaint)GUI.DrawTexture(new Rect(button.x+3,button.y+3,17,17),windowBarIcons[i==4?6:i>=5?i-1:i]);
+                if(e.type==EventType.Repaint)GUI.DrawTexture(new Rect(button.x+3,button.y+3,17,17),windowBarIcons[i==4?6:i==5?4:i>=6?i-2:i]);
                 GUI.enabled=old;
                 if(button.Contains(e.mousePosition))tooltip=names[i];
             }

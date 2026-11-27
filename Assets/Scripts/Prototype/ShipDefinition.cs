@@ -35,6 +35,7 @@ namespace UniCom.Prototype
         public float visualLength = 5f;
         public float cargoCapacity = 0f;
         public int auxiliarySlots = 0;
+        public int maximumDrones = -1, droneControlCapacity = -1, defensiveDroneCapacity = -1;
         public bool unicomVariant;
         public string specializedCargo = "";
         public float CurrentMass => Mathf.Max(0.1f, mass + cargoMass);
@@ -93,6 +94,23 @@ namespace UniCom.Prototype
                 def.maxSpeed*=1.25f;def.angularAcceleration*=1.5f;def.maxTurnRate*=1.25f;def.angularBraking*=1.5f;
                 def.sensorRange*=1.5f;def.rdSpoolTime*=.6f;def.rdCooldown*=.6f;
             }
+            int max=80, attack=20, defence=20;
+            switch(def.shipType)
+            {
+                case "shuttle":max=30;attack=10;defence=10;break;
+                case "cutter":max=80;attack=30;defence=20;break;
+                case "merchant":max=150;attack=20;defence=50;break;
+                case "transport":max=250;attack=25;defence=100;break;
+                case "freighter":max=400;attack=30;defence=150;break;
+                case "corvette":max=200;attack=100;defence=40;break;
+                case "frigate":max=400;attack=150;defence=100;break;
+                case "cruiser":max=800;attack=250;defence=200;break;
+                case "battlecruiser":max=1200;attack=350;defence=300;break;
+                case "battleship":max=2000;attack=500;defence=500;break;
+            }
+            if(def.maximumDrones<0)def.maximumDrones=max;
+            if(def.droneControlCapacity<0)def.droneControlCapacity=attack;
+            if(def.defensiveDroneCapacity<0)def.defensiveDroneCapacity=defence;
             return def;
         }
 

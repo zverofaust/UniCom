@@ -413,6 +413,7 @@ namespace UniCom.Prototype
             // Read thrust outputs after FixedUpdate: autopilot writes these inputs in
             // the physics step, not during Update.
             UpdateMovementVisuals();
+            UpdateDroneCombat();
         }
 
         private void FixedUpdate()

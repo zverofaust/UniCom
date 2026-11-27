@@ -43,6 +43,9 @@ namespace UniCom.Prototype
             public int FleetId;
             public State State;
             public ShipDefinition Definition;
+            internal float CombatShields=-1, CombatArmour, CombatHull, CombatLastHit;
+            internal int CombatDrones, CombatDefenders;
+            internal float CombatNextAttack;
             public GalaxyChunkPrototype.Body Home, Destination;
             public enum Allegiance { Civilian, UniCom, Pirate }
             public Allegiance Affiliation = Allegiance.Civilian;
