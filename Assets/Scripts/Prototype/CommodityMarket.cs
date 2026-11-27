@@ -12,6 +12,7 @@ namespace UniCom.Prototype
     {
         public static readonly string[] Names={"Raw Materials","Volatiles","Manufactured Goods","Provisions","Fuel","Advanced Components","Black Market Goods"};
         private static readonly int[] Values={10,15,50,20,30,100,200};
+        public static int ReferencePrice(Commodity commodity)=>Values[(int)commodity];
         private static readonly int[] Minimum={10,51,151,401,1001}, Maximum={50,150,400,1000,2500};
         private static readonly int[,] Weights={
             {65,25,8,2,0},{50,30,15,4,1},{35,32,23,8,2},
@@ -67,7 +68,7 @@ namespace UniCom.Prototype
                 default:return false;
             }
         }
-        private Order ₵eate(Commodity c,bool sells,double now)
+        private Order Create(Commodity c,bool sells,double now)
         {
             int level=Mathf.Clamp(station.Parent==null?0:station.Parent.ColonyLevel,0,5);
             int roll=rng.Next(100),tier=0;
@@ -227,15 +228,10 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(nameWidth,y,34,25),o.Quantity.ToString(),style);
                 int price=EffectiveCommodityPrice(o);
                 priceStyle.normal.textColor=style.normal.textColor;
-                if(playerCargo.Quantity(o.Commodity)>0)
-                {
-                    decimal delta=price-playerAverageCosts[(int)o.Commodity];
-                    if(delta!=0)
-                    {
-                        bool favourable=sells?delta<0:delta>0;
-                        priceStyle.normal.textColor=favourable?new Color(.40f,.90f,.55f):new Color(1f,.40f,.40f);
-                    }
-                }
+                int delta=price-CommodityMarket.ReferencePrice(o.Commodity);
+                bool favourable=sells?delta<0:delta>0;
+                priceStyle.normal.textColor=delta==0?new Color(.65f,.65f,.65f):
+                    favourable?new Color(.40f,.90f,.55f):new Color(1f,.40f,.40f);
                 GUI.Label(new Rect(nameWidth+34,y,56,25),price.ToString(),priceStyle);
             }
             GUI.EndScrollView();
