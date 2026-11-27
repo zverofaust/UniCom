@@ -32,6 +32,7 @@ namespace UniCom.Prototype
 
         private void RetargetAutopilot()
         {
+            Log(ShipLog.Category.Navigation,"Autopilot engaged. Destination: "+(galacticAutopilot&&galacticDestination!=null?ChartedObjectName(galacticDestination)+" (next leg: "+DestinationLabel+")":DestinationLabel)+".");
             autopilotActive = true;
             autopilotFinalApproach = false;
             autoSpeedDeparturePending = DestinationOutsideInnerRing();
@@ -79,7 +80,7 @@ namespace UniCom.Prototype
 
         private void ToggleAutopilot()
         {
-            if (autopilotActive) { autopilotActive = false; autopilotFinalApproach = false; return; }
+            if (autopilotActive) { Log(ShipLog.Category.Navigation,"Autopilot disengaged."); autopilotActive = false; autopilotFinalApproach = false; return; }
             if (!HasNavigationTarget && selectedNavigationBody != null)
             {
                 autopilotDestination = selectedNavigationBody;
@@ -165,6 +166,7 @@ namespace UniCom.Prototype
             float remaining = Mathf.Max(0f, distance - arrivalDistance);
             if (Vector3.Distance(ship.position, NavigationGoal) < 4f && velocity.magnitude < 2f && !relativisticDriveEngaged)
             {
+                Log(ShipLog.Category.Navigation,"Autopilot arrival: "+DestinationLabel+".");
                 autopilotActive = false;
                 forwardInput = lateralInput = rotationInput = 0f;
                 brakeInput = true;

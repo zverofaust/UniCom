@@ -33,6 +33,7 @@ namespace UniCom.Prototype
         {
             if (station == null || station.Kind != GalaxyChunkPrototype.BodyKind.Station) return;
             dockedStation = station;
+            Log(ShipLog.Category.Navigation,"Docking complete: "+station.Name+".");
             ResetMarketSelection();
             dockPage = DockPage.Overview;
             dockingWindowMinimized = false;
@@ -79,6 +80,7 @@ namespace UniCom.Prototype
         {
             if (!IsDocked) return;
             ResetMarketSelection();
+            Log(ShipLog.Category.Navigation,"Departure ordered: "+dockedStation.Name+".");
             BeginStationDeparture(dockedStation);
             dockedStation = null;
             dockingWindowMinimized = false;

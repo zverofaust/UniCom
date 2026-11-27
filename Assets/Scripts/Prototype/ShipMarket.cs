@@ -118,6 +118,7 @@ namespace UniCom.Prototype
                 if(excess[i]>0)playerCargo.Remove((Commodity)i,excess[i]);
                 if(playerCargo.Quantity((Commodity)i)==0)playerAverageCosts[i]=0;
             }
+            Log(ShipLog.Category.Commerce,"Acquired "+offer.Definition.displayName+"-class. "+(net<0?"Net reimbursement: "+(-net).ToString("N0"):"Net cost: "+net.ToString("N0"))+" ₵.");
             playerCredits-=net;offer.Stock--;selectedShipOffer=null;shipPurchase=null;
             return true;
         }

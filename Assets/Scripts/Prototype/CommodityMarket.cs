@@ -140,7 +140,7 @@ namespace UniCom.Prototype
         public int PlayerCargoCapacity=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.cargoCapacity));
         private void InitializeCommodityMarkets(int seed)
         {
-            commodityMarkets.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=500;marketTime=0;
+            commodityMarkets.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=500;marketTime=0;ResetShipLog();
             var rng=new System.Random(unchecked(seed^0x4D41524B));
             foreach(var body in galaxy.Bodies)
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station)
@@ -190,6 +190,7 @@ namespace UniCom.Prototype
             }
             order.Quantity-=quantity;
             marketMessage=(order.StationSells?"Purchased ":"Sold ")+quantity+" "+CommodityMarket.Names[(int)order.Commodity]+" for "+total+" ₵.";
+            Log(ShipLog.Category.Commerce,marketMessage);
             return true;
         }
         private void DrawCommodityMarket(Rect rect)
@@ -246,7 +247,7 @@ namespace UniCom.Prototype
         {
             var market=CurrentMarket();var order=transactionOrder;
             if(market==null || !market.Orders.Contains(order))
-            {transactionOrder=null;marketMessage="Order expired.";return;}
+            {transactionOrder=null;marketMessage="Order expired.";Log(ShipLog.Category.Warning,marketMessage);return;}
             float w=Mathf.Min(440,outer.width-20),h=Mathf.Min(300,outer.height-20);
             var rect=new Rect(outer.center.x-w/2,outer.center.y-h/2,w,h);
             DrawOpaqueDockingBackground(rect);GUI.Box(rect,order.StationSells?"BUY COMMODITY":"SELL COMMODITY");
@@ -268,7 +269,7 @@ namespace UniCom.Prototype
             if(GUI.Button(new Rect(x,rect.yMax-48,inner*.55f-4,34),"Confirm "+(order.StationSells?"Buy":"Sell")))
             {
                 if(ExecuteTransaction(order,amount))transactionOrder=null;
-                else marketMessage="Order changed. Review quantity.";
+                else {marketMessage="Order changed. Review quantity.";Log(ShipLog.Category.Warning,marketMessage);}
             }
             GUI.enabled=enabled;
             if(GUI.Button(new Rect(x+inner*.55f,rect.yMax-48,inner*.45f,34),"Cancel"))transactionOrder=null;

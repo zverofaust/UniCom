@@ -52,6 +52,7 @@ namespace UniCom.Prototype
         private bool FinishGalacticSystemArrival()
         {
             if (!galacticAutopilot || !ReachedGalacticDestinationSystem()) return false;
+            Log(ShipLog.Category.Navigation,"Arrived in "+ChartedObjectName(galacticDestination)+" system.");
             galacticAutopilot = false;
             galacticGateStops.Clear();
             galacticStopIndex = 0;
@@ -133,6 +134,7 @@ namespace UniCom.Prototype
                 autopilotActive = false;
                 autoSpeedDeparturePending = false;
                 Debug.LogWarning("UniCom: no galactic route to " + destination.Name);
+                Log(ShipLog.Category.Warning,"No route to "+ChartedObjectName(destination)+".");
                 return;
             }
             galacticEtaSeconds = cost[finish];

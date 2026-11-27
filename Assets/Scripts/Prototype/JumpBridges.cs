@@ -130,6 +130,7 @@ namespace UniCom.Prototype
             bool isGate = jumpBridgePairs.ContainsKey(target) || wormholePairs.ContainsKey(target);
             bool isStation = target.Kind == GalaxyChunkPrototype.BodyKind.Station;
             if (!isGate && !isStation) return;
+            Log(ShipLog.Category.Navigation,(isStation?"Docking ordered: ":wormholePairs.ContainsKey(target)?"Traversal ordered: ":"Jump ordered: ")+ChartedObjectName(target)+".");
             pendingInteractionBody = target;
             pendingStationDock = isStation;
             if (dockedStation != null) return;
@@ -172,6 +173,7 @@ namespace UniCom.Prototype
             if ((!galacticAutopilot || galacticDestination != pendingInteractionBody) &&
                 (autopilotDestination != pendingInteractionBody || !autopilotActive))
             {
+                Log(ShipLog.Category.Warning,"Interaction cancelled: "+ChartedObjectName(pendingInteractionBody)+".");
                 pendingInteractionBody = null;
                 pendingStationDock = false;
                 return;

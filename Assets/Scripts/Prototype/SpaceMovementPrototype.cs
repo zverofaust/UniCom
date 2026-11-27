@@ -336,12 +336,14 @@ namespace UniCom.Prototype
                         if (autopilotActive && !AutopilotAlignedForFtl())
                         {
                             relativisticDriveCharging = false;
+                            Log(ShipLog.Category.Systems,"RDrive spool cancelled: course alignment required.");
                             autoSpeedDeparturePending = DestinationOutsideInnerRing();
                         }
                         else
                         {
                             relativisticDriveCharging = false;
                             relativisticDriveEngaged = true;
+                            Log(ShipLog.Category.Systems,"Relativistic Drive engaged.");
                             relativisticSpeed = velocity.magnitude;
                         }
                     }
@@ -517,12 +519,15 @@ namespace UniCom.Prototype
             if (galaxy.IsInGravityWell(ship.position) || relativisticDecelerating) return;
             // Spool immediately without requiring a stop; normal flight continues.
             relativisticDriveCharging = true;
+            Log(ShipLog.Category.Systems,"RDrive spool initiated.");
             relativisticCountdown = activeShipDefinition != null ? activeShipDefinition.rdSpoolTime : 5f;
         }
 
         private void DisengageRelativisticDrive()
         {
             bool wasEngaged = relativisticDriveEngaged;
+            if(wasEngaged)Log(ShipLog.Category.Systems,"Relativistic Drive disengaged.");
+            else if(relativisticDriveCharging)Log(ShipLog.Category.Systems,"RDrive spool cancelled.");
             relativisticDriveCharging = false;
             relativisticDriveEngaged = false;
             relativisticSpeed = 0f;
@@ -563,6 +568,7 @@ namespace UniCom.Prototype
             brakeInput = keyboard.spaceKey.isPressed;
             if (autopilotActive && HasManualMovementInput())
             {
+                Log(ShipLog.Category.Navigation,"Autopilot disengaged: manual control.");
                 autopilotActive = false;
                 galacticAutopilot = false;
                 autoSpeedDeparturePending = false;

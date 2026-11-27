@@ -57,6 +57,7 @@ namespace UniCom.Prototype
             Vector3 entry,Vector3 exit,bool wormhole)
         {
             StopForManeuver();
+            Log(ShipLog.Category.Navigation,(wormhole?"Wormhole traversal initiated.":"Jump initiated: "+ChartedObjectName(source)+"."));
             portalSource=source;portalIsWormhole=wormhole;
             jumpTransitDestination=destination;
             jumpTransitHeading=FlatDirection(exit);
@@ -100,6 +101,7 @@ namespace UniCom.Prototype
                 chartedWormholes.Add(portalSource);
                 chartedWormholes.Add(jumpTransitDestination);
             }
+            Log(ShipLog.Category.Navigation,portalIsWormhole?"Wormhole traversal complete.":"Jump complete. Entering "+ChartedObjectName(galaxy.Stars[jumpTransitDestination.SystemIndex])+" system.");
             var completedSource=portalSource;
             selectedNavigationBody=jumpTransitDestination;
             autopilotDestination=null;autopilotPointValid=false;autopilotBodyArrivalValid=false;
@@ -131,7 +133,7 @@ namespace UniCom.Prototype
         }
         private void UpdateStationManeuver(float dt)
         {
-            if(FlyManeuverLeg(dt))stationManeuverActive=false;
+            if(FlyManeuverLeg(dt)){stationManeuverActive=false;Log(ShipLog.Category.Navigation,"Departure complete.");}
         }
     }
 }
