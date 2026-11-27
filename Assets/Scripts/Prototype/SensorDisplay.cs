@@ -1023,16 +1023,6 @@ namespace UniCom.Prototype
             float width = panel.xMax - x - 14f;
             var column = new Rect(x, panel.y + 44f, width, panel.height - 62f);
             GUI.Box(column, "SELECTED OBJECT");
-            if (GUI.Button(new Rect(column.xMax - 34f, column.y + 5f, 27f, 24f),
-                selectedObjectMinimized ? "+" : "-"))
-                selectedObjectMinimized = !selectedObjectMinimized;
-            if (selectedObjectMinimized && HasSelectedObject)
-            {
-                GUI.Box(new Rect(x + 9f, column.y + 36f, width - 18f, 24f), SelectedObjectName);
-                if (selectedNavigationBody != null)
-                    DrawSelectionActions(new Rect(x + 9f, column.y + 67f, width - 18f, 30f));
-                return;
-            }
             if (selectedNpc != null)
             {
                 DrawNpcInfo(new Rect(x + 9f, column.y + 36f, width - 18f, NpcInfoHeight));
