@@ -255,7 +255,7 @@ namespace UniCom.Prototype
         private bool RadarOn(RadarFilter filter) => (radarFilters & (1u << (int)filter)) != 0;
         private static readonly string[] RadarSectionNames = { "SHIPS & STATIONS", "AFFILIATION", "CELESTIAL BODIES", "UI", "SIGNALS" };
         private static readonly string[][] RadarSectionLabels = {
-            new[] { "Small Craft", "Medium Ships", "Large Ships", "Transports", "Freighters", "Stations", "Jump Bridges", "Outposts", "Derelicts & Wrecks" },
+            new[] { "Small ₵aft", "Medium Ships", "Large Ships", "Transports", "Freighters", "Stations", "Jump Bridges", "Outposts", "Derelicts & Wrecks" },
             new[] { "UniCom", "Civilian", "Hostile", "Unidentified" },
             new[] { "Planets", "Moons", "Stars", "Small Objects", "Orbital Lines" },
             new[] { "Sensor Range", "Grid Lines", "Object Labels", "Navigation Route" },
@@ -1094,7 +1094,7 @@ namespace UniCom.Prototype
                 cargoInventoryMinimized=!cargoInventoryMinimized;
             }
             float x=panel.x+10f,y=panel.y+30f,w=panel.width-20f;
-            GUI.Label(new Rect(x,y,w,20f),"Credits: "+PlayerCredits.ToString("N0")+" Cr");
+            GUI.Label(new Rect(x,y,w,20f),"Credits: "+PlayerCredits.ToString("N0")+" ₵");
             GUI.Label(new Rect(x,y+20f,w,20f),"Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
             if(!cargoInventoryMinimized)
             {
