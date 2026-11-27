@@ -46,7 +46,12 @@ namespace UniCom.Prototype
             if (mouse == null) { hoveredArc = -1; return; }
 
             float scroll = mouse.scroll.ReadValue().y;
-            if (!sensorExpanded && !starmapExpanded && Mathf.Abs(scroll) > 0.01f)
+            Vector2 pointer=mouse.position.ReadValue();
+            Vector2 guiPointer=new Vector2(pointer.x,Screen.height-pointer.y);
+            bool overWindow=injectFundsOpen||OverGlobalDevtools(guiPointer)||WindowBarRect().Contains(guiPointer);
+            foreach(int id in windowOrder)
+                if(WindowVisible(id)&&WindowRect(id).Contains(guiPointer)){overWindow=true;break;}
+            if (!overWindow && !sensorExpanded && !starmapExpanded && Mathf.Abs(scroll) > 0.01f)
                 viewCamera.orthographicSize = Mathf.Clamp(
                     viewCamera.orthographicSize - Mathf.Sign(scroll) * zoomStep,
                     minimumZoom, maximumZoom);

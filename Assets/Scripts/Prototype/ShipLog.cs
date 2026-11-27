@@ -32,6 +32,8 @@ namespace UniCom.Prototype
         private Vector2 shipLogSize=new Vector2(480,220),shipLogScroll;
         private bool shipLogMinimized,shipLogResizing,shipLogFollow=true;
         private int shipLogRevision=-1;
+        private readonly bool[] shipLogFilters={true,true,true,true,true,true};
+        private static readonly string[] shipLogFilterNames={"Navigation","Systems","Commerce","Intelligence","Warnings","Communications"};
         private Vector2 shipLogResizeStart,shipLogResizeSize;
         private void Log(ShipLog.Category category,string message)=>shipLog.Add(marketTime,category,message);
         private void ResetShipLog()
@@ -73,35 +75,55 @@ namespace UniCom.Prototype
                 if(shipLogResizing&&e.type==EventType.MouseDrag)
                 {
                     Vector2 size=shipLogResizeSize+e.mousePosition-shipLogResizeStart;
-                    shipLogSize=new Vector2(Mathf.Clamp(size.x,Mathf.Min(280,Screen.width),Screen.width),Mathf.Clamp(size.y,Mathf.Min(110,Screen.height),Screen.height));e.Use();
+                    shipLogSize=new Vector2(Mathf.Clamp(size.x,Mathf.Min(280,Screen.width),Screen.width),Mathf.Clamp(size.y,Mathf.Min(134,Screen.height),Screen.height));e.Use();
                 }
                 if(shipLogResizing&&e.type==EventType.MouseUp){shipLogResizing=false;e.Use();}
-                Rect view=new Rect(panel.x+7,panel.y+30,panel.width-14,Mathf.Max(1,panel.height-51));
+                bool filtersChanged=false;
+                for(int i=0;i<shipLogFilters.Length;i++)
+                {
+                    var kind=(ShipLog.Category)i;
+                    Color old=GUI.contentColor;
+                    GUI.contentColor=shipLogFilters[i]?LogColor(kind):new Color(.38f,.40f,.43f);
+                    bool enabled=GUI.Toggle(new Rect(panel.x+7+i*24,panel.y+30,22,22),shipLogFilters[i],new GUIContent(shipLogFilterNames[i].Substring(0,1),shipLogFilterNames[i]),"Button");
+                    GUI.contentColor=old;
+                    if(enabled!=shipLogFilters[i]){shipLogFilters[i]=enabled;filtersChanged=true;}
+                }
+                if(filtersChanged)shipLogRevision=-1;
+                Rect view=new Rect(panel.x+7,panel.y+56,panel.width-14,Mathf.Max(1,panel.height-77));
                 DrawReadoutInset(view);
                 float width=Mathf.Max(1,view.width-20);
                 var style=new GUIStyle(GUI.skin.label){fontSize=11,wordWrap=true,richText=false};
                 var timeStyle=new GUIStyle(style);timeStyle.normal.textColor=new Color(.55f,.60f,.66f);
+                var communicationStyle=new GUIStyle(style){fontStyle=FontStyle.Italic};
                 float total=0;
-                foreach(var entry in shipLog.Entries)total+=Mathf.Max(18,style.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
+                foreach(var entry in shipLog.Entries)
+                {
+                    if(!shipLogFilters[(int)entry.Kind])continue;
+                    var entryStyle=entry.Kind==ShipLog.Category.Communications?communicationStyle:style;
+                    total+=Mathf.Max(18,entryStyle.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
+                }
                 float bottom=Mathf.Max(0,total-view.height);
                 if(shipLogRevision!=shipLog.Revision&&shipLogFollow)shipLogScroll.y=bottom;
                 shipLogRevision=shipLog.Revision;
+                shipLogScroll.y=Mathf.Clamp(shipLogScroll.y,0,bottom);
                 float before=shipLogScroll.y;
                 shipLogScroll=GUI.BeginScrollView(view,shipLogScroll,new Rect(0,0,width,Mathf.Max(view.height,total)));
                 float y=0;
                 foreach(var entry in shipLog.Entries)
                 {
+                    if(!shipLogFilters[(int)entry.Kind])continue;
+                    var entryStyle=entry.Kind==ShipLog.Category.Communications?communicationStyle:style;
                     long t=(long)entry.Time;
-                    float h=Mathf.Max(18,style.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
+                    float h=Mathf.Max(18,entryStyle.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
                     GUI.Label(new Rect(0,y,68,h),string.Format("{0:00}:{1:00}:{2:00}",t/3600,t/60%60,t%60),timeStyle);
-                    style.normal.textColor=LogColor(entry.Kind);
-                    GUI.Label(new Rect(70,y,width-70,h),entry.Message,style);y+=h;
+                    entryStyle.normal.textColor=LogColor(entry.Kind);
+                    GUI.Label(new Rect(70,y,width-70,h),entry.Message,entryStyle);y+=h;
                 }
                 GUI.EndScrollView();
                 if(Mathf.Abs(before-shipLogScroll.y)>.1f)shipLogFollow=shipLogScroll.y>=bottom-3;
                 if(GUI.Button(new Rect(panel.x+7,panel.yMax-20,75,19),"Latest")){shipLogFollow=true;shipLogScroll.y=bottom;}
             }
-            if(e.isMouse&&panel.Contains(e.mousePosition))e.Use();
+            if((e.isMouse||e.type==EventType.ScrollWheel)&&panel.Contains(e.mousePosition))e.Use();
         }
         private void ScanSelectedCargo()
         {
