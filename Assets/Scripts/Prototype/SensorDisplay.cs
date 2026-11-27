@@ -183,7 +183,7 @@ namespace UniCom.Prototype
             Event e = Event.current;
             Rect header = new Rect(panel.x, panel.y, panel.width - reservedRight, 32f);
             if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition) &&
-                (id==5 || (!OverGlobalDevtools(e.mousePosition) && (id==6 || !OverShipLog(e.mousePosition)))))
+                (id==5 || id==8 || activeWindowInput==id))
             {
                 draggingPanel = id;
                 panelDragOffset = e.mousePosition - panel.position;
@@ -207,10 +207,11 @@ namespace UniCom.Prototype
         private void DrawFloatingSelectedObject()
         {
             if (!HasSelectedObject) return;
-            Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
+            Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 70f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, "SELECTED OBJECT");
-            if (GUI.Button(new Rect(panel.xMax - 34f, panel.y + 5f, 27f, 24f),
+            DrawCollapseButton(panel,3);
+            if (GUI.Button(new Rect(panel.xMax - 64f, panel.y + 5f, 27f, 24f),
                 selectedObjectMinimized ? "+" : "-"))
                 selectedObjectMinimized = !selectedObjectMinimized;
             if (selectedObjectMinimized)
@@ -239,10 +240,11 @@ namespace UniCom.Prototype
         private void DrawStarmapWindow()
         {
             Rect panel = StarmapPanelRect();
-            if (!starmapExpanded) panel = DragPanel(panel, 1, ref starmapPosition, 40f);
+            if (!starmapExpanded) panel = DragPanel(panel, 1, ref starmapPosition, 70f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, "STARMAP");
-            if (GUI.Button(new Rect(panel.xMax - 34f, panel.y + 5f, 27f, 24f),
+            DrawCollapseButton(panel,1);
+            if (GUI.Button(new Rect(panel.xMax - 64f, panel.y + 5f, 27f, 24f),
                 starmapExpanded ? "-" : "+"))
             {
                 starmapExpanded = !starmapExpanded;
@@ -339,11 +341,12 @@ namespace UniCom.Prototype
         private void DrawSensorWindow()
         {
             var panel = SensorPanelRect();
-            if (!sensorExpanded) panel = DragPanel(panel, 2, ref sensorPosition, 40f);
+            if (!sensorExpanded) panel = DragPanel(panel, 2, ref sensorPosition, 70f);
             float width = panel.width;
             DrawNavigationBackground(panel);
             GUI.Box(panel, "SENSORS");
-            if (GUI.Button(new Rect(panel.xMax - 34f, panel.y + 5f, 27f, 24f),
+            DrawCollapseButton(panel,2);
+            if (GUI.Button(new Rect(panel.xMax - 64f, panel.y + 5f, 27f, 24f),
                 sensorExpanded ? "-" : "+"))
             {
                 sensorExpanded = !sensorExpanded;
@@ -365,7 +368,7 @@ namespace UniCom.Prototype
             Event zoomEvent=Event.current;
             if(sensorExpanded && zoomEvent.type==EventType.ScrollWheel &&
                 radar.Contains(zoomEvent.mousePosition) && !OverGlobalDevtools(zoomEvent.mousePosition) &&
-                !(OverShipLog(zoomEvent.mousePosition)))
+                activeWindowInput==2)
             {
                 expandedSensorRange=Mathf.Clamp(expandedSensorRange*Mathf.Pow(1.12f,zoomEvent.delta.y),1000f,Mathf.Max(20000f,galaxy.SystemRadius(ClosestStarIndex(ship.position))*1.1f));
                 zoomEvent.Use();
@@ -458,8 +461,8 @@ namespace UniCom.Prototype
             Event e = Event.current;
             if (!starmapExpanded || e.type != EventType.ScrollWheel ||
                 !map.Contains(e.mousePosition) ||
-                (OverShipLog(e.mousePosition)) ||
-                (!sensorExpanded && !starmapExpanded && HasSelectedObject && SelectedObjectPanelRect().Contains(e.mousePosition))) return;
+                
+                false) return;
             float previous = expandedStarmapZoom;
             expandedStarmapZoom = Mathf.Clamp(
                 previous * Mathf.Pow(1.12f, e.delta.y), 0.08f, 1f);
@@ -471,7 +474,7 @@ namespace UniCom.Prototype
             if(!starmapExpanded)return;
             Event e=Event.current;
             bool allowed=map.Contains(e.mousePosition) && !OverGlobalDevtools(e.mousePosition) &&
-                !(OverShipLog(e.mousePosition));
+                true;
             if(e.type==EventType.MouseDown && e.button==0 && allowed)
             {
                 starmapPointerDown=true;starmapDragging=false;
@@ -749,7 +752,7 @@ namespace UniCom.Prototype
             float radius=galaxy.SystemRadius(system);
             Event e=Event.current;
             bool allowed=radar.Contains(e.mousePosition) && !OverGlobalDevtools(e.mousePosition) &&
-                !(OverShipLog(e.mousePosition));
+                true;
             if(e.type==EventType.MouseDown && e.button==0 && allowed)
             {
                 sensorPointerDown=true;sensorDragging=false;sensorPress=e.mousePosition;
@@ -786,8 +789,8 @@ namespace UniCom.Prototype
             Event e = Event.current;
             if (e.type != (sensorExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
                 !radar.Contains(e.mousePosition) || OverGlobalDevtools(e.mousePosition) ||
-                (OverShipLog(e.mousePosition)) ||
-                (!sensorExpanded && !starmapExpanded && HasSelectedObject && SelectedObjectPanelRect().Contains(e.mousePosition))) return;
+                
+                false) return;
             Vector2 local = e.mousePosition - radar.position;
             GalaxyChunkPrototype.Body nearest = null;
             float best = float.MaxValue;
@@ -1060,10 +1063,11 @@ namespace UniCom.Prototype
         private void DrawCargoInventory()
         {
             if(!CargoInventoryVisible)return;
-            Rect panel=DragPanel(CargoInventoryRect(),4,ref cargoInventoryPosition,40f);
+            Rect panel=DragPanel(CargoInventoryRect(), 4, ref cargoInventoryPosition, 70f);
             DrawNavigationBackground(panel);
             GUI.Box(panel,"CARGO INVENTORY");
-            if(GUI.Button(new Rect(panel.xMax-34f,panel.y+5f,27f,24f),cargoInventoryMinimized?"+":"-"))
+            DrawCollapseButton(panel,4);
+            if(GUI.Button(new Rect(panel.xMax-64f,panel.y+5f,27f,24f),cargoInventoryMinimized?"+":"-"))
             {
                 cargoInventoryPosition=panel.position;
                 cargoInventoryMinimized=!cargoInventoryMinimized;
@@ -1105,26 +1109,19 @@ namespace UniCom.Prototype
                 DrawInjectFunds();
                 return;
             }
-            DrawGlobalDevtools();
-            if(injectFundsOpen)return;
-            GUI.depth=-75;
-            DrawShipLog();
-            // Process inventory after the developer overlay.
-            GUI.depth=-50;
-            DrawCargoInventory();
-            GUI.depth=0;
-            if (sensorExpanded || starmapExpanded)
-            {
-                if (sensorExpanded) DrawSensorWindow();
-                else DrawStarmapWindow();
-                if (IsDocked) DrawDockingWindow();
-                return;
-            }
-            if (IsDocked && !dockingWindowMinimized)
-            {
-                DrawDockingWindow();
-                return;
-            }
+            BeginWindowInput();
+            DrawRouted(5,DrawGlobalDevtools);
+            if(injectFundsOpen){EndWindowInput();return;}
+            DrawRouted(0, DrawFlightHud);
+            foreach(int id in windowOrder.ToArray())
+                if(WindowVisible(id))DrawRouted(id,()=>DrawManagedWindow(id));
+            DrawRouted(8,DrawWindowBar);
+            EndWindowInput();
+        }
+
+        private void DrawFlightHud()
+        {
+            if(sensorExpanded || starmapExpanded || (IsDocked&&!dockingWindowMinimized))return;
             const float navigationWidth = 220f;
             float navigationX = Screen.width - navigationWidth - 14f;
             float navigationY = Screen.height - 258f - 14f;
@@ -1159,11 +1156,7 @@ namespace UniCom.Prototype
             }
 
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
-            DrawSensorWindow();
-            DrawStarmapWindow();
-            DrawFloatingSelectedObject();
             DrawWorldSelectionIndicator();
-            if (IsDocked) DrawDockingWindow();
 
         }
         private bool developmentNightShadows = true;
@@ -1414,17 +1407,9 @@ namespace UniCom.Prototype
                 viewCamera == null || ship == null) return;
             Vector2 position = mouse.position.ReadValue();
             Vector2 gui = new Vector2(position.x, Screen.height - position.y);
-            bool blocked = OverShipLog(gui);
-            blocked |= CargoInventoryVisible && CargoInventoryRect().Contains(gui);
-            blocked |= gui.x >= Screen.width - 246f &&
-                gui.y >= Screen.height - 620f;
-            blocked |= SensorPanelRect().Contains(gui) || StarmapPanelRect().Contains(gui);
-            blocked |= HasSelectedObject && SelectedObjectPanelRect().Contains(gui);
-            blocked |= OverGlobalDevtools(gui);
-            blocked |= (sensorExpanded || starmapExpanded) &&
-                ExpandedNavigationRect().Contains(gui);
-            if (IsDocked && DockingWindowRect().Contains(gui))
-                blocked = true;
+            bool blocked = WindowBarRect().Contains(gui) || OverGlobalDevtools(gui);
+            foreach(int id in windowOrder)if(WindowVisible(id)&&WindowRect(id).Contains(gui))blocked=true;
+            blocked |= gui.x >= Screen.width - 246f && gui.y >= Screen.height - 620f;
             if (devtoolsVisible)
             {
                 if (selectedNavigationBody != null)

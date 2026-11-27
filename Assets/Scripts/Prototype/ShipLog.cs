@@ -44,7 +44,7 @@ namespace UniCom.Prototype
             float w=Mathf.Min(shipLogSize.x,Screen.width),h=shipLogMinimized?34:Mathf.Min(shipLogSize.y,Screen.height);
             return FloatingRect(shipLogPosition,new Rect(14,Mathf.Max(0,Screen.height-286-h),w,h));
         }
-        private bool OverShipLog(Vector2 point)=>galaxyStarted&&(shipLogResizing||draggingPanel==6||ShipLogRect().Contains(point));
+        private bool OverShipLog(Vector2 point)=>galaxyStarted&&WindowVisible(6)&&(shipLogResizing||draggingPanel==6||ShipLogRect().Contains(point));
         private static Color LogColor(ShipLog.Category kind)
         {
             switch(kind)
@@ -59,9 +59,9 @@ namespace UniCom.Prototype
         }
         private void DrawShipLog()
         {
-            Rect panel=DragPanel(ShipLogRect(),6,ref shipLogPosition,40);
-            DrawOpaqueDockingBackground(panel);GUI.Box(panel,"SHIP LOG");
-            if(GUI.Button(new Rect(panel.xMax-34,panel.y+5,27,24),shipLogMinimized?"+":"-"))
+            Rect panel=DragPanel(ShipLogRect(),6,ref shipLogPosition,70);
+            DrawOpaqueDockingBackground(panel);GUI.Box(panel,"SHIP LOG");DrawCollapseButton(panel,6);
+            if(GUI.Button(new Rect(panel.xMax-64,panel.y+5,27,24),shipLogMinimized?"+":"-"))
             {shipLogPosition=panel.position;shipLogMinimized=!shipLogMinimized;}
             Event e=Event.current;
             if(!shipLogMinimized)

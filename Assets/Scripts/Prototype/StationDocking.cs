@@ -14,6 +14,7 @@ namespace UniCom.Prototype
         private Quaternion dockedShipRotation;
         private const float DockedShipOffset = 34f;
         private bool dockingWindowMinimized;
+        private Vector2? dockingPosition;
 
         // Expose these for future combat and standing systems. Docking itself
         // does not implement invulnerability or a reputation simulation.
@@ -33,6 +34,7 @@ namespace UniCom.Prototype
         {
             if (station == null || station.Kind != GalaxyChunkPrototype.BodyKind.Station) return;
             dockedStation = station;
+            hiddenWindows.Remove(7);RaiseWindow(7);
             Log(ShipLog.Category.Navigation,"Docking complete: "+station.Name+".");
             ResetMarketSelection();
             dockPage = DockPage.Overview;
@@ -141,7 +143,7 @@ namespace UniCom.Prototype
             float y = dockingWindowMinimized ?
                 Mathf.Max(14f, Screen.height * 0.68f - height * 0.5f) :
                 (Screen.height - height) * 0.5f;
-            return new Rect((Screen.width - width) * 0.5f, y, width, height);
+            return FloatingRect(dockingPosition,new Rect((Screen.width - width) * 0.5f, y, width, height));
         }
 
         private static void DrawOpaqueDockingBackground(Rect rect)
@@ -155,12 +157,13 @@ namespace UniCom.Prototype
         private void DrawDockingWindow()
         {
             if (!IsDocked) return;
-            var outer = DockingWindowRect();
+            var outer = DragPanel(DockingWindowRect(),7,ref dockingPosition,70);
             float width = outer.width, height = outer.height;
             DrawOpaqueDockingBackground(outer);
             GUI.Box(outer, GUIContent.none);
-            if(transactionOrder!=null){DrawCommodityTransaction(outer);return;}
-            if(shipPurchase!=null){DrawShipPurchase(outer);return;}
+            if(transactionOrder!=null){DrawCommodityTransaction(outer);DrawCollapseButton(outer,7);return;}
+            if(shipPurchase!=null){DrawShipPurchase(outer);DrawCollapseButton(outer,7);return;}
+            DrawCollapseButton(outer,7);
             float headerHeight = 94f;
             GUI.Box(new Rect(outer.x + 8f, outer.y + 8f, width - 16f, headerHeight), GUIContent.none);
             var portrait = new Rect(outer.x + 38f, outer.y + 17f, 76f, 76f);
@@ -186,10 +189,10 @@ namespace UniCom.Prototype
                 StationOwnerName(dockedStation), ownerStyle);
 
             if (!dockingWindowMinimized &&
-                GUI.Button(new Rect(outer.xMax - 34f, outer.y + 8f, 25f, 25f), "-"))
+                GUI.Button(new Rect(outer.xMax - 64f, outer.y + 8f, 25f, 25f), "-"))
                 dockingWindowMinimized = true;
             else if (dockingWindowMinimized &&
-                GUI.Button(new Rect(outer.xMax - 34f, outer.y + 8f, 25f, 25f), "+"))
+                GUI.Button(new Rect(outer.xMax - 64f, outer.y + 8f, 25f, 25f), "+"))
                 dockingWindowMinimized = false;
             if (dockingWindowMinimized)
             {
