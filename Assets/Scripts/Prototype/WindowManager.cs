@@ -15,7 +15,8 @@ namespace UniCom.Prototype
         {
             switch(id){case 3:return HasSelectedObject;case 4:return CargoInventoryVisible;case 7:return IsDocked;default:return true;}
         }
-        private bool WindowVisible(int id)=>WindowEligible(id)&&!hiddenWindows.Contains(id);
+        private static bool CanCollapseWindow(int id)=>id==1||id==2||id==4||id==6;
+        private bool WindowVisible(int id)=>WindowEligible(id)&&(!CanCollapseWindow(id)||!hiddenWindows.Contains(id));
         private Rect WindowRect(int id)
         {
             switch(id){case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();default:return WindowBarRect();}
@@ -35,6 +36,7 @@ namespace UniCom.Prototype
         }
         private void CollapseWindow(int id)
         {
+            if(!CanCollapseWindow(id))return;
             hiddenWindows.Add(id);
             if(id==1||id==2)CompactWindow(id);
         }
@@ -48,33 +50,44 @@ namespace UniCom.Prototype
         }
         private Rect WindowBarRect()
         {
-            float w=Mathf.Min(650,Screen.width),h=Screen.width<650?86:58;
-            return FloatingRect(windowBarPosition,new Rect(14,Screen.height-h-4,w,h));
+            return FloatingRect(windowBarPosition,new Rect(14,Screen.height-35,190,31));
         }
         private void DrawWindowBar()
         {
             Rect p=WindowBarRect();
             Event e=Event.current;
-            if(e.type==EventType.MouseDown&&e.button==0&&new Rect(p.x+100,p.y,Mathf.Max(0,p.width-200),21).Contains(e.mousePosition))
+            Rect grip=new Rect(p.x+2,p.y+3,15,25);
+            if(e.type==EventType.MouseDown&&e.button==0&&grip.Contains(e.mousePosition))
             {draggingPanel=8;panelDragOffset=e.mousePosition-p.position;e.Use();}
             if(draggingPanel==8&&e.type==EventType.MouseDrag){windowBarPosition=e.mousePosition-panelDragOffset;p=WindowBarRect();windowBarPosition=p.position;e.Use();}
             if(draggingPanel==8&&e.type==EventType.MouseUp){draggingPanel=0;e.Use();}
-            DrawOpaqueDockingBackground(p);GUI.Box(p,"WINDOW BAR");
-            string[] names={"Starmap","Sensors","Selected","Cargo","Ship Log","Station"};
-            float w=(p.width-16)/6;
-            int[] ids={1,2,3,4,6,7};
-            for(int i=0;i<ids.Length;i++)
+            DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
+            GUI.Label(new Rect(p.x+3,p.y+3,15,25),"::");
+            string[] names={"Starmap","Sensors","Cargo Inventory","Ship Log","Collapse All","Show All"};
+            string[] labels={"S","S","C","L","v","^"};
+            int[] ids={1,2,4,6};
+            string tooltip=null;
+            for(int i=0;i<labels.Length;i++)
             {
-                int id=ids[i];bool old=GUI.enabled;GUI.enabled=old&&WindowEligible(id);
-                if(GUI.Button(new Rect(p.x+8+i*w,p.y+23,w-3,23),names[i]))
-                {hiddenWindows.Remove(id);RaiseWindow(id);}
+                Rect button=new Rect(p.x+19+i*28,p.y+4,23,23);
+                bool old=GUI.enabled;
+                GUI.enabled=old&&(i>=4||WindowEligible(ids[i]));
+                if(GUI.Button(button,new GUIContent(labels[i],names[i])))
+                {
+                    if(i<4){hiddenWindows.Remove(ids[i]);RaiseWindow(ids[i]);}
+                    else if(i==4){foreach(int id in ids)if(WindowEligible(id))CollapseWindow(id);}
+                    else {foreach(int id in ids)if(WindowEligible(id)){hiddenWindows.Remove(id);CompactWindow(id);}}
+                }
                 GUI.enabled=old;
+                if(button.Contains(e.mousePosition))tooltip=names[i];
             }
-            // Small global controls occupy the title row, outside the drag region.
-            if(GUI.Button(new Rect(p.x+5,p.y+2,90,19),"Collapse All"))
-                foreach(int id in windowOrder)if(WindowEligible(id))CollapseWindow(id);
-            if(GUI.Button(new Rect(p.xMax-95,p.y+2,90,19),"Show All"))
-                foreach(int id in windowOrder)if(WindowEligible(id)){hiddenWindows.Remove(id);CompactWindow(id);}
+            if(tooltip!=null&&e.type==EventType.Repaint)
+            {
+                var style=new GUIStyle(GUI.skin.box){alignment=TextAnchor.MiddleCenter};
+                float w=style.CalcSize(new GUIContent(tooltip)).x+12;
+                Rect tip=new Rect(Mathf.Clamp(e.mousePosition.x-w*.5f,0,Mathf.Max(0,Screen.width-w)),p.y>=26?p.y-26:p.yMax+3,w,23);
+                DrawOpaqueDockingBackground(tip);GUI.Box(tip,tooltip,style);
+            }
         }
         private void BeginWindowInput()
         {

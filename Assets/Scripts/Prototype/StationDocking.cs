@@ -157,13 +157,13 @@ namespace UniCom.Prototype
         private void DrawDockingWindow()
         {
             if (!IsDocked) return;
-            var outer = DragPanel(DockingWindowRect(),7,ref dockingPosition,70);
+            var outer = DragPanel(DockingWindowRect(),7,ref dockingPosition,40);
             float width = outer.width, height = outer.height;
             DrawOpaqueDockingBackground(outer);
             GUI.Box(outer, GUIContent.none);
-            if(transactionOrder!=null){DrawCommodityTransaction(outer);DrawCollapseButton(outer,7);return;}
-            if(shipPurchase!=null){DrawShipPurchase(outer);DrawCollapseButton(outer,7);return;}
-            DrawCollapseButton(outer,7);
+            if(transactionOrder!=null){DrawCommodityTransaction(outer);return;}
+            if(shipPurchase!=null){DrawShipPurchase(outer);return;}
+            
             float headerHeight = 94f;
             GUI.Box(new Rect(outer.x + 8f, outer.y + 8f, width - 16f, headerHeight), GUIContent.none);
             var portrait = new Rect(outer.x + 38f, outer.y + 17f, 76f, 76f);
@@ -189,10 +189,10 @@ namespace UniCom.Prototype
                 StationOwnerName(dockedStation), ownerStyle);
 
             if (!dockingWindowMinimized &&
-                GUI.Button(new Rect(outer.xMax - 64f, outer.y + 8f, 25f, 25f), "-"))
+                GUI.Button(new Rect(outer.xMax - 34f, outer.y + 8f, 25f, 25f), "-"))
                 dockingWindowMinimized = true;
             else if (dockingWindowMinimized &&
-                GUI.Button(new Rect(outer.xMax - 64f, outer.y + 8f, 25f, 25f), "+"))
+                GUI.Button(new Rect(outer.xMax - 34f, outer.y + 8f, 25f, 25f), "+"))
                 dockingWindowMinimized = false;
             if (dockingWindowMinimized)
             {

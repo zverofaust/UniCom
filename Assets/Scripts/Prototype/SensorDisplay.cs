@@ -207,11 +207,10 @@ namespace UniCom.Prototype
         private void DrawFloatingSelectedObject()
         {
             if (!HasSelectedObject) return;
-            Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 70f);
+            Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, "SELECTED OBJECT");
-            DrawCollapseButton(panel,3);
-            if (GUI.Button(new Rect(panel.xMax - 64f, panel.y + 5f, 27f, 24f),
+            if (GUI.Button(new Rect(panel.xMax - 34f, panel.y + 5f, 27f, 24f),
                 selectedObjectMinimized ? "+" : "-"))
                 selectedObjectMinimized = !selectedObjectMinimized;
             if (selectedObjectMinimized)
