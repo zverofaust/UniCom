@@ -28,14 +28,15 @@ namespace UniCom.Prototype
         private void Update()
         {
             if (definition == null || IsDestroyed || Shields >= MaxShields) return;
-            if (Time.time - lastShieldHitTime < Mathf.Max(0f, definition.shieldRegenDelay)) return;
+            if (Time.time - lastShieldHitTime < Mathf.Max(5f, definition.shieldRegenDelay)) return;
             Shields = Mathf.Min(MaxShields,
                 Shields + Mathf.Max(0f, definition.shieldRegenRate) * Time.deltaTime);
         }
 
         /// <summary>Simple shield -> armour -> hull damage order; resistances are future work.</summary>
         public System.Func<float,float> DefensiveAbsorption;
-        public void ApplyDamage(float amount)
+        public void ApplyDamage(float amount) => ApplyDamage(amount, transform.forward);
+        public void ApplyDamage(float amount, Vector3 incomingDirection)
         {
             if (definition == null || amount <= 0f || IsDestroyed) return;
             // Any incoming hit postpones shield regeneration, even after collapse.
@@ -45,6 +46,8 @@ namespace UniCom.Prototype
             {
                 float absorbed = Mathf.Min(Shields, remaining);
                 Shields -= absorbed;
+                var visual=GetComponent<ShieldFieldVisual>();
+                if(visual!=null)visual.Flash(incomingDirection);
                 remaining -= absorbed;
                 lastShieldHitTime = Time.time;
             }

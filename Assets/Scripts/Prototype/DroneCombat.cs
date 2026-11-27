@@ -5,7 +5,7 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private const int DronePrice=25;
-        private const float DroneSpeed=160f, DroneRange=650f, WaveCooldown=3f;
+        private const float DroneSpeed=160f, DroneRange=650f, WaveCooldown=6f;
         private string droneShipId;
         private int droneStock, defenders, defenceGoal, waveSize=10;
         private bool autoDefence;
@@ -75,10 +75,11 @@ namespace UniCom.Prototype
                 flyingDrones.Add(new CombatDrone{visual=l,position=p,velocity=dir*DroneSpeed,life=9f,delay=i*.012f,count=count/visuals+(i<count%visuals?1:0),hostile=hostile,target=target});
             }
         }
-        private void HitDroneNpc(WorldTraffic.Npc n,int count)
+        private void HitDroneNpc(WorldTraffic.Npc n,int count,Vector3 incomingDirection)
         {
             InitDroneNpc(n);float remaining=count;
             float shield=Mathf.Min(n.CombatShields,remaining);n.CombatShields-=shield;remaining-=shield;n.CombatLastHit=Time.time;
+            if(shield>0)ShieldFieldVisual.Ensure(n.Visual,n.Definition).Flash(incomingDirection);
             int used=Mathf.Min(n.CombatDefenders,Mathf.CeilToInt(remaining));n.CombatDefenders-=used;n.CombatDrones-=used;remaining=Mathf.Max(0,remaining-used);
             if(used>0)Poof(n.Visual.position);
             float armour=Mathf.Min(n.CombatArmour,remaining);n.CombatArmour-=armour;remaining-=armour;
@@ -97,8 +98,13 @@ namespace UniCom.Prototype
             if(autoDefence&&defenders<defenceGoal&&droneStock>defenders&&Time.time>=nextReplenish)
             {defenders=Mathf.Min(defenceGoal,droneStock);nextReplenish=Time.time+.5f;}
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
-                if(n.CombatShields>=0&&!n.Retired&&Time.time-n.CombatLastHit>=n.Definition.shieldRegenDelay)
+                if(n.CombatShields>=0&&!n.Retired&&Time.time-n.CombatLastHit>=Mathf.Max(5f,n.Definition.shieldRegenDelay))
                     n.CombatShields=Mathf.Min(n.Definition.shields,n.CombatShields+n.Definition.shieldRegenRate*dt);
+            if(droneDurability!=null)
+                ShieldFieldVisual.Ensure(ship,activeShipDefinition).Draw(droneDurability.Shields,droneDurability.MaxShields,!IsDocked&&!relativisticDriveEngaged&&!jumpTransitActive);
+            if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
+                if(n.Visual!=null&&!n.Retired)
+                    ShieldFieldVisual.Ensure(n.Visual,n.Definition).Draw(n.CombatShields<0?n.Definition.shields:n.CombatShields,n.Definition.shields,DroneTargetValid(n));
             int visible=IsDocked||relativisticDriveEngaged||jumpTransitActive?0:Mathf.Min(defenders,60);
             while(defenceVisuals.Count<visible)defenceVisuals.Add(DroneLine("Defensive drone"));
             while(defenceVisuals.Count>visible){int i=defenceVisuals.Count-1;Destroy(defenceVisuals[i].gameObject);defenceVisuals.RemoveAt(i);}
@@ -121,7 +127,7 @@ namespace UniCom.Prototype
                 if((delta-step*t).sqrMagnitude<=radius*radius)
                 {
                     Poof(d.position+step*t);Destroy(d.visual.gameObject);flyingDrones.RemoveAt(i);
-                    if(d.hostile)droneDurability.ApplyDamage(d.count);else HitDroneNpc(d.target,d.count);
+                    if(d.hostile)droneDurability.ApplyDamage(d.count,-d.velocity);else HitDroneNpc(d.target,d.count,-d.velocity);
                     continue;
                 }
                 d.position+=step;PaintDrone(d.visual,d.position,d.velocity.normalized,DroneSpeed);

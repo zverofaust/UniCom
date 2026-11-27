@@ -17,7 +17,7 @@ namespace UniCom.Prototype
         public float armour = 25f;
         public float shields = 50f;
         public float shieldRegenRate = 5f;
-        public float shieldRegenDelay = 4f;
+        public float shieldRegenDelay = 5f;
         public float sensorRange = 10000f;
         public float rdInSystemSpeed = 350f;
         public float rdInterstellarMultiplier = 25f;
@@ -111,6 +111,7 @@ namespace UniCom.Prototype
             if(def.maximumDrones<0)def.maximumDrones=max;
             if(def.droneControlCapacity<0)def.droneControlCapacity=attack;
             if(def.defensiveDroneCapacity<0)def.defensiveDroneCapacity=defence;
+            def.shieldRegenDelay=Mathf.Max(5f,def.shieldRegenDelay);
             return def;
         }
 
