@@ -80,6 +80,7 @@ namespace UniCom.Prototype
         private JumpNetworkPrototype jumpNetwork;
         private float jumpConnectionDensity = 90f;
         private bool galaxyStarted;
+        private bool randomSystemSpawn;
         private string galaxySeedText;
         private string galaxyStarCountText = "25";
         private static readonly int[] GalaxyStarPresets = { 25, 50, 100, 250, 500, 999 };
@@ -132,7 +133,7 @@ namespace UniCom.Prototype
             CreateWormholes();
             // The camera-attached repeating background replaces the finite world starfield.
             CreateShip();
-            ship.position = galaxy.PlayerStart;
+            ship.position = randomSystemSpawn ? RandomStationSpawn(seed) : galaxy.PlayerStart;
             CreateCamera();
             CreateScrollingBackground();
             CreateMovementVisuals();
@@ -141,10 +142,48 @@ namespace UniCom.Prototype
             galaxyStarted = true;
             UpdateStellarDiscovery();
         }
+        private Vector3 RandomStationSpawn(int seed)
+        {
+            var candidates=new System.Collections.Generic.SortedDictionary<int,System.Collections.Generic.List<Vector3>>();
+            var rng=new System.Random(unchecked(seed^0x53504157));
+            foreach(var station in galaxy.Bodies)
+            {
+                if(station.Kind!=GalaxyChunkPrototype.BodyKind.Station)continue;
+                var region=galaxy.GetRegion(galaxy.Stars[station.SystemIndex].Position);
+                if(region!=GalaxyChunkPrototype.GalacticRegion.Mids&&region!=GalaxyChunkPrototype.GalacticRegion.Rim)continue;
+                // Find a clear point near the station, outside all solid bodies.
+                Vector3 point=Vector3.zero;bool found=false;
+                float angle=(float)(rng.NextDouble()*Mathf.PI*2);
+                for(int ring=0;ring<4&&!found;ring++)
+                    for(int step=0;step<24&&!found;step++)
+                    {
+                        float a=angle+step*Mathf.PI/12;
+                        Vector3 p=station.Position+new Vector3(Mathf.Sin(a),0,Mathf.Cos(a))*(station.Radius+80+ring*60);
+                        if((p-galaxy.Stars[station.SystemIndex].Position).sqrMagnitude>Mathf.Pow(galaxy.SystemRadius(station.SystemIndex),2))continue;
+                        bool clear=true;
+                        foreach(var body in galaxy.Bodies)
+                            if((p-body.Position).sqrMagnitude<Mathf.Pow(body.Radius+20,2)){clear=false;break;}
+                        if(clear){point=p;found=true;}
+                    }
+                if(!found)continue;
+                if(!candidates.TryGetValue(station.SystemIndex,out var points))
+                {points=new System.Collections.Generic.List<Vector3>();candidates.Add(station.SystemIndex,points);}
+                points.Add(point);
+            }
+            if(candidates.Count==0)
+            {
+                Debug.LogWarning("No suitable Mids or Rim station for random spawn; using Sector 001.");
+                Log(ShipLog.Category.Warning,"No eligible random starting system; spawned in Sector 001.");
+                return galaxy.PlayerStart;
+            }
+            var systems=new System.Collections.Generic.List<int>(candidates.Keys);
+            var choices=candidates[systems[rng.Next(systems.Count)]];
+            return choices[rng.Next(choices.Count)];
+        }
         private void DrawGalaxySetup()
         {
             float width = Mathf.Min(480f, Screen.width - 24f);
-            float height = 355f;
+            float height = 423f;
             var panel = new Rect((Screen.width - width) * 0.5f,
                 (Screen.height - height) * 0.5f, width, height);
             GUI.Box(panel, "UNICOM | GALAXY SETUP");
@@ -177,14 +216,18 @@ namespace UniCom.Prototype
                 Mathf.RoundToInt(jumpConnectionDensity) + "%");
             GUI.Label(new Rect(panel.x + 18f, panel.y + 216f, width - 36f, 20f),
                 "Lower = more isolated systems; higher = more links and loops.");
+            GUI.Label(new Rect(panel.x+18f,panel.y+244f,width-36f,22f),"Starting location");
+            float spawnWidth=(width-42f)*.5f;
+            if(GUI.Toggle(new Rect(panel.x+18f,panel.y+270f,spawnWidth,30f),!randomSystemSpawn,"Spawn at Sector 001","Button"))randomSystemSpawn=false;
+            if(GUI.Toggle(new Rect(panel.x+24f+spawnWidth,panel.y+270f,spawnWidth,30f),randomSystemSpawn,"Spawn in Random System","Button"))randomSystemSpawn=true;
             float buttonWidth = (width - 42f) * 0.5f;
-            if (GUI.Button(new Rect(panel.x + 18f, panel.y + 253f,
+            if (GUI.Button(new Rect(panel.x + 18f, panel.y + 321f,
                 buttonWidth, 34f), "RANDOMIZE SETUP"))
                 RandomizeGalaxySetup();
-            if (GUI.Button(new Rect(panel.x + 24f + buttonWidth, panel.y + 253f,
+            if (GUI.Button(new Rect(panel.x + 24f + buttonWidth, panel.y + 321f,
                 buttonWidth, 34f), "START"))
                 StartGalaxy();
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 300f,
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 368f,
                 width - 36f, 40f),
                 !string.IsNullOrEmpty(galaxySeedError) ? galaxySeedError :
                 "The UniCom Capital system remains fixed.\nSave seed, system count, and connectivity to reproduce this galaxy.");

@@ -88,11 +88,16 @@ namespace UniCom.Prototype
         private void Generate(double now)
         {
             for(int i=0;i<Names.Length;i++)
-                for(int side=0;side<2;side++)
-                {
-                    var c=(Commodity)i;bool sells=side==0;
-                    if(Eligible(c,sells))Orders.Add(Create(c,sells,now));
-                }
+            {
+                var c=(Commodity)i;
+                // Even exhausted orders retain their side until expiry.
+                if(Orders.Exists(o=>o.Commodity==c))continue;
+                bool sells=Eligible(c,true),buys=Eligible(c,false);
+                if(!sells&&!buys)continue;
+                // Preserve specialist exports; otherwise choose fairly when both sides qualify.
+                bool side=sells&&(!buys||(!Wildcard&&PrimaryExport(c))||rng.Next(2)==0);
+                Orders.Add(Create(c,side,now));
+            }
         }
         private double nextRefresh=300;
         public void Advance(double now)
@@ -109,13 +114,7 @@ namespace UniCom.Prototype
             }
             if(now<nextRefresh)return;
             nextRefresh=now+300;
-            for(int i=0;i<Names.Length;i++)
-                for(int side=0;side<2;side++)
-                {
-                    var c=(Commodity)i;bool sells=side==0;
-                    if(!Orders.Exists(o=>o.Commodity==c && o.StationSells==sells) && Eligible(c,sells))
-                        Orders.Add(Create(c,sells,now));
-                }
+            Generate(now);
         }
     }
 
