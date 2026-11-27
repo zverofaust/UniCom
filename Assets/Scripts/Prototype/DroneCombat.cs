@@ -4,6 +4,7 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
+        private const int DronePrice=25;
         private const float DroneSpeed=160f, DroneRange=650f, WaveCooldown=3f;
         private string droneShipId;
         private int droneStock, defenders, defenceGoal, waveSize=10;
@@ -18,7 +19,7 @@ namespace UniCom.Prototype
         private readonly List<DronePoof> dronePoofs=new List<DronePoof>();
         private sealed class CombatDrone { public LineRenderer visual; public Vector3 position, velocity; public float life, delay; public int count; public bool hostile; public WorldTraffic.Npc target; }
         private sealed class DronePoof { public LineRenderer visual; public Vector3 position; public float life; }
-        private Rect DroneCombatRect()=>FloatingRect(dronePanelPosition,new Rect(Screen.width-326,Screen.height*.5f-155,312,310));
+        private Rect DroneCombatRect()=>FloatingRect(dronePanelPosition,new Rect(Screen.width-326,Screen.height*.5f-155,312,334));
         private bool DroneTargetValid(WorldTraffic.Npc n)=>n!=null&&!n.Retired&&n.State!=WorldTraffic.State.Docked&&n.State!=WorldTraffic.State.Jumping&&!n.Relativistic&&n.Visual!=null&&n.Visual.gameObject.activeInHierarchy;
         private void InitDroneNpc(WorldTraffic.Npc n)
         {
@@ -134,6 +135,16 @@ namespace UniCom.Prototype
             }
             if(!DroneTargetValid(droneLock))droneLock=null;
         }
+        private void DrawDroneSupply(float x,float y,float w)
+        {
+            EnsureDroneShip();if(activeShipDefinition==null)return;
+            int missing=Mathf.Max(0,activeShipDefinition.maximumDrones-droneStock);
+            int affordable=(int)System.Math.Min(missing,System.Math.Max(0L,playerCredits/DronePrice));
+            GUI.Label(new Rect(x,y,w,24),"Drone stockpile: "+droneStock+" / "+activeShipDefinition.maximumDrones+"   Unit price: "+DronePrice+" ₵");
+            bool old=GUI.enabled;GUI.enabled=old&&affordable>0;
+            if(GUI.Button(new Rect(x,y+28,w,28),"Purchase "+affordable+" drones — "+(affordable*DronePrice)+" ₵")){playerCredits-=affordable*DronePrice;droneStock+=affordable;}
+            GUI.enabled=old;
+        }
         private void DrawDroneCombat()
         {
             EnsureDroneShip();if(activeShipDefinition==null)return;
@@ -145,9 +156,11 @@ namespace UniCom.Prototype
             int cap=Mathf.Min(activeShipDefinition.defensiveDroneCapacity,droneStock);
             int goal=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(x,y,w,20),Mathf.Min(defenceGoal,cap),0,Mathf.Max(1,cap)));
             if(goal!=Mathf.Min(defenceGoal,cap)){defenceGoal=Mathf.Min(goal,cap);defenders=defenceGoal;}y+=22;
+            if(GUI.Button(new Rect(x,y,w,22),"Replenish assigned defence")){defenders=Mathf.Min(defenceGoal,droneStock);}y+=24;
             autoDefence=GUI.Toggle(new Rect(x,y,w,22),autoDefence,"Auto-replenish defensive drones");y+=25;
             if(GUI.Button(new Rect(x,y,w,24),droneLock!=null?"Release lock: "+droneLock.Definition.displayName:"Lock selected target"))
             {if(droneLock!=null)droneLock=null;else if(DroneTargetValid(selectedNpc))droneLock=selectedNpc;}y+=27;
+            if(!DroneTargetValid(droneLock))droneLock=null;
             float range=droneLock==null?0:Vector3.Distance(ship.position,droneLock.Visual.position);
             if(droneLock!=null){InitDroneNpc(droneLock);GUI.Label(new Rect(x,y,w,22),"S "+droneLock.CombatShields.ToString("0")+"  D "+droneLock.CombatDefenders+"  A "+droneLock.CombatArmour.ToString("0")+"  H "+droneLock.CombatHull.ToString("0"));}y+=23;
             int max=Mathf.Min(activeShipDefinition.droneControlCapacity,droneStock-defenders);

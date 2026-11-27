@@ -266,10 +266,7 @@ namespace UniCom.Prototype
             else if (dockPage == DockPage.Hangar)
             {
                 GUI.Label(new Rect(x, y, w, 26f), "Hangar", heading);
-                GUI.Label(new Rect(x, y + 38f, w, 100f),
-                    "Your ship remains docked outside the station. Ship inventory, " +
-                    "repairs, upgrades and installation controls will be available " +
-                    "here once those systems are implemented.", paragraph);
+                DrawDroneSupply(x,y+38f,w);
             }
             else if (dockPage == DockPage.Contacts)
             {
