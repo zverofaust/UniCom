@@ -1064,7 +1064,7 @@ namespace UniCom.Prototype
             if(!CargoInventoryVisible)return;
             Rect panel=DragPanel(CargoInventoryRect(), 4, ref cargoInventoryPosition, 70f);
             DrawNavigationBackground(panel);
-            GUI.Box(panel,"CARGO INVENTORY");
+            GUI.Box(panel,"SHIP CARGO");
             DrawCollapseButton(panel,4);
             if(GUI.Button(new Rect(panel.xMax-64f,panel.y+5f,27f,24f),cargoInventoryMinimized?"+":"-"))
             {
@@ -1072,27 +1072,30 @@ namespace UniCom.Prototype
                 cargoInventoryMinimized=!cargoInventoryMinimized;
             }
             float x=panel.x+10f,y=panel.y+30f,w=panel.width-20f;
-            DrawReadoutInset(new Rect(x-4,y-2,w+8,panel.yMax-y-4));
             GUI.Label(new Rect(x,y,w,20f),"Credits: "+PlayerCredits.ToString("N0")+" ₵");
-            GUI.Label(new Rect(x,y+20f,w,20f),"Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
+            var right=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight};
             if(!cargoInventoryMinimized)
             {
-                GUI.Label(new Rect(x,y+44f,w-55f,20f),"Commodity");
-                var right=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight};
-                GUI.Label(new Rect(x+w-55f,y+44f,55f,20f),"Space",right);
-                float row=y+65f;
+                float top=y+24f;
+                DrawReadoutInset(new Rect(x-4,top,w+8,panel.yMax-top-27f));
+                GUI.Label(new Rect(x,top+2,w-55f,20f),"Item");
+                GUI.Label(new Rect(x+w-55f,top+2,55f,20f),"Volume",right);
+                float row=top+24f;
                 bool any=false;
+                var itemStyle=new GUIStyle(GUI.skin.label){fontSize=11};
                 for(int i=0;i<CommodityMarket.Names.Length;i++)
                 {
                     int units=PlayerCargoQuantity((WorldTraffic.Commodity)i);
                     if(units<=0)continue;
                     any=true;
-                    GUI.Label(new Rect(x,row,w-55f,20f),CommodityMarket.Names[i]);
+                    DrawCommodityIcon(new Rect(x,row+2,16,16),i);
+                    GUI.Label(new Rect(x+20,row,w-75f,20f),CommodityMarket.Names[i],itemStyle);
                     GUI.Label(new Rect(x+w-55f,row,55f,20f),units.ToString(),right);
                     row+=20f;
                 }
                 if(!any)GUI.Label(new Rect(x,row,w,20f),"Empty");
             }
+            GUI.Label(new Rect(x,panel.yMax-24,w,20),"Volume: "+PlayerCargoUsed+" / "+PlayerCargoCapacity,right);
             if(Event.current.isMouse && panel.Contains(Event.current.mousePosition))Event.current.Use();
         }
 

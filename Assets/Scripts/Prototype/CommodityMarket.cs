@@ -210,7 +210,7 @@ namespace UniCom.Prototype
             GUI.Box(rect,GUIContent.none);
             GUI.Label(new Rect(rect.x+5,rect.y+3,rect.width-10,22),sells?"STATION SALES":"STATION OFFERS");
             // Keep commodity names readable at narrow window sizes.
-            float w=Mathf.Max(230f,rect.width-25);
+            float w=Mathf.Max(250f,rect.width-25);
             var style=new GUIStyle(GUI.skin.label){fontSize=11};
             float nameWidth=w-90f;
             var priceStyle=new GUIStyle(style);
@@ -225,7 +225,8 @@ namespace UniCom.Prototype
             {
                 var o=orders[i];float y=22+i*26;
                 if(GUI.Toggle(new Rect(0,y,w,25),selected==o,GUIContent.none,"Button"))selected=o;
-                GUI.Label(new Rect(4,y,nameWidth-4,25),CommodityMarket.Names[(int)o.Commodity],style);
+                DrawCommodityIcon(new Rect(4,y+4,17,17),(int)o.Commodity);
+                GUI.Label(new Rect(24,y,nameWidth-24,25),CommodityMarket.Names[(int)o.Commodity],style);
                 GUI.Label(new Rect(nameWidth,y,34,25),o.Quantity.ToString(),style);
                 int price=EffectiveCommodityPrice(o);
                 priceStyle.normal.textColor=style.normal.textColor;
@@ -253,7 +254,8 @@ namespace UniCom.Prototype
             DrawOpaqueDockingBackground(rect);GUI.Box(rect,order.StationSells?"BUY COMMODITY":"SELL COMMODITY");
             float x=rect.x+16,y=rect.y+32,inner=w-32;
             int max=MaxTransaction(order);
-            GUI.Label(new Rect(x,y,inner,24),CommodityMarket.Names[(int)order.Commodity]+" — "+EffectiveCommodityPrice(order)+" ₵/unit (avg: "+AverageCostLabel(order.Commodity)+" ₵/unit)");
+            DrawCommodityIcon(new Rect(x,y+3,18,18),(int)order.Commodity);
+            GUI.Label(new Rect(x+22,y,inner-22,24),CommodityMarket.Names[(int)order.Commodity]+" — "+EffectiveCommodityPrice(order)+" ₵/unit (avg: "+AverageCostLabel(order.Commodity)+" ₵/unit)");
             GUI.Label(new Rect(x,y+28,inner,24),"Units Available: "+order.Quantity+"    In cargo: "+playerCargo.Quantity(order.Commodity));
             GUI.Label(new Rect(x,y+54,inner,24),"Credits: "+playerCredits+"    Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
             GUI.Label(new Rect(x,y+80,inner-90,22),"Units:");

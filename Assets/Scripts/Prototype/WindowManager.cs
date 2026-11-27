@@ -104,7 +104,7 @@ namespace UniCom.Prototype
             if(draggingPanel==8&&e.type==EventType.MouseUp){draggingPanel=0;e.Use();}
             DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
             GUI.Label(new Rect(p.x+3,p.y+3,15,25),"::");
-            string[] names={"Starmap","Sensors","Cargo Inventory","Ship Log","Navigation","Collapse All","Show All"};
+            string[] names={"Starmap","Sensors","Ship Cargo","Ship Log","Navigation","Collapse All","Show All"};
             EnsureWindowBarIcons();
             int[] ids={1,2,4,6,9};
             string tooltip=null;
