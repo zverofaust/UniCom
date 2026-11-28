@@ -39,11 +39,12 @@ namespace UniCom.Prototype
         if(HasSelectedObject)DrawFloatingSelectedObject();else GUI.Box(HudSection(4),GUIContent.none);
         Rect nav=HudSection(2);
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),"SPD "+velocity.magnitude.ToString("0.0")+" U/s");
-        Rect combat=HudSection(3);
-        if(GUI.Button(new Rect(combat.x,p.y+1,combat.width*.5f-2,22),relativisticDriveEngaged?"EXIT RD":relativisticDriveCharging?"RD "+relativisticCountdown.ToString("0.0"):"ENGAGE RD"))ToggleRelativisticDrive();
-        if(GUI.Button(new Rect(combat.x+combat.width*.5f,p.y+1,combat.width*.5f,22),autopilotActive?"STOP AP":"AUTOPILOT")){if(autopilotActive){galacticAutopilot=false;ToggleAutopilot();}else EngageSelectedAutopilot();}
-        Rect target=HudSection(4);
-        GUI.Label(new Rect(target.x,p.y+1,target.width,22),autopilotActive?"AP: "+DestinationLabel:"AUTOPILOT OFF");
+        GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),autopilotActive||trackingNpc!=null?"AUTO: ON":"AUTO: OFF",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight});
+    }
+    private bool HudButton(Rect area,string label)
+    {
+        float width=Mathf.Min(area.width,GUI.skin.button.CalcSize(new GUIContent(label)).x+8);
+        return GUI.Button(new Rect(area.x+(area.width-width)*.5f,area.y,width,area.height),label);
     }
     private void DrawIntegrityBars()
     {
@@ -60,9 +61,9 @@ namespace UniCom.Prototype
     {
         DrawNavigationBackground(p);GUI.Box(p,GUIContent.none);
         float x=p.x+5,w=p.width-10,y=p.y+3;
-        float row=Mathf.Min(34,(p.height-20)/4);
+        float row=Mathf.Min(34,(p.height-25)/4);
         var small=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
-        GUI.Label(new Rect(x,y,w,15),"Reactor "+PowerUsed+" / 12",small);y+=15;
+        GUI.Label(new Rect(x,y,w,20),"REACTOR "+PowerUsed+" / 12",new GUIStyle(small){fontSize=14,fontStyle=FontStyle.Bold});y+=20;
         for(int i=0;i<4;i++)
         {
             GUI.Label(new Rect(x,y,w,13),powerNames[i],small);

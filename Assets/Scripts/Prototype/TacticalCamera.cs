@@ -69,6 +69,7 @@ namespace UniCom.Prototype
             Vector3 target = ship.position - viewCamera.transform.forward * 1200f;
             // Hard lock to the ship. A smoothed camera falls hundreds of units behind
             // at relativistic speeds and introduces Update/FixedUpdate jitter.
+            if(UnifiedFlight&&viewCamera.orthographic)target-=viewCamera.transform.up*(viewCamera.orthographicSize*HudHeight/Mathf.Max(1,Screen.height));
             viewCamera.transform.position = target;
         }
 

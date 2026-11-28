@@ -214,6 +214,7 @@ namespace UniCom.Prototype
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
             if(UnifiedFlight&&selectedNpc!=null){DrawCompactNpc(panel);return;}
+            if(UnifiedFlight&&selectedNavigationBody!=null){DrawCompactBody(panel);return;}
             bool scroll=UnifiedFlight;
             if(scroll){float contentHeight=(selectedNpc!=null?NpcInfoHeight:SelectedInfoHeight(selectedNavigationBody,selectionFromSensors))+48;hudSelectedScroll=GUI.BeginScrollView(new Rect(panel.x+3,panel.y+3,panel.width-6,panel.height-6),hudSelectedScroll,new Rect(0,0,panel.width-24,contentHeight));}
             var info = new Rect(scroll?2:panel.x + 9f, scroll?0:panel.y + 34f, scroll?panel.width-28:panel.width - 18f,
@@ -232,19 +233,68 @@ namespace UniCom.Prototype
             if (Event.current.isMouse && panel.Contains(Event.current.mousePosition)) Event.current.Use();
         }
 
+        private WorldTraffic.Npc trackingNpc;
+        private bool continuousFollow;
+        private void StartNpcTracking(WorldTraffic.Npc n,bool follow)
+        {
+            if(!DroneTargetValid(n))return;
+            trackingNpc=n;continuousFollow=follow;
+            if(relativisticDriveEngaged||relativisticDriveCharging)DisengageRelativisticDrive();
+            autopilotActive=false;galacticAutopilot=false;autoSpeedDeparturePending=false;
+        }
+        private void UpdateNpcTracking()
+        {
+            if(trackingNpc==null)return;
+            if(!DroneTargetValid(trackingNpc)||autopilotActive||IsDocked||jumpTransitActive){trackingNpc=null;return;}
+            Vector3 delta=NpcPosition(trackingNpc)-ship.position;delta.y=0;
+            float distance=delta.magnitude;
+            if(!continuousFollow&&distance<=50){trackingNpc=null;brakeInput=true;return;}
+            Vector3 desired=(continuousFollow?trackingNpc.Velocity:Vector3.zero)+delta.normalized*Mathf.Clamp((distance-50)*.6f,-maxSpeed,maxSpeed);
+            desired=Vector3.ClampMagnitude(desired,maxSpeed);
+            Vector3 error=ship.InverseTransformDirection(desired-velocity);
+            forwardInput=Mathf.Clamp(error.z/Mathf.Max(1,forwardAcceleration),-1,1);
+            lateralInput=Mathf.Clamp(error.x/Mathf.Max(1,lateralAcceleration),-1,1);
+            rotationInput=distance>1?Mathf.Clamp(Vector3.SignedAngle(ship.forward,delta,Vector3.up)/30,-1,1):0;
+            brakeInput=false;
+        }
+        private void DrawObjectPortrait(Rect p,Sprite sprite)
+        {
+            DrawReadoutInset(p);
+            if(sprite==null)return;
+            Rect t=sprite.rect;float aspect=t.width/Mathf.Max(1,t.height);
+            float w=Mathf.Min(p.width-6,(p.height-6)*aspect),h=w/aspect;
+            GUI.DrawTextureWithTexCoords(new Rect(p.center.x-w/2,p.center.y-h/2,w,h),sprite.texture,new Rect(t.x/sprite.texture.width,t.y/sprite.texture.height,t.width/sprite.texture.width,t.height/sprite.texture.height));
+        }
         private void DrawCompactNpc(Rect p)
         {
             var n=selectedNpc;InitDroneNpc(n);
-            float x=p.x+5,w=p.width-10,y=p.y+3,r=Mathf.Min(17,(p.height-6)/8);
+            float x=p.x+4,w=p.width-8,y=p.y+2,r=Mathf.Min(17,(p.height-4)/8);
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
-            GUI.Label(new Rect(x,y,w,r),n.Definition.displayName+"-class "+n.Definition.shipType,small);y+=r;
-            GUI.Label(new Rect(x,y,w/2,r),n.Affiliation.ToString(),small);GUI.Label(new Rect(x+w/2,y,w/2,r),NpcStatus(n),small);y+=r;
-            GUI.Label(new Rect(x,y,w/2,r),n.Velocity.magnitude.ToString("0")+" U/s",small);GUI.Label(new Rect(x+w/2,y,w/2,r),Vector3.Distance(ship.position,NpcPosition(n)).ToString("0")+" U",small);y+=r;
-            DrawTargetBar(new Rect(x,y,w,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
-            DrawTargetBar(new Rect(x,y,w,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
-            GUI.Label(new Rect(x,y,w,r),"Defenders: "+n.CombatDefenders,small);y+=r;
-            if(GUI.Button(new Rect(x,y,w,r),droneLock==n?"Release Lock":pendingDroneLock==n?"Acquiring...":"Lock Target")){if(droneLock==n)droneLock=null;else if(DroneTargetValid(n)&&PowerFactor(2)>0){pendingDroneLock=n;droneLockProgress=0;}}y+=r;
-            if(GUI.Button(new Rect(x,y,w,r),"Scan Cargo"))ScanSelectedCargo();
+            var name=new GUIStyle(GUI.skin.label){fontSize=14,fontStyle=FontStyle.Bold,richText=true};
+            GUI.Label(new Rect(x,y,w,20),(droneLock==n?"<color=#ff5555>LOCKED</color> ":"")+n.Definition.displayName+"-class",name);y+=20;
+            float side=Mathf.Min(w*.34f,r*4);DrawObjectPortrait(new Rect(x,y,side,side),n.Sprite);
+            float ix=x+side+4,iw=w-side-4;
+            GUI.Label(new Rect(ix,y,iw/2,r),n.Affiliation.ToString(),small);GUI.Label(new Rect(ix+iw/2,y,iw/2,r),NpcStatus(n),small);y+=r;
+            GUI.Label(new Rect(ix,y,iw/2,r),n.Velocity.magnitude.ToString("0")+" SU/s",small);GUI.Label(new Rect(ix+iw/2,y,iw/2,r),Vector3.Distance(ship.position,NpcPosition(n)).ToString("0")+" SU",small);y+=r;
+            DrawTargetBar(new Rect(ix,y,iw,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
+            DrawTargetBar(new Rect(ix,y,iw,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
+            if(HudButton(new Rect(x,y,w*.5f,r),droneLock==n?"Unlock":pendingDroneLock==n?"Acquiring...":"Lock")){if(droneLock==n)droneLock=null;else if(DroneTargetValid(n)&&PowerFactor(2)>0){pendingDroneLock=n;droneLockProgress=0;}}
+            if(HudButton(new Rect(x+w*.5f,y,w*.5f,r),"Scan Cargo"))ScanSelectedCargo();y+=r;
+            bool old=GUI.enabled;GUI.enabled=old&&Vector3.Distance(ship.position,NpcPosition(n))<=500;
+            if(HudButton(new Rect(x,y,w/3,r),"Approach"))StartNpcTracking(n,false);GUI.enabled=old;
+            if(HudButton(new Rect(x+w/3,y,w/3,r),trackingNpc==n&&continuousFollow?"Stop":"Follow")){if(trackingNpc==n&&continuousFollow)trackingNpc=null;else StartNpcTracking(n,true);}
+            if(HudButton(new Rect(x+w*2/3,y,w/3,r),"Hail"))Log(ShipLog.Category.Communications,"No response to our hail...");
+        }
+        private void DrawCompactBody(Rect p)
+        {
+            var body=selectedNavigationBody;float x=p.x+4,y=p.y+3,w=p.width-8;
+            GUI.Label(new Rect(x,y,w,20),ChartedObjectName(body),new GUIStyle(GUI.skin.label){fontSize=14,fontStyle=FontStyle.Bold});y+=20;
+            float side=Mathf.Min(w*.34f,Mathf.Max(20,p.height-65));DrawObjectPortrait(new Rect(x,y,side,side),body.ArtworkSprite);
+            float ix=x+side+4,iw=w-side-4;
+            GUI.Label(new Rect(ix,y,iw,16),body.Kind.ToString(),new GUIStyle(GUI.skin.label){fontSize=10});
+            GUI.Label(new Rect(ix,y+16,iw,16),Vector3.Distance(ship.position,body.Position).ToString("0")+" SU",new GUIStyle(GUI.skin.label){fontSize=10});
+            DrawSelectionActions(new Rect(x,y+side+2,w,19));
+            if(HudButton(new Rect(x,y+side+22,w,19),"Hail"))Log(ShipLog.Category.Communications,"No response to our hail...");
         }
         private void DrawTargetBar(Rect p,string label,float current,float max,Color color)
         {
@@ -258,6 +308,7 @@ namespace UniCom.Prototype
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
             DrawCollapseButton(panel,1);
+            DrawStarmap(panel);
             if (GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f),
                 starmapExpanded ? "↙" : "↗"))
             {
@@ -265,7 +316,6 @@ namespace UniCom.Prototype
                 starmapPanned=false;starmapPointerDown=false;starmapDragging=false;
                 if (starmapExpanded) { sensorExpanded = false; sensorPanned=false; sensorPointerDown=false; }
             }
-            DrawStarmap(panel);
             if (starmapExpanded) DrawExpandedSelection(panel, false);
         }
 
@@ -525,7 +575,7 @@ namespace UniCom.Prototype
         private void DrawStarmap(Rect panel)
         {
             var map = starmapExpanded ? ExpandedRadarViewport(panel) :
-                new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
+                new Rect(panel.x+3,panel.y+3,panel.width-6,panel.height-6);
             if(starmapExpanded) DrawStarmapLegend(panel,map);
             GUI.Box(map, GUIContent.none);
             HandleExpandedStarmapZoom(map);
@@ -1019,14 +1069,14 @@ namespace UniCom.Prototype
             bool interact = selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ||
                 (jumpBridgePairs.ContainsKey(selectedNavigationBody) || wormholePairs.ContainsKey(selectedNavigationBody));
             float width = interact ? (rect.width - 7f) * 0.5f : rect.width;
-            if (GUI.Button(new Rect(rect.x, rect.y, width, rect.height),
+            if (HudButton(new Rect(rect.x, rect.y, width, rect.height),
                 SelectedAutopilotLabel()))
                 EngageSelectedAutopilot();
             if (interact)
             {
                 string label = wormholePairs.ContainsKey(selectedNavigationBody) ? "TRAVERSE" :
                     selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ? "DOCK" : "JUMP";
-                if (GUI.Button(new Rect(rect.x + width + 7f, rect.y,
+                if (HudButton(new Rect(rect.x + width + 7f, rect.y,
                     width, rect.height), label))
                     RequestObjectInteraction(selectedNavigationBody);
             }

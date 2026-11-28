@@ -431,6 +431,7 @@ namespace UniCom.Prototype
                 return;
             }
             float dt = Time.fixedDeltaTime;
+            UpdateNpcTracking();
             UpdatePendingObjectInteraction();
             if (IsDocked) return;
             if (stationManeuverActive) { UpdateStationManeuver(dt); return; }
@@ -612,6 +613,7 @@ namespace UniCom.Prototype
             rotationInput = (keyboard.dKey.isPressed ? 1f : 0f) -
                             (keyboard.aKey.isPressed ? 1f : 0f);
             brakeInput = keyboard.spaceKey.isPressed;
+            if(trackingNpc!=null&&HasManualMovementInput())trackingNpc=null;
             if (autopilotActive && HasManualMovementInput())
             {
                 Log(ShipLog.Category.Navigation,"Autopilot disengaged: manual control.");

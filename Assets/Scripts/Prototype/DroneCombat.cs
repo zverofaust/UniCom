@@ -167,8 +167,8 @@ namespace UniCom.Prototype
             waveSize=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(x,y,w,row),waveSize,1,Mathf.Max(1,max)));y+=row;
             float range=droneLock==null||!DroneTargetValid(droneLock)?float.MaxValue:Vector3.Distance(ship.position,droneLock.Visual.position);
             bool old=GUI.enabled;GUI.enabled=old&&max>0&&range<=DroneRange&&Time.time>=nextWave&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!jumpTransitActive&&droneDurability!=null&&!droneDurability.IsDestroyed;
-            bool fire=GUI.Button(new Rect(x,y,w,row),Time.time<nextWave?"Reload "+(nextWave-Time.time).ToString("0.0")+"s":"Launch Drones");
-            bool fireMax=GUI.Button(new Rect(x,y+row,w,row),"Launch Max Drones");
+            bool fire=HudButton(new Rect(x,y,w,row),Time.time<nextWave?"Reload "+(nextWave-Time.time).ToString("0.0")+"s":"Launch Drones");
+            bool fireMax=HudButton(new Rect(x,y+row,w,row),"Launch Max Drones");
             if(fireMax)waveSize=max;
             if(fire||fireMax){int n=Mathf.Min(waveSize,max);droneStock-=n;nextWave=Time.time+WaveCooldown;worldTraffic.Retain(droneLock,WorldTraffic.PersistenceReason.Attack,60);LaunchDrones(droneLock,n,false);}
             GUI.enabled=old;y+=row*2;
@@ -176,7 +176,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x,y,w,row),"Defensive Drones "+defenders+" / "+activeShipDefinition.defensiveDroneCapacity,compact);y+=row;
             int goal=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(x,y,w,row),Mathf.Min(defenceGoal,cap),0,Mathf.Max(1,cap)));
             if(goal!=Mathf.Min(defenceGoal,cap)){defenceGoal=Mathf.Min(goal,cap);defenders=Mathf.Min(defenders,defenceGoal);}y+=row;
-            if(GUI.Button(new Rect(x,y,w*.52f,row),"Launch Defenders"))defenders=Mathf.Min(defenceGoal,droneStock);
+            if(HudButton(new Rect(x,y,w*.52f,row),"Launch Defenders"))defenders=Mathf.Min(defenceGoal,droneStock);
             autoDefence=GUI.Toggle(new Rect(x+w*.53f,y,w*.47f,row),autoDefence,"Auto");
         }
     }
