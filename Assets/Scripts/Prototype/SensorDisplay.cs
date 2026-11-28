@@ -268,7 +268,7 @@ namespace UniCom.Prototype
         // Shared geometry for every selected object; only the contents and enabled actions vary.
         private Rect TargetPortraitRect(Rect p)
         {
-            float side=Mathf.Max(1,Mathf.Min((p.width-12)*.32f,p.height-72));
+            float side=Mathf.Max(1,Mathf.Min((p.width-12)*.32f,p.height-104));
             return new Rect(p.x+4,p.y+25,side,side);
         }
         private void DrawTargetHeading(Rect p,string name,string type,string affiliation,bool locked)
@@ -284,7 +284,8 @@ namespace UniCom.Prototype
         private Rect TargetActionRect(Rect p,int slot)
         {
             float w=(p.width-12)/3f;
-            return new Rect(p.x+4+(slot%3)*w,p.yMax-44+(slot/3)*20,w-2,18);
+            float bw=(w-2)*.8f;
+            return new Rect(p.x+4+(slot%3)*w+(w-bw)*.5f,p.yMax-76+(slot/3)*36,bw,34);
         }
         private bool TargetAction(Rect p,int slot,string label,bool enabled)
         {
@@ -300,7 +301,7 @@ namespace UniCom.Prototype
                 n.Authority.ToString().ToUpperInvariant()=="PACE"?"PACE":"ComSec";
             DrawTargetHeading(p,n.Definition.displayName+"-Class",ShipTypeLabel(n.Definition),affiliation,droneLock==n);
             Rect art=TargetPortraitRect(p);DrawObjectPortrait(art,n.Sprite);
-            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=Mathf.Min(17,Mathf.Max(9,(p.yMax-48-y)/5));
+            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=Mathf.Min(17,Mathf.Max(9,(p.yMax-80-y)/5));
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
             GUI.Label(new Rect(x,y,w,r),NpcStatus(n),small);y+=r;
             GUI.Label(new Rect(x,y,w/2,r),n.Velocity.magnitude.ToString("0")+" SU/s",small);
