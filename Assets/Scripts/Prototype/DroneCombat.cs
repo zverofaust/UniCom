@@ -159,25 +159,27 @@ namespace UniCom.Prototype
             EnsureDroneShip();if(activeShipDefinition==null)return;
             Rect p=DragPanel(DroneCombatRect(),10,ref dronePanelPosition,0f);
             DrawOpaqueDockingBackground(p);GUI.Box(p,"COMBAT");DrawCollapseButton(p,10);
-            float x=p.x+12,y=p.y+30,w=p.width-24;
-            GUI.Label(new Rect(x,y,w,22),"Drones: "+droneStock+" / "+activeShipDefinition.maximumDrones+"   Available: "+(droneStock-defenders));y+=24;
-            GUI.Label(new Rect(x,y,w,22),"Defending: "+defenders+" / "+activeShipDefinition.defensiveDroneCapacity+"   Assigned: "+defenceGoal);y+=22;
+            float x=p.x+5,y=p.y+18,w=p.width-10;
+            float row=Mathf.Min(20,(p.height-20)/9f);
+            var compact=new GUIStyle(GUI.skin.label){fontSize=10};
+            GUI.Label(new Rect(x,y,w,row),"Drones: "+droneStock+" / "+activeShipDefinition.maximumDrones+"  Free: "+(droneStock-defenders),compact);y+=row;
+            GUI.Label(new Rect(x,y,w,row),"Defending: "+defenders+" / "+activeShipDefinition.defensiveDroneCapacity+" ("+defenceGoal+")",compact);y+=row;
             int cap=Mathf.Min(activeShipDefinition.defensiveDroneCapacity,droneStock);
-            int goal=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(x,y,w,20),Mathf.Min(defenceGoal,cap),0,Mathf.Max(1,cap)));
-            if(goal!=Mathf.Min(defenceGoal,cap)){defenceGoal=Mathf.Min(goal,cap);defenders=defenceGoal;}y+=22;
-            if(GUI.Button(new Rect(x,y,w,22),"Replenish assigned defence")){defenders=Mathf.Min(defenceGoal,droneStock);}y+=24;
-            autoDefence=GUI.Toggle(new Rect(x,y,w,22),autoDefence,"Auto-replenish defensive drones");y+=25;
-            if(GUI.Button(new Rect(x,y,w,24),droneLock!=null?"Release lock: "+droneLock.Definition.displayName:pendingDroneLock!=null?"Acquiring lock...":"Lock selected target"))
-            {if(droneLock!=null)droneLock=null;else if(DroneTargetValid(selectedNpc)&&PowerFactor(2)>0){pendingDroneLock=selectedNpc;droneLockProgress=0;}}y+=27;
+            int goal=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(x,y,w,row),Mathf.Min(defenceGoal,cap),0,Mathf.Max(1,cap)));
+            if(goal!=Mathf.Min(defenceGoal,cap)){defenceGoal=Mathf.Min(goal,cap);defenders=defenceGoal;}y+=row;
+            if(GUI.Button(new Rect(x,y,w,row),"Replenish defence")){defenders=Mathf.Min(defenceGoal,droneStock);}y+=row;
+            autoDefence=GUI.Toggle(new Rect(x,y,w,row),autoDefence,"Auto-replenish");y+=row;
+            if(GUI.Button(new Rect(x,y,w,row),droneLock!=null?"Release lock: "+droneLock.Definition.displayName:pendingDroneLock!=null?"Acquiring lock...":"Lock target"))
+            {if(droneLock!=null)droneLock=null;else if(DroneTargetValid(selectedNpc)&&PowerFactor(2)>0){pendingDroneLock=selectedNpc;droneLockProgress=0;}}y+=row;
             if(!DroneTargetValid(droneLock))droneLock=null;
             float range=droneLock==null?0:Vector3.Distance(ship.position,droneLock.Visual.position);
-            if(droneLock!=null){InitDroneNpc(droneLock);GUI.Label(new Rect(x,y,w,22),"S "+droneLock.CombatShields.ToString("0")+"  D "+droneLock.CombatDefenders+"  A "+droneLock.CombatArmour.ToString("0")+"  H "+droneLock.CombatHull.ToString("0"));}y+=23;
+            if(droneLock!=null){InitDroneNpc(droneLock);GUI.Label(new Rect(x,y,w,row),"S "+droneLock.CombatShields.ToString("0")+"  D "+droneLock.CombatDefenders+"  A "+droneLock.CombatArmour.ToString("0")+"  H "+droneLock.CombatHull.ToString("0"),compact);}y+=row;
             int max=Mathf.Min(activeShipDefinition.droneControlCapacity,droneStock-defenders);
             waveSize=Mathf.Clamp(waveSize,1,Mathf.Max(1,max));
-            GUI.Label(new Rect(x,y,w,22),"Attack wave: "+Mathf.Min(waveSize,max)+" / "+activeShipDefinition.droneControlCapacity+"   Range: "+range.ToString("0"));y+=22;
-            waveSize=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(x,y,w,20),waveSize,1,Mathf.Max(1,max)));y+=23;
+            GUI.Label(new Rect(x,y,w,row),"Attack wave: "+Mathf.Min(waveSize,max)+" / "+activeShipDefinition.droneControlCapacity+"  R: "+range.ToString("0"),compact);y+=row;
+            waveSize=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(x,y,w,row),waveSize,1,Mathf.Max(1,max)));y+=row;
             bool old=GUI.enabled;GUI.enabled=old&&max>0&&DroneTargetValid(droneLock)&&range<=DroneRange&&Time.time>=nextWave&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!jumpTransitActive&&droneDurability!=null&&!droneDurability.IsDestroyed;
-            if(GUI.Button(new Rect(x,y,w,28),Time.time<nextWave?"Reload "+(nextWave-Time.time).ToString("0.0")+"s":"LAUNCH "+Mathf.Min(waveSize,max)+" DRONES"))
+            if(GUI.Button(new Rect(x,y,w,row),Time.time<nextWave?"Reload "+(nextWave-Time.time).ToString("0.0")+"s":"LAUNCH "+Mathf.Min(waveSize,max)+" DRONES"))
             {int n=Mathf.Min(waveSize,max);droneStock-=n;nextWave=Time.time+WaveCooldown;worldTraffic.Retain(droneLock,WorldTraffic.PersistenceReason.Attack,60);LaunchDrones(droneLock,n,false);}
             GUI.enabled=old;
         }

@@ -44,7 +44,7 @@ namespace UniCom.Prototype
         private Rect ShipLogRect()
         {
             if(UnifiedFlight)return HudSection(0);
-            float w=Mathf.Min(shipLogSize.x,Screen.width),h=shipLogMinimized?34:Mathf.Min(shipLogSize.y,Screen.height);
+            float w=Mathf.Min(shipLogSize.x,Screen.width),h=Mathf.Min(shipLogSize.y,Screen.height);
             return FloatingRect(shipLogPosition,new Rect(14,Mathf.Max(0,Screen.height-286-h),w,h));
         }
         private bool OverShipLog(Vector2 point)=>galaxyStarted&&WindowVisible(6)&&(shipLogResizing||draggingPanel==6||ShipLogRect().Contains(point));
@@ -64,33 +64,20 @@ namespace UniCom.Prototype
         {
             Rect panel=DragPanel(ShipLogRect(),6,ref shipLogPosition,70);
             DrawOpaqueDockingBackground(panel);GUI.Box(panel,"SHIP LOG");DrawCollapseButton(panel,6);
-            if(GUI.Button(new Rect(panel.xMax-64,panel.y+5,27,24),shipLogMinimized?"+":"-"))
-            {shipLogPosition=panel.position;shipLogMinimized=!shipLogMinimized;}
             Event e=Event.current;
-            if(!shipLogMinimized)
             {
-                Rect grip=new Rect(panel.xMax-20,panel.yMax-20,20,20);
-                GUI.Label(grip,"//");
-                if(e.type==EventType.MouseDown&&e.button==0&&grip.Contains(e.mousePosition))
-                {shipLogResizing=true;shipLogResizeStart=e.mousePosition;shipLogResizeSize=panel.size;shipLogPosition=panel.position;e.Use();}
-                if(shipLogResizing&&e.type==EventType.MouseDrag)
-                {
-                    Vector2 size=shipLogResizeSize+e.mousePosition-shipLogResizeStart;
-                    shipLogSize=new Vector2(Mathf.Clamp(size.x,Mathf.Min(280,Screen.width),Screen.width),Mathf.Clamp(size.y,Mathf.Min(134,Screen.height),Screen.height));e.Use();
-                }
-                if(shipLogResizing&&e.type==EventType.MouseUp){shipLogResizing=false;e.Use();}
                 bool filtersChanged=false;
                 for(int i=0;i<shipLogFilters.Length;i++)
                 {
                     var kind=(ShipLog.Category)i;
                     Color old=GUI.contentColor;
                     GUI.contentColor=shipLogFilters[i]?LogColor(kind):new Color(.38f,.40f,.43f);
-                    bool enabled=GUI.Toggle(new Rect(panel.x+7+i*24,panel.y+30,22,22),shipLogFilters[i],new GUIContent(shipLogFilterNames[i].Substring(0,1),shipLogFilterNames[i]),"Button");
+                    bool enabled=GUI.Toggle(new Rect(panel.x+7+i*24,panel.y+19,22,19),shipLogFilters[i],new GUIContent(shipLogFilterNames[i].Substring(0,1),shipLogFilterNames[i]),"Button");
                     GUI.contentColor=old;
                     if(enabled!=shipLogFilters[i]){shipLogFilters[i]=enabled;filtersChanged=true;}
                 }
                 if(filtersChanged)shipLogRevision=-1;
-                Rect view=new Rect(panel.x+7,panel.y+56,panel.width-14,Mathf.Max(1,panel.height-77));
+                Rect view=new Rect(panel.x+7,panel.y+40,panel.width-14,Mathf.Max(1,panel.height-60));
                 DrawReadoutInset(view);
                 float width=Mathf.Max(1,view.width-20);
                 var style=new GUIStyle(GUI.skin.label){fontSize=11,wordWrap=true,richText=false};

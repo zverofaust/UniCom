@@ -188,19 +188,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(outer.x + 106f, outer.y + 56f, width - 212f, 23f),
                 StationOwnerName(dockedStation), ownerStyle);
 
-            if (!dockingWindowMinimized &&
-                GUI.Button(new Rect(outer.xMax - 34f, outer.y + 8f, 25f, 25f), "-"))
-                dockingWindowMinimized = true;
-            else if (dockingWindowMinimized &&
-                GUI.Button(new Rect(outer.xMax - 34f, outer.y + 8f, 25f, 25f), "+"))
-                dockingWindowMinimized = false;
-            if (dockingWindowMinimized)
-            {
-                if (GUI.Button(new Rect(outer.x + 16f, outer.yMax - 56f,
-                    width - 32f, 42f), "UNDOCK"))
-                    UndockFromStation();
-                return;
-            }
+            dockingWindowMinimized=false;
             float contentY = outer.y + 110f;
             float contentHeight = height - 180f;
             float menuWidth = 170f;

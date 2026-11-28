@@ -14,6 +14,8 @@ namespace UniCom.Prototype
         private bool WindowEligible(int id)
         {
             if(UnifiedFlight)return false;
+            if(sensorExpanded||starmapExpanded)return id==1&&starmapExpanded||id==2&&sensorExpanded;
+            if(IsDocked)return id==7;
             switch(id){case 3:return HasSelectedObject;case 4:return CargoInventoryVisible;case 7:return IsDocked;case 10:return !IsDocked;default:return true;}
         }
         private static bool CanCollapseWindow(int id)=>id==1||id==2||id==4||id==6||id==9||id==10;
@@ -82,11 +84,7 @@ namespace UniCom.Prototype
                 tex.SetPixels32(pixels);tex.Apply(false,true);windowBarIcons[i]=tex;
             }
         }
-        private void DrawCollapseButton(Rect rect,int id)
-        {
-            if(UnifiedFlight)return;
-            if(GUI.Button(new Rect(rect.xMax-34,rect.y+5,27,24),"."))CollapseWindow(id);
-        }
+        private void DrawCollapseButton(Rect rect,int id){}
         private void DrawManagedWindow(int id)
         {
             switch(id){case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDroneCombat();break;}
@@ -94,7 +92,7 @@ namespace UniCom.Prototype
         private Rect WindowBarRect()
         {
             if(UnifiedFlight)return UnifiedHudRect();
-            return FloatingRect(windowBarPosition,new Rect(14,Screen.height-35,246,31));
+            return new Rect(-100,-100,0,0);
         }
         private void DrawWindowBar()
         {
@@ -144,7 +142,7 @@ namespace UniCom.Prototype
             {activeWindowInput=windowCapture;return;}
             if(OverGlobalDevtools(e.mousePosition))activeWindowInput=5;
             else if(UnifiedFlight&&UnifiedHudRect().Contains(e.mousePosition))activeWindowInput=11;
-            else if(!UnifiedFlight&&WindowBarRect().Contains(e.mousePosition))activeWindowInput=8;
+
             else for(int i=windowOrder.Count-1;i>=0;i--)
             {
                 int id=windowOrder[i];

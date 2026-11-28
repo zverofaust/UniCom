@@ -174,7 +174,7 @@ namespace UniCom.Prototype
             if(UnifiedFlight)return HudSection(4);
             float h = selectedNpc != null ? NpcInfoHeight + 82f :
                 selectedNavigationBody != null ? SelectedInfoHeight(selectedNavigationBody, selectionFromSensors) + 82f : 42f;
-            if (selectedObjectMinimized) h = selectedNavigationBody != null ? 104f : 66f;
+
             return FloatingRect(selectedObjectPosition, new Rect(Screen.width - 554f,
                 Screen.height - h - 14f, 308f, h));
         }
@@ -206,24 +206,16 @@ namespace UniCom.Prototype
             return panel;
         }
 
+        private Vector2 hudSelectedScroll,hudCargoScroll;
         private void DrawFloatingSelectedObject()
         {
             if (!HasSelectedObject) return;
             Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, "SELECTED OBJECT");
-            if (GUI.Button(new Rect(panel.xMax - 34f, panel.y + 5f, 27f, 24f),
-                selectedObjectMinimized ? "+" : "-"))
-                selectedObjectMinimized = !selectedObjectMinimized;
-            if (selectedObjectMinimized)
-            {
-                GUI.Box(new Rect(panel.x + 9f, panel.y + 34f, panel.width - 18f, 24f), SelectedObjectName);
-                if (selectedNavigationBody != null)
-                    DrawSelectionActions(new Rect(panel.x + 9f, panel.y + 65f, panel.width - 18f, 30f));
-                if (Event.current.isMouse && panel.Contains(Event.current.mousePosition)) Event.current.Use();
-                return;
-            }
-            var info = new Rect(panel.x + 9f, panel.y + 34f, panel.width - 18f,
+            bool scroll=UnifiedFlight;
+            if(scroll){float contentHeight=(selectedNpc!=null?NpcInfoHeight:SelectedInfoHeight(selectedNavigationBody,selectionFromSensors))+48;hudSelectedScroll=GUI.BeginScrollView(new Rect(panel.x+3,panel.y+20,panel.width-6,panel.height-23),hudSelectedScroll,new Rect(0,0,panel.width-24,contentHeight));}
+            var info = new Rect(scroll?2:panel.x + 9f, scroll?0:panel.y + 34f, scroll?panel.width-28:panel.width - 18f,
                 selectedNpc != null ? NpcInfoHeight : SelectedInfoHeight(selectedNavigationBody, selectionFromSensors));
             if (selectedNpc != null)
             {
@@ -235,6 +227,7 @@ namespace UniCom.Prototype
                 DrawSelectedObjectInfo(info, selectionFromSensors);
                 DrawSelectionActions(new Rect(info.x, info.yMax + 7f, info.width, 30f));
             }
+            if(scroll)GUI.EndScrollView();
             if (Event.current.isMouse && panel.Contains(Event.current.mousePosition)) Event.current.Use();
         }
 
@@ -245,8 +238,8 @@ namespace UniCom.Prototype
             DrawNavigationBackground(panel);
             GUI.Box(panel, "STARMAP");
             DrawCollapseButton(panel,1);
-            if (GUI.Button(new Rect(panel.xMax - 64f, panel.y + 5f, 27f, 24f),
-                starmapExpanded ? "-" : "+"))
+            if (GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f),
+                starmapExpanded ? "↙" : "↗"))
             {
                 starmapExpanded = !starmapExpanded;
                 starmapPanned=false;starmapPointerDown=false;starmapDragging=false;
@@ -347,8 +340,8 @@ namespace UniCom.Prototype
             DrawNavigationBackground(panel);
             GUI.Box(panel, "SENSORS");
             DrawCollapseButton(panel,2);
-            if (GUI.Button(new Rect(panel.xMax - 64f, panel.y + 5f, 27f, 24f),
-                sensorExpanded ? "-" : "+"))
+            if (GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f),
+                sensorExpanded ? "↙" : "↗"))
             {
                 sensorExpanded = !sensorExpanded;
                 if(sensorExpanded) expandedSensorRange=SensorRanges[sensorZoomTier];
@@ -356,7 +349,7 @@ namespace UniCom.Prototype
                 if (sensorExpanded) { starmapExpanded = false; starmapPanned=false; starmapPointerDown=false; starmapDragging=false; }
             }
             var radar = sensorExpanded ? ExpandedRadarViewport(panel) :
-                new Rect(panel.x + 16f, panel.y + 48f, panel.width-38f, Mathf.Max(40,panel.height-92f));
+                new Rect(panel.x + 6f, panel.y + 23f, panel.width-25f, Mathf.Max(20,panel.height-60f));
             if (sensorExpanded) DrawRadarLegend(panel, radar);
             GUI.Box(radar, GUIContent.none);
             float cx = radar.center.x;
@@ -1059,7 +1052,7 @@ namespace UniCom.Prototype
             int rows=0;
             for(int i=0;i<CommodityMarket.Names.Length;i++)
                 if(PlayerCargoQuantity((WorldTraffic.Commodity)i)>0)rows++;
-            float height=cargoInventoryMinimized?76f:106f+Mathf.Max(1,rows)*20f;
+            float height=106f+Mathf.Max(1,rows)*20f;
             return FloatingRect(cargoInventoryPosition,new Rect(14f,14f,240f,height));
         }
         private void DrawCargoInventory()
@@ -1069,18 +1062,15 @@ namespace UniCom.Prototype
             DrawNavigationBackground(panel);
             GUI.Box(panel,"SHIP CARGO");
             DrawCollapseButton(panel,4);
-            if(GUI.Button(new Rect(panel.xMax-64f,panel.y+5f,27f,24f),cargoInventoryMinimized?"+":"-"))
-            {
-                cargoInventoryPosition=panel.position;
-                cargoInventoryMinimized=!cargoInventoryMinimized;
-            }
             float x=panel.x+10f,y=panel.y+30f,w=panel.width-20f;
             GUI.Label(new Rect(x,y,w,20f),"Credits: "+PlayerCredits.ToString("N0")+" ₵");
             var right=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight};
-            if(!cargoInventoryMinimized)
+            if(true)
             {
+                bool scroll=UnifiedFlight;
+                if(scroll){hudCargoScroll=GUI.BeginScrollView(new Rect(x,y+20,w,Mathf.Max(1,panel.height-65)),hudCargoScroll,new Rect(0,0,Mathf.Max(1,w-18),180));x=0;y=-24;w-=18;}
                 float top=y+24f;
-                DrawReadoutInset(new Rect(x-4,top,w+8,panel.yMax-top-27f));
+                if(!scroll)DrawReadoutInset(new Rect(x-4,top,w+8,panel.yMax-top-27f));
                 GUI.Label(new Rect(x,top+2,w-55f,20f),"Item");
                 GUI.Label(new Rect(x+w-55f,top+2,55f,20f),"Volume",right);
                 float row=top+24f;
@@ -1097,6 +1087,7 @@ namespace UniCom.Prototype
                     row+=20f;
                 }
                 if(!any)GUI.Label(new Rect(x,row,w,20f),"Empty");
+                if(scroll){GUI.EndScrollView();x=panel.x+10;w=panel.width-20;}
             }
             GUI.Label(new Rect(x,panel.yMax-24,w,20),"Volume: "+PlayerCargoUsed+" / "+PlayerCargoCapacity,right);
             if(Event.current.isMouse && panel.Contains(Event.current.mousePosition))Event.current.Use();
@@ -1122,7 +1113,7 @@ namespace UniCom.Prototype
             if(UnifiedFlight)DrawRouted(11,DrawUnifiedHud);
             foreach(int id in windowOrder.ToArray())
                 if(WindowVisible(id))DrawRouted(id,()=>DrawManagedWindow(id));
-            if(!UnifiedFlight)DrawRouted(8,DrawWindowBar);
+
             EndWindowInput();
         }
 
