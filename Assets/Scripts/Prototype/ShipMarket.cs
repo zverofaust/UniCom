@@ -40,7 +40,7 @@ namespace UniCom.Prototype
             return Math.Max(1,(long)Math.Round(ShipBase[tier]*Math.Max(.65,Math.Min(1.45,relative))));
         }
         private static double ShipScore(ShipDefinition d)=>Math.Max(1,
-            d.visualLength*12+d.hull+d.armour+d.shields+d.cargoCapacity*2+
+            d.visualLength*12+d.hull+d.shields+d.cargoCapacity*2+
             d.maxSpeed*3+d.rdInSystemSpeed*.2+d.forwardThrust/d.CurrentMass*5+
             d.lateralThrust/d.CurrentMass*5+d.auxiliarySlots*60+d.sensorRange*.005);
         private void InitializeShipMarkets(int seed)
@@ -170,7 +170,6 @@ namespace UniCom.Prototype
                 "Maneuver acceleration: "+(d.lateralThrust/d.CurrentMass).ToString("0.##")+" SU/s²",
                 "Turn rate: "+d.maxTurnRate.ToString("0.#")+"°/s",
                 "Hull: "+d.hull.ToString("0")+" HP",
-                "Armour: "+d.armour.ToString("0")+" HP",
                 "Shields: "+d.shields.ToString("0")+" HP",
                 "Auxiliary slots: "+d.auxiliarySlots,
                 "Cargo space: "+Mathf.FloorToInt(d.cargoCapacity),
