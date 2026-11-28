@@ -160,7 +160,7 @@ namespace UniCom.Prototype
             Rect p=DragPanel(DroneCombatRect(),10,ref dronePanelPosition,0f);
             DrawOpaqueDockingBackground(p);GUI.Box(p,"COMBAT");DrawCollapseButton(p,10);
             float x=p.x+5,y=p.y+18,w=p.width-10;
-            float row=Mathf.Min(20,(p.height-20)/9f);
+            float row=Mathf.Min(20,(p.height-20)/10f);
             var compact=new GUIStyle(GUI.skin.label){fontSize=10};
             GUI.Label(new Rect(x,y,w,row),"Drones: "+droneStock+" / "+activeShipDefinition.maximumDrones+"  Free: "+(droneStock-defenders),compact);y+=row;
             GUI.Label(new Rect(x,y,w,row),"Defending: "+defenders+" / "+activeShipDefinition.defensiveDroneCapacity+" ("+defenceGoal+")",compact);y+=row;
