@@ -8,6 +8,7 @@ namespace UniCom.Prototype
         private ShipDefinition definition;
         private float lastShieldHitTime = float.NegativeInfinity;
 
+        public float RegenerationMultiplier=1f;
         public float Hull { get; private set; }
         public float Armour { get; private set; }
         public float Shields { get; private set; }
@@ -28,9 +29,9 @@ namespace UniCom.Prototype
         private void Update()
         {
             if (definition == null || IsDestroyed || Shields >= MaxShields) return;
-            if (Time.time - lastShieldHitTime < Mathf.Max(5f, definition.shieldRegenDelay)) return;
+
             Shields = Mathf.Min(MaxShields,
-                Shields + Mathf.Max(0f, definition.shieldRegenRate) * Time.deltaTime);
+                Shields + RegenerationMultiplier / 3f * Time.deltaTime);
         }
 
         /// <summary>Simple shield -> armour -> hull damage order; resistances are future work.</summary>

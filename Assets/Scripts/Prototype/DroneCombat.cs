@@ -10,7 +10,8 @@ namespace UniCom.Prototype
         private int droneStock, defenders, defenceGoal, waveSize=10;
         private bool autoDefence;
         private float nextWave, nextReplenish;
-        private WorldTraffic.Npc droneLock;
+        private WorldTraffic.Npc droneLock, pendingDroneLock;
+        private float droneLockProgress;
         private Vector2? dronePanelPosition;
         private ShipDurability droneDurability;
         private Material droneMaterial;
@@ -19,7 +20,7 @@ namespace UniCom.Prototype
         private readonly List<DronePoof> dronePoofs=new List<DronePoof>();
         private sealed class CombatDrone { public LineRenderer visual; public Vector3 position, velocity; public float life, delay; public int count; public bool hostile; public WorldTraffic.Npc target; }
         private sealed class DronePoof { public LineRenderer visual; public Vector3 position; public float life; }
-        private Rect DroneCombatRect()=>FloatingRect(dronePanelPosition,new Rect(Screen.width-326,Screen.height*.5f-155,312,334));
+        private Rect DroneCombatRect()=>UnifiedFlight?HudSection(3):FloatingRect(dronePanelPosition,new Rect(Screen.width-326,Screen.height*.5f-155,312,334));
         private bool DroneTargetValid(WorldTraffic.Npc n)=>n!=null&&!n.Retired&&n.State!=WorldTraffic.State.Docked&&n.State!=WorldTraffic.State.Jumping&&!n.Relativistic&&n.Visual!=null&&n.Visual.gameObject.activeInHierarchy;
         private void InitDroneNpc(WorldTraffic.Npc n)
         {
@@ -98,8 +99,8 @@ namespace UniCom.Prototype
             if(autoDefence&&defenders<defenceGoal&&droneStock>defenders&&Time.time>=nextReplenish)
             {defenders=Mathf.Min(defenceGoal,droneStock);nextReplenish=Time.time+.5f;}
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
-                if(n.CombatShields>=0&&!n.Retired&&Time.time-n.CombatLastHit>=Mathf.Max(5f,n.Definition.shieldRegenDelay))
-                    n.CombatShields=Mathf.Min(n.Definition.shields,n.CombatShields+n.Definition.shieldRegenRate*dt);
+                if(n.CombatShields>=0&&!n.Retired&&n.CombatHull>0)
+                    n.CombatShields=Mathf.Min(n.Definition.shields,n.CombatShields+dt/3f);
             if(droneDurability!=null)
                 ShieldFieldVisual.Ensure(ship,activeShipDefinition).Draw(droneDurability.Shields,droneDurability.MaxShields,!IsDocked&&!relativisticDriveEngaged&&!jumpTransitActive);
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
@@ -139,7 +140,9 @@ namespace UniCom.Prototype
                 for(int j=0;j<12;j++){float a=j*Mathf.PI/6;p.visual.SetPosition(j,p.position+new Vector3(Mathf.Cos(a)*r,.8f,Mathf.Sin(a)*r));}
                 p.visual.startColor=p.visual.endColor=new Color(.7f,.7f,.7f,p.life/.3f);
             }
-            if(!DroneTargetValid(droneLock))droneLock=null;
+            if(!DroneTargetValid(droneLock)||PowerFactor(2)<=0||Vector3.Distance(ship.position,droneLock.Visual.position)>BaseSensorRange)droneLock=null;
+            if(!DroneTargetValid(pendingDroneLock)||PowerFactor(2)<=0||Vector3.Distance(ship.position,pendingDroneLock.Visual.position)>BaseSensorRange){pendingDroneLock=null;droneLockProgress=0;}
+            else {droneLockProgress+=dt*PowerFactor(2);if(droneLockProgress>=1){droneLock=pendingDroneLock;pendingDroneLock=null;droneLockProgress=0;}}
         }
         private void DrawDroneSupply(float x,float y,float w)
         {
@@ -164,8 +167,8 @@ namespace UniCom.Prototype
             if(goal!=Mathf.Min(defenceGoal,cap)){defenceGoal=Mathf.Min(goal,cap);defenders=defenceGoal;}y+=22;
             if(GUI.Button(new Rect(x,y,w,22),"Replenish assigned defence")){defenders=Mathf.Min(defenceGoal,droneStock);}y+=24;
             autoDefence=GUI.Toggle(new Rect(x,y,w,22),autoDefence,"Auto-replenish defensive drones");y+=25;
-            if(GUI.Button(new Rect(x,y,w,24),droneLock!=null?"Release lock: "+droneLock.Definition.displayName:"Lock selected target"))
-            {if(droneLock!=null)droneLock=null;else if(DroneTargetValid(selectedNpc))droneLock=selectedNpc;}y+=27;
+            if(GUI.Button(new Rect(x,y,w,24),droneLock!=null?"Release lock: "+droneLock.Definition.displayName:pendingDroneLock!=null?"Acquiring lock...":"Lock selected target"))
+            {if(droneLock!=null)droneLock=null;else if(DroneTargetValid(selectedNpc)&&PowerFactor(2)>0){pendingDroneLock=selectedNpc;droneLockProgress=0;}}y+=27;
             if(!DroneTargetValid(droneLock))droneLock=null;
             float range=droneLock==null?0:Vector3.Distance(ship.position,droneLock.Visual.position);
             if(droneLock!=null){InitDroneNpc(droneLock);GUI.Label(new Rect(x,y,w,22),"S "+droneLock.CombatShields.ToString("0")+"  D "+droneLock.CombatDefenders+"  A "+droneLock.CombatArmour.ToString("0")+"  H "+droneLock.CombatHull.ToString("0"));}y+=23;

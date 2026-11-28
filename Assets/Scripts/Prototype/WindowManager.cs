@@ -13,13 +13,14 @@ namespace UniCom.Prototype
         private bool routingPointer;
         private bool WindowEligible(int id)
         {
+            if(UnifiedFlight)return false;
             switch(id){case 3:return HasSelectedObject;case 4:return CargoInventoryVisible;case 7:return IsDocked;case 10:return !IsDocked;default:return true;}
         }
         private static bool CanCollapseWindow(int id)=>id==1||id==2||id==4||id==6||id==9||id==10;
         private bool WindowVisible(int id)=>WindowEligible(id)&&(!CanCollapseWindow(id)||!hiddenWindows.Contains(id));
         private Rect WindowRect(int id)
         {
-            switch(id){case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return DroneCombatRect();default:return WindowBarRect();}
+            switch(id){case 11:return UnifiedHudRect();case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return DroneCombatRect();default:return WindowBarRect();}
         }
         private void RaiseWindow(int id){if(windowOrder.Remove(id))windowOrder.Add(id);}
         private bool restoreExpandedStarmap,restoreExpandedSensors;
@@ -83,6 +84,7 @@ namespace UniCom.Prototype
         }
         private void DrawCollapseButton(Rect rect,int id)
         {
+            if(UnifiedFlight)return;
             if(GUI.Button(new Rect(rect.xMax-34,rect.y+5,27,24),"."))CollapseWindow(id);
         }
         private void DrawManagedWindow(int id)
@@ -91,6 +93,7 @@ namespace UniCom.Prototype
         }
         private Rect WindowBarRect()
         {
+            if(UnifiedFlight)return UnifiedHudRect();
             return FloatingRect(windowBarPosition,new Rect(14,Screen.height-35,246,31));
         }
         private void DrawWindowBar()
@@ -140,7 +143,8 @@ namespace UniCom.Prototype
             if(windowCapture>=0&&(e.type==EventType.MouseDrag||e.type==EventType.MouseUp))
             {activeWindowInput=windowCapture;return;}
             if(OverGlobalDevtools(e.mousePosition))activeWindowInput=5;
-            else if(WindowBarRect().Contains(e.mousePosition))activeWindowInput=8;
+            else if(UnifiedFlight&&UnifiedHudRect().Contains(e.mousePosition))activeWindowInput=11;
+            else if(!UnifiedFlight&&WindowBarRect().Contains(e.mousePosition))activeWindowInput=8;
             else for(int i=windowOrder.Count-1;i>=0;i--)
             {
                 int id=windowOrder[i];

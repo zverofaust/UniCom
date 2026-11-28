@@ -52,7 +52,7 @@ namespace UniCom.Prototype
         }
 
         // Display zoom is independent of the ship's intrinsic sensor detection radius.
-        private const float BaseSensorRange = 10000f;
+        private float BaseSensorRange => (activeShipDefinition!=null?activeShipDefinition.sensorRange:10000f)*PowerFactor(2);
         private static readonly float[] SensorRanges = { 3000f, 8000f, 20000f };
         private void DrawRadarLine(Rect rect, Color color)
         {
@@ -162,15 +162,16 @@ namespace UniCom.Prototype
         }
 
         private Rect SensorPanelRect() => sensorExpanded ? ExpandedNavigationRect() :
-            FloatingRect(sensorPosition, new Rect(Screen.width - 234f, Screen.height - 272f, 220f, 258f));
+            (UnifiedFlight ? HudSection(2) : FloatingRect(sensorPosition, new Rect(Screen.width - 234f, Screen.height - 272f, 220f, 258f)));
         private Rect StarmapPanelRect() => starmapExpanded ? ExpandedNavigationRect() :
-            FloatingRect(starmapPosition, new Rect(14f, Screen.height - 272f, 220f, 258f));
+            (UnifiedFlight ? HudSection(0) : FloatingRect(starmapPosition, new Rect(14f, Screen.height - 272f, 220f, 258f)));
         private bool HasSelectedObject => selectedNpc != null || selectedNavigationBody != null;
         private bool selectedObjectMinimized;
         private string SelectedObjectName => selectedNpc != null ? selectedNpc.Definition.displayName + "-class" :
             selectedNavigationBody != null ? ChartedObjectName(selectedNavigationBody) : "No object selected";
         private Rect SelectedObjectPanelRect()
         {
+            if(UnifiedFlight)return HudSection(4);
             float h = selectedNpc != null ? NpcInfoHeight + 82f :
                 selectedNavigationBody != null ? SelectedInfoHeight(selectedNavigationBody, selectionFromSensors) + 82f : 42f;
             if (selectedObjectMinimized) h = selectedNavigationBody != null ? 104f : 66f;
@@ -180,6 +181,7 @@ namespace UniCom.Prototype
 
         private Rect DragPanel(Rect panel, int id, ref Vector2? position, float reservedRight)
         {
+            if(UnifiedFlight&&id!=5)return panel;
             Event e = Event.current;
             Rect header = new Rect(panel.x, panel.y, panel.width - reservedRight, 32f);
             if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition) &&
@@ -354,7 +356,7 @@ namespace UniCom.Prototype
                 if (sensorExpanded) { starmapExpanded = false; starmapPanned=false; starmapPointerDown=false; starmapDragging=false; }
             }
             var radar = sensorExpanded ? ExpandedRadarViewport(panel) :
-                new Rect(panel.x + 16f, panel.y + 48f, 188f, 166f);
+                new Rect(panel.x + 16f, panel.y + 48f, panel.width-38f, Mathf.Max(40,panel.height-92f));
             if (sensorExpanded) DrawRadarLegend(panel, radar);
             GUI.Box(radar, GUIContent.none);
             float cx = radar.center.x;
@@ -439,7 +441,7 @@ namespace UniCom.Prototype
                 }
             }
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 39f, width - 24f, 18f),
-                "View: " + (sensorExpanded ? expandedSensorRange : SensorRanges[sensorZoomTier]).ToString("0") + " u  Sensor: 10000 u");
+                "View: " + (sensorExpanded ? expandedSensorRange : SensorRanges[sensorZoomTier]).ToString("0") + " u  Sensor: "+BaseSensorRange.ToString("0")+" u");
             GUI.Label(new Rect(panel.x + 14f, panel.yMax - 21f, width - 24f, 18f), "Contacts: " + (nearbyContacts.Count + npcContacts) + " (" + npcContacts + " ships)");
             if (sensorExpanded) DrawExpandedSelection(panel, true);
         }
@@ -1053,6 +1055,7 @@ namespace UniCom.Prototype
         private bool CargoInventoryVisible => galaxyStarted && transactionOrder==null && shipPurchase==null;
         private Rect CargoInventoryRect()
         {
+            if(UnifiedFlight)return HudSection(0);
             int rows=0;
             for(int i=0;i<CommodityMarket.Names.Length;i++)
                 if(PlayerCargoQuantity((WorldTraffic.Commodity)i)>0)rows++;
@@ -1116,9 +1119,10 @@ namespace UniCom.Prototype
             DrawRouted(5,DrawGlobalDevtools);
             if(injectFundsOpen){EndWindowInput();return;}
             DrawRouted(0, DrawFlightHud);
+            if(UnifiedFlight)DrawRouted(11,DrawUnifiedHud);
             foreach(int id in windowOrder.ToArray())
                 if(WindowVisible(id))DrawRouted(id,()=>DrawManagedWindow(id));
-            DrawRouted(8,DrawWindowBar);
+            if(!UnifiedFlight)DrawRouted(8,DrawWindowBar);
             EndWindowInput();
         }
 

@@ -43,6 +43,7 @@ namespace UniCom.Prototype
         }
         private Rect ShipLogRect()
         {
+            if(UnifiedFlight)return HudSection(0);
             float w=Mathf.Min(shipLogSize.x,Screen.width),h=shipLogMinimized?34:Mathf.Min(shipLogSize.y,Screen.height);
             return FloatingRect(shipLogPosition,new Rect(14,Mathf.Max(0,Screen.height-286-h),w,h));
         }

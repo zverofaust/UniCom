@@ -43,7 +43,9 @@ namespace UniCom.Prototype
                 naturalBrakingMultiplier * stoppingScale;
             emergencyBraking = axiom.brakingThrust / referenceMass *
                 controlledBrakingMultiplier * stoppingScale;
-            maxSpeed = Mathf.Max(0.1f, definition.maxSpeed);
+            float power=PowerFactor(0);
+            forwardAcceleration*=power;reverseAcceleration*=power;lateralAcceleration*=power;assistedBraking*=power;emergencyBraking*=power;
+            maxSpeed = Mathf.Max(0.1f, definition.maxSpeed*power);
             // Approximate rotational inertia without a full rigid-body mass distribution.
             // Larger/heavier hulls take longer to start and stop turning.
             float turnFactor = Mathf.Sqrt(50f / currentShipMass) *
@@ -486,7 +488,7 @@ namespace UniCom.Prototype
                 float multiplier = galaxy.IsInsideSolarSystem(ship.position)
                     ? ((activeShipDefinition != null ? activeShipDefinition.rdInSystemSpeed : 350f) / maxSpeed)
                     : (activeShipDefinition != null ? activeShipDefinition.rdInterstellarMultiplier : 25f);
-                relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, maxSpeed * multiplier, 220f * dt);
+                relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, (galaxy.IsInsideSolarSystem(ship.position)?(activeShipDefinition!=null?activeShipDefinition.rdInSystemSpeed:350f):(activeShipDefinition!=null?activeShipDefinition.maxSpeed:45f)*multiplier)*PowerFactor(3), 220f * dt);
                 Vector3 driveVelocity = ship.forward * relativisticSpeed;
                 Vector3 next = galaxy.ResolveMovement(ship.position,
                     ship.position + driveVelocity * dt, 1.8f, ref driveVelocity);
@@ -536,7 +538,7 @@ namespace UniCom.Prototype
 
             velocity.y = 0f;
             galaxy.ApplyProximityRepulsion(ship.position, ref velocity, dt);
-            velocity = Vector3.ClampMagnitude(velocity, maxSpeed);
+            if(systemPower[0]>0)velocity = Vector3.ClampMagnitude(velocity, Mathf.Max(maxSpeed,velocity.magnitude-emergencyBraking*dt));
             ship.position = galaxy.ResolveMovement(ship.position, ship.position + velocity * dt, 1.8f, ref velocity);
 
             UpdateRotation(dt);
@@ -560,11 +562,11 @@ namespace UniCom.Prototype
                 DisengageRelativisticDrive();
                 return;
             }
-            if (galaxy.IsInGravityWell(ship.position) || relativisticDecelerating) return;
+            if (systemPower[3]<2 || galaxy.IsInGravityWell(ship.position) || relativisticDecelerating) return;
             // Spool immediately without requiring a stop; normal flight continues.
             relativisticDriveCharging = true;
             Log(ShipLog.Category.Systems,"RDrive spool initiated.");
-            relativisticCountdown = activeShipDefinition != null ? activeShipDefinition.rdSpoolTime : 5f;
+            relativisticCountdown = (activeShipDefinition != null ? activeShipDefinition.rdSpoolTime : 5f)*SpoolFactor();
         }
 
         private void DisengageRelativisticDrive()
