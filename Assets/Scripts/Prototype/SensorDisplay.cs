@@ -171,7 +171,7 @@ namespace UniCom.Prototype
             selectedNavigationBody != null ? ChartedObjectName(selectedNavigationBody) : "No object selected";
         private Rect SelectedObjectPanelRect()
         {
-            if(UnifiedFlight)return HudSection(4);
+            if(UnifiedFlight)return CompactSelectedRect();
             float h = selectedNpc != null ? NpcInfoHeight + 82f :
                 selectedNavigationBody != null ? SelectedInfoHeight(selectedNavigationBody, selectionFromSensors) + 82f : 42f;
 
@@ -222,7 +222,7 @@ namespace UniCom.Prototype
             if (selectedNpc != null)
             {
                 DrawNpcInfo(info);
-                if(GUI.Button(new Rect(info.x,info.yMax+7,info.width,30),"SCAN CARGO"))ScanSelectedCargo();
+                if(GUI.Button(new Rect(info.x,info.yMax+7,info.width,30),"Scan Cargo"))ScanSelectedCargo();
             }
             else
             {
@@ -268,7 +268,7 @@ namespace UniCom.Prototype
         // Shared geometry for every selected object; only the contents and enabled actions vary.
         private Rect TargetPortraitRect(Rect p)
         {
-            float side=Mathf.Max(1,Mathf.Min((p.width-12)*.32f,p.height-104));
+            float side=Mathf.Max(1,Mathf.Min((p.width-12)*.32f,p.height-25-TargetActionHeight(p)*2-10));
             return new Rect(p.x+4,p.y+25,side,side);
         }
         private void DrawTargetHeading(Rect p,string name,string type,string affiliation,bool locked)
@@ -281,11 +281,14 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x+w*.48f,p.y+2,w*.22f,21),new GUIContent("("+type+")",type),kind);
             GUI.Label(new Rect(x+w*.70f,p.y+2,w*.30f,21),new GUIContent(affiliation,affiliation),owner);
         }
+        private float TargetActionHeight(Rect p)=>Mathf.Min(26,Mathf.Max(12,p.height*.17f));
+        private float TargetInfoRow(Rect p)=>Mathf.Min(17,Mathf.Max(7,(p.height-25-TargetActionHeight(p)*2-10)/5));
         private Rect TargetActionRect(Rect p,int slot)
         {
             float w=(p.width-12)/3f;
             float bw=(w-2)*.8f;
-            return new Rect(p.x+4+(slot%3)*w+(w-bw)*.5f,p.yMax-76+(slot/3)*36,bw,34);
+            float h=TargetActionHeight(p);
+            return new Rect(p.x+4+(slot%3)*w+(w-bw)*.5f,p.yMax-2*h-6+(slot/3)*(h+2),bw,h);
         }
         private bool TargetAction(Rect p,int slot,string label,bool enabled)
         {
@@ -301,7 +304,7 @@ namespace UniCom.Prototype
                 n.Authority.ToString().ToUpperInvariant()=="PACE"?"PACE":"ComSec";
             DrawTargetHeading(p,n.Definition.displayName+"-Class",ShipTypeLabel(n.Definition),affiliation,droneLock==n);
             Rect art=TargetPortraitRect(p);DrawObjectPortrait(art,n.Sprite);
-            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=Mathf.Min(17,Mathf.Max(9,(p.yMax-80-y)/5));
+            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
             GUI.Label(new Rect(x,y,w,r),NpcStatus(n),small);y+=r;
             GUI.Label(new Rect(x,y,w/2,r),n.Velocity.magnitude.ToString("0")+" SU/s",small);
@@ -318,20 +321,62 @@ namespace UniCom.Prototype
             if(TargetAction(p,4,"Scan Cargo",true))ScanSelectedCargo();
             TargetAction(p,5,"Interact",false);
         }
+        private string CompactBodyClassification(GalaxyChunkPrototype.Body body)
+        {
+            var kind=body.Kind;
+            var culture=System.Globalization.CultureInfo.InvariantCulture;
+            if(kind==GalaxyChunkPrototype.BodyKind.Star)
+                return body.StarType==GalaxyChunkPrototype.StellarType.YellowG?"Yellow Dwarf Star":
+                    culture.TextInfo.ToTitleCase(GalaxyChunkPrototype.StellarTypeName(body.StarType).ToLowerInvariant());
+            if(kind==GalaxyChunkPrototype.BodyKind.RockyPlanet||kind==GalaxyChunkPrototype.BodyKind.GasGiant||kind==GalaxyChunkPrototype.BodyKind.Moon)
+            {
+                string label=culture.TextInfo.ToTitleCase(GalaxyChunkPrototype.PlanetClassName(body.PlanetClass).ToLowerInvariant()).Replace("Class-","Class ");
+                if(kind==GalaxyChunkPrototype.BodyKind.Moon)label=label.Replace("Planet","Moon");
+                return label;
+            }
+            if(kind==GalaxyChunkPrototype.BodyKind.Station)return GalaxyChunkPrototype.StationArchetypeNames[(int)body.StationType];
+            if(kind==GalaxyChunkPrototype.BodyKind.Wormhole)return "Type: Stable";
+            return "Jump Bridge";
+        }
+        private string CompactBodyAffiliation(GalaxyChunkPrototype.Body body)
+        {
+            if(body.Kind==GalaxyChunkPrototype.BodyKind.Star)
+            {
+                if(jumpNetwork!=null)foreach(var link in jumpNetwork.Connections)
+                    if(link.From==body.SystemIndex||link.To==body.SystemIndex)return "Charted";
+                return "Uncharted";
+            }
+            if(body.Kind==GalaxyChunkPrototype.BodyKind.Station)return StationOwnerName(body);
+            if(body.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge)return "UniCom";
+            if(body.Kind==GalaxyChunkPrototype.BodyKind.Wormhole)return "";
+            return body.ColonyLevel>0?"UniCom":"None";
+        }
+        private string CompactWormholeDestination(GalaxyChunkPrototype.Body body)
+        {
+            if(!chartedWormholes.Contains(body)||!wormholePairs.TryGetValue(body,out var exit))return "Unknown";
+            int index=ClosestStarIndex(exit.Position);
+            return index>=0&&index<galaxy.Stars.Count?"Near "+ChartedObjectName(galaxy.Stars[index]):"Interstellar Space";
+        }
         private void DrawCompactBody(Rect p)
         {
             var body=selectedNavigationBody;
             bool station=body.Kind==GalaxyChunkPrototype.BodyKind.Station;
             bool bridge=jumpBridgePairs.ContainsKey(body),wormhole=wormholePairs.ContainsKey(body);
-            string type=wormhole?"Wormhole":bridge?"Jump Bridge":station?"Station":
-                body.Kind==GalaxyChunkPrototype.BodyKind.RockyPlanet?"Rocky Planet":
-                body.Kind==GalaxyChunkPrototype.BodyKind.GasGiant?"Gas Giant":body.Kind.ToString();
-            DrawTargetHeading(p,ChartedObjectName(body),type,station?StationOwnerName(body):"",false);
+            bool star=body.Kind==GalaxyChunkPrototype.BodyKind.Star;
+            bool planet=body.Kind==GalaxyChunkPrototype.BodyKind.RockyPlanet||body.Kind==GalaxyChunkPrototype.BodyKind.GasGiant;
+            bool moon=body.Kind==GalaxyChunkPrototype.BodyKind.Moon;
+            string type=wormhole?"Anomaly":bridge?"Jump Bridge":station?"Station":planet?"Planet":body.Kind.ToString();
+            DrawTargetHeading(p,wormhole?"Wormhole":ChartedObjectName(body),type,CompactBodyAffiliation(body),false);
             Rect art=TargetPortraitRect(p);DrawObjectPortrait(art,body.ArtworkSprite);
-            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=Mathf.Min(17,Mathf.Max(9,(p.yMax-48-y)/5));
+            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
-            GUI.Label(new Rect(x,y,w,r),type,small);y+=r;
-            GUI.Label(new Rect(x,y,w,r),Vector3.Distance(ship.position,body.Position).ToString("0")+" SU",small);y+=r;
+            GUI.Label(new Rect(x,y,w,r),CompactBodyClassification(body),small);y+=r;
+            GUI.Label(new Rect(x,y,w,r),"Distance: "+Vector3.Distance(ship.position,body.Position).ToString("0")+" SU",small);y+=r;
+            string detail=wormhole?"Destination: "+CompactWormholeDestination(body):
+                star?(IsUnexploredStar(body)?"Colony status: Unknown":body.ColonyCount>0?"Colonized":"Uncolonized"):
+                planet||moon?(body.ColonyLevel>0?"Level "+body.ColonyLevel+" Colony":"Uncolonized"):
+                bridge?"Destination: "+ChartedObjectName(galaxy.Stars[jumpBridgePairs[body].SystemIndex]):"";
+            GUI.Label(new Rect(x,y,w,r),detail,small);
             TargetAction(p,0,"Lock",false);
             if(TargetAction(p,1,SelectedAutopilotLabel(),true))EngageSelectedAutopilot();
             TargetAction(p,2,"Follow",false);
@@ -1098,12 +1143,12 @@ namespace UniCom.Prototype
         private string SelectedAutopilotLabel()
         {
             var body = selectedNavigationBody;
-            if (body == null || ship == null) return "AUTOPILOT";
+            if (body == null || ship == null) return "Autopilot";
             // Match the navigation controller's final-approach threshold,
             // using the actual arrival point rather than the object's center.
             return body.SystemIndex == ClosestStarIndex(ship.position) &&
                 Vector3.Distance(ship.position, ArrivalPoint(body)) <= 500f ?
-                "APPROACH" : "AUTOPILOT";
+                "Approach" : "Autopilot";
         }
 
         private void DrawSelectionActions(Rect rect)
@@ -1117,8 +1162,8 @@ namespace UniCom.Prototype
                 EngageSelectedAutopilot();
             if (interact)
             {
-                string label = wormholePairs.ContainsKey(selectedNavigationBody) ? "TRAVERSE" :
-                    selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ? "DOCK" : "JUMP";
+                string label = wormholePairs.ContainsKey(selectedNavigationBody) ? "Traverse" :
+                    selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Station ? "Dock" : "Jump";
                 if (HudButton(new Rect(rect.x + width + 7f, rect.y,
                     width, rect.height), label))
                     RequestObjectInteraction(selectedNavigationBody);
@@ -1134,7 +1179,7 @@ namespace UniCom.Prototype
             if (selectedNpc != null)
             {
                 DrawNpcInfo(new Rect(x + 9f, column.y + 36f, width - 18f, NpcInfoHeight));
-                if(GUI.Button(new Rect(x+9,column.y+46+NpcInfoHeight,width-18,30),"SCAN CARGO"))ScanSelectedCargo();
+                if(GUI.Button(new Rect(x+9,column.y+46+NpcInfoHeight,width-18,30),"Scan Cargo"))ScanSelectedCargo();
                 return;
             }
             if (selectedNavigationBody == null)

@@ -26,6 +26,7 @@ namespace UniCom.Prototype
         Rect p=UnifiedHudRect();float[] edges={0,.23f,.39f,.58f,.79f,1};
         return new Rect(p.width*edges[i]+3+(i==2?34:0),p.y+24,p.width*(edges[i+1]-edges[i])-6-(i==2?34:0),p.height-27);
     }
+    private Rect CompactSelectedRect(){Rect p=HudSection(4);p.height*=.75f;return p;}
     private void DrawUnifiedHud()
     {
         Rect p=UnifiedHudRect();hudTipText=null;DrawOpaqueDockingBackground(p);
@@ -36,7 +37,7 @@ namespace UniCom.Prototype
         DrawIntegrityBars();
         DrawSensorWindow();
         DrawDroneCombat();
-        if(HasSelectedObject)DrawFloatingSelectedObject();else GUI.Box(HudSection(4),GUIContent.none);
+        if(HasSelectedObject)DrawFloatingSelectedObject();else GUI.Box(CompactSelectedRect(),GUIContent.none);
         Rect nav=HudSection(2);
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),"SPD "+velocity.magnitude.ToString("0.0")+" U/s");
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),autopilotActive||trackingNpc!=null?"AUTO: ON":"AUTO: OFF",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight});
