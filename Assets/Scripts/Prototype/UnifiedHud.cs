@@ -28,7 +28,7 @@ namespace UniCom.Prototype
     }
     private void DrawUnifiedHud()
     {
-        Rect p=UnifiedHudRect();DrawOpaqueDockingBackground(p);
+        Rect p=UnifiedHudRect();hudTipText=null;DrawOpaqueDockingBackground(p);
         Rect left=HudSection(0);string[] tabs={"LOG","STARMAP","CARGO"};
         for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(left.x+i*left.width/3,p.y+1,left.width/3-2,22),informationTab==i,tabs[i],"Button"))informationTab=i;
         if(informationTab==0)DrawShipLog();else if(informationTab==1)DrawStarmapWindow();else DrawCargoInventory();
@@ -40,6 +40,44 @@ namespace UniCom.Prototype
         Rect nav=HudSection(2);
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),"SPD "+velocity.magnitude.ToString("0.0")+" U/s");
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),autopilotActive||trackingNpc!=null?"AUTO: ON":"AUTO: OFF",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight});
+        if(droneLock!=null)
+        {
+            float boundary=(HudSection(3).xMax+HudSection(4).x)*.5f;
+            var lockedStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=14,fontStyle=FontStyle.Bold};
+            lockedStyle.normal.textColor=new Color(1f,.25f,.25f);
+            GUI.Label(new Rect(boundary-60,p.y+1,120,22),"LOCKED",lockedStyle);
+        }
+        if(!string.IsNullOrEmpty(hudTipText))DrawHudTooltip(hudTipAnchor,hudTipText);
+    }
+    private string hudTipText;
+    private Rect hudTipAnchor;
+    private void QueueHudTooltip(Rect anchor,string text)
+    {
+        if(Event.current.type!=EventType.Repaint||!anchor.Contains(Event.current.mousePosition))return;
+        hudTipAnchor=anchor;hudTipText=text;
+    }
+    private void DrawHudTooltip(Rect anchor,string text)
+    {
+        if(Event.current.type!=EventType.Repaint)return;
+        var style=new GUIStyle(GUI.skin.label){fontSize=11,alignment=TextAnchor.MiddleCenter};
+        Vector2 size=style.CalcSize(new GUIContent(text))+new Vector2(12,6);
+        Rect tip=new Rect(Mathf.Clamp(anchor.center.x-size.x*.5f,0,Mathf.Max(0,Screen.width-size.x)),Mathf.Min(anchor.yMax+3,Screen.height-size.y),size.x,size.y);
+        DrawOpaqueDockingBackground(tip);GUI.Box(tip,GUIContent.none);GUI.Label(tip,text,style);
+    }
+    private string PowerEffect(int i)
+    {
+        int percent=Mathf.RoundToInt((PowerFactor(i)-1)*100);
+        string change=percent.ToString("+0;-0;0")+"%";
+        switch(i)
+        {
+            case 0:return systemPower[i]==0?"Propulsion offline":change+" sublight speed and acceleration";
+            case 1:return change+" shield recharge rate";
+            case 2:return change+" sensor range and lock acquisition rate";
+            default:
+                if(systemPower[i]<2)return "R-Drive offline (minimum 2 power)";
+                int spool=Mathf.RoundToInt((SpoolFactor()-1)*100);
+                return change+" R-Drive speed | "+spool.ToString("+0;-0;0")+"% spool time";
+        }
     }
     private bool HudButton(Rect area,string label)
     {
@@ -68,8 +106,13 @@ namespace UniCom.Prototype
         {
             GUI.Label(new Rect(x,y,w,13),powerNames[i],small);
             float h=Mathf.Max(8,row-14);
-            if(GUI.Button(new Rect(x,y+13,18,h),"-"))SetPower(i,systemPower[i]-1);
-            if(GUI.Button(new Rect(x+w-18,y+13,18,h),"+"))SetPower(i,systemPower[i]+1);
+            Rect minus=new Rect(x,y+13,18,h),plus=new Rect(x+w-18,y+13,18,h);
+            if(GUI.Button(minus,"-"))SetPower(i,systemPower[i]-1);
+            if(GUI.Button(plus,"+"))SetPower(i,systemPower[i]+1);
+            string effect=i==0?"sublight speed":i==1?"shield recharge rate":i==2?"sensor range":"R-Drive speed";
+            QueueHudTooltip(minus,"- "+effect);
+            QueueHudTooltip(plus,"+ "+effect);
+            QueueHudTooltip(new Rect(x+20,y+13,Mathf.Max(1,w-40),h),PowerEffect(i));
             float step=(w-40)/6;
             for(int j=0;j<6;j++)DrawRadarLine(new Rect(x+20+j*step,y+15,Mathf.Max(1,step-2),Mathf.Max(3,h-4)),j<systemPower[i]?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
             y+=row;

@@ -277,7 +277,7 @@ namespace UniCom.Prototype
             var title=new GUIStyle(GUI.skin.label){fontSize=14,fontStyle=FontStyle.Bold,richText=true,clipping=TextClipping.Clip};
             var kind=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip};
             var owner=new GUIStyle(kind){alignment=TextAnchor.MiddleRight,fontStyle=FontStyle.Italic};
-            GUI.Label(new Rect(x,p.y+2,w*.48f,21),new GUIContent((locked?"<color=#ff5555>LOCKED</color> ":"")+name,name),title);
+            GUI.Label(new Rect(x,p.y+2,w*.48f,21),new GUIContent(name,name),title);
             GUI.Label(new Rect(x+w*.48f,p.y+2,w*.22f,21),new GUIContent("("+type+")",type),kind);
             GUI.Label(new Rect(x+w*.70f,p.y+2,w*.30f,21),new GUIContent(affiliation,affiliation),owner);
         }

@@ -65,6 +65,7 @@ namespace UniCom.Prototype
             Rect panel=DragPanel(ShipLogRect(),6,ref shipLogPosition,70);
             DrawOpaqueDockingBackground(panel);GUI.Box(panel,GUIContent.none);DrawCollapseButton(panel,6);
             Event e=Event.current;
+            int hoveredFilter=-1;
             {
                 bool filtersChanged=false;
                 for(int i=0;i<shipLogFilters.Length;i++)
@@ -72,7 +73,9 @@ namespace UniCom.Prototype
                     var kind=(ShipLog.Category)i;
                     Color old=GUI.contentColor;
                     GUI.contentColor=shipLogFilters[i]?LogColor(kind):new Color(.38f,.40f,.43f);
-                    bool enabled=GUI.Toggle(new Rect(panel.x+7+i*19,panel.y+3,17,15),shipLogFilters[i],new GUIContent(shipLogFilterNames[i].Substring(0,1),shipLogFilterNames[i]),"Button");
+                    Rect filterRect=new Rect(panel.x+7+i*19,panel.y+3,17,15);
+                    if(filterRect.Contains(e.mousePosition))hoveredFilter=i;
+                    bool enabled=GUI.Toggle(filterRect,shipLogFilters[i],new GUIContent(shipLogFilterNames[i].Substring(0,1),shipLogFilterNames[i]),"Button");
                     GUI.contentColor=old;
                     if(enabled!=shipLogFilters[i]){shipLogFilters[i]=enabled;filtersChanged=true;}
                 }
@@ -111,7 +114,12 @@ namespace UniCom.Prototype
                 if(Mathf.Abs(before-shipLogScroll.y)>.1f)shipLogFollow=shipLogScroll.y>=bottom-3;
                 if(GUI.Button(new Rect(panel.x+7,panel.yMax-20,75,19),"Latest")){shipLogFollow=true;shipLogScroll.y=bottom;}
             }
-            if(panel.Contains(e.mousePosition)&&!string.IsNullOrEmpty(GUI.tooltip)){var tip=new Rect(panel.x+4,panel.y-23,Mathf.Max(100,panel.width-8),22);DrawOpaqueDockingBackground(tip);GUI.Box(tip,GUI.tooltip);}
+            if(hoveredFilter>=0)
+            {
+                Rect anchor=new Rect(panel.x+7+hoveredFilter*19,panel.y+3,17,15);
+                if(UnifiedFlight)QueueHudTooltip(anchor,shipLogFilterNames[hoveredFilter]);
+                else DrawHudTooltip(anchor,shipLogFilterNames[hoveredFilter]);
+            }
             if((e.isMouse||e.type==EventType.ScrollWheel)&&panel.Contains(e.mousePosition))e.Use();
         }
         private void ScanSelectedCargo()
