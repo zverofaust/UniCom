@@ -265,36 +265,78 @@ namespace UniCom.Prototype
             float w=Mathf.Min(p.width-6,(p.height-6)*aspect),h=w/aspect;
             GUI.DrawTextureWithTexCoords(new Rect(p.center.x-w/2,p.center.y-h/2,w,h),sprite.texture,new Rect(t.x/sprite.texture.width,t.y/sprite.texture.height,t.width/sprite.texture.width,t.height/sprite.texture.height));
         }
+        // Shared geometry for every selected object; only the contents and enabled actions vary.
+        private Rect TargetPortraitRect(Rect p)
+        {
+            float side=Mathf.Max(1,Mathf.Min((p.width-12)*.32f,p.height-72));
+            return new Rect(p.x+4,p.y+25,side,side);
+        }
+        private void DrawTargetHeading(Rect p,string name,string type,string affiliation,bool locked)
+        {
+            float x=p.x+4,w=p.width-8;
+            var title=new GUIStyle(GUI.skin.label){fontSize=14,fontStyle=FontStyle.Bold,richText=true,clipping=TextClipping.Clip};
+            var kind=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip};
+            var owner=new GUIStyle(kind){alignment=TextAnchor.MiddleRight,fontStyle=FontStyle.Italic};
+            GUI.Label(new Rect(x,p.y+2,w*.48f,21),new GUIContent((locked?"<color=#ff5555>LOCKED</color> ":"")+name,name),title);
+            GUI.Label(new Rect(x+w*.48f,p.y+2,w*.22f,21),new GUIContent("("+type+")",type),kind);
+            GUI.Label(new Rect(x+w*.70f,p.y+2,w*.30f,21),new GUIContent(affiliation,affiliation),owner);
+        }
+        private Rect TargetActionRect(Rect p,int slot)
+        {
+            float w=(p.width-12)/3f;
+            return new Rect(p.x+4+(slot%3)*w,p.yMax-44+(slot/3)*20,w-2,18);
+        }
+        private bool TargetAction(Rect p,int slot,string label,bool enabled)
+        {
+            bool old=GUI.enabled;GUI.enabled=old&&enabled;
+            bool pressed=GUI.Button(TargetActionRect(p,slot),label,new GUIStyle(GUI.skin.button){fontSize=10});
+            GUI.enabled=old;return pressed;
+        }
         private void DrawCompactNpc(Rect p)
         {
             var n=selectedNpc;InitDroneNpc(n);
-            float x=p.x+4,w=p.width-8,y=p.y+2,r=Mathf.Min(17,(p.height-4)/8);
+            string affiliation=n.Authority==WorldTraffic.Organization.None?n.Affiliation.ToString():
+                n.Authority==WorldTraffic.Organization.Navy?"UniCom Navy":
+                n.Authority.ToString().ToUpperInvariant()=="PACE"?"PACE":"ComSec";
+            DrawTargetHeading(p,n.Definition.displayName+"-Class",ShipTypeLabel(n.Definition),affiliation,droneLock==n);
+            Rect art=TargetPortraitRect(p);DrawObjectPortrait(art,n.Sprite);
+            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=Mathf.Min(17,Mathf.Max(9,(p.yMax-48-y)/5));
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
-            var name=new GUIStyle(GUI.skin.label){fontSize=14,fontStyle=FontStyle.Bold,richText=true};
-            GUI.Label(new Rect(x,y,w,20),(droneLock==n?"<color=#ff5555>LOCKED</color> ":"")+n.Definition.displayName+"-class",name);y+=20;
-            float side=Mathf.Min(w*.34f,r*4);DrawObjectPortrait(new Rect(x,y,side,side),n.Sprite);
-            float ix=x+side+4,iw=w-side-4;
-            GUI.Label(new Rect(ix,y,iw/2,r),n.Affiliation.ToString(),small);GUI.Label(new Rect(ix+iw/2,y,iw/2,r),NpcStatus(n),small);y+=r;
-            GUI.Label(new Rect(ix,y,iw/2,r),n.Velocity.magnitude.ToString("0")+" SU/s",small);GUI.Label(new Rect(ix+iw/2,y,iw/2,r),Vector3.Distance(ship.position,NpcPosition(n)).ToString("0")+" SU",small);y+=r;
-            DrawTargetBar(new Rect(ix,y,iw,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
-            DrawTargetBar(new Rect(ix,y,iw,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
-            if(HudButton(new Rect(x,y,w*.5f,r),droneLock==n?"Unlock":pendingDroneLock==n?"Acquiring...":"Lock")){if(droneLock==n)droneLock=null;else if(DroneTargetValid(n)&&PowerFactor(2)>0){pendingDroneLock=n;droneLockProgress=0;}}
-            if(HudButton(new Rect(x+w*.5f,y,w*.5f,r),"Scan Cargo"))ScanSelectedCargo();y+=r;
-            bool old=GUI.enabled;GUI.enabled=old&&Vector3.Distance(ship.position,NpcPosition(n))<=500;
-            if(HudButton(new Rect(x,y,w/3,r),"Approach"))StartNpcTracking(n,false);GUI.enabled=old;
-            if(HudButton(new Rect(x+w/3,y,w/3,r),trackingNpc==n&&continuousFollow?"Stop":"Follow")){if(trackingNpc==n&&continuousFollow)trackingNpc=null;else StartNpcTracking(n,true);}
-            if(HudButton(new Rect(x+w*2/3,y,w/3,r),"Hail"))Log(ShipLog.Category.Communications,"No response to our hail...");
+            GUI.Label(new Rect(x,y,w,r),NpcStatus(n),small);y+=r;
+            GUI.Label(new Rect(x,y,w/2,r),n.Velocity.magnitude.ToString("0")+" SU/s",small);
+            GUI.Label(new Rect(x+w/2,y,w/2,r),Vector3.Distance(ship.position,NpcPosition(n)).ToString("0")+" SU",small);y+=r;
+            DrawTargetBar(new Rect(x,y,w,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
+            DrawTargetBar(new Rect(x,y,w,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
+            GUI.Label(new Rect(x,y,w,r),"Defenders: "+n.CombatDefenders,small);
+            if(TargetAction(p,0,droneLock==n?"Unlock":pendingDroneLock==n?"Acquiring...":"Lock",droneLock==n||DroneTargetValid(n)&&PowerFactor(2)>0))
+            {if(droneLock==n)droneLock=null;else{pendingDroneLock=n;droneLockProgress=0;}}
+            if(TargetAction(p,1,"Approach",Vector3.Distance(ship.position,NpcPosition(n))<=500))StartNpcTracking(n,false);
+            if(TargetAction(p,2,trackingNpc==n&&continuousFollow?"Stop":"Follow",true))
+            {if(trackingNpc==n&&continuousFollow)trackingNpc=null;else StartNpcTracking(n,true);}
+            if(TargetAction(p,3,"Hail",true))Log(ShipLog.Category.Communications,"No response to our hail...");
+            if(TargetAction(p,4,"Scan Cargo",true))ScanSelectedCargo();
+            TargetAction(p,5,"Interact",false);
         }
         private void DrawCompactBody(Rect p)
         {
-            var body=selectedNavigationBody;float x=p.x+4,y=p.y+3,w=p.width-8;
-            GUI.Label(new Rect(x,y,w,20),ChartedObjectName(body),new GUIStyle(GUI.skin.label){fontSize=14,fontStyle=FontStyle.Bold});y+=20;
-            float side=Mathf.Min(w*.34f,Mathf.Max(20,p.height-65));DrawObjectPortrait(new Rect(x,y,side,side),body.ArtworkSprite);
-            float ix=x+side+4,iw=w-side-4;
-            GUI.Label(new Rect(ix,y,iw,16),body.Kind.ToString(),new GUIStyle(GUI.skin.label){fontSize=10});
-            GUI.Label(new Rect(ix,y+16,iw,16),Vector3.Distance(ship.position,body.Position).ToString("0")+" SU",new GUIStyle(GUI.skin.label){fontSize=10});
-            DrawSelectionActions(new Rect(x,y+side+2,w,19));
-            if(HudButton(new Rect(x,y+side+22,w,19),"Hail"))Log(ShipLog.Category.Communications,"No response to our hail...");
+            var body=selectedNavigationBody;
+            bool station=body.Kind==GalaxyChunkPrototype.BodyKind.Station;
+            bool bridge=jumpBridgePairs.ContainsKey(body),wormhole=wormholePairs.ContainsKey(body);
+            string type=wormhole?"Wormhole":bridge?"Jump Bridge":station?"Station":
+                body.Kind==GalaxyChunkPrototype.BodyKind.RockyPlanet?"Rocky Planet":
+                body.Kind==GalaxyChunkPrototype.BodyKind.GasGiant?"Gas Giant":body.Kind.ToString();
+            DrawTargetHeading(p,ChartedObjectName(body),type,station?StationOwnerName(body):"",false);
+            Rect art=TargetPortraitRect(p);DrawObjectPortrait(art,body.ArtworkSprite);
+            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=Mathf.Min(17,Mathf.Max(9,(p.yMax-48-y)/5));
+            var small=new GUIStyle(GUI.skin.label){fontSize=10};
+            GUI.Label(new Rect(x,y,w,r),type,small);y+=r;
+            GUI.Label(new Rect(x,y,w,r),Vector3.Distance(ship.position,body.Position).ToString("0")+" SU",small);y+=r;
+            TargetAction(p,0,"Lock",false);
+            if(TargetAction(p,1,SelectedAutopilotLabel(),true))EngageSelectedAutopilot();
+            TargetAction(p,2,"Follow",false);
+            if(TargetAction(p,3,"Hail",station))Log(ShipLog.Category.Communications,"No response to our hail...");
+            TargetAction(p,4,"Scan Cargo",false);
+            if(TargetAction(p,5,wormhole?"Traverse":bridge?"Jump":station?"Dock":"Interact",station||bridge||wormhole))RequestObjectInteraction(body);
         }
         private void DrawTargetBar(Rect p,string label,float current,float max,Color color)
         {
