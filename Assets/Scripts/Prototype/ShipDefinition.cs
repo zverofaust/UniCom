@@ -14,7 +14,6 @@ namespace UniCom.Prototype
         public float mass = 50f;
         public float cargoMass = 0f;
         public float hull = 100f;
-        public float armour = 25f;
         public float shields = 50f;
         public float shieldRegenRate = 5f;
         public float shieldRegenDelay = 5f;
@@ -87,7 +86,7 @@ namespace UniCom.Prototype
             // Provisional maximum-improvement profile until the upgrade system is implemented.
             if(unicom)
             {
-                def.hull*=1.5f;def.armour*=1.5f;def.shields*=1.5f;
+                def.hull*=1.5f;def.shields*=1.5f;
                 def.shieldRegenRate*=1.5f;def.shieldRegenDelay*=.75f;
                 def.forwardThrust*=1.5f;def.reverseThrust*=1.5f;def.lateralThrust*=1.5f;
                 def.assistedBrakingThrust*=1.5f;def.brakingThrust*=1.5f;

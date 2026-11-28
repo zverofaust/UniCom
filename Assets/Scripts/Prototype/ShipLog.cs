@@ -63,7 +63,7 @@ namespace UniCom.Prototype
         private void DrawShipLog()
         {
             Rect panel=DragPanel(ShipLogRect(),6,ref shipLogPosition,70);
-            DrawOpaqueDockingBackground(panel);GUI.Box(panel,"SHIP LOG");DrawCollapseButton(panel,6);
+            DrawOpaqueDockingBackground(panel);GUI.Box(panel,GUIContent.none);DrawCollapseButton(panel,6);
             Event e=Event.current;
             {
                 bool filtersChanged=false;
@@ -72,12 +72,12 @@ namespace UniCom.Prototype
                     var kind=(ShipLog.Category)i;
                     Color old=GUI.contentColor;
                     GUI.contentColor=shipLogFilters[i]?LogColor(kind):new Color(.38f,.40f,.43f);
-                    bool enabled=GUI.Toggle(new Rect(panel.x+7+i*24,panel.y+19,22,19),shipLogFilters[i],new GUIContent(shipLogFilterNames[i].Substring(0,1),shipLogFilterNames[i]),"Button");
+                    bool enabled=GUI.Toggle(new Rect(panel.x+7+i*19,panel.y+3,17,15),shipLogFilters[i],new GUIContent(shipLogFilterNames[i].Substring(0,1),shipLogFilterNames[i]),"Button");
                     GUI.contentColor=old;
                     if(enabled!=shipLogFilters[i]){shipLogFilters[i]=enabled;filtersChanged=true;}
                 }
                 if(filtersChanged)shipLogRevision=-1;
-                Rect view=new Rect(panel.x+7,panel.y+40,panel.width-14,Mathf.Max(1,panel.height-60));
+                Rect view=new Rect(panel.x+7,panel.y+21,panel.width-14,Mathf.Max(1,panel.height-41));
                 DrawReadoutInset(view);
                 float width=Mathf.Max(1,view.width-20);
                 var style=new GUIStyle(GUI.skin.label){fontSize=11,wordWrap=true,richText=false};
@@ -111,6 +111,7 @@ namespace UniCom.Prototype
                 if(Mathf.Abs(before-shipLogScroll.y)>.1f)shipLogFollow=shipLogScroll.y>=bottom-3;
                 if(GUI.Button(new Rect(panel.x+7,panel.yMax-20,75,19),"Latest")){shipLogFollow=true;shipLogScroll.y=bottom;}
             }
+            if(panel.Contains(e.mousePosition)&&!string.IsNullOrEmpty(GUI.tooltip)){var tip=new Rect(panel.x+4,panel.y-23,Mathf.Max(100,panel.width-8),22);DrawOpaqueDockingBackground(tip);GUI.Box(tip,GUI.tooltip);}
             if((e.isMouse||e.type==EventType.ScrollWheel)&&panel.Contains(e.mousePosition))e.Use();
         }
         private void ScanSelectedCargo()

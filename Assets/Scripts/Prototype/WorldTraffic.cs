@@ -43,7 +43,7 @@ namespace UniCom.Prototype
             public int FleetId;
             public State State;
             public ShipDefinition Definition;
-            internal float CombatShields=-1, CombatArmour, CombatHull, CombatLastHit;
+            internal float CombatShields=-1, CombatHull, CombatLastHit;
             internal int CombatDrones, CombatDefenders;
             internal float CombatNextAttack;
             public GalaxyChunkPrototype.Body Home, Destination;
@@ -1201,6 +1201,7 @@ namespace UniCom.Prototype
                 if (radarFiltersOnly && !RadarNpcVisible(npc)) continue;
                 Vector3 p = NpcPosition(npc) - center;
                 if (p.sqrMagnitude > range * range && (system < 0 || npc.Home.SystemIndex != system)) continue;
+                if(radarFiltersOnly)p=SensorDelta(p);
                 float d = Vector2.Distance(local, new Vector2(cx + p.x * scale, cy - p.z * scale));
                 if (d >= nearest) continue;
                 nearest = d; best = npc;
@@ -1268,11 +1269,12 @@ namespace UniCom.Prototype
                 if (delta.sqrMagnitude > BaseSensorRange * BaseSensorRange) continue;
                 count++;
                 if (!RadarNpcVisible(npc)) continue;
+                delta=SensorDelta(delta);
                 float x = cx + delta.x * scale, y = cy - delta.z * scale;
                 if (x < 0f || y < 0f || x > width || y > height) continue;
                 Color tint = npc.Affiliation == WorldTraffic.Npc.Allegiance.UniCom ? UniComMapColor : NeutralMapColor;
                 MapGlyph glyph = ShipMapGlyph(npc.Definition.shipType);
-                float angle = NpcMapAngle(npc);
+                float angle = NpcMapAngle(npc)-SensorHeading;
                 DrawMapGlyph(glyph,x,y,glyph==MapGlyph.Light ? 9f : glyph==MapGlyph.Large || glyph==MapGlyph.Freighter ? 14f : 12f,tint,angle);
                 if (npc == selectedNpc) DrawSelectionCorners(x, y, 7f);
                 if (RadarOn(RadarFilter.Labels) && sensorExpanded && (npc == selectedNpc || Vector2.Distance(Event.current.mousePosition, new Vector2(x,y)) <= 7f))

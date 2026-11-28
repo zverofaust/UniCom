@@ -10,10 +10,8 @@ namespace UniCom.Prototype
 
         public float RegenerationMultiplier=1f;
         public float Hull { get; private set; }
-        public float Armour { get; private set; }
         public float Shields { get; private set; }
         public float MaxHull => definition != null ? definition.hull : 0f;
-        public float MaxArmour => definition != null ? definition.armour : 0f;
         public float MaxShields => definition != null ? definition.shields : 0f;
         public bool IsDestroyed => definition != null && Hull <= 0f;
 
@@ -21,7 +19,6 @@ namespace UniCom.Prototype
         {
             definition = shipDef;
             Hull = Mathf.Max(0f, shipDef.hull);
-            Armour = Mathf.Max(0f, shipDef.armour);
             Shields = Mathf.Max(0f, shipDef.shields);
             lastShieldHitTime = float.NegativeInfinity;
         }
@@ -34,7 +31,7 @@ namespace UniCom.Prototype
                 Shields + RegenerationMultiplier / 3f * Time.deltaTime);
         }
 
-        /// <summary>Simple shield -> armour -> hull damage order; resistances are future work.</summary>
+        /// <summary>Simple shield -> defensive drones -> hull damage order; resistances are future work.</summary>
         public System.Func<float,float> DefensiveAbsorption;
         public void ApplyDamage(float amount) => ApplyDamage(amount, transform.forward);
         public void ApplyDamage(float amount, Vector3 incomingDirection)
@@ -53,12 +50,6 @@ namespace UniCom.Prototype
                 lastShieldHitTime = Time.time;
             }
             if (remaining > 0f && DefensiveAbsorption != null) remaining = Mathf.Clamp(DefensiveAbsorption(remaining),0f,remaining);
-            if (remaining > 0f && Armour > 0f)
-            {
-                float absorbed = Mathf.Min(Armour, remaining);
-                Armour -= absorbed;
-                remaining -= absorbed;
-            }
             if (remaining > 0f) Hull = Mathf.Max(0f, Hull - remaining);
         }
 
@@ -68,10 +59,5 @@ namespace UniCom.Prototype
             Hull = Mathf.Min(MaxHull, Hull + amount);
         }
 
-        public void RepairArmour(float amount)
-        {
-            if (definition == null || amount <= 0f) return;
-            Armour = Mathf.Min(MaxArmour, Armour + amount);
-        }
     }
 }

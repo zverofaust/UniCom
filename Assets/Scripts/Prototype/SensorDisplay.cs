@@ -212,9 +212,10 @@ namespace UniCom.Prototype
             if (!HasSelectedObject) return;
             Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
             DrawNavigationBackground(panel);
-            GUI.Box(panel, "SELECTED OBJECT");
+            GUI.Box(panel, GUIContent.none);
+            if(UnifiedFlight&&selectedNpc!=null){DrawCompactNpc(panel);return;}
             bool scroll=UnifiedFlight;
-            if(scroll){float contentHeight=(selectedNpc!=null?NpcInfoHeight:SelectedInfoHeight(selectedNavigationBody,selectionFromSensors))+48;hudSelectedScroll=GUI.BeginScrollView(new Rect(panel.x+3,panel.y+20,panel.width-6,panel.height-23),hudSelectedScroll,new Rect(0,0,panel.width-24,contentHeight));}
+            if(scroll){float contentHeight=(selectedNpc!=null?NpcInfoHeight:SelectedInfoHeight(selectedNavigationBody,selectionFromSensors))+48;hudSelectedScroll=GUI.BeginScrollView(new Rect(panel.x+3,panel.y+3,panel.width-6,panel.height-6),hudSelectedScroll,new Rect(0,0,panel.width-24,contentHeight));}
             var info = new Rect(scroll?2:panel.x + 9f, scroll?0:panel.y + 34f, scroll?panel.width-28:panel.width - 18f,
                 selectedNpc != null ? NpcInfoHeight : SelectedInfoHeight(selectedNavigationBody, selectionFromSensors));
             if (selectedNpc != null)
@@ -231,12 +232,31 @@ namespace UniCom.Prototype
             if (Event.current.isMouse && panel.Contains(Event.current.mousePosition)) Event.current.Use();
         }
 
+        private void DrawCompactNpc(Rect p)
+        {
+            var n=selectedNpc;InitDroneNpc(n);
+            float x=p.x+5,w=p.width-10,y=p.y+3,r=Mathf.Min(17,(p.height-6)/8);
+            var small=new GUIStyle(GUI.skin.label){fontSize=10};
+            GUI.Label(new Rect(x,y,w,r),n.Definition.displayName+"-class "+n.Definition.shipType,small);y+=r;
+            GUI.Label(new Rect(x,y,w/2,r),n.Affiliation.ToString(),small);GUI.Label(new Rect(x+w/2,y,w/2,r),NpcStatus(n),small);y+=r;
+            GUI.Label(new Rect(x,y,w/2,r),n.Velocity.magnitude.ToString("0")+" U/s",small);GUI.Label(new Rect(x+w/2,y,w/2,r),Vector3.Distance(ship.position,NpcPosition(n)).ToString("0")+" U",small);y+=r;
+            DrawTargetBar(new Rect(x,y,w,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
+            DrawTargetBar(new Rect(x,y,w,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
+            GUI.Label(new Rect(x,y,w,r),"Defenders: "+n.CombatDefenders,small);y+=r;
+            if(GUI.Button(new Rect(x,y,w,r),droneLock==n?"Release Lock":pendingDroneLock==n?"Acquiring...":"Lock Target")){if(droneLock==n)droneLock=null;else if(DroneTargetValid(n)&&PowerFactor(2)>0){pendingDroneLock=n;droneLockProgress=0;}}y+=r;
+            if(GUI.Button(new Rect(x,y,w,r),"Scan Cargo"))ScanSelectedCargo();
+        }
+        private void DrawTargetBar(Rect p,string label,float current,float max,Color color)
+        {
+            DrawReadoutInset(p);DrawRadarLine(new Rect(p.x+2,p.y+2,(p.width-4)*Mathf.Clamp01(current/Mathf.Max(1,max)),p.height-4),color);
+            GUI.Label(p,label+" "+current.ToString("0")+" / "+max.ToString("0"),new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter});
+        }
         private void DrawStarmapWindow()
         {
             Rect panel = StarmapPanelRect();
             if (!starmapExpanded) panel = DragPanel(panel, 1, ref starmapPosition, 70f);
             DrawNavigationBackground(panel);
-            GUI.Box(panel, "STARMAP");
+            GUI.Box(panel, GUIContent.none);
             DrawCollapseButton(panel,1);
             if (GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f),
                 starmapExpanded ? "↙" : "↗"))
@@ -332,13 +352,16 @@ namespace UniCom.Prototype
             return RadarOn(size) && RadarOn(affiliation);
         }
 
+        private bool dynamicSensors;
+        private float SensorHeading=>dynamicSensors&&!sensorExpanded?Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg:0;
+        private Vector3 SensorDelta(Vector3 v)=>Quaternion.Euler(0,-SensorHeading,0)*v;
         private void DrawSensorWindow()
         {
             var panel = SensorPanelRect();
             if (!sensorExpanded) panel = DragPanel(panel, 2, ref sensorPosition, 70f);
             float width = panel.width;
             DrawNavigationBackground(panel);
-            GUI.Box(panel, "SENSORS");
+            GUI.Box(panel, GUIContent.none);
             DrawCollapseButton(panel,2);
             if (GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f),
                 sensorExpanded ? "↙" : "↗"))
@@ -349,7 +372,7 @@ namespace UniCom.Prototype
                 if (sensorExpanded) { starmapExpanded = false; starmapPanned=false; starmapPointerDown=false; starmapDragging=false; }
             }
             var radar = sensorExpanded ? ExpandedRadarViewport(panel) :
-                new Rect(panel.x + 6f, panel.y + 23f, panel.width-25f, Mathf.Max(20,panel.height-60f));
+                new Rect(panel.x+3,panel.y+3,panel.width-6,panel.height-6);
             if (sensorExpanded) DrawRadarLegend(panel, radar);
             GUI.Box(radar, GUIContent.none);
             float cx = radar.center.x;
@@ -384,7 +407,7 @@ namespace UniCom.Prototype
                     (body.Kind != GalaxyChunkPrototype.BodyKind.RockyPlanet &&
                      body.Kind != GalaxyChunkPrototype.BodyKind.GasGiant &&
                      body.Kind != GalaxyChunkPrototype.BodyKind.Moon)) continue;
-                Vector3 parentDelta = body.Parent.Position - center;
+                Vector3 parentDelta = SensorDelta(body.Parent.Position - center);
                 float orbitX = localCx + parentDelta.x * scale;
                 float orbitY = localCy - parentDelta.z * scale;
                 float orbitRadius = body.OrbitRadius * scale;
@@ -402,7 +425,7 @@ namespace UniCom.Prototype
                     body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
                 if (!major && !nearbyContacts.Contains(body)) continue;
-                Vector3 delta = body.Position - center;
+                Vector3 delta = SensorDelta(body.Position - center);
                 float px = localCx + delta.x * scale;
                 float py = localCy - delta.z * scale;
                 float radius = MapBodySize(body,scale)*.5f;
@@ -421,21 +444,19 @@ namespace UniCom.Prototype
                 new Color(0.32f, 0.95f, 0.72f, 0.72f));
             int npcContacts = DrawWorldTrafficContacts(scale, localCx+playerX, localCy+playerY, radar.width, radar.height);
             if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(center, scale, localCx, localCy);
-            DrawMapGlyph(MapGlyph.Player,localCx+playerX,localCy+playerY,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg);
+            DrawMapGlyph(MapGlyph.Player,localCx+playerX,localCy+playerY,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg-SensorHeading);
             GUI.EndGroup();
             if (!sensorExpanded)
             {
                 for (int i = 0; i < 3; i++)
                 {
-                    var buttonRect = new Rect(radar.xMax + 3f, radar.y + 7f + i * 20f, 13f, 13f);
+                    var buttonRect = new Rect(radar.xMax - 17f, radar.y + 24f + i * 20f, 13f, 13f);
                     if (GUI.Button(buttonRect, GUIContent.none)) sensorZoomTier=i;
                     DrawRadarLine(new Rect(buttonRect.x + 3f, buttonRect.y + 3f, 7f, 7f),
                         i == sensorZoomTier ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
                 }
             }
-            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 39f, width - 24f, 18f),
-                "View: " + (sensorExpanded ? expandedSensorRange : SensorRanges[sensorZoomTier]).ToString("0") + " u  Sensor: "+BaseSensorRange.ToString("0")+" u");
-            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 21f, width - 24f, 18f), "Contacts: " + (nearbyContacts.Count + npcContacts) + " (" + npcContacts + " ships)");
+            if(!sensorExpanded&&GUI.Button(new Rect(radar.x+3,radar.y+3,25,19),new GUIContent(dynamicSensors?"D":"N","Toggle north-up / heading-up")))dynamicSensors=!dynamicSensors;
             if (sensorExpanded) DrawExpandedSelection(panel, true);
         }
 
@@ -570,7 +591,7 @@ namespace UniCom.Prototype
             {
                 for (int i = 0; i < StarmapZoomFractions.Length; i++)
                 {
-                    var button = new Rect(map.xMax + 3f, map.y + 7f + i * 20f, 13f, 13f);
+                    var button = new Rect(map.xMax - 17f, map.y + 24f + i * 20f, 13f, 13f);
                     if (GUI.Button(button, GUIContent.none)) starmapZoomTier = i;
                     DrawRadarLine(new Rect(button.x + 3f, button.y + 3f, 7f, 7f),
                         i == starmapZoomTier ? new Color(0.28f, 0.96f, 1f)
@@ -589,12 +610,7 @@ namespace UniCom.Prototype
             else if (starmapExpanded)
                 GUI.Label(new Rect(panel.x + 12f, panel.yMax - 56f,
                     controlWidth, 25f), "Select a star system");
-            float zoom = starmapExpanded ? expandedStarmapZoom :
-                StarmapZoomFractions[starmapZoomTier];
-            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 25f,
-                controlWidth, 18f),
-                "View: " + Mathf.RoundToInt(zoom * 100f) + "%" +
-                (starmapExpanded ? "  |  Mousewheel to zoom" : ""));
+
 
         }
 
@@ -680,10 +696,8 @@ namespace UniCom.Prototype
             for (int i = routeWaypointIndex; i < navigationRoute.Count; i++)
             {
                 Vector3 waypoint = navigationRoute[i];
-                Vector2 a = new Vector2(cx + (previous.x - origin.x) * scale,
-                    cy - (previous.z - origin.z) * scale);
-                Vector2 b = new Vector2(cx + (waypoint.x - origin.x) * scale,
-                    cy - (waypoint.z - origin.z) * scale);
+                Vector3 pa=SensorDelta(previous-origin),pb=SensorDelta(waypoint-origin);
+                Vector2 a=new Vector2(cx+pa.x*scale,cy-pa.z*scale),b=new Vector2(cx+pb.x*scale,cy-pb.z*scale);
                 DrawDashedRoute(a, b);
                 previous = waypoint;
             }
@@ -782,7 +796,7 @@ namespace UniCom.Prototype
         {
             Event e = Event.current;
             if (e.type != (sensorExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
-                !radar.Contains(e.mousePosition) || OverGlobalDevtools(e.mousePosition) ||
+                !radar.Contains(e.mousePosition) || (!sensorExpanded&&(e.mousePosition.x>radar.xMax-22||new Rect(radar.x,radar.y,32,24).Contains(e.mousePosition))) || OverGlobalDevtools(e.mousePosition) ||
                 
                 false) return;
             Vector2 local = e.mousePosition - radar.position;
@@ -793,7 +807,7 @@ namespace UniCom.Prototype
                 if (!RadarBodyVisible(body)) continue;
                 bool major = body.Kind != GalaxyChunkPrototype.BodyKind.Station && body.Kind != GalaxyChunkPrototype.BodyKind.Wormhole;
                 if (!major && !nearbyContacts.Contains(body)) continue;
-                Vector3 delta = body.Position - center;
+                Vector3 delta = SensorDelta(body.Position - center);
                 Vector2 p = new Vector2(radar.width * 0.5f + delta.x * scale,
                     radar.height * 0.5f - delta.z * scale);
                 float dist = Vector2.Distance(p, local);
@@ -816,7 +830,7 @@ namespace UniCom.Prototype
                 selectedNavigationBody = null;
                 if ((sensorExpanded ? sensorClickCount : e.clickCount) >= 2)
                 {
-                    Vector3 point = center + new Vector3(
+                    Vector3 point = center + Quaternion.Euler(0,SensorHeading,0)*new Vector3(
                         (local.x - radar.width * 0.5f) / scale, 0f,
                         -(local.y - radar.height * 0.5f) / scale);
                     selectedNavigationBody = null;
@@ -840,7 +854,7 @@ namespace UniCom.Prototype
         {
             Event e = Event.current;
             if (e.type != (starmapExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
-                !map.Contains(e.mousePosition) || OverGlobalDevtools(e.mousePosition)) return;
+                !map.Contains(e.mousePosition) || (!starmapExpanded&&e.mousePosition.x>map.xMax-22) || OverGlobalDevtools(e.mousePosition)) return;
             GalaxyChunkPrototype.Body nearest = null;
             float best = 7f;
             foreach (var star in galaxy.Stars)
@@ -1060,17 +1074,19 @@ namespace UniCom.Prototype
             if(!CargoInventoryVisible)return;
             Rect panel=DragPanel(CargoInventoryRect(), 4, ref cargoInventoryPosition, 70f);
             DrawNavigationBackground(panel);
-            GUI.Box(panel,"SHIP CARGO");
+            GUI.Box(panel,GUIContent.none);
             DrawCollapseButton(panel,4);
-            float x=panel.x+10f,y=panel.y+30f,w=panel.width-20f;
+            float x=panel.x+5f,y=panel.y+2f,w=panel.width-10f;
             GUI.Label(new Rect(x,y,w,20f),"Credits: "+PlayerCredits.ToString("N0")+" ₵");
             var right=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight};
             if(true)
             {
-                bool scroll=UnifiedFlight;
+                int count=0;for(int j=0;j<CommodityMarket.Names.Length;j++)if(PlayerCargoQuantity((WorldTraffic.Commodity)j)>0)count++;
+                bool scroll=UnifiedFlight&&count*20+64>panel.height;
+                DrawReadoutInset(new Rect(x,y+43,w,Mathf.Max(1,panel.height-68)));
                 if(scroll){hudCargoScroll=GUI.BeginScrollView(new Rect(x,y+20,w,Mathf.Max(1,panel.height-65)),hudCargoScroll,new Rect(0,0,Mathf.Max(1,w-18),180));x=0;y=-24;w-=18;}
                 float top=y+24f;
-                if(!scroll)DrawReadoutInset(new Rect(x-4,top,w+8,panel.yMax-top-27f));
+                
                 GUI.Label(new Rect(x,top+2,w-55f,20f),"Item");
                 GUI.Label(new Rect(x+w-55f,top+2,55f,20f),"Volume",right);
                 float row=top+24f;
