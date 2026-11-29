@@ -37,7 +37,7 @@ namespace UniCom.Prototype
         public int maximumDrones = -1, droneControlCapacity = -1, defensiveDroneCapacity = -1;
         public int ordnanceCapacity=-1, fireControlCapacity=-1;
         public float offensiveEfficiency=1f, defensiveEfficiency=1f;
-        public int OrdnanceCapacity=>ordnanceCapacity>=0?ordnanceCapacity:maximumDrones;
+        public int OrdnanceCapacity=>2*Mathf.Max(0,ordnanceCapacity>=0?ordnanceCapacity:maximumDrones);
         public int FireControlCapacity=>fireControlCapacity>=0?fireControlCapacity:droneControlCapacity;
         public bool unicomVariant;
         public string specializedCargo = "";
