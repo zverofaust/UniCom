@@ -78,7 +78,7 @@ namespace UniCom.Prototype
             }
             return stock;
         }
-        private long TradeInValue()=>freeShips||activeShipDefinition==null?0:BaseShipValue(activeShipDefinition)/2;
+        private long TradeInValue()=>freeShips||activeShipDefinition==null?0:BaseShipValue(ShipDefinition.Resolve(activeShipDefinition.id))/2+activeShipDefinition.upgradeInvestment/3;
         private long EffectiveShipPrice(ShipOffer offer)=>freeShips?0:offer.Price;
         private int[] ExcessCargo(ShipDefinition d,out long credit)
         {
@@ -172,7 +172,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x,y+44,inner,22),"Excess cargo credit: "+cargoCredit.ToString("N0")+" ₵");
             GUI.Label(new Rect(x,y+68,inner,24),(net<0?"Net reimbursement: "+(-net).ToString("N0"):"Final cost: "+net.ToString("N0"))+" ₵    Wallet: "+playerCredits.ToString("N0")+" ₵",heading);
             var wrap=new GUIStyle(GUI.skin.label){wordWrap=true};
-            GUI.Label(new Rect(x,y+94,inner,65),freeShips?"Free Ships enabled: current ship surrendered without reimbursement. Highest-value cargo transfers first; excess cargo is removed without credit.":"Your current ship will be surrendered at 50% of its base value. Cargo transfers highest acquisition value first; excess cargo is liquidated at 50% of its weighted acquisition cost and credited toward the purchase.",wrap);
+            GUI.Label(new Rect(x,y+94,inner,65),freeShips?"Free Ships enabled: current ship surrendered without reimbursement. Highest-value cargo transfers first; excess cargo is removed without credit.":"Your current ship will be surrendered at 50% of its factory value plus one third of paid upgrade costs. Cargo transfers highest acquisition value first; excess cargo is liquidated at 50% of its weighted acquisition cost and credited toward the purchase.",wrap);
             bool old=GUI.enabled;GUI.enabled=old&&CanPurchaseShip(o,net);
             if(GUI.Button(new Rect(x,rect.yMax-44,inner*.5f-4,34),"Confirm"))ExecuteShipPurchase(o);
             GUI.enabled=old;

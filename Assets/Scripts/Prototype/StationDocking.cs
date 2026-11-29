@@ -243,13 +243,7 @@ namespace UniCom.Prototype
                     DrawCommodityMarket(new Rect(x,y+40f,w,body.yMax-y-46f));
                 else if(dockMarketTab==DockMarketTab.Ships)
                     DrawShipMarket(new Rect(x,y+40f,w,body.yMax-y-46f));
-                else
-                {
-                GUI.Label(new Rect(x, y + 52f, w, 28f), tabs[(int)dockMarketTab], heading);
-                GUI.Label(new Rect(x, y + 93f, w, 90f),
-                    "Station market inventory, prices and transactions will appear here " +
-                    "when the economy and purchasing systems are connected.", paragraph);
-                }
+                else DrawShipUpgrades(new Rect(x,y+40f,w,body.yMax-y-46f));
             }
             else if (dockPage == DockPage.Hangar)
             {

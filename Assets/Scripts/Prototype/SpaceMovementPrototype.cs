@@ -44,8 +44,9 @@ namespace UniCom.Prototype
             emergencyBraking = axiom.brakingThrust / referenceMass *
                 controlledBrakingMultiplier * stoppingScale;
             float power=PowerFactor(0);
+            power*=definition.sublightUpgradeFactor;
             forwardAcceleration*=power;reverseAcceleration*=power;lateralAcceleration*=power;assistedBraking*=power;emergencyBraking*=power;
-            maxSpeed = Mathf.Max(0.1f, definition.maxSpeed*power);
+            maxSpeed = Mathf.Max(0.1f, definition.maxSpeed*PowerFactor(0));
             // Approximate rotational inertia without a full rigid-body mass distribution.
             // Larger/heavier hulls take longer to start and stop turning.
             float turnFactor = Mathf.Sqrt(50f / currentShipMass) *

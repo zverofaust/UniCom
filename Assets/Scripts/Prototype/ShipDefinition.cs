@@ -57,6 +57,10 @@ namespace UniCom.Prototype
         public int FireControlCapacity=>fireControlCapacity>=0?fireControlCapacity:Mathf.Max(droneControlCapacity,Mathf.CeilToInt((hull+shields)/(.875f*12f)));
         public bool unicomVariant;
         public string specializedCargo = "";
+        // Instance-only upgrade progress; fresh Resolve always returns factory specifications.
+        public int[] upgradeSteps = new int[5];
+        public long upgradeInvestment;
+        public float sublightUpgradeFactor=1f;
         public float CurrentMass => Mathf.Max(0.1f, mass + cargoMass);
 
         public static ShipDefinition Resolve(string id)
@@ -133,6 +137,8 @@ namespace UniCom.Prototype
             if(def.droneControlCapacity<0)def.droneControlCapacity=attack;
             if(def.defensiveDroneCapacity<0)def.defensiveDroneCapacity=defence;
             def.shieldRegenDelay=Mathf.Max(5f,def.shieldRegenDelay);
+            def.ordnanceCapacity=def.OrdnanceCapacity;
+            def.fireControlCapacity=def.FireControlCapacity;
             return def;
         }
 
