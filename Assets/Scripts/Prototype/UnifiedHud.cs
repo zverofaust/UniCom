@@ -11,6 +11,7 @@ namespace UniCom.Prototype
     private int informationTab;
     private bool UnifiedFlight=>galaxyStarted&&!IsDocked&&!sensorExpanded&&!starmapExpanded;
     private float PowerFactor(int i)=>powerFactors[systemPower[i]];
+    private float ShieldDamageFactor=>Mathf.Lerp(1.25f,.75f,systemPower[1]/6f);
     private float SpoolFactor()=>systemPower[3]==2?1.5f:systemPower[3]==4?.8f:systemPower[3]==5?.7f:systemPower[3]==6?.6f:1f;
     private int PowerUsed=>systemPower[0]+systemPower[1]+systemPower[3]+systemPower[4];
     private void SetPower(int i,int value)
@@ -18,7 +19,7 @@ namespace UniCom.Prototype
         if(i==2||value<0||value>6||PowerUsed-systemPower[i]+value>ReactorCapacity)return;
         systemPower[i]=value;
         if(i==0)ApplyShipDefinition(activeShipDefinition);
-        if(i==1&&ship!=null){var d=ship.GetComponent<ShipDurability>();if(d!=null)d.RegenerationMultiplier=PowerFactor(1);}
+        if(i==1&&ship!=null){var d=ship.GetComponent<ShipDurability>();if(d!=null){d.RegenerationMultiplier=PowerFactor(1);d.ShieldDamageMultiplier=ShieldDamageFactor;}}
         if(i==3&&value<2&&(relativisticDriveEngaged||relativisticDriveCharging))DisengageRelativisticDrive();
     }
     private float HudHeight=>Mathf.Min(250f,Screen.height*.32f);
@@ -74,7 +75,7 @@ namespace UniCom.Prototype
         switch(i)
         {
             case 0:return systemPower[i]==0?"Propulsion offline":change+" sublight speed and acceleration";
-            case 1:return change+" shield recharge rate";
+            case 1:return change+" shield recharge | "+((ShieldDamageFactor-1)*100).ToString("+0.#;-0.#;0")+"% shield damage";
             case 2:return change+" sensor range and lock acquisition rate";
             case 4:return change+" ordnance commitment capacity | Range "+PlayerFireRange.ToString("0.#")+" SU";
             default:
@@ -98,7 +99,7 @@ namespace UniCom.Prototype
         for(int i=0;i<20;i++){float h=(b.height-16)/20;float y=b.yMax-13-(i+1)*h;DrawRadarLine(new Rect(b.x+3,y,11,Mathf.Max(1,h-1)),sh*20>i?new Color(.2f,.6f,1):new Color(.12f,.18f,.23f));DrawRadarLine(new Rect(b.x+17,y,11,Mathf.Max(1,h-1)),hu*20>i?hull:new Color(.12f,.18f,.23f));}
         GUI.Label(new Rect(b.x+2,b.yMax-15,30,15),"S  H",new GUIStyle(GUI.skin.label){fontSize=10});
         string shieldStatus=droneDurability.Shields>=droneDurability.MaxShields?"Full":droneDurability.ShieldRechargeRate<=0?"Offline":droneDurability.ShieldRechargeDelayRemaining>0?"Recharge in "+droneDurability.ShieldRechargeDelayRemaining.ToString("0.0")+"s":"+"+droneDurability.ShieldRechargeRate.ToString("0.0")+" HP/s";
-        QueueHudTooltip(new Rect(b.x,b.y,16,b.height),"Shields: "+droneDurability.Shields.ToString("0.0")+" / "+droneDurability.MaxShields.ToString("0")+" ("+(sh*100).ToString("0.0")+"%) | "+shieldStatus);
+        QueueHudTooltip(new Rect(b.x,b.y,16,b.height),"Shields: "+droneDurability.Shields.ToString("0.0")+" / "+droneDurability.MaxShields.ToString("0")+" ("+(sh*100).ToString("0.0")+"%) | "+shieldStatus+" | "+((1-ShieldDamageFactor)*100).ToString("+0.#;-0.#;0")+"% resistance");
         QueueHudTooltip(new Rect(b.x+16,b.y,16,b.height),"Hull: "+droneDurability.Hull.ToString("0.0")+" / "+droneDurability.MaxHull.ToString("0")+" ("+(hu*100).ToString("0.0")+"%)");
     }
     private void DrawPowerPanel(Rect p)

@@ -58,7 +58,7 @@ namespace UniCom.Prototype
             worldTraffic?.RemoveTestEnemies();
             ClearCombatTestState();StopTestFlight();selectedNpc=null;selectedNavigationBody=null;
             EnsureDroneShip();
-            droneDurability.Initialize(activeShipDefinition);droneDurability.RegenerationMultiplier=PowerFactor(1);
+            droneDurability.Initialize(activeShipDefinition);droneDurability.RegenerationMultiplier=PowerFactor(1);droneDurability.ShieldDamageMultiplier=ShieldDamageFactor;
             droneStock=activeShipDefinition.OrdnanceCapacity;playerWrecked=false;
             waveSize=Mathf.Max(1,FireControlLimit);
             GUIUtility.hotControl=0;GUIUtility.keyboardControl=0;windowCapture=-1;draggingPanel=0;
@@ -160,7 +160,7 @@ namespace UniCom.Prototype
             if(activeShipDefinition==null||ship==null||droneShipId==activeShipDefinition.id)return;
             droneShipId=activeShipDefinition.id;droneStock=activeShipDefinition.OrdnanceCapacity;defencePool=0;playerOrbitCommitment=0;playerInitialDefence=0;engagedNpcs.Clear();npcOrders.Clear();nextWave=0;droneLock=null;autoAttack=false;autoAttackTarget=null;
             droneDurability=ship.GetComponent<ShipDurability>();
-            if(droneDurability!=null){droneDurability.DefensiveAbsorption=null;droneDurability.RegenerationMultiplier=PowerFactor(1);}
+            if(droneDurability!=null){droneDurability.DefensiveAbsorption=null;droneDurability.RegenerationMultiplier=PowerFactor(1);droneDurability.ShieldDamageMultiplier=ShieldDamageFactor;}
             if(droneMaterial==null)droneMaterial=new Material(Shader.Find("Sprites/Default"));
         }
         private LineRenderer DroneLine(string name)
