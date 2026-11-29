@@ -212,7 +212,7 @@ namespace UniCom.Prototype
             Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
-            if(selectedRecoverable!=null){GUI.Box(panel,selectedRecoverable.name.ToUpperInvariant());GUI.Label(new Rect(panel.x+6,panel.y+28,panel.width-12,22),"DISTANCE: "+Vector3.Distance(ship.position,selectedRecoverable.position).ToString("0")+" SU");GUI.Label(new Rect(panel.x+6,panel.y+50,panel.width-12,22),"MASS: "+selectedRecoverable.mass.ToString("0"));return;}
+            if(selectedRecoverable!=null){DrawCompactRecoverable(panel);return;}
             if(UnifiedFlight&&selectedNpc!=null){DrawCompactNpc(panel);return;}
             if(UnifiedFlight&&selectedNavigationBody!=null){DrawCompactBody(panel);return;}
             bool scroll=UnifiedFlight;
@@ -306,6 +306,21 @@ namespace UniCom.Prototype
             else if(slot==3){DrawRadarCircle(x,y,k,c);DrawRadarCircle(x,y,k*.5f,c);}
             else {DrawRadarLine(new Rect(x-k,y-k,k*2,2),c);DrawRadarLine(new Rect(x-k,y+k-2,k*2,2),c);DrawRadarLine(new Rect(x-k,y-k,2,k*2),c);DrawRadarLine(new Rect(x+k-2,y-k,2,k*2),c);}
             if(label=="Stop")DrawRadarLine(new Rect(x-k*.5f,y-k*.5f,k,k),c);
+        }
+        private void DrawCompactRecoverable(Rect p){
+            var o=selectedRecoverable;
+            DrawTargetHeading(p,o.name,o.kind,"",false);
+            Rect art=TargetPortraitRect(p);var renderer=o.visual.GetComponentInChildren<SpriteRenderer>();
+            var old=GUI.color;if(o.kind=="wreck")GUI.color=new Color(.55f,.55f,.55f);
+            DrawObjectPortrait(art,renderer!=null?renderer.sprite:null);GUI.color=old;
+            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);
+            var small=new GUIStyle(GUI.skin.label){fontSize=10};
+            GUI.Label(new Rect(x,y,w,r),o.kind=="wreck"?"Shipwreck":o.kind,small);y+=r;
+            GUI.Label(new Rect(x,y,w,r),"Distance: "+Vector3.Distance(ship.position,o.position).ToString("0")+" SU",small);y+=r;
+            GUI.Label(new Rect(x,y,w,r),"Mass: "+o.mass.ToString("0"),small);y+=r;
+            GUI.Label(new Rect(x,y,w,r),o.velocity.magnitude.ToString("0")+" SU/s",small);
+            if(TargetAction(p,0,1,"Approach",true))ApproachRecoverable();
+            FillTargetActions(p,1);
         }
         private void DrawCompactNpc(Rect p)
         {

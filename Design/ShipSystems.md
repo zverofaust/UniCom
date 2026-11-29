@@ -25,3 +25,5 @@ Installed modules occupy one HUD panel each in installation order, independent o
 **IMPLEMENTED / VERIFY:** initial salvage/mining extraction uses selected recoverable sensor contacts, 50 SU, five-second attempts, mass-randomized yields and cargo overflow loss. Initial yield factor 0.08–0.18 units per mass; wrecks yield manufactured goods, asteroids raw materials, comets volatiles.
 
 **IMPLEMENTED / VERIFY (initial):** tractor tow with mass speed factor and pulsating rays; interdictor stationary 150 SU radius field, 120-second lifetime and 600-second cooldown after expiry; PACE approach/scan/contraband response with jammer probabilities and five-minute clean-scan cooldown. Tow sale confirmation, full interdiction crossing/coast and visual shader refinement remain pending.
+
+Tractor activation now requires three dedicated subsystem power points only; separate Fire Control prerequisite removed. Salvage beam, shared recoverable target panel and module event logging added.

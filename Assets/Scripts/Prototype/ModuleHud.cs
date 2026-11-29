@@ -11,6 +11,25 @@ namespace UniCom.Prototype
         private sealed class ModuleState { public int power; public bool active; public float readyAt; public int charges; }
         private readonly Dictionary<string,ModuleState> moduleStates=new Dictionary<string,ModuleState>();
         private ShipDefinition moduleOwner;
+        private LineRenderer salvageRay;
+        private string ModuleName(string id)=>ModuleDefinition.Catalogue.FirstOrDefault(m=>m.id==id)?.name??id;
+        private void DrawSalvageRay(){
+            if(extractionTarget==null||extractionKind!="salvage"||!ModuleActive("salvage")){
+                if(salvageRay!=null)salvageRay.enabled=false;return;
+            }
+            if(salvageRay==null)salvageRay=DroneLine("Salvage beam");
+            salvageRay.enabled=true;salvageRay.positionCount=2;salvageRay.startWidth=.12f;salvageRay.endWidth=.18f;
+            salvageRay.startColor=salvageRay.endColor=new Color(1,.86f,.15f,.9f);
+            Vector3 side=Vector3.Cross(Vector3.up,(extractionTarget.position-ship.position).normalized);
+            float width=extractionTarget.definition!=null?extractionTarget.definition.visualLength:10;
+            salvageRay.SetPosition(0,ship.position+Vector3.up);
+            salvageRay.SetPosition(1,extractionTarget.position+side*Mathf.Sin(Time.time*3)*width*.35f+Vector3.up);
+        }
+        private void ApproachRecoverable(){
+            if(selectedRecoverable==null)return;
+            Vector3 delta=selectedRecoverable.position-ship.position;
+            NavigateToPoint(selectedRecoverable.position-delta.normalized*30f);
+        }
         private Recoverable towedWreck;
         private WorldTraffic.Npc towedNpc;
         private float towFailureAt, interdictUntil;
@@ -24,7 +43,8 @@ namespace UniCom.Prototype
         private float TowSpeedFactor {
             get {if(!TowActive)return 1;float ratio=TowMass/Mathf.Max(.1f,activeShipDefinition.CurrentMass);return ratio<=1?1-.25f*ratio:Mathf.Max(0,.75f*(2-ratio));}
         }
-        private void ReleaseTow(){
+        private void ReleaseTow(string reason="released"){
+            Log(ShipLog.Category.Systems,"Tractor Beam deactivated: "+reason+".");
             if(towedNpc!=null)towedNpc.ModuleTowed=false;
             towedNpc=null;towedWreck=null;
             if(moduleStates.TryGetValue("tractor",out var s)){s.active=false;s.readyAt=Time.time+10;}
@@ -35,12 +55,12 @@ namespace UniCom.Prototype
             if(selectedRecoverable!=null&&selectedRecoverable.kind=="wreck"&&Vector3.Distance(ship.position,selectedRecoverable.position)<=80)towedWreck=selectedRecoverable;
             else if(selectedNpc!=null&&!selectedNpc.Retired&&selectedNpc.State!=WorldTraffic.State.Docked&&!selectedNpc.Relativistic&&Vector3.Distance(ship.position,selectedNpc.Position)<=80){towedNpc=selectedNpc;towedNpc.ModuleTowed=true;}
             else return;
-            s.active=true;towFailureAt=Time.time+5;
+            s.active=true;towFailureAt=Time.time+5;Log(ShipLog.Category.Systems,"Tractor Beam activated.");
         }
         private void UpdateTow(float dt){
             if(!TowActive||towedNpc!=null&&towedNpc.Retired){if(towedNpc!=null||towedWreck!=null)ReleaseTow();return;}
-            if(Vector3.Distance(ship.position,towedWreck!=null?towedWreck.position:towedNpc.Position)>80f){ReleaseTow();return;}
-            if(TowSpeedFactor<=0){if(Time.time>=towFailureAt)ReleaseTow();return;}
+            if(Vector3.Distance(ship.position,towedWreck!=null?towedWreck.position:towedNpc.Position)>80f){ReleaseTow("target out of range");return;}
+            if(TowSpeedFactor<=0){if(Time.time>=towFailureAt)ReleaseTow("target mass exceeds towing capacity");return;}
             Vector3 pos=towedWreck!=null?towedWreck.position:towedNpc.Position;
             Vector3 desired=ship.position-ship.forward*(activeShipDefinition.visualLength*.5f+12);
             pos=Vector3.MoveTowards(pos,desired,Mathf.Max(25,velocity.magnitude*1.5f)*dt*TowSpeedFactor);
@@ -62,7 +82,7 @@ namespace UniCom.Prototype
         }
         private void StartInterdict(ModuleState s){
             if(Time.time<interdictUntil)return;
-            interdictCenter=ship.position;interdictUntil=Time.time+120;s.readyAt=interdictUntil+600;
+            interdictCenter=ship.position;interdictUntil=Time.time+120;s.readyAt=interdictUntil+600;Log(ShipLog.Category.Systems,"Interdictor Generator activated.");
             galaxy.ModuleWellCenter=interdictCenter;galaxy.ModuleWellUntil=interdictUntil;
             interdictVisual=GameObject.CreatePrimitive(PrimitiveType.Sphere);interdictVisual.name="Interdiction field";interdictVisual.transform.position=interdictCenter;interdictVisual.transform.localScale=Vector3.one*300;
             Destroy(interdictVisual.GetComponent<Collider>());
@@ -71,7 +91,7 @@ namespace UniCom.Prototype
         }
         private void UpdateInterdict(){
             if(interdictVisual==null)return;
-            if(Time.time>=interdictUntil){Destroy(interdictVisual);Destroy(interdictMaterial);return;}
+            if(Time.time>=interdictUntil){Destroy(interdictVisual);Destroy(interdictMaterial);Log(ShipLog.Category.Systems,"Interdictor field expired.");return;}
             interdictMaterial.color=new Color(1,.08f,.12f,.10f+.035f*Mathf.Sin(Time.time*4));
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships){
                 if(n.Retired||!n.Relativistic||Vector3.Distance(n.Position,interdictCenter)>150)continue;
@@ -170,16 +190,17 @@ namespace UniCom.Prototype
                 o.position+=o.velocity*dt;o.visual.position=o.position;o.visual.Rotate(Vector3.up,o.spin*dt,Space.World);
             }
             if(extractionTarget==null)return;
-            if(!ModuleActive(extractionKind)||Vector3.Distance(ship.position,extractionTarget.position)>50){if(moduleStates.TryGetValue(extractionKind,out var s))s.active=false;extractionTarget=null;return;}
+            if(!ModuleActive(extractionKind)||Vector3.Distance(ship.position,extractionTarget.position)>50){Log(ShipLog.Category.Warning,ModuleName(extractionKind)+" deactivated: insufficient power or target out of range.");if(moduleStates.TryGetValue(extractionKind,out var s))s.active=false;extractionTarget=null;return;}
             if(Time.time<extractionCycle)return;
             extractionCycle=Time.time+5;
-            if(UnityEngine.Random.value>Mathf.Min(1,.5f+.05f*extractionAttempts++))return;
+            if(UnityEngine.Random.value>Mathf.Min(1,.5f+.05f*extractionAttempts++)){Log(ShipLog.Category.Systems,ModuleName(extractionKind)+" cycle unsuccessful; retrying.");return;}
             var target=extractionTarget;
             int amount=Mathf.Max(1,Mathf.RoundToInt(target.mass*UnityEngine.Random.Range(.08f,.18f)));
             int commodity=target.kind=="comet"?1:target.kind=="wreck"?2:0;
             int accepted=Mathf.Min(amount,Mathf.Max(0,PlayerCargoCapacity-PlayerCargoUsed));
             playerCargo.Add((WorldTraffic.Commodity)commodity,accepted);
-            Log(ShipLog.Category.Commerce,"Recovered "+accepted+" units; "+(amount-accepted)+" lost to overflow.");
+            Log(ShipLog.Category.Commerce,ModuleName(extractionKind)+": recovered "+accepted+" units of "+CommodityMarket.Names[commodity]+(amount>accepted?"; "+(amount-accepted)+" units lost to overflow":"")+".");
+            Log(ShipLog.Category.Systems,ModuleName(extractionKind)+" deactivated: extraction complete.");
             moduleStates[extractionKind].active=false;extractionTarget=null;
             if(selectedRecoverable==target)selectedRecoverable=null;
             recoverables.Remove(target);Destroy(target.visual.gameObject);
@@ -217,9 +238,9 @@ namespace UniCom.Prototype
             if(id=="tractor"){StartTow(s);return;}
             if(id=="interdictor"){StartInterdict(s);return;}
             if(id=="salvage"||id=="mining"){
-                if(s.active){s.active=false;extractionTarget=null;return;}
+                if(s.active){s.active=false;extractionTarget=null;Log(ShipLog.Category.Systems,ModuleName(id)+" deactivated.");return;}
                 if(selectedRecoverable==null||(id=="salvage")!=(selectedRecoverable.kind=="wreck")||Vector3.Distance(ship.position,selectedRecoverable.position)>50)return;
-                extractionTarget=selectedRecoverable;extractionKind=id;extractionAttempts=0;extractionCycle=Time.time+5;s.active=true;return;
+                extractionTarget=selectedRecoverable;extractionKind=id;extractionAttempts=0;extractionCycle=Time.time+5;s.active=true;Log(ShipLog.Category.Systems,ModuleName(id)+" activated on "+extractionTarget.name+".");return;
             }
             if(id=="cartography"||id=="transwarp"||id=="probe"){
                 moduleMapMode=id;showStarmap=true;starmapExpanded=true;sensorExpanded=false;starmapPanned=false;return;
@@ -229,7 +250,7 @@ namespace UniCom.Prototype
                     if(!n.Retired&&(n.TestAggressive||engagedNpcs.Contains(n)||n.Affiliation==WorldTraffic.Npc.Allegiance.Pirate)&&Vector3.Distance(n.Position,ship.position)<=100f){
                         n.ModuleStunnedUntil=Time.time+5f;n.CombatNextAttack=Mathf.Max(n.CombatNextAttack,Time.time+5f);
                     }
-                s.readyAt=Time.time+300f;return;
+                s.readyAt=Time.time+300f;Log(ShipLog.Category.Systems,"EMP pulse emitted.");return;
             }
             if(id=="market_receiver"){
                 marketSignals.Clear();marketPingOrigin=ship.position;marketPingUntil=Time.time+60f;
@@ -242,9 +263,9 @@ namespace UniCom.Prototype
                             knownSystems.Add(signal.Item1);
                         }
                 }
-                s.readyAt=Time.time+600f;return;
+                s.readyAt=Time.time+600f;Log(ShipLog.Category.Intelligence,"Galactic Market Receiver: "+marketSignals.Count+" favourable commodity signals found.");return;
             }
-            s.active=!s.active;
+            s.active=!s.active;Log(ShipLog.Category.Systems,ModuleName(id)+(s.active?" activated.":" deactivated."));
         }
         private bool HandleModuleMapClick(Rect map,Rect bounds)
         {
@@ -255,14 +276,14 @@ namespace UniCom.Prototype
             string id=moduleMapMode;e.Use();
             if(id=="transwarp"){
                 if(Vector3.Distance(point,ship.position)>150000f)return true;
-                TeleportTo(point);s.readyAt=Time.time+900f;
+                TeleportTo(point);s.readyAt=Time.time+900f;Log(ShipLog.Category.Navigation,"TransWarp jump completed.");
             }else if(id=="cartography"){
                 Vector3 direction=point-ship.position;if(direction.sqrMagnitude<1f)return true;
                 foreach(var star in galaxy.Stars){Vector3 delta=star.Position-ship.position;if(delta.magnitude<=300000f&&Vector3.Angle(direction,delta)<=12.5f)RecordStellarScan(star.SystemIndex);}
-                s.readyAt=Time.time+1200f;
+                s.readyAt=Time.time+1200f;Log(ShipLog.Category.Intelligence,"Stellar Cartography survey completed.");
             }else if(id=="probe"){
                 if(!s.active){if(s.charges<=0)return true;s.charges--;s.active=true;probePosition=ship.position;probeExpires=Time.time+600f;}
-                probeDestination=point;
+                probeDestination=point;Log(ShipLog.Category.Intelligence,"Reconnaissance probe destination assigned.");
             }
             moduleMapMode=null;starmapExpanded=false;return true;
         }
@@ -338,7 +359,7 @@ namespace UniCom.Prototype
         private bool ModuleConditions(string id,ModuleState s)
         {
             if(s.power<ModulePowerRequirement(id))return false;
-            if(id=="tractor"&&systemPower[4]<3||id=="probe"&&systemPower[4]<2)return false;
+            if(id=="probe"&&systemPower[4]<2)return false;
             if((id=="radiation"||id=="emp")&&systemPower[1]!=0||id=="transwarp"&&systemPower[3]!=0)return false;
             if(id=="repair"&&PowerUsed!=s.power)return false;
             return true;
@@ -348,13 +369,14 @@ namespace UniCom.Prototype
             SyncModuleStates();
             UpdateModuleWorld();
             DrawTractorRays();
+            DrawSalvageRay();
             UpdateInterdict();
             UpdateInspectionVisuals();
             foreach(var pair in moduleStates)
             {
                 var s=pair.Value;
                 if(!s.active)continue;
-                if(!ModuleConditions(pair.Key,s)){s.active=false;if(pair.Key=="probe")s.readyAt=Time.time+600f;continue;}
+                if(!ModuleConditions(pair.Key,s)){Log(ShipLog.Category.Warning,ModuleName(pair.Key)+" deactivated: power requirements not met.");s.active=false;if(pair.Key=="probe")s.readyAt=Time.time+600f;continue;}
                 if(pair.Key=="repair")
                 {
                     var d=ship==null?null:ship.GetComponent<ShipDurability>();
