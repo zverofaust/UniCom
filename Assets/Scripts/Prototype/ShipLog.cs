@@ -60,6 +60,40 @@ namespace UniCom.Prototype
                 default:return new Color(.72f,.76f,.81f);
             }
         }
+        private float DrawLinkedLog(ShipLog.Entry entry,GUIStyle style,float width,float y,bool draw)
+        {
+            var links=new List<GalaxyChunkPrototype.Body>();
+            if(galaxy!=null)foreach(var body in galaxy.Bodies)
+                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station&&entry.Message.IndexOf(body.Name,StringComparison.Ordinal)>=0)links.Add(body);
+            links.Sort((a,b)=>b.Name.Length.CompareTo(a.Name.Length));
+            var plain=new GUIStyle(style){wordWrap=false,padding=new RectOffset(0,0,0,0)};
+            var linked=new GUIStyle(plain){fontStyle=FontStyle.Bold,normal={textColor=new Color(.35f,.8f,1f)}};
+            float x=0,dy=0,row=18;
+            for(int i=0;i<entry.Message.Length;)
+            {
+                GalaxyChunkPrototype.Body station=null;
+                foreach(var b in links)if(i+b.Name.Length<=entry.Message.Length&&string.CompareOrdinal(entry.Message,i,b.Name,0,b.Name.Length)==0){station=b;break;}
+                int end=i+1;
+                if(station!=null)end=i+station.Name.Length;
+                else if(!char.IsWhiteSpace(entry.Message[i]))
+                    while(end<entry.Message.Length&&!char.IsWhiteSpace(entry.Message[end]))end++;
+                string token=entry.Message.Substring(i,end-i);i=end;
+                if(token=="\n"){x=0;dy+=row;continue;}
+                var st=station==null?plain:linked;
+                float tw=st.CalcSize(new GUIContent(token)).x;
+                if(x>0&&x+tw>width){x=0;dy+=row;}
+                if(x==0&&string.IsNullOrWhiteSpace(token))continue;
+                if(draw)
+                {
+                    Rect rect=new Rect(70+x,y+dy,Mathf.Min(tw,width),row);
+                    if(station==null)GUI.Label(rect,token,st);
+                    else if(GUI.Button(rect,new GUIContent(token,"Select "+station.Name),st))SelectInfoStation(station);
+                }
+                x+=tw;
+            }
+            return dy+row;
+        }
+        private bool LinkedIntelligence(ShipLog.Entry e)=>e.Kind==ShipLog.Category.Intelligence&&(e.Message.StartsWith("Trade lead (")||e.Message.StartsWith("Rumour ("));
         private void DrawShipLog()
         {
             Rect panel=DragPanel(ShipLogRect(),6,ref shipLogPosition,70);
@@ -91,7 +125,7 @@ namespace UniCom.Prototype
                 {
                     if(!shipLogFilters[(int)entry.Kind])continue;
                     var entryStyle=entry.Kind==ShipLog.Category.Communications?communicationStyle:style;
-                    total+=Mathf.Max(18,entryStyle.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
+                    total+=LinkedIntelligence(entry)?DrawLinkedLog(entry,entryStyle,Mathf.Max(1,width-70),0,false):Mathf.Max(18,entryStyle.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
                 }
                 float bottom=Mathf.Max(0,total-view.height);
                 if(shipLogRevision!=shipLog.Revision&&shipLogFollow)shipLogScroll.y=bottom;
@@ -105,10 +139,10 @@ namespace UniCom.Prototype
                     if(!shipLogFilters[(int)entry.Kind])continue;
                     var entryStyle=entry.Kind==ShipLog.Category.Communications?communicationStyle:style;
                     long t=(long)entry.Time;
-                    float h=Mathf.Max(18,entryStyle.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
+                    float h=LinkedIntelligence(entry)?DrawLinkedLog(entry,entryStyle,Mathf.Max(1,width-70),0,false):Mathf.Max(18,entryStyle.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
                     GUI.Label(new Rect(0,y,68,h),string.Format("{0:00}:{1:00}:{2:00}",t/3600,t/60%60,t%60),timeStyle);
                     entryStyle.normal.textColor=LogColor(entry.Kind);
-                    GUI.Label(new Rect(70,y,width-70,h),entry.Message,entryStyle);y+=h;
+                    if(LinkedIntelligence(entry))DrawLinkedLog(entry,entryStyle,Mathf.Max(1,width-70),y,true);else GUI.Label(new Rect(70,y,width-70,h),entry.Message,entryStyle);y+=h;
                 }
                 GUI.EndScrollView();
                 if(Mathf.Abs(before-shipLogScroll.y)>.1f)shipLogFollow=shipLogScroll.y>=bottom-3;

@@ -27,6 +27,7 @@ namespace UniCom.Prototype
     private Rect HudSection(int i)
     {
         Rect p=UnifiedHudRect();float[] edges={0,.23f,.39f,.58f,.79f,1};
+        if(i==3){float w=Mathf.Max(110,p.width*.105f);return new Rect(p.width*.685f-w*.5f,p.y+24,w,p.height-27);}
         return new Rect(p.width*edges[i]+3+(i==2?34:0),p.y+24,p.width*(edges[i+1]-edges[i])-6-(i==2?34:0),p.height-27);
     }
     private Rect CompactSelectedRect(){Rect p=HudSection(4);p.height*=.75f;return p;}

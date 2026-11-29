@@ -61,6 +61,13 @@ namespace UniCom.Prototype
             return t<.5f?Color.Lerp(new Color(.95f,.15f,.15f),new Color(1f,.85f,.15f),t*2f):
                 Color.Lerp(new Color(1f,.85f,.15f),new Color(.2f,.95f,.3f),(t-.5f)*2f);
         }
+        private bool showColonizedSystems=true,showUncolonizedSystems=true,stationsOnly;
+        private bool StarmapSystemVisible(GalaxyChunkPrototype.Body star)
+        {
+            // Do not reveal undiscovered colony or station counts through filters.
+            if(IsUnexploredStar(star))return !stationsOnly&&showColonizedSystems&&showUncolonizedSystems;
+            return (star.ColonyCount>0?showColonizedSystems:showUncolonizedSystems)&&(!stationsOnly||star.StationCount>0);
+        }
         private void DrawStarmapLegend(Rect panel,Rect map)
         {
             var rect=new Rect(panel.x+12f,panel.y+39f,map.x-panel.x-24f,panel.height-101f);
@@ -71,6 +78,9 @@ namespace UniCom.Prototype
             showJumpConnections=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showJumpConnections,"Jump Connections");y+=24f;
             showSectorGrid=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showSectorGrid,"Sector Lines");y+=24f;
             showChartedWormholes=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showChartedWormholes,"Wormholes");y+=32f;
+            showColonizedSystems=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showColonizedSystems,"Colonized");y+=24;
+            showUncolonizedSystems=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showUncolonizedSystems,"Uncolonized");y+=24;
+            stationsOnly=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),stationsOnly,"Systems with Stations");y+=28;
             GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,22f),"COLOUR MODE",heading);y+=24f;
             if(GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),!showAuthorityColors,"Star Type Colour"))showAuthorityColors=false;y+=24f;
             if(GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showAuthorityColors,"UniCom Authority"))showAuthorityColors=true;y+=24f;
@@ -89,7 +99,7 @@ namespace UniCom.Prototype
             DrawUnknownStar(rect.x+17f,y+13f,true);
             GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Unexplored");y+=30f;
             if(GUI.Button(new Rect(rect.x+8f,y,rect.width-16f,24f),"Reset Filters"))
-            {showJumpConnections=showSectorGrid=showChartedWormholes=true;showAuthorityColors=false;}
+            {showJumpConnections=showSectorGrid=showChartedWormholes=true;showAuthorityColors=false;showColonizedSystems=showUncolonizedSystems=true;stationsOnly=false;}
         }
     }
 }

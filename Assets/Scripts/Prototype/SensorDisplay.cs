@@ -513,13 +513,6 @@ namespace UniCom.Prototype
                 new Rect(panel.x+3,panel.y+3,panel.width-6,panel.height-6);
             if (sensorExpanded) DrawRadarLegend(panel, radar);
             GUI.Box(radar, GUIContent.none);
-            float cx = radar.center.x;
-            float cy = radar.center.y;
-            Color grid = new Color(0.20f, 0.58f, 0.63f, 0.24f);
-            if (RadarOn(RadarFilter.Grid)) {
-            DrawRadarLine(new Rect(cx - 0.5f, radar.y + 3f, 1f, radar.height - 6f), grid);
-            DrawRadarLine(new Rect(radar.x + 3f, cy - 0.5f, radar.width - 6f, 1f), grid);
-            }
             Event zoomEvent=Event.current;
             if(sensorExpanded && zoomEvent.type==EventType.ScrollWheel &&
                 radar.Contains(zoomEvent.mousePosition) && !OverGlobalDevtools(zoomEvent.mousePosition) &&
@@ -539,6 +532,12 @@ namespace UniCom.Prototype
             GUI.BeginGroup(radar);
             float localCx = radar.width * 0.5f;
             float localCy = radar.height * 0.5f;
+            if(RadarOn(RadarFilter.Grid))
+            {
+                Color grid=new Color(.20f,.58f,.63f,.24f);
+                DrawRadarLine(new Rect(localCx+playerX-.5f,0,1,radar.height),grid);
+                DrawRadarLine(new Rect(0,localCy+playerY-.5f,radar.width,1),grid);
+            }
             if (RadarOn(RadarFilter.Orbits)) foreach (var body in galaxy.Bodies)
             {
                 if (body.Parent == null || body.OrbitRadius <= 0f ||
@@ -695,7 +694,7 @@ namespace UniCom.Prototype
             }
             foreach (var star in galaxy.Stars)
             {
-                if(!KnownStar(star.SystemIndex))continue;
+                if(!KnownStar(star.SystemIndex)||!StarmapSystemVisible(star))continue;
                 float x = (star.Position.x - bounds.xMin) / bounds.width * map.width;
                 float y = (bounds.yMax - star.Position.z) / bounds.height * map.height;
                 if (x < 0f || x > map.width || y < 0f || y > map.height) continue;
@@ -830,7 +829,7 @@ namespace UniCom.Prototype
         private void DrawNavigationRoute(Vector3 origin, float scale, float cx, float cy)
         {
             if (!autopilotActive || !HasNavigationTarget) return;
-            Vector3 previous = origin;
+            Vector3 previous = ship.position;
             for (int i = routeWaypointIndex; i < navigationRoute.Count; i++)
             {
                 Vector3 waypoint = navigationRoute[i];
@@ -997,7 +996,7 @@ namespace UniCom.Prototype
             float best = 7f;
             foreach (var star in galaxy.Stars)
             {
-                if(!KnownStar(star.SystemIndex))continue;
+                if(!KnownStar(star.SystemIndex)||!StarmapSystemVisible(star))continue;
                 float x = map.x + (star.Position.x - bounds.xMin) / bounds.width * map.width;
                 float y = map.y + (bounds.yMax - star.Position.z) / bounds.height * map.height;
                 float dist = Vector2.Distance(e.mousePosition, new Vector2(x, y));
@@ -1170,29 +1169,62 @@ namespace UniCom.Prototype
             }
         }
 
+        private Vector2 sensorInfoScroll,starInfoScroll;
+        private int CurrentMapSystem()
+        {
+            int i=ClosestStarIndex(ship.position);
+            return (ship.position-galaxy.Stars[i].Position).sqrMagnitude<=Mathf.Pow(galaxy.SystemRadius(i),2)?i:-1;
+        }
+        private void SelectInfoStation(GalaxyChunkPrototype.Body station)
+        {
+            selectedNpc=null;selectedNavigationBody=station;selectionFromSensors=true;
+            knownSystems.Add(station.SystemIndex);
+        }
         private void DrawExpandedSelection(Rect panel, bool sensors)
         {
-            float x = panel.x + panel.width * 0.75f + 8f;
-            float width = panel.xMax - x - 14f;
-            var column = new Rect(x, panel.y + 44f, width, panel.height - 62f);
-            GUI.Box(column, "SELECTED OBJECT");
-            if (selectedNpc != null)
+            float x=panel.x+panel.width*.75f+8,width=panel.xMax-x-14;
+            Rect column=new Rect(x,panel.y+44,width,panel.height-62);
+            GUI.Box(column,GUIContent.none);
+            int system=CurrentMapSystem();
+            var star=system>=0?galaxy.Stars[system]:null;
+            int stations=0,moons=0;
+            if(star!=null&&sensors)foreach(var body in galaxy.Bodies)
             {
-                DrawNpcInfo(new Rect(x + 9f, column.y + 36f, width - 18f, NpcInfoHeight));
-                if(GUI.Button(new Rect(x+9,column.y+46+NpcInfoHeight,width-18,30),"Scan Cargo"))ScanSelectedCargo();
-                return;
+                if(body.SystemIndex!=system)continue;
+                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station)stations++;
+                if(body.Kind==GalaxyChunkPrototype.BodyKind.Moon)moons++;
             }
-            if (selectedNavigationBody == null)
+            float contentWidth=Mathf.Max(1,width-22);
+            float contentHeight=(sensors&&star!=null?220+stations*24:100)+340;
+            Vector2 scroll=GUI.BeginScrollView(column,sensors?sensorInfoScroll:starInfoScroll,new Rect(0,0,contentWidth,Mathf.Max(column.height,contentHeight)));
+            if(sensors)sensorInfoScroll=scroll;else starInfoScroll=scroll;
+            var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold};
+            float y=4,w=contentWidth-12;
+            GUI.Label(new Rect(6,y,w,22),sensors?"SYSTEM INFO":"CURRENT LOCATION",heading);y+=24;
+            GUI.Label(new Rect(6,y,w,20),"System: "+(star==null?"N/A":star.Name));y+=22;
+            GUI.Label(new Rect(6,y,w,20),"Ring: "+GalaxyChunkPrototype.RegionName(galaxy.GetRegion(ship.position)));y+=22;
+            GUI.Label(new Rect(6,y,w,20),"Sector: "+galaxy.GetSector(ship.position).ToString("000"));y+=22;
+            if(sensors&&star!=null)
             {
-                GUI.Label(new Rect(x + 12f, column.y + 36f, width - 24f, 24f),
-                    "No object selected");
-                return;
+                string[] lines={"Star type: "+GalaxyChunkPrototype.StellarTypeName(star.StarType),"Planets: "+star.PlanetCount,"Moons: "+moons,"Colonies: "+star.ColonyCount,"UniCom authority: "+star.UniComAuthority+" / 10","Stations: "+stations};
+                foreach(string line in lines){GUI.Label(new Rect(6,y,w,20),line);y+=22;}
+                foreach(var body in galaxy.Bodies)
+                    if(body.SystemIndex==system&&body.Kind==GalaxyChunkPrototype.BodyKind.Station)
+                    {
+                        if(GUI.Toggle(new Rect(6,y,w,22),selectedNavigationBody==body,body.Name,"Button")){if(selectedNavigationBody!=body)SelectInfoStation(body);}
+                        y+=24;
+                    }
             }
-            float infoHeight = SelectedInfoHeight(selectedNavigationBody, sensors);
-            var info = new Rect(x + 9f, column.y + 36f, width - 18f, infoHeight);
-            DrawSelectedObjectInfo(info, sensors);
-            DrawSelectionActions(new Rect(x + 9f, info.yMax + 10f,
-                width - 18f, 30f));
+            y+=8;GUI.Label(new Rect(6,y,w,22),"SELECTED OBJECT",heading);y+=24;
+            if(selectedNpc!=null)DrawCompactNpc(new Rect(6,y,w,220));
+            else if(selectedNavigationBody!=null)
+            {
+                float height=SelectedInfoHeight(selectedNavigationBody,sensors);
+                DrawSelectedObjectInfo(new Rect(6,y,w,height),sensors);
+                DrawSelectionActions(new Rect(6,y+height+8,w,30));
+            }
+            else GUI.Label(new Rect(6,y,w,24),"No object selected");
+            GUI.EndScrollView();
         }
 
         private Vector2? cargoInventoryPosition;

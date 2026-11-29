@@ -345,10 +345,10 @@ namespace UniCom.Prototype
         private bool DroneLaunchRow(Rect area,string label,bool canLaunch,ref bool automatic,string tooltip,bool canToggle=true)
         {
             float side=area.height;
-            float bw=Mathf.Min(area.width-side-4,GUI.skin.button.CalcSize(new GUIContent(label)).x+8);
+            float bw=Mathf.Max(1,Mathf.Min(area.width-side-4,GUI.skin.button.CalcSize(new GUIContent(label)).x+8));
             float x=area.center.x-(bw+side+4)*.5f;
             bool old=GUI.enabled;GUI.enabled=old&&canLaunch;
-            bool pressed=GUI.Button(new Rect(x,area.y,bw,side),label);
+            bool pressed=GUI.Button(new Rect(x,area.y,bw,side),label,new GUIStyle(GUI.skin.button){fontSize=10,padding=new RectOffset(0,0,0,0)});
             GUI.enabled=old&&canToggle;
             Rect toggle=new Rect(x+bw+4,area.y,side,side);
             Color color=GUI.backgroundColor;
@@ -364,10 +364,10 @@ namespace UniCom.Prototype
             Rect p=DroneCombatRect();DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
             float x=p.x+4,y=p.y+2,w=p.width-8,row=Mathf.Min(28,(p.height-4)/7f);
             var compact=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
-            var large=new GUIStyle(compact){fontSize=16,fontStyle=FontStyle.Bold};
+            var large=new GUIStyle(compact){fontSize=11,fontStyle=FontStyle.Bold};
             int max=AvailableAttackWave;
             GUI.Label(new Rect(x,y,w,row),"Ordnance: "+droneStock+" / "+activeShipDefinition.OrdnanceCapacity,large);y+=row;
-            for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(x+i*w/3,y,w/3-2,row),(int)nextOrder==i,((CombatOrder)i).ToString(),"Button"))nextOrder=(CombatOrder)i;
+            for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(x+i*w/3,y,w/3-2,row),(int)nextOrder==i,((CombatOrder)i).ToString(),new GUIStyle(GUI.skin.button){fontSize=9,padding=new RectOffset(0,0,0,0)}))nextOrder=(CombatOrder)i;
             y+=row;
             int limit=FireControlLimit;
             int shown=Mathf.Clamp(waveSize,1,Mathf.Max(1,limit));
