@@ -8,6 +8,7 @@ namespace UniCom.Prototype
     {
         private enum DockPage { Overview, Market, Hangar, Contacts, SystemTelemetry, CriminalActivity }
         private enum DockMarketTab { Commodities, Upgrades, Ships }
+        private int hangarTab;
         private DockPage dockPage = DockPage.Overview;
         private DockMarketTab dockMarketTab = DockMarketTab.Commodities;
         private Vector3 dockedShipPosition;
@@ -38,6 +39,7 @@ namespace UniCom.Prototype
             Log(ShipLog.Category.Navigation,"Docking complete: "+station.Name+".");
             ResetMarketSelection();
             dockPage = DockPage.Overview;
+            hangarTab=0;
             dockingWindowMinimized = false;
             dockMarketTab = DockMarketTab.Commodities;
             galacticAutopilot = false;
@@ -202,6 +204,7 @@ namespace UniCom.Prototype
             for (int i = 0; i < shown; i++)
             {
                 var item = (DockPage)i;
+                if(item==DockPage.Hangar&&!HasHangar(dockedStation))continue;
                 if (GUI.Toggle(new Rect(menu.x + 8f, menu.y + 12f + i * Mathf.Min(40f, (menu.height - 24f) / shown),
                     menu.width - 16f, Mathf.Min(34f, (menu.height - 24f) / shown - 4f)), dockPage == item, menuNames[i], "Button"))
                     dockPage = item;
@@ -228,27 +231,23 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(x, y + 119f, w, 22f), "ECONOMY: " + economy);
                 GUI.Label(new Rect(x, y + 165f, w, 26f), "Services", heading);
                 GUI.Label(new Rect(x, y + 199f, w, 65f),
-                    "Market, Hangar and Contacts. Service inventories and availability " +
-                    "will depend on station type and development.", paragraph);
+                    HasHangar(dockedStation) ? "Market, Hangar and Contacts." : "Market and Contacts. No Hangar.", paragraph);
             }
             else if (dockPage == DockPage.Market)
             {
-                float tabWidth = (w - 12f) / 3f;
-                string[] tabs = { "Commodities", "Upgrades", "Ships" };
-                for (int i = 0; i < 3; i++)
-                    if (GUI.Toggle(new Rect(x + i * (tabWidth + 6f), y, tabWidth, 32f),
-                        (int)dockMarketTab == i, tabs[i], "Button"))
-                        dockMarketTab = (DockMarketTab)i;
-                if(dockMarketTab==DockMarketTab.Commodities)
-                    DrawCommodityMarket(new Rect(x,y+40f,w,body.yMax-y-46f));
-                else if(dockMarketTab==DockMarketTab.Ships)
-                    DrawShipMarket(new Rect(x,y+40f,w,body.yMax-y-46f));
-                else DrawShipUpgrades(new Rect(x,y+40f,w,body.yMax-y-46f));
+                DrawCommodityMarket(new Rect(x,y,w,body.yMax-y-6f));
             }
-            else if (dockPage == DockPage.Hangar)
+            else if (dockPage == DockPage.Hangar && HasHangar(dockedStation))
             {
-                GUI.Label(new Rect(x, y, w, 26f), "Hangar", heading);
-                DrawDroneSupply(x,y+38f,w);
+                string[] tabs={"Maintenance","Upgrades","Modules","Ships"};
+                float tw=w/4f;
+                for(int i=0;i<4;i++)
+                    if(GUI.Toggle(new Rect(x+i*tw,y,tw-2,32),hangarTab==i,tabs[i],"Button"))hangarTab=i;
+                var area=new Rect(x,y+40,w,body.yMax-y-46);
+                if(hangarTab==0)DrawDroneSupply(x,y+40,w);
+                else if(hangarTab==1)DrawShipUpgrades(area);
+                else if(hangarTab==2)DrawModules(area);
+                else DrawShipMarket(area);
             }
             else if (dockPage == DockPage.Contacts)
             {

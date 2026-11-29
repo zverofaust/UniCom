@@ -1,0 +1,10 @@
+{
+  "id": "tractor",
+  "name": "Tractor Beam",
+  "slots": 1,
+  "price": 12000,
+  "minColony": 2,
+  "stationType": "ManufacturingFacility",
+  "compatibleClasses": [],
+  "description": "Object retrieval"
+}

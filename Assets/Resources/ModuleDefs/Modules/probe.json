@@ -1,0 +1,16 @@
+{
+  "id": "probe",
+  "name": "Probe Launcher",
+  "slots": 2,
+  "price": 40000,
+  "minColony": 3,
+  "stationType": "ResearchOutpost",
+  "compatibleClasses": [
+    "cutter_osiris",
+    "merchant_odyssey",
+    "frigate_falcon",
+    "cruiser_calliope",
+    "cruiser_nebula"
+  ],
+  "description": "Reconnaissance probes"
+}

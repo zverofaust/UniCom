@@ -1,0 +1,10 @@
+{
+  "id": "radiation",
+  "name": "Radiation Dampener",
+  "slots": 1,
+  "price": 18000,
+  "minColony": 2,
+  "stationType": "ResearchOutpost",
+  "compatibleClasses": [],
+  "description": "Radiation protection"
+}

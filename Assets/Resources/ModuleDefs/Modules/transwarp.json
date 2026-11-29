@@ -1,0 +1,17 @@
+{
+  "id": "transwarp",
+  "name": "TransWarp Drive",
+  "slots": 2,
+  "price": 250000,
+  "minColony": 4,
+  "stationType": "Shipyard",
+  "compatibleClasses": [
+    "cutter_osiris",
+    "merchant_odyssey",
+    "freighter_startrotter",
+    "cruiser_calliope",
+    "battlecruiser_spartan",
+    "battleship_valiant"
+  ],
+  "description": "Strategic travel"
+}

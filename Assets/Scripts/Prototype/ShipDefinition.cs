@@ -34,6 +34,8 @@ namespace UniCom.Prototype
         public float visualLength = 5f;
         public float cargoCapacity = 0f;
         public int auxiliarySlots = 0;
+        public string[] installedModules = new string[0];
+        public long moduleInvestment;
         public int maximumDrones = -1, droneControlCapacity = -1, defensiveDroneCapacity = -1;
         public int ordnanceCapacity=-1, fireControlCapacity=-1;
         public float offensiveEfficiency=1f, defensiveEfficiency=1f;
@@ -78,6 +80,7 @@ namespace UniCom.Prototype
             var classAsset = Resources.Load<TextAsset>("ShipDefs/classes/" + baseId);
             if (classAsset != null) JsonUtility.FromJsonOverwrite(classAsset.text, def);
             def.id = id;
+            def.auxiliarySlots = ModuleDefinition.SlotsFor(baseId);
             // Legacy asset ID stays dreadnought_dreadnought; the role is Battleship.
             def.shipType = type == "dreadnought" ? "battleship" : type;
             if (classAsset == null) def.displayName = parts.Length > 1 ? ToTitle(baseId.Substring(type.Length + 1)) : ToTitle(id);

@@ -1,0 +1,10 @@
+{
+  "id": "jammer",
+  "name": "Sensor Jammer",
+  "slots": 1,
+  "price": 30000,
+  "minColony": 3,
+  "stationType": "HighTechManufacturingFacility",
+  "compatibleClasses": [],
+  "description": "Detection interference"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "iff",
+  "name": "IFF Scrambler",
+  "slots": 1,
+  "price": 35000,
+  "minColony": 3,
+  "stationType": "HighTechManufacturingFacility",
+  "compatibleClasses": [],
+  "description": "Identification concealment"
+}

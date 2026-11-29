@@ -58,7 +58,7 @@ namespace UniCom.Prototype
         }
         private ShipStock CurrentShipStock()
         {
-            if(dockedStation==null||!shipMarkets.TryGetValue(dockedStation,out var stock))return null;
+            if(dockedStation==null||!HasHangar(dockedStation)||!shipMarkets.TryGetValue(dockedStation,out var stock))return null;
             long epoch=(long)(marketTime/21600);
             if(stock.Epoch==epoch)return stock;
             stock.Epoch=epoch;stock.Offers.Clear();
@@ -69,7 +69,7 @@ namespace UniCom.Prototype
                 int tier=ShipTier(d);
                 if(!unity)
                 {
-                    if(reservedHulls.Contains(d.id))continue;
+                    if(reservedHulls.Contains(d.id)||!StationSellsHull(dockedStation,tier))continue;
                     if(!yard&&tier==3&&d.cargoCapacity>250)continue;
                     if(rng.NextDouble()>=(yard?YardChance:OtherChance)[tier])continue;
                 }
@@ -78,7 +78,7 @@ namespace UniCom.Prototype
             }
             return stock;
         }
-        private long TradeInValue()=>freeShips||activeShipDefinition==null?0:BaseShipValue(ShipDefinition.Resolve(activeShipDefinition.id))/2+activeShipDefinition.upgradeInvestment/3;
+        private long TradeInValue()=>freeShips||activeShipDefinition==null?0:BaseShipValue(ShipDefinition.Resolve(activeShipDefinition.id))/2+activeShipDefinition.upgradeInvestment/3+activeShipDefinition.moduleInvestment/3;
         private long EffectiveShipPrice(ShipOffer offer)=>freeShips?0:offer.Price;
         private int[] ExcessCargo(ShipDefinition d,out long credit)
         {

@@ -4,3 +4,5 @@
 **APPROVED:** simple industrial supply chains, regional advertised market orders may be incomplete/stale; docking reveals actual local orders. Galactic Market Receiver extends coverage but not omniscience. Black Market Goods linked to criminal economy and negative Standing. Stolen cargo retains flags; prevent immediate resale/rebuy laundering. Exact standing thresholds and illicit services not finalized.
 
 Sources: CommodityMarket.cs, ShipMarket.cs, StationContacts.cs, WorldTraffic.cs. See [CrimeAndLaw](CrimeAndLaw.md).
+
+**APPROVED / IMPLEMENTED framework:** universal Dock, conditional Hangar (Shipyards and Unity guaranteed); Market commodities only; Hangar maintenance, upgrades, modules and ships. Colony development and archetype gate services; no colony upgrade ceiling. Service discovery and inventory tuning remain future work.

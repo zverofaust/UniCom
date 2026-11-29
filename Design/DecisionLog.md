@@ -16,3 +16,5 @@ Dates approximate where prior discussions were summarized.
 - November 29: stat upgrade scope restricted to five systems (Propulsion, R-Drive, Shields, Sensors, Cargohold); Hull, Ordnance Storage, Fire Control, Reactor and module slots explicitly excluded. Sublight Drive naming proposed. Progression and pricing pending.
 
 - November 29: implemented incremental five-system upgrades with class-specific factory-to-maximum profiles, progressive marginal pricing and partial resale recovery. Initial balance experimental; Unity validation pending.
+
+- Ship-bound modules, variable slot costs, hull compatibility and colony/archetype Hangar service restrictions approved; initial purchase UI and data framework implemented, effects pending.

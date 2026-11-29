@@ -114,6 +114,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(rect.x,rect.y,rect.width,22),"Credits: "+playerCredits.ToString("N0")+" ₵");
             float w=rect.width/5f;
             for(int i=0;i<5;i++)if(GUI.Toggle(new Rect(rect.x+i*w,rect.y+25,w-2,28),upgradeCategory==i,UpgradeNames[i],"Button")&&upgradeCategory!=i){upgradeCategory=i;upgradeQuantity=1;}
+            if(!StationOffersUpgrade(dockedStation,upgradeCategory)){GUI.Label(new Rect(rect.x,rect.y+62,rect.width,24),"This upgrade is not offered here.");return;}
             int c=upgradeCategory, current=d.upgradeSteps[c],limit=UpgradeLimit(f,c),remaining=limit-current;
             float y=rect.y+62;
             GUI.Label(new Rect(rect.x,y,rect.width,24),"Factory: "+UpgradeReadout(f,c,0));y+=25;
@@ -127,8 +128,8 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(rect.x,y,rect.width,24),"Result: "+UpgradeReadout(f,c,current+upgradeQuantity));y+=24;
             long cost=UpgradeCost(f,c,current,upgradeQuantity);
             GUI.Label(new Rect(rect.x,y,rect.width,24),"Cost: "+cost.ToString("N0")+" ₵");y+=25;
-            bool old=GUI.enabled;GUI.enabled=old&&IsDocked&&cost<=playerCredits;
-            if(GUI.Button(new Rect(rect.x,y,rect.width,30),"PURCHASE UPGRADE")&&IsDocked&&cost<=playerCredits&&upgradeQuantity<=remaining)
+            bool old=GUI.enabled;GUI.enabled=old&&StationOffersUpgrade(dockedStation,c)&&cost<=playerCredits;
+            if(GUI.Button(new Rect(rect.x,y,rect.width,30),"PURCHASE UPGRADE")&&StationOffersUpgrade(dockedStation,c)&&cost<=playerCredits&&upgradeQuantity<=remaining)
             {
                 playerCredits-=cost;d.upgradeInvestment+=cost;d.upgradeSteps[c]+=upgradeQuantity;
                 ApplyPurchasedUpgrades(d,f);

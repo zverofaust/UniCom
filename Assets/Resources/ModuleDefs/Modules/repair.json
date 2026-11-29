@@ -1,0 +1,16 @@
+{
+  "id": "repair",
+  "name": "Self-Repair System",
+  "slots": 2,
+  "price": 55000,
+  "minColony": 3,
+  "stationType": "Shipyard",
+  "compatibleClasses": [
+    "merchant_odyssey",
+    "transport_pellion",
+    "cruiser_carrack",
+    "battlecruiser_vanguard",
+    "dreadnought_dreadnought"
+  ],
+  "description": "Remote hull repair"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "teleporter",
+  "name": "Ship-to-Ship Teleporter",
+  "slots": 1,
+  "price": 25000,
+  "minColony": 3,
+  "stationType": "ResearchOutpost",
+  "compatibleClasses": [],
+  "description": "Remote transfer"
+}

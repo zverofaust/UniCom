@@ -1,0 +1,16 @@
+{
+  "id": "cloak",
+  "name": "Cloaking Device",
+  "slots": 2,
+  "price": 120000,
+  "minColony": 4,
+  "stationType": "Shipyard",
+  "compatibleClasses": [
+    "cutter_osiris",
+    "corvette_viceroy",
+    "frigate_falcon",
+    "cruiser_calliope",
+    "cruiser_nebula"
+  ],
+  "description": "Detection concealment"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "salvage",
+  "name": "Salvage Module",
+  "slots": 1,
+  "price": 15000,
+  "minColony": 2,
+  "stationType": "ManufacturingFacility",
+  "compatibleClasses": [],
+  "description": "Wreck recovery"
+}

@@ -1,0 +1,128 @@
+{
+  "entries": [
+    {
+      "id": "shuttle_frankfurt",
+      "slots": 0
+    },
+    {
+      "id": "shuttle_eidelon",
+      "slots": 1
+    },
+    {
+      "id": "shuttle_valkyrie",
+      "slots": 1
+    },
+    {
+      "id": "shuttle_takara",
+      "slots": 1
+    },
+    {
+      "id": "shuttle_argo",
+      "slots": 1
+    },
+    {
+      "id": "cutter_meerkat",
+      "slots": 1
+    },
+    {
+      "id": "cutter_osiris",
+      "slots": 2
+    },
+    {
+      "id": "cutter_antilles",
+      "slots": 1
+    },
+    {
+      "id": "merchant_swift",
+      "slots": 1
+    },
+    {
+      "id": "merchant_pilum",
+      "slots": 2
+    },
+    {
+      "id": "merchant_odyssey",
+      "slots": 3
+    },
+    {
+      "id": "transport_zeppelin",
+      "slots": 1
+    },
+    {
+      "id": "transport_mule",
+      "slots": 0
+    },
+    {
+      "id": "transport_pellion",
+      "slots": 2
+    },
+    {
+      "id": "transport_patrician",
+      "slots": 1
+    },
+    {
+      "id": "freighter_startrotter",
+      "slots": 2
+    },
+    {
+      "id": "freighter_providence",
+      "slots": 1
+    },
+    {
+      "id": "corvette_bulwark",
+      "slots": 1
+    },
+    {
+      "id": "corvette_viceroy",
+      "slots": 2
+    },
+    {
+      "id": "frigate_falcon",
+      "slots": 2
+    },
+    {
+      "id": "frigate_bowhead",
+      "slots": 1
+    },
+    {
+      "id": "frigate_havoc",
+      "slots": 2
+    },
+    {
+      "id": "cruiser_carrack",
+      "slots": 2
+    },
+    {
+      "id": "cruiser_calliope",
+      "slots": 3
+    },
+    {
+      "id": "cruiser_nebula",
+      "slots": 3
+    },
+    {
+      "id": "cruiser_imperium",
+      "slots": 3
+    },
+    {
+      "id": "battlecruiser_spartan",
+      "slots": 3
+    },
+    {
+      "id": "battlecruiser_hammerhead",
+      "slots": 2
+    },
+    {
+      "id": "battlecruiser_vanguard",
+      "slots": 2
+    },
+    {
+      "id": "battleship_valiant",
+      "slots": 3
+    },
+    {
+      "id": "dreadnought_dreadnought",
+      "slots": 3
+    }
+  ]
+}

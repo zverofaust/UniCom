@@ -1,0 +1,16 @@
+{
+  "id": "boarding",
+  "name": "Boarding Pods",
+  "slots": 2,
+  "price": 45000,
+  "minColony": 3,
+  "stationType": "Shipyard",
+  "compatibleClasses": [
+    "corvette_viceroy",
+    "frigate_havoc",
+    "cruiser_carrack",
+    "cruiser_imperium",
+    "battlecruiser_vanguard"
+  ],
+  "description": "Boarding operations"
+}

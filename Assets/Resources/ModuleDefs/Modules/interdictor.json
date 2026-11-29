@@ -1,0 +1,13 @@
+{
+  "id": "interdictor",
+  "name": "Interdictor Generator",
+  "slots": 3,
+  "price": 450000,
+  "minColony": 4,
+  "stationType": "Shipyard",
+  "compatibleClasses": [
+    "cruiser_imperium",
+    "dreadnought_dreadnought"
+  ],
+  "description": "Relativistic interdiction"
+}
