@@ -1,0 +1,19 @@
+{
+  "displayName": "Eidelon",
+  "hull": 135,
+  "shields": 70,
+  "cargoCapacity": 30,
+  "maxSpeed": 50,
+  "maxTurnRate": 150,
+  "forwardThrust": 1232,
+  "reverseThrust": 616,
+  "lateralThrust": 616,
+  "assistedBrakingThrust": 560,
+  "brakingThrust": 1960,
+  "angularAcceleration": 289,
+  "angularBraking": 400,
+  "rdInSystemSpeed": 385,
+  "rdInterstellarMultiplier": 24.75,
+  "ordnanceCapacity": 500,
+  "fireControlCapacity": 32
+}

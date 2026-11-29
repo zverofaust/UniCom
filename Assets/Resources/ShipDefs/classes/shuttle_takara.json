@@ -1,0 +1,19 @@
+{
+  "displayName": "Takara",
+  "hull": 165,
+  "shields": 95,
+  "cargoCapacity": 25,
+  "maxSpeed": 36,
+  "maxTurnRate": 105,
+  "forwardThrust": 880,
+  "reverseThrust": 440,
+  "lateralThrust": 440,
+  "assistedBrakingThrust": 400,
+  "brakingThrust": 1400,
+  "angularAcceleration": 202,
+  "angularBraking": 280,
+  "rdInSystemSpeed": 315,
+  "rdInterstellarMultiplier": 28.13,
+  "ordnanceCapacity": 620,
+  "fireControlCapacity": 28
+}

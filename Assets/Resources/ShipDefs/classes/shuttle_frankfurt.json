@@ -1,6 +1,19 @@
 {
   "displayName": "Frankfurt",
   "hull": 115,
-  "armour": 30,
-  "shields": 55
+  "shields": 55,
+  "cargoCapacity": 25,
+  "maxSpeed": 45,
+  "maxTurnRate": 135,
+  "forwardThrust": 1100,
+  "reverseThrust": 550,
+  "lateralThrust": 550,
+  "assistedBrakingThrust": 500,
+  "brakingThrust": 1750,
+  "angularAcceleration": 260,
+  "angularBraking": 360,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 25,
+  "ordnanceCapacity": 400,
+  "fireControlCapacity": 25
 }

@@ -1,0 +1,19 @@
+{
+  "displayName": "Argo",
+  "hull": 140,
+  "shields": 40,
+  "cargoCapacity": 45,
+  "maxSpeed": 41,
+  "maxTurnRate": 120,
+  "forwardThrust": 990,
+  "reverseThrust": 495,
+  "lateralThrust": 495,
+  "assistedBrakingThrust": 450,
+  "brakingThrust": 1575,
+  "angularAcceleration": 231,
+  "angularBraking": 320,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 27.44,
+  "ordnanceCapacity": 420,
+  "fireControlCapacity": 22
+}

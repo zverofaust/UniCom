@@ -1,0 +1,19 @@
+{
+  "displayName": "Valkyrie",
+  "hull": 100,
+  "shields": 55,
+  "cargoCapacity": 22,
+  "maxSpeed": 58,
+  "maxTurnRate": 175,
+  "forwardThrust": 1430,
+  "reverseThrust": 715,
+  "lateralThrust": 715,
+  "assistedBrakingThrust": 650,
+  "brakingThrust": 2275,
+  "angularAcceleration": 337,
+  "angularBraking": 467,
+  "rdInSystemSpeed": 368,
+  "rdInterstellarMultiplier": 20.37,
+  "ordnanceCapacity": 450,
+  "fireControlCapacity": 40
+}
