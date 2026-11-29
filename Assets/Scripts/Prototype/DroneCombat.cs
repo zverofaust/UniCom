@@ -37,7 +37,7 @@ namespace UniCom.Prototype
         {
             autopilotActive=false;galacticAutopilot=false;autoSpeedDeparturePending=false;trackingNpc=null;
             if(relativisticDriveEngaged||relativisticDriveCharging)DisengageRelativisticDrive();
-            relativisticDecelerating=false;velocity=Vector3.zero;angularVelocity=0;
+            relativisticDecelerating=false;relativisticCountdown=0;relativisticSpeed=0;velocity=Vector3.zero;angularVelocity=0;
             forwardInput=lateralInput=rotationInput=0;brakeInput=false;appliedConventionalThrust=false;
         }
         private void ClearCombatTestState()
@@ -60,6 +60,9 @@ namespace UniCom.Prototype
             EnsureDroneShip();
             droneDurability.Initialize(activeShipDefinition);droneDurability.RegenerationMultiplier=PowerFactor(1);
             droneStock=activeShipDefinition.OrdnanceCapacity;playerWrecked=false;
+            waveSize=Mathf.Max(1,FireControlLimit);
+            GUIUtility.hotControl=0;GUIUtility.keyboardControl=0;windowCapture=-1;draggingPanel=0;
+            combatTestDropdown=playerShipDropdown=false;
             ship.GetComponent<ShipSpriteRuntime>()?.SetShipVisible(true);
             Log(ShipLog.Category.Systems,"Combat test reset.");
         }
@@ -285,7 +288,8 @@ namespace UniCom.Prototype
             if(GUI.Button(new Rect(x,y+28,w,28),"Purchase "+affordable+" ordnance — "+(affordable*DronePrice)+" ₵")){playerCredits-=affordable*DronePrice;droneStock+=affordable;}
             GUI.enabled=old;
         }
-        private int AvailableAttackWave=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.Min(Mathf.FloorToInt(activeShipDefinition.FireControlCapacity*PowerFactor(4)),droneStock));
+        private int FireControlLimit=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.FireControlCapacity*PowerFactor(4)));
+        private int AvailableAttackWave=>Mathf.Min(FireControlLimit,Mathf.Max(0,droneStock));
         private bool CanLaunchAttackWave()
         {
             return AvailableAttackWave>0&&DroneTargetValid(droneLock)&&Vector3.Distance(ship.position,droneLock.Visual.position)<=DroneRange&&Time.time>=nextWave&&!IsDocked&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!jumpTransitActive&&droneDurability!=null&&!droneDurability.IsDestroyed;
@@ -338,9 +342,14 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x,y,w,row),"Ordnance: "+droneStock+" / "+activeShipDefinition.OrdnanceCapacity,large);y+=row;
             for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(x+i*w/3,y,w/3-2,row),(int)nextOrder==i,((CombatOrder)i).ToString(),"Button"))nextOrder=(CombatOrder)i;
             y+=row;
-            int shown=Mathf.Clamp(waveSize,1,Mathf.Max(1,max));
-            GUI.Label(new Rect(x,y,w,row),"Commitment: "+Mathf.Min(shown,max)+" / "+max,compact);y+=row;
-            waveSize=Mathf.Clamp(DroneSlider(new Rect(x,y,w,row),shown,1,max),1,Mathf.Max(1,max));y+=row;
+            int limit=FireControlLimit;
+            int shown=Mathf.Clamp(waveSize,1,Mathf.Max(1,limit));
+            GUI.Label(new Rect(x,y,w,row),"Commitment: "+Mathf.Min(shown,max)+" / "+max+(limit==0?" (Offline)":droneStock==0?" (Empty)":""),compact);y+=row;
+            bool oldEnabled=GUI.enabled;GUI.enabled=oldEnabled&&limit>1;
+            int chosen=DroneSlider(new Rect(x,y,w,row),shown,1,Mathf.Max(1,limit));
+            GUI.enabled=oldEnabled;
+            if(limit>1&&chosen!=shown)waveSize=Mathf.Clamp(chosen,1,limit);
+            y+=row;
             int attack=Mathf.RoundToInt(Mathf.Min(waveSize,max)*OffensiveFraction(nextOrder));
             GUI.Label(new Rect(x,y,w,row),"Offence "+attack+" | Defence "+(Mathf.Min(waveSize,max)-attack),compact);y+=row;
             bool wasAuto=autoAttack;
