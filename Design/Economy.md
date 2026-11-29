@@ -1,0 +1,6 @@
+# Economy
+**IMPLEMENTED:** seven commodities: Raw Materials, Volatiles, Manufactured Goods, Provisions, Fuel, Advanced Components, Black Market Goods. Currency cedi (₵). Finite station-specific orders, dynamic prices and gradual replenishment; station cannot simultaneously buy and sell same commodity. Cargo capacity by volume. NPC cargo is real but NPC contracted commerce does not consume player market orders. Market and trade lead UI, station-specific prospects, ship purchases/trade-in and excess cargo credit.
+
+**APPROVED:** simple industrial supply chains, regional advertised market orders may be incomplete/stale; docking reveals actual local orders. Galactic Market Receiver extends coverage but not omniscience. Black Market Goods linked to criminal economy and negative Standing. Stolen cargo retains flags; prevent immediate resale/rebuy laundering. Exact standing thresholds and illicit services not finalized.
+
+Sources: CommodityMarket.cs, ShipMarket.cs, StationContacts.cs, WorldTraffic.cs. See [CrimeAndLaw](CrimeAndLaw.md).

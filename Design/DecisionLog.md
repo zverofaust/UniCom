@@ -1,0 +1,12 @@
+# Significant decisions
+Dates approximate where prior discussions were summarized.
+
+- November 2026: Trade Wars-inspired constrained scope; persistent multiplayer, one active ship, finite economy, AI authority.
+- November 2026: direct WASD flight supersedes point-and-click-primary navigation.
+- November 2026: seven commodity categories, NPC commerce independent of finite player orders.
+- November 2026: Standing/Wanted/Warrant/Bounty distinction; warrant durations approved. Geographic expansion proposed later, not approved.
+- November 2026: specialist Upgrades separated from Improvements; generic stat-boosting equipment model superseded.
+- November 27–29: conventional per-mount combat rejected; attack-drone experiment superseded by finite abstract Ordnance and Fire Control, Attack/Balanced/Defend.
+- November 29: ordnance prototype integrated into main at 59946934; prior branches retained. Unified HUD, individual ship profiles, dynamic Ship Info and purchase comparisons adopted.
+- November 29: visited infrastructure charting, ship-relative sensor pan, four quadrants with shared central Sector 001; quadrant overlay visual only, criminal jurisdiction still proposed.
+- November 29: living design directory and root AGENTS.md approved as cross-conversation reference; initial baseline 65d1127739435e371ee511da0a39d9215b6fd2d8. Source-level documentation only, no Unity runtime validation.

@@ -1,0 +1,8 @@
+# Galaxy
+**IMPLEMENTED (source-supported):** seeded procedural galaxy, central Sector 001, Core/Mids/Rim rings. Sector 001 is a shared central circle; Core has 12 sectors, Mids 24, Rim 36. Quadrants Alpha NW, Beta NE, Gamma SE, Delta SW each contain 18 noncentral sectors. North is +Z. Quadrant boundaries follow sector boundaries. Sector 001 reports Central.
+
+Star types: YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar, BlueGiant. Planet classes D/H/J/K/L/M/O/Y. Colony development levels 0 (none) to 5. Stars summarize planets, colonies, stations and authority (0–10).
+
+**APPROVED:** seed reproducibility, variable noncentral content, editable/random seed and 1–999 stars; spawn at Sector 001 or near a station in random Mids/Rim system. Isolated systems preferentially Rim/Mids/Core 70/25/5, with dangerous stars prioritized; exact generator distribution VERIFY. Isolated systems should lack regular UniCom presence. UCN roaming fleets use gates only.
+
+Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Navigation](Navigation.md), [Exploration](Exploration.md).

@@ -1,0 +1,6 @@
+# Ship systems
+**IMPLEMENTED:** 12 reactor points shared across Propulsion, Shields, R-Drive, Fire Control; 0–6 each, default 3. Sensors not allocatable. Power affects propulsion, shield recharge/resistance, RD and FC. Nominal shield resistance varies with allocation (±25% damage modifier); exact factors in UnifiedHud.cs. Ship Info excludes temporary power changes and displays effective permanent stats. Shield/hull/ordnance meters show live condition.
+
+**APPROVED:** Improvements modify core stats; Upgrades are specialist equipment rather than generic weapon-stat bonuses. Hull-specific slots and integrated capabilities. Specialist list: TransWarp, Cloak, Sensor Jammer, Interdiction, Mining Rig, Salvage, EMP Pulse, Tractor Beam, Self-Repair, Radiation Dampener, Galactic Market Receiver, Stellar Cartography Bay, IFF Scrambler, Ship-to-Ship Teleporter, Boarding Pods, Probe Launcher. Probe uses ship-like relativistic FTL; Radiation Dampener permits survival in neutron-star radiation; Self-Repair permits repairs away from shipyards. Exact effects, tiers, prices and implementation VERIFY/PROPOSED where not specified. Do not resurrect old generic Basic/Standard/Advanced equipment tiers without approval.
+
+Sources: UnifiedHud.cs, ShipDefinition.cs, ShipDurability.cs.

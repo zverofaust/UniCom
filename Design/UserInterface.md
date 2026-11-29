@@ -1,0 +1,6 @@
+# User interface
+**IMPLEMENTED / runtime VERIFY:** unified flight HUD with information/log/starmap/cargo, reactor and integrity, navigation/sensor, compact combat, selected object. Draggable Ship Info, nominal effective stats, radar axes speed/durability/FC/ordnance/cargo. Green/red comparison values, lower spool/cooldown better; purchase dual radar blue current/green candidate on common scale. Mass neutral in purchase. Purchase costs/buttons below shared profile.
+
+Expanded Sensor map north-up, player-relative pan, grid/path anchored to ship; system info and contextual selected object, indented station links. Starmap location, sector/ring/quadrant, colony/station filters, discovery, optional quadrant overlay independent of zoom. Mini quadrant labels italic. Ship Log filters N S C I W C, communications italic, trade/rumour station links select not auto-navigate. Scroll UI should not zoom camera. Verify actual layout and interactions.
+
+Sources: UnifiedHud.cs, SensorDisplay.cs, StellarDiscovery.cs, ShipLog.cs, ShipMarket.cs, WindowManager.cs.
