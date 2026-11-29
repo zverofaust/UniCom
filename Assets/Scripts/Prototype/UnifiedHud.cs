@@ -190,15 +190,16 @@ namespace UniCom.Prototype
         if(shipInfoSpriteId!=d.sprite){shipInfoSpriteId=d.sprite;shipInfoSprite=Resources.Load<Sprite>("Ships/"+d.sprite);}
         Rect viewport=new Rect(p.x+8,p.y+34,p.width-16,p.height-42);
         float width=viewport.width-20,half=(width-10)*.5f;
-        shipInfoScroll=GUI.BeginScrollView(viewport,shipInfoScroll,new Rect(0,0,width,1000));
-        DrawObjectPortrait(new Rect(0,0,half,230),shipInfoSprite);
+        shipInfoScroll=GUI.BeginScrollView(viewport,shipInfoScroll,new Rect(0,0,width,850));
+        DrawShipRadar(new Rect(0,0,half,230),d);
         float y=0,x=half+10;
         InfoHeading(x,ref y,half,ShipTypeLabel(d).ToUpperInvariant()+(d.unicomVariant?" | UNICOM":""));
+        DrawObjectPortrait(new Rect(x+half*.375f,y,half*.25f,58),shipInfoSprite);
+        y+=64;
         InfoMeter(x,ref y,half,"Hull",droneDurability!=null?droneDurability.Hull:d.hull,d.hull,new Color(.25f,.85f,.4f));
         InfoMeter(x,ref y,half,"Shields",droneDurability!=null?droneDurability.Shields:d.shields,d.shields,new Color(.2f,.6f,1f));
         InfoMeter(x,ref y,half,"Ordnance",droneStock,d.OrdnanceCapacity,new Color(.9f,.65f,.25f));
-        DrawShipRadar(new Rect(half+10,132,half,230),d);
-        y=372;x=0;
+        y=240;x=0;
         InfoHeading(x,ref y,half,"FLIGHT | BASE / POWERED");
         InfoStat(x,ref y,half,"Sublight SU/s",InfoNumber(d.maxSpeed)+" / "+InfoNumber(d.maxSpeed*PowerFactor(0)));
         InfoStat(x,ref y,half,"Turn rate deg/s",InfoNumber(d.maxTurnRate));
@@ -222,7 +223,7 @@ namespace UniCom.Prototype
         InfoStat(x,ref y,half,"Visual length SU",InfoNumber(d.visualLength));
         InfoStat(x,ref y,half,"Cargo capacity",InfoNumber(d.cargoCapacity));
         InfoStat(x,ref y,half,"Specialized cargo",string.IsNullOrEmpty(d.specializedCargo)?"None":d.specializedCargo);
-        x=half+10;y=372;
+        x=half+10;y=240;
         InfoHeading(x,ref y,half,"COMBAT | BASE / POWERED");
         InfoStat(x,ref y,half,"Fire Control",d.FireControlCapacity+" / "+FireControlLimit);
         InfoStat(x,ref y,half,"Range SU",InfoNumber(d.FireControlRange)+" / "+InfoNumber(PlayerFireRange));
