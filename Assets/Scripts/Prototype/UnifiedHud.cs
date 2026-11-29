@@ -6,14 +6,16 @@ namespace UniCom.Prototype
     private readonly int[] systemPower={3,3,3,3,3};
     private static readonly float[] powerFactors={0,.4f,.7f,1,1.2f,1.4f,1.6f};
     private static readonly string[] powerNames={"PROPULSION","SHIELDS","SENSORS","R-DRIVE","FIRE CONTROL"};
+    private static readonly int[] allocatableSystems={0,1,3,4};
+    private const int ReactorCapacity=12;
     private int informationTab;
     private bool UnifiedFlight=>galaxyStarted&&!IsDocked&&!sensorExpanded&&!starmapExpanded;
     private float PowerFactor(int i)=>powerFactors[systemPower[i]];
     private float SpoolFactor()=>systemPower[3]==2?1.5f:systemPower[3]==4?.8f:systemPower[3]==5?.7f:systemPower[3]==6?.6f:1f;
-    private int PowerUsed=>systemPower[0]+systemPower[1]+systemPower[2]+systemPower[3]+systemPower[4];
+    private int PowerUsed=>systemPower[0]+systemPower[1]+systemPower[3]+systemPower[4];
     private void SetPower(int i,int value)
     {
-        if(value<0||value>6||PowerUsed-systemPower[i]+value>15)return;
+        if(i==2||value<0||value>6||PowerUsed-systemPower[i]+value>ReactorCapacity)return;
         systemPower[i]=value;
         if(i==0)ApplyShipDefinition(activeShipDefinition);
         if(i==1&&ship!=null){var d=ship.GetComponent<ShipDurability>();if(d!=null)d.RegenerationMultiplier=PowerFactor(1);}
@@ -103,10 +105,10 @@ namespace UniCom.Prototype
     {
         DrawNavigationBackground(p);GUI.Box(p,GUIContent.none);
         float x=p.x+5,w=p.width-10,y=p.y+3;
-        float row=Mathf.Min(34,(p.height-25)/5);
+        float row=Mathf.Min(42,(p.height-25)/4);
         var small=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
-        GUI.Label(new Rect(x,y,w,20),"REACTOR "+PowerUsed+" / 15",new GUIStyle(small){fontSize=14,fontStyle=FontStyle.Bold});y+=20;
-        for(int i=0;i<5;i++)
+        GUI.Label(new Rect(x,y,w,20),"REACTOR "+PowerUsed+" / "+ReactorCapacity,new GUIStyle(small){fontSize=14,fontStyle=FontStyle.Bold});y+=20;
+        foreach(int i in allocatableSystems)
         {
             GUI.Label(new Rect(x,y,w,13),powerNames[i],small);
             float h=Mathf.Max(8,row-14);
@@ -123,11 +125,11 @@ namespace UniCom.Prototype
                 Rect slot=new Rect(x+20+j*step,y+13,Mathf.Max(1,step),h);
                 int desired=j+1;
                 bool old=GUI.enabled;
-                GUI.enabled=old&&PowerUsed-systemPower[i]+desired<=15;
+                GUI.enabled=old&&PowerUsed-systemPower[i]+desired<=ReactorCapacity;
                 if(GUI.Button(slot,GUIContent.none,GUIStyle.none))SetPower(i,desired);
                 GUI.enabled=old;
                 DrawRadarLine(new Rect(slot.x,slot.y+2,Mathf.Max(1,slot.width-2),Mathf.Max(3,h-4)),j<systemPower[i]?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
-                QueueHudTooltip(slot,"Set "+powerNames[i]+" to "+desired+" | "+PowerEffect(i)+(PowerUsed-systemPower[i]+desired>15?" | Insufficient power":""));
+                QueueHudTooltip(slot,"Set "+powerNames[i]+" to "+desired+" | "+PowerEffect(i)+(PowerUsed-systemPower[i]+desired>ReactorCapacity?" | Insufficient power":""));
             }
             y+=row;
         }

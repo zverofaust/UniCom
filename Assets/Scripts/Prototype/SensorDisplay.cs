@@ -52,7 +52,7 @@ namespace UniCom.Prototype
         }
 
         // Display zoom is independent of the ship's intrinsic sensor detection radius.
-        private float BaseSensorRange => (activeShipDefinition!=null?activeShipDefinition.sensorRange:10000f)*PowerFactor(2);
+        private float BaseSensorRange => (activeShipDefinition!=null?activeShipDefinition.sensorRange:10000f);
         private static readonly float[] SensorRanges = { 3000f, 8000f, 20000f };
         private void DrawRadarLine(Rect rect, Color color)
         {
@@ -312,7 +312,7 @@ namespace UniCom.Prototype
             DrawTargetBar(new Rect(x,y,w,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
             DrawTargetBar(new Rect(x,y,w,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
             GUI.Label(new Rect(x,y,w,r),"Ordnance: "+n.CombatDrones,small);
-            if(TargetAction(p,0,droneLock==n?"Unlock":pendingDroneLock==n?"Acquiring...":"Lock",droneLock==n||DroneTargetValid(n)&&PowerFactor(2)>0))
+            if(TargetAction(p,0,droneLock==n?"Unlock":pendingDroneLock==n?"Acquiring...":"Lock",droneLock==n||DroneTargetValid(n)))
             {if(droneLock==n)droneLock=null;else{pendingDroneLock=n;droneLockProgress=0;}}
             if(TargetAction(p,1,"Approach",Vector3.Distance(ship.position,NpcPosition(n))<=500))StartNpcTracking(n,false);
             if(TargetAction(p,2,trackingNpc==n&&continuousFollow?"Stop":"Follow",true))

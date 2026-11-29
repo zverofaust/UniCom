@@ -301,9 +301,9 @@ namespace UniCom.Prototype
                 for(int j=0;j<12;j++){float a=j*Mathf.PI/6;p.visual.SetPosition(j,p.position+new Vector3(Mathf.Cos(a)*r,.8f,Mathf.Sin(a)*r));}
                 p.visual.startColor=p.visual.endColor=new Color(.7f,.7f,.7f,p.life/.3f);
             }
-            if(!DroneTargetValid(droneLock)||PowerFactor(2)<=0||Vector3.Distance(ship.position,droneLock.Visual.position)>BaseSensorRange)droneLock=null;
-            if(!DroneTargetValid(pendingDroneLock)||PowerFactor(2)<=0||Vector3.Distance(ship.position,pendingDroneLock.Visual.position)>BaseSensorRange){pendingDroneLock=null;droneLockProgress=0;}
-            else {droneLockProgress+=dt*PowerFactor(2);if(droneLockProgress>=1){droneLock=pendingDroneLock;pendingDroneLock=null;droneLockProgress=0;}}
+            if(!DroneTargetValid(droneLock)||Vector3.Distance(ship.position,droneLock.Visual.position)>BaseSensorRange)droneLock=null;
+            if(!DroneTargetValid(pendingDroneLock)||Vector3.Distance(ship.position,pendingDroneLock.Visual.position)>BaseSensorRange){pendingDroneLock=null;droneLockProgress=0;}
+            else {droneLockProgress+=dt;if(droneLockProgress>=1){droneLock=pendingDroneLock;pendingDroneLock=null;droneLockProgress=0;}}
         }
         private void DrawDroneSupply(float x,float y,float w)
         {
