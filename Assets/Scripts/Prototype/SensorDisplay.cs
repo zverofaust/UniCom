@@ -164,7 +164,7 @@ namespace UniCom.Prototype
             (UnifiedFlight ? HudSection(2) : FloatingRect(sensorPosition, new Rect(Screen.width - 234f, Screen.height - 272f, 220f, 258f)));
         private Rect StarmapPanelRect() => starmapExpanded ? ExpandedNavigationRect() :
             (UnifiedFlight ? HudSection(0) : FloatingRect(starmapPosition, new Rect(14f, Screen.height - 272f, 220f, 258f)));
-        private bool HasSelectedObject => selectedNpc != null || selectedNavigationBody != null;
+        private bool HasSelectedObject => selectedRecoverable != null || selectedNpc != null || selectedNavigationBody != null;
         private bool selectedObjectMinimized;
         private string SelectedObjectName => selectedNpc != null ? selectedNpc.Definition.displayName + "-class" :
             selectedNavigationBody != null ? ChartedObjectName(selectedNavigationBody) : "No object selected";
@@ -212,6 +212,7 @@ namespace UniCom.Prototype
             Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
+            if(selectedRecoverable!=null){GUI.Box(panel,selectedRecoverable.name.ToUpperInvariant());GUI.Label(new Rect(panel.x+6,panel.y+28,panel.width-12,22),"DISTANCE: "+Vector3.Distance(ship.position,selectedRecoverable.position).ToString("0")+" SU");GUI.Label(new Rect(panel.x+6,panel.y+50,panel.width-12,22),"MASS: "+selectedRecoverable.mass.ToString("0"));return;}
             if(UnifiedFlight&&selectedNpc!=null){DrawCompactNpc(panel);return;}
             if(UnifiedFlight&&selectedNavigationBody!=null){DrawCompactBody(panel);return;}
             bool scroll=UnifiedFlight;
@@ -1060,6 +1061,7 @@ namespace UniCom.Prototype
                 e.Use();
                 return;
             }
+            selectedRecoverable=null;
             // The starmap selects systems; autopilot is engaged by its button.
             selectedNavigationBody = nearest;
             e.Use();
@@ -1667,6 +1669,7 @@ namespace UniCom.Prototype
                 Vector2.Distance(position, lastWorldClickPosition) <= WorldDoubleClickTolerance;
             lastWorldClickTime = now;
             lastWorldClickPosition = position;
+            if(SelectWorldRecoverable(position)){lastWorldClickTime=-10f;return;}
             if (worldTraffic != null)
             {
                 WorldTraffic.Npc closest = null;

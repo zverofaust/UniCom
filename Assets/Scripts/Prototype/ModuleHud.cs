@@ -39,6 +39,7 @@ namespace UniCom.Prototype
         }
         private void UpdateTow(float dt){
             if(!TowActive||towedNpc!=null&&towedNpc.Retired){if(towedNpc!=null||towedWreck!=null)ReleaseTow();return;}
+            if(Vector3.Distance(ship.position,towedWreck!=null?towedWreck.position:towedNpc.Position)>80f){ReleaseTow();return;}
             if(TowSpeedFactor<=0){if(Time.time>=towFailureAt)ReleaseTow();return;}
             Vector3 pos=towedWreck!=null?towedWreck.position:towedNpc.Position;
             Vector3 desired=ship.position-ship.forward*(activeShipDefinition.visualLength*.5f+12);
@@ -274,8 +275,17 @@ namespace UniCom.Prototype
                 Vector2 previous=Point(origin+Vector3.right*radius);
                 for(int i=1;i<=96;i++){float a=i*Mathf.PI*2/96;Vector2 next=Point(origin+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*radius);DrawStarmapConnection(previous,next,new Color(.3f,.9f,.7f,.7f));previous=next;}
             }
-            if(Time.time<marketPingUntil)foreach(var signal in marketSignals){
-                Vector2 p=Point(galaxy.Stars[signal.system].Position);DrawCommodityIcon(new Rect(p.x+5+signal.commodity*12,p.y-8,12,12),signal.commodity);
+            if(Time.time<marketPingUntil)foreach(var group in marketSignals.GroupBy(s=>s.system)){
+                var star=galaxy.Stars[group.Key];
+                if(!KnownStar(star.SystemIndex)||!StarmapSystemVisible(star))continue;
+                Vector2 p=Point(star.Position);
+                if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;
+                int index=0;var old=GUI.color;GUI.color=new Color(.45f,1f,.55f);
+                foreach(var signal in group.OrderBy(s=>s.commodity)){
+                    float x=p.x+5+(index%3)*12,y=p.y-15-(index/3)*12;
+                    DrawCommodityIcon(new Rect(x,y,11,11),signal.commodity);index++;
+                }
+                GUI.color=old;
             }
             if(ModuleActive("probe")){Vector2 p=Point(probePosition);DrawRadarDisc(p.x,p.y,4f,Color.cyan);}
             if(!string.IsNullOrEmpty(moduleMapMode))GUI.Label(new Rect(8,8,map.width-16,24),moduleMapMode=="transwarp"?"CLICK TO ENGAGE TRANSWARP JUMP":"CLICK ANYWHERE ON STARMAP");
@@ -379,6 +389,32 @@ namespace UniCom.Prototype
             float width=Mathf.Max(0f,(area.width-ModulePanelGap*(ModulePanelCount-1))/ModulePanelCount);
             return new Rect(area.x+index*(width+ModulePanelGap),area.y,width,area.height);
         }
+        private bool ModuleTargetInRange(string id){
+            if(id=="tractor"){
+                if(towedWreck!=null)return Vector3.Distance(ship.position,towedWreck.position)<=80;
+                if(towedNpc!=null)return Vector3.Distance(ship.position,towedNpc.Position)<=80;
+                if(selectedRecoverable!=null&&selectedRecoverable.kind=="wreck")return Vector3.Distance(ship.position,selectedRecoverable.position)<=80;
+                if(selectedNpc!=null)return Vector3.Distance(ship.position,selectedNpc.Position)<=80;
+                return false;
+            }
+            if(id=="salvage"||id=="mining"){
+                var target=extractionKind==id&&extractionTarget!=null?extractionTarget:selectedRecoverable;
+                return target!=null&&(id=="salvage")== (target.kind=="wreck")&&Vector3.Distance(ship.position,target.position)<=50;
+            }
+            return true;
+        }
+        private bool SelectWorldRecoverable(Vector2 screen){
+            Recoverable nearest=null;float best=float.MaxValue;
+            foreach(var o in recoverables){
+                if(o.visual==null||Vector3.Distance(ship.position,o.position)>BaseSensorRange)continue;
+                Vector3 p=viewCamera.WorldToScreenPoint(o.position);if(p.z<=0)continue;
+                var art=o.visual.GetComponentInChildren<SpriteRenderer>();float radius=8;
+                if(art!=null){var edge=viewCamera.WorldToScreenPoint(o.position+viewCamera.transform.right*art.bounds.extents.magnitude);radius=Mathf.Max(8,Mathf.Abs(edge.x-p.x));}
+                float dist=Vector2.Distance(screen,new Vector2(p.x,p.y));if(dist<=radius&&dist<best){nearest=o;best=dist;}
+            }
+            selectedRecoverable=nearest;if(nearest==null)return false;
+            selectedNpc=null;selectedNavigationBody=null;selectionFromSensors=false;return true;
+        }
         private void DrawModuleHud()
         {
             SyncModuleStates();
@@ -395,8 +431,14 @@ namespace UniCom.Prototype
                 var label=new GUIStyle(GUI.skin.label){wordWrap=true,alignment=TextAnchor.MiddleCenter,fontSize=11};
                 GUI.Label(new Rect(p.x+3,p.y+4,p.width-6,34),m.name.ToUpperInvariant(),label);
                 GUI.Label(new Rect(p.x+3,p.y+42,p.width-6,32),m.description,label);
-                string info=ModulePowerRequirement(id)>0?"Power "+s.power+" / "+ModulePowerRequirement(id):id=="probe"?"Fire Control 2":"";
-                GUI.Label(new Rect(p.x+3,p.y+78,p.width-6,25),info,label);
+                int required=id=="probe"?2:ModulePowerRequirement(id);
+                int allocated=id=="probe"?systemPower[4]:s.power;
+                if(required>0){
+                    GUI.Label(new Rect(p.x+3,p.y+75,p.width-6,16),id=="probe"?"FIRE CONTROL POWER":"POWER",label);
+                    float cell=Mathf.Min(13,(p.width-12)/required-3);
+                    float start=p.center.x-(required*cell+(required-1)*3)*.5f;
+                    for(int j=0;j<required;j++)DrawRadarLine(new Rect(start+j*(cell+3),p.y+93,cell,10),j<allocated?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
+                }
                 if(id=="salvage"||id=="mining")GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,48),selectedRecoverable==null?"Select resource contact":selectedRecoverable.name+"\n"+Vector3.Distance(ship.position,selectedRecoverable.position).ToString("0")+" SU",label);
                 if(id=="probe")GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,24),"Probes "+s.charges+" / 5",label);
                 if(id=="repair"&&ship!=null){
@@ -404,9 +446,9 @@ namespace UniCom.Prototype
                     if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
                 }
                 bool implemented=ModuleImplemented(id);
-                string status=!implemented?"Effect pending":s.active?"ACTIVE":Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":ModuleConditions(id,s)?"READY":"Insufficient power";
+                string status=!implemented?"Effect pending":s.active?"ACTIVE":Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":!ModuleTargetInRange(id)?"Out of range":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);
-                bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
+                bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleTargetInRange(id)&&ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
                 if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"REDIRECT PROBE":"LAUNCH PROBE"):s.active?"STOP":"USE"))ActivateModule(id,s);
                 GUI.enabled=old;
             }

@@ -26,3 +26,5 @@ Dates approximate where prior discussions were summarized.
 - Added initial recoverable wrecks and procedural resource contacts, with salvage and mining extraction. Runtime verification pending.
 
 - Initial tractor, interdiction and PACE inspection mechanics and visuals added; runtime verification and remaining refinements pending.
+
+- Corrected market signal icon offsets, tractor range cutoff, recoverable selection and module power/status presentation.

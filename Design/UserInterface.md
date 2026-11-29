@@ -14,3 +14,5 @@ Sources: UnifiedHud.cs, SensorDisplay.cs, StellarDiscovery.cs, ShipLog.cs, ShipM
 **IMPLEMENTED / runtime VERIFY:** three blank full-height Module HUD panels, equal widths with 6 px gaps, drawn using the same empty GUI.Box as the unselected object panel. Layout and rendering isolated in ModuleHud.cs; no module behavior yet.
 
 **IMPLEMENTED / VERIFY:** Module panels show installed equipment in installation order, power and status; self-repair functional in source, other controls disabled pending effects. Reactor rows dynamically include installed module subsystems; Market Consumables includes ordnance and probes.
+
+Module HUD power requirements use blue filled / dark unfilled cells; targeted modules prioritize out-of-range status over insufficient power. Recoverable contacts support world and sensor selection and a selected-object distance/mass readout. Market receiver icons are grouped immediately beside visible star markers.
