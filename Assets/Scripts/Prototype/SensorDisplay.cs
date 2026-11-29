@@ -276,7 +276,7 @@ namespace UniCom.Prototype
             var title=new GUIStyle(GUI.skin.label){fontSize=14,fontStyle=FontStyle.Bold,richText=true,clipping=TextClipping.Clip};
             GUI.Label(new Rect(x,p.y+2,w,21),new GUIContent(name,name),title);
         }
-        private float TargetActionHeight(Rect p)=>Mathf.Min(27,Mathf.Min((p.width-16)/3f,Mathf.Max(10,(p.height-38)/8f)));
+        private float TargetActionHeight(Rect p)=>Mathf.Max(1,Mathf.Min((p.width-16)/3f,(p.height-84)/2f));
         private float TargetInfoRow(Rect p)=>Mathf.Min(17,Mathf.Max(7,(p.height-25-2*TargetActionHeight(p)-14)/6));
         private Rect TargetActionRect(Rect p,int slot)
         {

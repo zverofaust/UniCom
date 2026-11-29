@@ -8,3 +8,5 @@ Sources: UnifiedHud.cs, SensorDisplay.cs, StellarDiscovery.cs, ShipLog.cs, ShipM
 **IMPLEMENTED / runtime VERIFY:** Ordnance adjacent to Sensor, full HUD height with lock/unlock control; compact selected object at right, ship type in first information row, six square contextual icon positions with empty insets, no compact cargo scan or lock action. Reserved ModuleHudRect between Ordnance and selection; no module panels/effects yet.
 
 **IMPLEMENTED / runtime VERIFY:** selected object width reduced to two-thirds of previous proportional width (150 px minimum); six square actions in two left-aligned rows of three, available actions packed first. Affiliation below classification/status, subsequent information shifted down.
+
+**IMPLEMENTED / runtime VERIFY:** selected object spans full HUD height; two rows of three square actions expand to panel width with 5 px side margins and 3 px gaps, subject to vertical information-space constraint.
