@@ -87,6 +87,98 @@ namespace UniCom.Prototype
         DrawRadarLine(new Rect(x+1,y+21,(w-2)*Mathf.Clamp01(current/Mathf.Max(1,maximum)),6),color);
         y+=34;
     }
+
+    // The chart uses resolved design values, never live damage, ammunition or reactor state.
+    private readonly System.Collections.Generic.Dictionary<string,float[]> shipRadarMaxima =
+        new System.Collections.Generic.Dictionary<string,float[]>();
+    private string shipRadarId;
+    private Texture2D shipRadarTexture;
+    private static float[] ShipRadarValues(ShipDefinition d)
+    {
+        return new float[]{d.maxSpeed,d.hull+d.shields,d.FireControlCapacity,d.OrdnanceCapacity,d.cargoCapacity};
+    }
+    private float[] ShipRadarMaximum(ShipDefinition d)
+    {
+        if(shipRadarMaxima.TryGetValue(d.shipType,out var maximum))return maximum;
+        maximum=new float[]{1,1,1,1,1};
+        foreach(var sprite in Resources.LoadAll<Sprite>("Ships"))
+        {
+            if(!sprite.name.StartsWith("ship_",System.StringComparison.Ordinal))continue;
+            string id=sprite.name.Substring(5);
+            string type=id.Split('_')[0];
+            if(type=="dreadnought")type="battleship";
+            if(type!=d.shipType)continue;
+            var values=ShipRadarValues(ShipDefinition.Resolve(id));
+            for(int i=0;i<5;i++)maximum[i]=Mathf.Max(maximum[i],values[i]);
+        }
+        shipRadarMaxima[d.shipType]=maximum;
+        return maximum;
+    }
+    private static Vector2 RadarVertex(int i,float radius)
+    {
+        float a=i*Mathf.PI*2/5;
+        return new Vector2(Mathf.Sin(a),Mathf.Cos(a))*radius;
+    }
+    private static float RadarSegmentDistance(Vector2 p,Vector2 a,Vector2 b)
+    {
+        Vector2 delta=b-a;
+        return Vector2.Distance(p,a+delta*Mathf.Clamp01(Vector2.Dot(p-a,delta)/Mathf.Max(.0001f,delta.sqrMagnitude)));
+    }
+    private static bool RadarInside(Vector2 p,Vector2[] vertices)
+    {
+        bool inside=false;
+        for(int i=0,j=vertices.Length-1;i<vertices.Length;j=i++)
+        {
+            Vector2 a=vertices[i],b=vertices[j];
+            if((a.y>p.y)!=(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+        }
+        return inside;
+    }
+    private void RefreshShipRadar(ShipDefinition d)
+    {
+        if(shipRadarId==d.id&&shipRadarTexture!=null)return;
+        shipRadarId=d.id;
+        var values=ShipRadarValues(d);var maximum=ShipRadarMaximum(d);
+        const int size=256;const float radius=116;
+        var profile=new Vector2[5];
+        for(int i=0;i<5;i++)profile[i]=RadarVertex(i,radius*Mathf.Clamp01(values[i]/Mathf.Max(values[i],maximum[i])));
+        var grid=new Vector2[4,5];
+        for(int ring=0;ring<4;ring++)for(int i=0;i<5;i++)grid[ring,i]=RadarVertex(i,radius*(ring+1)/4);
+        var pixels=new Color32[size*size];
+        for(int y=0;y<size;y++)for(int x=0;x<size;x++)
+        {
+            Vector2 p=new Vector2(x-(size-1)*.5f,y-(size-1)*.5f);
+            Color c=Color.clear;
+            for(int i=0;i<5;i++)
+            {
+                if(RadarSegmentDistance(p,Vector2.zero,grid[3,i])<.7f)c=new Color(.38f,.55f,.65f,.4f);
+                for(int ring=0;ring<4;ring++)if(RadarSegmentDistance(p,grid[ring,i],grid[ring,(i+1)%5])<.8f)c=new Color(.38f,.55f,.65f,.5f);
+            }
+            if(RadarInside(p,profile))c=Color.Lerp(c,new Color(.12f,.65f,.85f,.48f),.8f);
+            for(int i=0;i<5;i++)if(RadarSegmentDistance(p,profile[i],profile[(i+1)%5])<1.4f||Vector2.Distance(p,profile[i])<2.8f)c=new Color(.3f,.85f,1f,1f);
+            pixels[y*size+x]=c;
+        }
+        if(shipRadarTexture==null){shipRadarTexture=new Texture2D(size,size,TextureFormat.RGBA32,false);shipRadarTexture.hideFlags=HideFlags.HideAndDontSave;shipRadarTexture.filterMode=FilterMode.Bilinear;}
+        shipRadarTexture.SetPixels32(pixels);shipRadarTexture.Apply(false);
+    }
+    private void DrawShipRadar(Rect p,ShipDefinition d)
+    {
+        DrawReadoutInset(p);
+        RefreshShipRadar(d);
+        var style=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
+        GUI.Label(new Rect(p.x,p.y,p.width,17),"DESIGN PROFILE",new GUIStyle(style){fontStyle=FontStyle.Bold});
+        float side=Mathf.Max(1,Mathf.Min(p.width-104,p.height-66));
+        Vector2 center=new Vector2(p.center.x,p.y+28+side*.5f);
+        GUI.DrawTexture(new Rect(center.x-side*.5f,center.y-side*.5f,side,side),shipRadarTexture,ScaleMode.ScaleToFit,true);
+        string[] labels={"Speed","Durability","Fire Control","Ordnance","Cargo"};
+        for(int i=0;i<5;i++)
+        {
+            Vector2 v=RadarVertex(i,side*.5f+9);v.y=-v.y;
+            float x=Mathf.Clamp(center.x+v.x-43,p.x,p.xMax-86);
+            GUI.Label(new Rect(x,center.y+v.y-8,86,16),labels[i],style);
+        }
+        GUI.Label(new Rect(p.x,p.yMax-19,p.width,17),"Relative to ship type | nominal stats",style);
+    }
     private void DrawShipInfo()
     {
         var d=activeShipDefinition;if(d==null)return;
@@ -98,14 +190,15 @@ namespace UniCom.Prototype
         if(shipInfoSpriteId!=d.sprite){shipInfoSpriteId=d.sprite;shipInfoSprite=Resources.Load<Sprite>("Ships/"+d.sprite);}
         Rect viewport=new Rect(p.x+8,p.y+34,p.width-16,p.height-42);
         float width=viewport.width-20,half=(width-10)*.5f;
-        shipInfoScroll=GUI.BeginScrollView(viewport,shipInfoScroll,new Rect(0,0,width,790));
-        DrawObjectPortrait(new Rect(0,0,half,150),shipInfoSprite);
+        shipInfoScroll=GUI.BeginScrollView(viewport,shipInfoScroll,new Rect(0,0,width,1000));
+        DrawObjectPortrait(new Rect(0,0,half,230),shipInfoSprite);
         float y=0,x=half+10;
         InfoHeading(x,ref y,half,ShipTypeLabel(d).ToUpperInvariant()+(d.unicomVariant?" | UNICOM":""));
         InfoMeter(x,ref y,half,"Hull",droneDurability!=null?droneDurability.Hull:d.hull,d.hull,new Color(.25f,.85f,.4f));
         InfoMeter(x,ref y,half,"Shields",droneDurability!=null?droneDurability.Shields:d.shields,d.shields,new Color(.2f,.6f,1f));
         InfoMeter(x,ref y,half,"Ordnance",droneStock,d.OrdnanceCapacity,new Color(.9f,.65f,.25f));
-        y=160;x=0;
+        DrawShipRadar(new Rect(half+10,132,half,230),d);
+        y=372;x=0;
         InfoHeading(x,ref y,half,"FLIGHT | BASE / POWERED");
         InfoStat(x,ref y,half,"Sublight SU/s",InfoNumber(d.maxSpeed)+" / "+InfoNumber(d.maxSpeed*PowerFactor(0)));
         InfoStat(x,ref y,half,"Turn rate deg/s",InfoNumber(d.maxTurnRate));
@@ -129,7 +222,7 @@ namespace UniCom.Prototype
         InfoStat(x,ref y,half,"Visual length SU",InfoNumber(d.visualLength));
         InfoStat(x,ref y,half,"Cargo capacity",InfoNumber(d.cargoCapacity));
         InfoStat(x,ref y,half,"Specialized cargo",string.IsNullOrEmpty(d.specializedCargo)?"None":d.specializedCargo);
-        x=half+10;y=160;
+        x=half+10;y=372;
         InfoHeading(x,ref y,half,"COMBAT | BASE / POWERED");
         InfoStat(x,ref y,half,"Fire Control",d.FireControlCapacity+" / "+FireControlLimit);
         InfoStat(x,ref y,half,"Range SU",InfoNumber(d.FireControlRange)+" / "+InfoNumber(PlayerFireRange));
