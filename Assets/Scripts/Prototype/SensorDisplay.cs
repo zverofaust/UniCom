@@ -395,7 +395,7 @@ namespace UniCom.Prototype
             if (!starmapExpanded) panel = DragPanel(panel, 1, ref starmapPosition, 70f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
-            DrawCollapseButton(panel,1);
+            
             DrawStarmap(panel);
             if (GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f),
                 starmapExpanded ? "↙" : "↗"))
@@ -500,7 +500,7 @@ namespace UniCom.Prototype
             float width = panel.width;
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
-            DrawCollapseButton(panel,2);
+            
             if (GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f),
                 sensorExpanded ? "↙" : "↗"))
             {
@@ -1213,7 +1213,7 @@ namespace UniCom.Prototype
             Rect panel=DragPanel(CargoInventoryRect(), 4, ref cargoInventoryPosition, 70f);
             DrawNavigationBackground(panel);
             GUI.Box(panel,GUIContent.none);
-            DrawCollapseButton(panel,4);
+            
             float x=panel.x+5f,y=panel.y+2f,w=panel.width-10f;
             GUI.Label(new Rect(x,y,w,20f),"Credits: "+PlayerCredits.ToString("N0")+" ₵");
             var right=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight};

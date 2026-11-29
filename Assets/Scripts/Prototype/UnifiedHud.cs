@@ -80,14 +80,6 @@ namespace UniCom.Prototype
         GUI.Label(new Rect(x,y,w,24),label,new GUIStyle(GUI.skin.label){fontSize=13,fontStyle=FontStyle.Bold,normal={textColor=new Color(.45f,.8f,1f)}});
         y+=25;
     }
-    private void InfoMeter(float x,ref float y,float w,string label,float current,float maximum,Color color)
-    {
-        GUI.Label(new Rect(x,y,w,20),label+"  "+InfoNumber(current)+" / "+InfoNumber(maximum));
-        DrawReadoutInset(new Rect(x,y+20,w,8));
-        DrawRadarLine(new Rect(x+1,y+21,(w-2)*Mathf.Clamp01(current/Mathf.Max(1,maximum)),6),color);
-        y+=34;
-    }
-
     // The chart uses resolved design values, never live damage, ammunition or reactor state.
     private readonly System.Collections.Generic.Dictionary<string,float[]> shipRadarMaxima =
         new System.Collections.Generic.Dictionary<string,float[]>();

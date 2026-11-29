@@ -163,7 +163,7 @@ namespace UniCom.Prototype
             float x=rect.x+12,y=rect.y+28,inner=w-24;
             var heading=new GUIStyle(GUI.skin.label){fontSize=16,fontStyle=FontStyle.Bold};
             GUI.Label(new Rect(x,y,inner,24),d.displayName+"-class — "+ShipTypeLabel(d),heading);
-            float profileHeight=Mathf.Max(60,rect.height-260);
+            float profileHeight=Mathf.Max(60,rect.height-300);
             DrawShipProfile(new Rect(x,y+28,inner,profileHeight),ref purchaseProfileScroll,d,activeShipDefinition,true);
             y+=profileHeight+34;
             long net=NetShipPrice(o,out long cargoCredit);

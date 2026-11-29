@@ -44,7 +44,7 @@ namespace UniCom.Prototype
             public State State;
             public ShipDefinition Definition;
             internal float CombatShields=-1, CombatHull, CombatLastHit;
-            internal int CombatDrones, CombatDefenders;
+            internal int CombatDrones;
             internal float CombatNextAttack, CombatDefencePool;
             internal bool TestEnemy, TestAggressive;
             internal float TestManeuverUntil;

@@ -79,7 +79,7 @@ namespace UniCom.Prototype
         private const float PenetratingDamageMultiplier=2.5f;
         private const float DroneSpeed=160f, WaveCooldown=6f;
         private string droneShipId;
-        private int droneStock, defenders, defenceGoal, waveSize=10;
+        private int droneStock, waveSize=10;
         private bool autoAttack;
         private enum CombatOrder { Attack, Balanced, Defend }
         private CombatOrder nextOrder=CombatOrder.Balanced, activeOrder=CombatOrder.Balanced;
@@ -90,7 +90,7 @@ namespace UniCom.Prototype
         private static float Interception(CombatOrder defence,CombatOrder attack)=>defence==CombatOrder.Attack?0f:defence==CombatOrder.Balanced?(attack==CombatOrder.Attack?.5f:attack==CombatOrder.Balanced?.75f:1f):(attack==CombatOrder.Attack?1.3f:attack==CombatOrder.Balanced?.2f:1f);
         private static float ResolveFire(float incoming,ref float pool,CombatOrder defence,CombatOrder attack){float efficiency=Interception(defence,attack);if(efficiency<=0)return incoming;float blocked=Mathf.Min(incoming,pool*efficiency);pool=Mathf.Max(0,pool-blocked/efficiency);return incoming-blocked;}
         private WorldTraffic.Npc autoAttackTarget;
-        private float nextWave, nextReplenish;
+        private float nextWave;
         private WorldTraffic.Npc droneLock, pendingDroneLock;
         private float droneLockProgress;
         private Vector2? dronePanelPosition;
@@ -153,14 +153,14 @@ namespace UniCom.Prototype
         {
             if(n.CombatShields>=0)return;
             n.CombatShields=n.Definition.shields;n.CombatHull=n.Definition.hull;
-            n.CombatDrones=n.Definition.OrdnanceCapacity;n.CombatDefenders=0;
+            n.CombatDrones=n.Definition.OrdnanceCapacity;
         }
         private void EnsureDroneShip()
         {
             if(activeShipDefinition==null||ship==null||droneShipId==activeShipDefinition.id)return;
             droneShipId=activeShipDefinition.id;droneStock=activeShipDefinition.OrdnanceCapacity;defencePool=0;playerOrbitCommitment=0;playerInitialDefence=0;engagedNpcs.Clear();npcOrders.Clear();nextWave=0;droneLock=null;autoAttack=false;autoAttackTarget=null;
             droneDurability=ship.GetComponent<ShipDurability>();
-            if(droneDurability!=null){droneDurability.DefensiveAbsorption=null;droneDurability.RegenerationMultiplier=PowerFactor(1);droneDurability.ShieldDamageMultiplier=ShieldDamageFactor;}
+            if(droneDurability!=null){droneDurability.RegenerationMultiplier=PowerFactor(1);droneDurability.ShieldDamageMultiplier=ShieldDamageFactor;}
             if(droneMaterial==null)droneMaterial=new Material(Shader.Find("Sprites/Default"));
         }
         private LineRenderer DroneLine(string name)

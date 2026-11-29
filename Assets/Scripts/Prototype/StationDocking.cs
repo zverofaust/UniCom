@@ -34,7 +34,7 @@ namespace UniCom.Prototype
         {
             if (station == null || station.Kind != GalaxyChunkPrototype.BodyKind.Station) return;
             dockedStation = station;
-            hiddenWindows.Remove(7);RaiseWindow(7);
+            RaiseWindow(7);
             Log(ShipLog.Category.Navigation,"Docking complete: "+station.Name+".");
             ResetMarketSelection();
             dockPage = DockPage.Overview;

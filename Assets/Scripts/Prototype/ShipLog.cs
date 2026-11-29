@@ -63,7 +63,7 @@ namespace UniCom.Prototype
         private void DrawShipLog()
         {
             Rect panel=DragPanel(ShipLogRect(),6,ref shipLogPosition,70);
-            DrawOpaqueDockingBackground(panel);GUI.Box(panel,GUIContent.none);DrawCollapseButton(panel,6);
+            DrawOpaqueDockingBackground(panel);GUI.Box(panel,GUIContent.none);
             Event e=Event.current;
             int hoveredFilter=-1;
             {

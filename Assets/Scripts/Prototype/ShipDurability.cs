@@ -34,8 +34,7 @@ namespace UniCom.Prototype
                 Shields + ShieldRechargeRate * Time.deltaTime);
         }
 
-        /// <summary>Simple shield -> defensive drones -> hull damage order; resistances are future work.</summary>
-        public System.Func<float,float> DefensiveAbsorption;
+        /// <summary>Apply penetrating damage to shields, then hull. Ordnance interception is resolved before this method.</summary>
         public void ApplyDamage(float amount) => ApplyDamage(amount, transform.forward);
         public void ApplyDamage(float amount, Vector3 incomingDirection)
         {
@@ -53,7 +52,6 @@ namespace UniCom.Prototype
                 remaining = Mathf.Max(0f,remaining-absorbed/multiplier);
                 lastShieldHitTime = Time.time;
             }
-            if (remaining > 0f && DefensiveAbsorption != null) remaining = Mathf.Clamp(DefensiveAbsorption(remaining),0f,remaining);
             if (remaining > 0f) Hull = Mathf.Max(0f, Hull - remaining);
         }
 
