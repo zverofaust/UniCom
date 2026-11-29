@@ -262,7 +262,7 @@ namespace UniCom.Prototype
             if(IsDocked||jumpTransitActive||relativisticDriveEngaged||droneDurability==null||droneDurability.IsDestroyed){engagedNpcs.Clear();defencePool=0;}
             engagedNpcs.RemoveWhere(n=>!DroneTargetValid(n)||ModuleActive("cloak")&&Vector3.Distance(ship.position,n.Position)>25f||Vector3.Distance(ship.position,n.Visual.position)>Mathf.Max(PlayerFireRange,n.Definition.FireControlRange));
             if(worldTraffic!=null&&!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed)
-                foreach(var n in worldTraffic.Ships)if(n.TestEnemy&&n.TestAggressive&&DroneTargetValid(n)&&(!ModuleActive("cloak")||Vector3.Distance(ship.position,n.Position)<=25f)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.Definition.FireControlRange))engagedNpcs.Add(n);
+                foreach(var n in worldTraffic.Ships)if((n.TestEnemy&&n.TestAggressive||n.ModuleHostile)&&DroneTargetValid(n)&&(!ModuleActive("cloak")||Vector3.Distance(ship.position,n.Position)<=25f)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.Definition.FireControlRange))engagedNpcs.Add(n);
             foreach(var n in engagedNpcs)StartNpcCycle(n);
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
                 if(n.CombatShields>=0&&!n.Retired&&n.CombatHull>0&&Time.time-n.CombatLastHit>=n.Definition.shieldRegenDelay)

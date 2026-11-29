@@ -905,8 +905,11 @@ namespace UniCom.Prototype
         }
 
         // A gravity well extends to 1.5 times the body's diameter from its center.
+        public Vector3 ModuleWellCenter;
+        public float ModuleWellUntil;
         public bool IsInGravityWell(Vector3 position)
         {
+            if(Time.time<ModuleWellUntil&&(position-ModuleWellCenter).sqrMagnitude<=22500f)return true;
             foreach (var body in Bodies)
             {
                 if (body.Kind == BodyKind.Station || (body.Kind == BodyKind.JumpBridge || body.Kind == BodyKind.Wormhole)) continue;

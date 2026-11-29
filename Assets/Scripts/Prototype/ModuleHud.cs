@@ -11,6 +11,94 @@ namespace UniCom.Prototype
         private sealed class ModuleState { public int power; public bool active; public float readyAt; public int charges; }
         private readonly Dictionary<string,ModuleState> moduleStates=new Dictionary<string,ModuleState>();
         private ShipDefinition moduleOwner;
+        private Recoverable towedWreck;
+        private WorldTraffic.Npc towedNpc;
+        private float towFailureAt, interdictUntil;
+        private Vector3 interdictCenter;
+        private GameObject interdictVisual;
+        private Material interdictMaterial;
+        private readonly List<LineRenderer> tractorRays=new List<LineRenderer>();
+        private readonly Dictionary<WorldTraffic.Npc,LineRenderer> inspectionRays=new Dictionary<WorldTraffic.Npc,LineRenderer>();
+        private bool TowActive=>ModuleActive("tractor")&&(towedWreck!=null||towedNpc!=null);
+        private float TowMass=>towedWreck!=null?towedWreck.mass:towedNpc!=null?towedNpc.Definition.CurrentMass:0;
+        private float TowSpeedFactor {
+            get {if(!TowActive)return 1;float ratio=TowMass/Mathf.Max(.1f,activeShipDefinition.CurrentMass);return ratio<=1?1-.25f*ratio:Mathf.Max(0,.75f*(2-ratio));}
+        }
+        private void ReleaseTow(){
+            if(towedNpc!=null)towedNpc.ModuleTowed=false;
+            towedNpc=null;towedWreck=null;
+            if(moduleStates.TryGetValue("tractor",out var s)){s.active=false;s.readyAt=Time.time+10;}
+            foreach(var ray in tractorRays)ray.enabled=false;
+        }
+        private void StartTow(ModuleState s){
+            if(s.active){ReleaseTow();return;}
+            if(selectedRecoverable!=null&&selectedRecoverable.kind=="wreck"&&Vector3.Distance(ship.position,selectedRecoverable.position)<=80)towedWreck=selectedRecoverable;
+            else if(selectedNpc!=null&&!selectedNpc.Retired&&selectedNpc.State!=WorldTraffic.State.Docked&&!selectedNpc.Relativistic&&Vector3.Distance(ship.position,selectedNpc.Position)<=80){towedNpc=selectedNpc;towedNpc.ModuleTowed=true;}
+            else return;
+            s.active=true;towFailureAt=Time.time+5;
+        }
+        private void UpdateTow(float dt){
+            if(!TowActive||towedNpc!=null&&towedNpc.Retired){if(towedNpc!=null||towedWreck!=null)ReleaseTow();return;}
+            if(TowSpeedFactor<=0){if(Time.time>=towFailureAt)ReleaseTow();return;}
+            Vector3 pos=towedWreck!=null?towedWreck.position:towedNpc.Position;
+            Vector3 desired=ship.position-ship.forward*(activeShipDefinition.visualLength*.5f+12);
+            pos=Vector3.MoveTowards(pos,desired,Mathf.Max(25,velocity.magnitude*1.5f)*dt*TowSpeedFactor);
+            if(relativisticDriveEngaged)pos=desired;
+            if(towedWreck!=null){towedWreck.position=pos;towedWreck.velocity=Vector3.zero;towedWreck.expires=Time.time+180;towedWreck.visual.position=pos;}
+            else {towedNpc.Position=pos;towedNpc.PreviousPosition=pos;towedNpc.Velocity=velocity;towedNpc.Relativistic=relativisticDriveEngaged;}
+        }
+        private void DrawTractorRays(){
+            if(!TowActive){foreach(var ray in tractorRays)ray.enabled=false;return;}
+            Vector3 target=towedWreck!=null?towedWreck.position:towedNpc.Position;
+            float width=towedWreck!=null?towedWreck.definition.visualLength:towedNpc.Definition.visualLength;
+            Vector3 side=Vector3.Cross(Vector3.up,(target-ship.position).normalized);
+            while(tractorRays.Count<9)tractorRays.Add(DroneLine("Tractor ray"));
+            for(int i=0;i<tractorRays.Count;i++){
+                var ray=tractorRays[i];float phase=Time.time*7+i*1.7f;ray.enabled=true;ray.positionCount=2;ray.startWidth=.12f;ray.endWidth=.22f;
+                ray.startColor=ray.endColor=new Color(.25f,.85f,1,.2f+.55f*Mathf.Abs(Mathf.Sin(phase)));
+                ray.SetPosition(0,ship.position+Vector3.up);ray.SetPosition(1,target+side*((i/8f-.5f)*width*.7f+Mathf.Sin(phase)*width*.08f)+Vector3.up);
+            }
+        }
+        private void StartInterdict(ModuleState s){
+            if(Time.time<interdictUntil)return;
+            interdictCenter=ship.position;interdictUntil=Time.time+120;s.readyAt=interdictUntil+600;
+            galaxy.ModuleWellCenter=interdictCenter;galaxy.ModuleWellUntil=interdictUntil;
+            interdictVisual=GameObject.CreatePrimitive(PrimitiveType.Sphere);interdictVisual.name="Interdiction field";interdictVisual.transform.position=interdictCenter;interdictVisual.transform.localScale=Vector3.one*300;
+            Destroy(interdictVisual.GetComponent<Collider>());
+            interdictMaterial=new Material(Shader.Find("Sprites/Default"));interdictMaterial.color=new Color(1,.08f,.12f,.12f);
+            interdictVisual.GetComponent<Renderer>().sharedMaterial=interdictMaterial;
+        }
+        private void UpdateInterdict(){
+            if(interdictVisual==null)return;
+            if(Time.time>=interdictUntil){Destroy(interdictVisual);Destroy(interdictMaterial);return;}
+            interdictMaterial.color=new Color(1,.08f,.12f,.10f+.035f*Mathf.Sin(Time.time*4));
+            if(worldTraffic!=null)foreach(var n in worldTraffic.Ships){
+                if(n.Retired||!n.Relativistic||Vector3.Distance(n.Position,interdictCenter)>150)continue;
+                n.Relativistic=false;n.Spool=0;n.ModuleStunnedUntil=Time.time+2;n.ModuleHostile=true;
+            }
+        }
+        private void ResolveInspection(WorldTraffic.Npc n){
+            if(playerCargo.Quantity(WorldTraffic.Commodity.BlackMarketGoods)<=0){n.InspectionUntil=0;n.InspectionReady=Time.time+300;return;}
+            float roll=ModuleActive("jammer")?UnityEngine.Random.value:1;
+            if(roll<.7f||n.InspectionRepeated&&roll<.9f){n.InspectionUntil=0;n.InspectionReady=Time.time+300;return;}
+            if(roll<.9f){n.InspectionRepeated=true;n.InspectionUntil=Time.time+3;return;}
+            n.InspectionUntil=0;n.ModuleHostile=true;engagedNpcs.Add(n);
+            Log(ShipLog.Category.Warning,"PACE detected contraband. Hostile response initiated.");
+        }
+        private void UpdateInspectionVisuals(){
+            if(worldTraffic==null)return;
+            worldTraffic.PlayerInspectable=!IsDocked&&!relativisticDriveEngaged&&!playerWrecked&&!ModuleActive("cloak");
+            worldTraffic.PlayerCloaked=ModuleActive("cloak");
+            foreach(var n in worldTraffic.Ships){
+                if(n.InspectionUntil>0&&Time.time>=n.InspectionUntil)ResolveInspection(n);
+                if(n.InspectionUntil<=0||!worldTraffic.PlayerInspectable){if(inspectionRays.TryGetValue(n,out var old))old.enabled=false;continue;}
+                if(!inspectionRays.TryGetValue(n,out var ray)){ray=DroneLine("PACE inspection beam");inspectionRays[n]=ray;}
+                ray.enabled=true;ray.positionCount=2;ray.startWidth=.2f;ray.endWidth=.5f;ray.startColor=ray.endColor=new Color(.15f,.65f,1,.85f);
+                Vector3 side=Vector3.Cross(Vector3.up,(ship.position-n.Position).normalized);
+                ray.SetPosition(0,n.Position+Vector3.up);ray.SetPosition(1,ship.position+side*Mathf.Lerp(-activeShipDefinition.visualLength*.35f,activeShipDefinition.visualLength*.35f,Mathf.Clamp01(1-(n.InspectionUntil-Time.time)/3))+Vector3.up);
+            }
+            foreach(var n in inspectionRays.Keys.ToArray())if(n.Retired){Destroy(inspectionRays[n].gameObject);inspectionRays.Remove(n);}
+        }
         private sealed class Recoverable
         {
             public string name,kind;
@@ -122,9 +210,11 @@ namespace UniCom.Prototype
         private float probeExpires;
         private readonly List<(int system,int commodity)> marketSignals=new List<(int,int)>();
         private bool ModuleActive(string id)=>moduleStates.TryGetValue(id,out var s)&&s.active&&ModuleConditions(id,s);
-        private static bool ModuleImplemented(string id)=>id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining";
+        private static bool ModuleImplemented(string id)=>id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer";
         private void ActivateModule(string id,ModuleState s)
         {
+            if(id=="tractor"){StartTow(s);return;}
+            if(id=="interdictor"){StartInterdict(s);return;}
             if(id=="salvage"||id=="mining"){
                 if(s.active){s.active=false;extractionTarget=null;return;}
                 if(selectedRecoverable==null||(id=="salvage")!=(selectedRecoverable.kind=="wreck")||Vector3.Distance(ship.position,selectedRecoverable.position)>50)return;
@@ -247,6 +337,9 @@ namespace UniCom.Prototype
         {
             SyncModuleStates();
             UpdateModuleWorld();
+            DrawTractorRays();
+            UpdateInterdict();
+            UpdateInspectionVisuals();
             foreach(var pair in moduleStates)
             {
                 var s=pair.Value;

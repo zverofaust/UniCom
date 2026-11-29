@@ -47,6 +47,8 @@ namespace UniCom.Prototype
             internal int CombatDrones;
             internal float CombatNextAttack, CombatDefencePool;
             internal float ModuleStunnedUntil;
+            internal bool ModuleTowed,ModuleHostile,InspectionRepeated;
+            internal float InspectionUntil,InspectionReady;
             internal bool TestEnemy, TestAggressive;
             internal float TestManeuverUntil;
             internal int TestManeuver, TestOrbitSign=1;
@@ -87,6 +89,18 @@ namespace UniCom.Prototype
         private float tickAccumulator, visualTimer;
         private int nextId;
         private float simulationTime;
+        public bool PlayerInspectable,PlayerCloaked;
+        private bool AdvanceInspection(Npc n,float dt,Vector3 observer){
+            if(n.ModuleTowed)return true;
+            float distance=Vector3.Distance(n.Position,observer);
+            if(PlayerCloaked&&distance>25){n.ModuleHostile=false;n.TestAggressive=false;}
+            if(n.ModuleHostile){AdvanceTestEnemyPursuit(n,dt,observer);return true;}
+            if(n.Authority!=Organization.PACE||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>80||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;return false;}
+            if(distance>50){n.InspectionUntil=0;n.Velocity=(observer-n.Position).normalized*n.Definition.maxSpeed;n.Position+=n.Velocity*dt;}
+            else {n.Velocity=Vector3.zero;if(n.InspectionUntil<=0){n.InspectionUntil=Time.time+3;n.InspectionRepeated=false;}}
+            return true;
+        }
+        private void AdvanceTestEnemyPursuit(Npc n,float dt,Vector3 observer){bool old=n.TestAggressive;n.TestAggressive=true;AdvanceTestEnemy(n,dt,observer);n.TestAggressive=old;}
         private const float SystemGraceSeconds = 120f;
         private readonly Dictionary<int, float> activeUntil = new Dictionary<int, float>();
         private readonly List<int> expiredSystems = new List<int>();
@@ -890,6 +904,7 @@ namespace UniCom.Prototype
                     var npc = ships[i];
                     if (npc.Duty == Assignment.Fleet) continue;
                     npc.PreviousPosition = npc.Position;
+                    if(AdvanceInspection(npc,Step,observer))continue;
                     if(Time.time<npc.ModuleStunnedUntil&&!npc.Retired){npc.Relativistic=false;npc.Spool=0;npc.Position+=npc.Velocity*Step;}
                     else if(npc.TestEnemy){if(!npc.Retired)AdvanceTestEnemy(npc,Step,observer);}
                     else if (!IsSystemActive(npc.Home.SystemIndex) && !IsPersistent(npc) && npc.State != State.Jumping)

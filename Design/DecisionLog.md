@@ -24,3 +24,5 @@ Dates approximate where prior discussions were summarized.
 - Added initial intelligence/navigation and electronic warfare module effects; physical probe, full cloak AI, radiation FX and remaining effects pending.
 
 - Added initial recoverable wrecks and procedural resource contacts, with salvage and mining extraction. Runtime verification pending.
+
+- Initial tractor, interdiction and PACE inspection mechanics and visuals added; runtime verification and remaining refinements pending.

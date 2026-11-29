@@ -427,6 +427,7 @@ namespace UniCom.Prototype
             UpdateStellarDiscovery();
             worldTraffic?.Tick(Time.fixedDeltaTime, ship.position);
             TickRecoverables(Time.fixedDeltaTime);
+            UpdateTow(Time.fixedDeltaTime);
             if (selectedNpc != null && (selectedNpc.Retired || selectedNpc.State == WorldTraffic.State.Docked)) selectedNpc = null;
             if(playerWrecked)return;
             if (IsDocked)
@@ -493,7 +494,7 @@ namespace UniCom.Prototype
                 float multiplier = galaxy.IsInsideSolarSystem(ship.position)
                     ? ((activeShipDefinition != null ? activeShipDefinition.rdInSystemSpeed : 350f) / maxSpeed)
                     : (activeShipDefinition != null ? activeShipDefinition.rdInterstellarMultiplier : 25f);
-                relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, (galaxy.IsInsideSolarSystem(ship.position)?(activeShipDefinition!=null?activeShipDefinition.rdInSystemSpeed:350f):(activeShipDefinition!=null?activeShipDefinition.maxSpeed:45f)*multiplier)*PowerFactor(3), 220f * dt);
+                relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, (galaxy.IsInsideSolarSystem(ship.position)?(activeShipDefinition!=null?activeShipDefinition.rdInSystemSpeed:350f):(activeShipDefinition!=null?activeShipDefinition.maxSpeed:45f)*multiplier)*PowerFactor(3)*TowSpeedFactor, 220f * dt);
                 Vector3 driveVelocity = ship.forward * relativisticSpeed;
                 Vector3 next = galaxy.ResolveMovement(ship.position,
                     ship.position + driveVelocity * dt, 1.8f, ref driveVelocity);
@@ -543,7 +544,7 @@ namespace UniCom.Prototype
 
             velocity.y = 0f;
             galaxy.ApplyProximityRepulsion(ship.position, ref velocity, dt);
-            if(systemPower[0]>0)velocity = Vector3.ClampMagnitude(velocity, Mathf.Max(maxSpeed,velocity.magnitude-emergencyBraking*dt));
+            if(systemPower[0]>0)velocity = Vector3.ClampMagnitude(velocity, Mathf.Max(maxSpeed*TowSpeedFactor,velocity.magnitude-emergencyBraking*dt));
             ship.position = galaxy.ResolveMovement(ship.position, ship.position + velocity * dt, 1.8f, ref velocity);
 
             UpdateRotation(dt);
