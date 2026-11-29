@@ -29,6 +29,7 @@ namespace UniCom.Prototype
                 Debug.LogWarning("UniCom: no ship sprites found. Copy PNGs into Assets/Resources/Ships and set Texture Type=Sprite.");
         }
 
+        public void SetShipVisible(bool visible){if(spriteRenderer!=null)spriteRenderer.enabled=visible;}
         public bool HasShip(string id) => Array.Exists(sprites,s=>s.name=="ship_"+id);
         public bool SelectShip(string id)
         {

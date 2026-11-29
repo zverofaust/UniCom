@@ -1255,6 +1255,7 @@ namespace UniCom.Prototype
                 return;
             }
             GUI.color = Color.white;
+            if(playerWrecked){DrawGlobalDevtools();GUI.Label(new Rect(Screen.width*.5f-160,Screen.height*.5f-20,320,40),"SHIP DESTROYED — use Combat Testing Reset",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold});return;}
             if(injectFundsOpen)
             {
                 DrawInjectFunds();
@@ -1284,7 +1285,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width - 114f, 12f, 100f, 26f);
         private bool freeShips,freeCommodities;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,44f,270f,combatTestDropdown?Mathf.Min(650f,Screen.height-60f):414f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,44f,270f,(combatTestDropdown||playerShipDropdown)?Mathf.Min(740f,Screen.height-60f):475f));
         private void DrawGlobalDevtools()
         {
             GUI.depth = -100;
@@ -1314,7 +1315,7 @@ namespace UniCom.Prototype
             else {teleportEnabled=false;if(draggingPanel==5)draggingPanel=0;}
             GUI.depth = 0;
         }
-        private bool combatTestDropdown;
+        private bool combatTestDropdown,playerShipDropdown;
         private Sprite[] combatTestSprites;
         private string[] combatTestLabels;
         private int combatTestIndex;
@@ -1329,17 +1330,22 @@ namespace UniCom.Prototype
                 combatTestSprites=sprites.ToArray();combatTestLabels=new string[sprites.Count+1];combatTestLabels[0]="Duplicate";
                 for(int i=0;i<sprites.Count;i++){var d=ShipDefinition.Resolve(sprites[i].name.Substring(5));combatTestLabels[i+1]=d.displayName+"-class ("+d.shipType+")"+(sprites[i].name.EndsWith("_unicom")?" [UniCom]":"");}
             }
-            GUI.Box(new Rect(panel.x+5,panel.y+280,260,panel.height-286),"COMBAT TESTING");
-            if(GUI.Button(new Rect(panel.x+10,panel.y+305,250,25),combatTestLabels[combatTestIndex]+"  ▼"))combatTestDropdown=!combatTestDropdown;
-            bool old=GUI.enabled;GUI.enabled=old&&ship!=null&&worldTraffic!=null&&activeShipDefinition!=null&&!IsDocked&&!relativisticDriveEngaged&&!jumpTransitActive;
-            if(GUI.Button(new Rect(panel.x+10,panel.y+333,250,25),"Spawn Passive Enemy"))SpawnCombatTestEnemy(false);
-            if(GUI.Button(new Rect(panel.x+10,panel.y+361,250,25),"Spawn Hostile Enemy"))SpawnCombatTestEnemy(true);
+            bool alive=GUI.enabled&&!playerWrecked;
+            GUI.enabled=alive&&activeShipDefinition!=null&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive;
+            if(GUI.Button(new Rect(panel.x+10,panel.y+279,250,25),"Ship: "+(activeShipDefinition!=null?activeShipDefinition.displayName:"None")+"  ▼")){playerShipDropdown=!playerShipDropdown;combatTestDropdown=false;}
+            GUI.enabled=true;
+            GUI.Box(new Rect(panel.x+5,panel.y+309,260,158),"COMBAT TESTING");
+            if(GUI.Button(new Rect(panel.x+10,panel.y+333,250,25),combatTestLabels[combatTestIndex]+"  ▼")){combatTestDropdown=!combatTestDropdown;playerShipDropdown=false;}
+            bool old=GUI.enabled;GUI.enabled=old&&!playerWrecked&&ship!=null&&worldTraffic!=null&&activeShipDefinition!=null&&!IsDocked&&!relativisticDriveEngaged&&!jumpTransitActive;
+            if(GUI.Button(new Rect(panel.x+10,panel.y+361,250,25),"Spawn Passive Enemy"))SpawnCombatTestEnemy(false);
+            if(GUI.Button(new Rect(panel.x+10,panel.y+389,250,25),"Spawn Hostile Enemy"))SpawnCombatTestEnemy(true);
             GUI.enabled=old;
-            if(combatTestDropdown)
+            if(GUI.Button(new Rect(panel.x+10,panel.y+417,250,28),"Reset"))ResetCombatTesting();
+            if(combatTestDropdown||playerShipDropdown)
             {
-                Rect list=new Rect(panel.x+10,panel.y+391,250,Mathf.Max(1,panel.height-397));
+                Rect list=new Rect(panel.x+10,panel.y+475,250,Mathf.Max(1,panel.height-481));
                 combatTestScroll=GUI.BeginScrollView(list,combatTestScroll,new Rect(0,0,230,combatTestLabels.Length*24));
-                for(int i=0;i<combatTestLabels.Length;i++)if(GUI.Button(new Rect(0,i*24,230,23),combatTestLabels[i])){combatTestIndex=i;combatTestDropdown=false;}
+                for(int i=playerShipDropdown?1:0;i<combatTestLabels.Length;i++)if(GUI.Button(new Rect(0,i*24,230,23),combatTestLabels[i])){if(playerShipDropdown){if(!playerWrecked&&ship.GetComponent<ShipSpriteRuntime>().SelectShip(combatTestSprites[i-1].name.Substring(5))){ClearCombatTestState();StopTestFlight();droneShipId=null;EnsureDroneShip();}playerShipDropdown=false;}else{combatTestIndex=i;combatTestDropdown=false;}}
                 GUI.EndScrollView();
             }
         }

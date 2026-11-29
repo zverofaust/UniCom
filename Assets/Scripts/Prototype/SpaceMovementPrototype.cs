@@ -355,7 +355,7 @@ namespace UniCom.Prototype
                 sensorExpanded = false;
                 starmapExpanded = false;
             }
-            if (!galaxyStarted) return;
+            if (!galaxyStarted || playerWrecked) return;
             if (jumpTransitActive || stationManeuverActive) return;
             if (IsDocked)
             {
@@ -414,7 +414,7 @@ namespace UniCom.Prototype
             UpdateScrollingBackground();
             // Read thrust outputs after FixedUpdate: autopilot writes these inputs in
             // the physics step, not during Update.
-            UpdateMovementVisuals();
+            if(!playerWrecked)UpdateMovementVisuals();
             UpdateDroneCombat();
         }
 
@@ -425,6 +425,7 @@ namespace UniCom.Prototype
             UpdateStellarDiscovery();
             worldTraffic?.Tick(Time.fixedDeltaTime, ship.position);
             if (selectedNpc != null && (selectedNpc.Retired || selectedNpc.State == WorldTraffic.State.Docked)) selectedNpc = null;
+            if(playerWrecked)return;
             if (IsDocked)
             {
                 MaintainDockedShip();

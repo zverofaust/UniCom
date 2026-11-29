@@ -819,6 +819,16 @@ namespace UniCom.Prototype
         public Vector3 RenderPosition(Npc npc, float frameOffset = 0f) =>
             Vector3.Lerp(npc.PreviousPosition, npc.Position, Mathf.Clamp01((tickAccumulator + frameOffset) / Step));
 
+        public void RemoveTestEnemies()
+        {
+            for(int i=ships.Count-1;i>=0;i--)
+            {
+                var n=ships[i];if(!n.TestEnemy)continue;
+                n.Retired=true;
+                if(n.Visual!=null){n.Visual.gameObject.SetActive(false);UnityEngine.Object.Destroy(n.Visual.gameObject);}
+                n.Visual=null;nearby.Remove(n);ships.RemoveAt(i);
+            }
+        }
         public Npc SpawnTestEnemy(Sprite sprite, Vector3 observer, bool hostile)
         {
             if(sprite==null||galaxy.Stars.Count==0)return null;

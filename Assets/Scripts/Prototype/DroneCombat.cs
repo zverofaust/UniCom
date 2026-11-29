@@ -5,6 +5,73 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private const int DronePrice=25;
+        private bool playerWrecked;
+        private readonly List<DestructionBurst> destructionBursts=new List<DestructionBurst>();
+        private sealed class DestructionBurst { public LineRenderer line; public Vector3 origin,direction; public float age,speed; }
+        private void ShipExplosion(Vector3 origin,float length)
+        {
+            for(int i=0;i<24;i++)
+            {
+                float angle=i*Mathf.PI*2/24+Random.Range(-.12f,.12f);
+                var line=DroneLine("Ship explosion");line.positionCount=2;
+                line.startWidth=Mathf.Max(.25f,length*.035f);line.endWidth=.05f;
+                line.SetPosition(0,origin);line.SetPosition(1,origin);
+                destructionBursts.Add(new DestructionBurst{line=line,origin=origin+Vector3.up,
+                    direction=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle)),speed=Mathf.Max(8,length)*Random.Range(.8f,2f)});
+            }
+        }
+        private void UpdateDestructionBursts(float dt)
+        {
+            for(int i=destructionBursts.Count-1;i>=0;i--)
+            {
+                var b=destructionBursts[i];b.age+=dt;
+                if(b.age>=.85f){Destroy(b.line.gameObject);destructionBursts.RemoveAt(i);continue;}
+                float t=b.age/.85f;
+                b.line.SetPosition(0,b.origin+b.direction*b.speed*b.age);
+                b.line.SetPosition(1,b.origin+b.direction*b.speed*Mathf.Max(0,b.age-.12f));
+                b.line.startColor=new Color(1,Mathf.Lerp(.95f,.25f,t),.15f,1-t);
+                b.line.endColor=new Color(1,.25f,.05f,0);
+            }
+        }
+        private void StopTestFlight()
+        {
+            autopilotActive=false;galacticAutopilot=false;autoSpeedDeparturePending=false;trackingNpc=null;
+            if(relativisticDriveEngaged||relativisticDriveCharging)DisengageRelativisticDrive();
+            relativisticDecelerating=false;velocity=Vector3.zero;angularVelocity=0;
+            forwardInput=lateralInput=rotationInput=0;brakeInput=false;appliedConventionalThrust=false;
+        }
+        private void ClearCombatTestState()
+        {
+            foreach(var d in flyingDrones)Destroy(d.visual.gameObject);flyingDrones.Clear();
+            foreach(var d in dronePoofs)Destroy(d.visual.gameObject);dronePoofs.Clear();
+            foreach(var d in destructionBursts)Destroy(d.line.gameObject);destructionBursts.Clear();
+            foreach(var l in defenceVisuals)Destroy(l.gameObject);defenceVisuals.Clear();
+            foreach(var pair in npcDefenceVisuals)foreach(var l in pair.Value)Destroy(l.gameObject);
+            npcDefenceVisuals.Clear();npcOrbitCommitments.Clear();npcInitialDefence.Clear();
+            foreach(var n in engagedNpcs)n.CombatDefencePool=0;
+            engagedNpcs.Clear();npcOrders.Clear();autoAttack=false;autoAttackTarget=null;
+            droneLock=null;pendingDroneLock=null;droneLockProgress=0;nextWave=0;defencePool=0;playerOrbitCommitment=0;playerInitialDefence=0;
+        }
+        private void ResetCombatTesting()
+        {
+            if(ship==null||activeShipDefinition==null)return;
+            worldTraffic?.RemoveTestEnemies();
+            ClearCombatTestState();StopTestFlight();selectedNpc=null;selectedNavigationBody=null;
+            EnsureDroneShip();
+            droneDurability.Initialize(activeShipDefinition);droneDurability.RegenerationMultiplier=PowerFactor(1);
+            droneStock=activeShipDefinition.OrdnanceCapacity;playerWrecked=false;
+            ship.GetComponent<ShipSpriteRuntime>()?.SetShipVisible(true);
+            Log(ShipLog.Category.Systems,"Combat test reset.");
+        }
+        private void CheckPlayerDestruction()
+        {
+            if(playerWrecked||droneDurability==null||!droneDurability.IsDestroyed)return;
+            playerWrecked=true;StopTestFlight();ClearCombatTestState();
+            ShipExplosion(ship.position,activeShipDefinition.visualLength);
+            ship.GetComponent<ShipSpriteRuntime>()?.SetShipVisible(false);
+            sensorExpanded=false;starmapExpanded=false;devtoolsVisible=true;
+            Log(ShipLog.Category.Warning,"Ship destroyed. Use Combat Testing Reset.");
+        }
         private const float PenetratingDamageMultiplier=5f;
         private const float DroneSpeed=160f, DroneRange=650f, WaveCooldown=6f;
         private string droneShipId;
@@ -119,7 +186,7 @@ namespace UniCom.Prototype
             float shield=Mathf.Min(n.CombatShields,remaining);n.CombatShields-=shield;remaining-=shield;n.CombatLastHit=Time.time;
             if(shield>0)ShieldFieldVisual.Ensure(n.Visual,n.Definition).Flash(incomingDirection);
             n.CombatHull=Mathf.Max(0,n.CombatHull-remaining);
-            if(n.CombatHull<=0){Log(ShipLog.Category.Systems,"Contact "+n.Id+" destroyed.");Poof(n.Visual.position);n.Retired=true;}
+            if(n.CombatHull<=0){Log(ShipLog.Category.Systems,"Contact "+n.Id+" destroyed.");ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);}
         }
         private void StartNpcCycle(WorldTraffic.Npc n)
         {
@@ -178,6 +245,8 @@ namespace UniCom.Prototype
                 }
                 d.position+=step;PaintDrone(d.visual,d.position,d.velocity.normalized,DroneSpeed);
             }
+            CheckPlayerDestruction();
+            UpdateDestructionBursts(dt);
             UpdateDefenceOrbits();
             for(int i=dronePoofs.Count-1;i>=0;i--)
             {
