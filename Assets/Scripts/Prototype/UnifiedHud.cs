@@ -68,11 +68,11 @@ namespace UniCom.Prototype
         return new Rect(Mathf.Clamp(pos.x,0,Mathf.Max(0,Screen.width-w)),Mathf.Clamp(pos.y,0,Mathf.Max(0,Screen.height-HudHeight-h)),w,h);
     }
     private static string InfoNumber(float value)=>value.ToString("0.##");
-    private void InfoStat(float x,ref float y,float w,string label,string value)
+    private void InfoStat(float x,ref float y,float w,string label,string value,Color? comparison=null)
     {
         DrawReadoutInset(new Rect(x,y,w,22));
         GUI.Label(new Rect(x+5,y,w*.55f-5,22),label,new GUIStyle(GUI.skin.label){fontSize=11,clipping=TextClipping.Clip});
-        GUI.Label(new Rect(x+w*.55f,y,w*.45f-5,22),value,new GUIStyle(GUI.skin.label){fontSize=11,alignment=TextAnchor.MiddleRight,clipping=TextClipping.Clip});
+        GUI.Label(new Rect(x+w*.55f,y,w*.45f-5,22),value,new GUIStyle(GUI.skin.label){fontSize=11,alignment=TextAnchor.MiddleRight,clipping=TextClipping.Clip,normal={textColor=comparison??GUI.skin.label.normal.textColor}});
         y+=24;
     }
     private void InfoHeading(float x,ref float y,float w,string label)
@@ -92,6 +92,18 @@ namespace UniCom.Prototype
     private readonly System.Collections.Generic.Dictionary<string,float[]> shipRadarMaxima =
         new System.Collections.Generic.Dictionary<string,float[]>();
     private string shipRadarId;
+    private ShipDefinition infoBase;
+    private string infoBaseId;
+    private Vector2 purchaseProfileScroll;
+    private static Color? InfoComparison(float value,float reference,bool lower=false)
+    {
+        if(Mathf.Approximately(value,reference))return null;
+        return (value>reference)!=lower?new Color(.35f,.95f,.48f):new Color(1f,.35f,.35f);
+    }
+    private void ComparedStat(float x,ref float y,float w,string label,float value,float reference,string unit="",bool lower=false)
+    {
+        InfoStat(x,ref y,w,label,InfoNumber(value)+unit,InfoComparison(value,reference,lower));
+    }
     private Texture2D shipRadarTexture;
     private static float[] ShipRadarValues(ShipDefinition d)
     {
@@ -134,14 +146,21 @@ namespace UniCom.Prototype
         }
         return inside;
     }
-    private void RefreshShipRadar(ShipDefinition d)
+    private void RefreshShipRadar(ShipDefinition d,ShipDefinition other)
     {
-        if(shipRadarId==d.id&&shipRadarTexture!=null)return;
-        shipRadarId=d.id;
-        var values=ShipRadarValues(d);var maximum=ShipRadarMaximum(d);
+        var values=ShipRadarValues(d);var maximum=(float[])ShipRadarMaximum(d).Clone();
+        var comparison=other==null?null:ShipRadarValues(other);
+        var otherMax=other==null?null:ShipRadarMaximum(other);
+        for(int i=0;i<5;i++)maximum[i]=Mathf.Max(maximum[i],values[i],comparison==null?0:comparison[i],otherMax==null?0:otherMax[i]);
+        string key=d.id+"|"+(other==null?"":other.id);
+        for(int i=0;i<5;i++)key+="|"+values[i].ToString("R")+"|"+maximum[i].ToString("R")+"|"+(comparison==null?"":comparison[i].ToString("R"));
+        if(shipRadarId==key&&shipRadarTexture!=null)return;
+        shipRadarId=key;
         const int size=256;const float radius=116;
         var profile=new Vector2[5];
         for(int i=0;i<5;i++)profile[i]=RadarVertex(i,radius*Mathf.Clamp01(values[i]/Mathf.Max(values[i],maximum[i])));
+        var current=new Vector2[5];
+        if(comparison!=null)for(int i=0;i<5;i++)current[i]=RadarVertex(i,radius*Mathf.Clamp01(comparison[i]/maximum[i]));
         var grid=new Vector2[4,5];
         for(int ring=0;ring<4;ring++)for(int i=0;i<5;i++)grid[ring,i]=RadarVertex(i,radius*(ring+1)/4);
         var pixels=new Color32[size*size];
@@ -154,17 +173,19 @@ namespace UniCom.Prototype
                 if(RadarSegmentDistance(p,Vector2.zero,grid[3,i])<.7f)c=new Color(.38f,.55f,.65f,.4f);
                 for(int ring=0;ring<4;ring++)if(RadarSegmentDistance(p,grid[ring,i],grid[ring,(i+1)%5])<.8f)c=new Color(.38f,.55f,.65f,.5f);
             }
-            if(RadarInside(p,profile))c=Color.Lerp(c,new Color(.12f,.65f,.85f,.48f),.8f);
-            for(int i=0;i<5;i++)if(RadarSegmentDistance(p,profile[i],profile[(i+1)%5])<1.4f||Vector2.Distance(p,profile[i])<2.8f)c=new Color(.3f,.85f,1f,1f);
+            if(comparison!=null&&RadarInside(p,current))c=Color.Lerp(c,new Color(.12f,.65f,.85f,.48f),.8f);
+            if(RadarInside(p,profile))c=Color.Lerp(c,comparison==null?new Color(.12f,.65f,.85f,.48f):new Color(.15f,.85f,.35f,.42f),.8f);
+            if(comparison!=null)for(int i=0;i<5;i++)if(RadarSegmentDistance(p,current[i],current[(i+1)%5])<1.8f)c=new Color(.3f,.85f,1f,1f);
+            for(int i=0;i<5;i++)if(RadarSegmentDistance(p,profile[i],profile[(i+1)%5])<1.1f||Vector2.Distance(p,profile[i])<2.8f)c=comparison==null?new Color(.3f,.85f,1f,1f):new Color(.35f,1f,.48f,1f);
             pixels[y*size+x]=c;
         }
         if(shipRadarTexture==null){shipRadarTexture=new Texture2D(size,size,TextureFormat.RGBA32,false);shipRadarTexture.hideFlags=HideFlags.HideAndDontSave;shipRadarTexture.filterMode=FilterMode.Bilinear;}
         shipRadarTexture.SetPixels32(pixels);shipRadarTexture.Apply(false);
     }
-    private void DrawShipRadar(Rect p,ShipDefinition d)
+    private void DrawShipRadar(Rect p,ShipDefinition d,ShipDefinition other=null)
     {
         DrawReadoutInset(p);
-        RefreshShipRadar(d);
+        RefreshShipRadar(d,other);
         var style=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
         GUI.Label(new Rect(p.x,p.y,p.width,17),"DESIGN PROFILE",new GUIStyle(style){fontStyle=FontStyle.Bold});
         float side=Mathf.Max(1,Mathf.Min(p.width-104,p.height-66));
@@ -177,7 +198,12 @@ namespace UniCom.Prototype
             float x=Mathf.Clamp(center.x+v.x-43,p.x,p.xMax-86);
             GUI.Label(new Rect(x,center.y+v.y-8,86,16),labels[i],style);
         }
-        GUI.Label(new Rect(p.x,p.yMax-19,p.width,17),"Relative to ship type | nominal stats",style);
+        if(other==null)GUI.Label(new Rect(p.x,p.yMax-19,p.width,17),"Relative to ship type | nominal stats",style);
+        else
+        {
+            GUI.Label(new Rect(p.x,p.yMax-19,p.width*.5f,17),"Current ship",new GUIStyle(style){normal={textColor=new Color(.3f,.85f,1f)}});
+            GUI.Label(new Rect(p.center.x,p.yMax-19,p.width*.5f,17),"New ship",new GUIStyle(style){normal={textColor=new Color(.35f,1f,.48f)}});
+        }
     }
     private void DrawShipInfo()
     {
@@ -187,39 +213,52 @@ namespace UniCom.Prototype
         DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
         GUI.Label(new Rect(p.x+10,p.y+3,p.width-48,26),"SHIP INFO  |  "+d.displayName+"-class",new GUIStyle(GUI.skin.label){fontSize=16,fontStyle=FontStyle.Bold});
         if(GUI.Button(new Rect(p.xMax-30,p.y+4,25,24),"X")){shipInfoOpen=false;return;}
+        if(infoBaseId!=d.id||infoBase==null){infoBaseId=d.id;infoBase=ShipDefinition.Resolve(d.id);}
+        DrawShipProfile(new Rect(p.x+8,p.y+34,p.width-16,p.height-42),ref shipInfoScroll,d,infoBase,false);
+    }
+    private void InfoProfileMeter(float x,ref float y,float w,string label,float current,float maximum,float reference,Color color,bool purchase)
+    {
+        GUI.Label(new Rect(x,y,w*.5f,20),label);
+        GUI.Label(new Rect(x+w*.5f,y,w*.5f,20),purchase?InfoNumber(maximum):InfoNumber(current)+" / "+InfoNumber(maximum),new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight,normal={textColor=InfoComparison(maximum,reference)??GUI.skin.label.normal.textColor}});
+        DrawReadoutInset(new Rect(x,y+20,w,8));
+        DrawRadarLine(new Rect(x+1,y+21,(w-2)*Mathf.Clamp01(current/Mathf.Max(1,maximum)),6),color);
+        y+=34;
+    }
+    private void DrawShipProfile(Rect viewport,ref Vector2 scroll,ShipDefinition d,ShipDefinition reference,bool purchase)
+    {
+        reference=reference??d;
         if(shipInfoSpriteId!=d.sprite){shipInfoSpriteId=d.sprite;shipInfoSprite=Resources.Load<Sprite>("Ships/"+d.sprite);}
-        Rect viewport=new Rect(p.x+8,p.y+34,p.width-16,p.height-42);
         float width=viewport.width-20,half=(width-10)*.5f;
-        shipInfoScroll=GUI.BeginScrollView(viewport,shipInfoScroll,new Rect(0,0,width,Mathf.Max(viewport.height,520)));
-        DrawShipRadar(new Rect(0,0,half,230),d);
+        scroll=GUI.BeginScrollView(viewport,scroll,new Rect(0,0,width,Mathf.Max(viewport.height,520)));
+        DrawShipRadar(new Rect(0,0,half,230),d,purchase?reference:null);
         float y=0,x=half+10;
         InfoHeading(x,ref y,half,ShipTypeLabel(d).ToUpperInvariant()+(d.unicomVariant?" | UNICOM":""));
         DrawObjectPortrait(new Rect(x+half*.375f,y,half*.25f,58),shipInfoSprite);
         y+=64;
-        InfoMeter(x,ref y,half,"Hull",droneDurability!=null?droneDurability.Hull:d.hull,d.hull,new Color(.25f,.85f,.4f));
-        InfoMeter(x,ref y,half,"Shields",droneDurability!=null?droneDurability.Shields:d.shields,d.shields,new Color(.2f,.6f,1f));
-        InfoMeter(x,ref y,half,"Ordnance",droneStock,d.OrdnanceCapacity,new Color(.9f,.65f,.25f));
+        InfoProfileMeter(x,ref y,half,"Hull",!purchase&&droneDurability!=null?droneDurability.Hull:d.hull,d.hull,reference.hull,new Color(.25f,.85f,.4f),purchase);
+        InfoProfileMeter(x,ref y,half,"Shields",!purchase&&droneDurability!=null?droneDurability.Shields:d.shields,d.shields,reference.shields,new Color(.2f,.6f,1f),purchase);
+        InfoProfileMeter(x,ref y,half,"Ordnance",purchase?d.OrdnanceCapacity:droneStock,d.OrdnanceCapacity,reference.OrdnanceCapacity,new Color(.9f,.65f,.25f),purchase);
         y=240;x=0;
         InfoHeading(x,ref y,half,"FLIGHT");
-        InfoStat(x,ref y,half,"Speed",InfoNumber(d.maxSpeed)+" SU/s");
-        InfoStat(x,ref y,half,"Acceleration",InfoNumber(d.forwardThrust/Mathf.Max(.1f,d.mass))+" SU/s");
-        InfoStat(x,ref y,half,"Turn Rate",InfoNumber(d.maxTurnRate)+"°/s");
+        ComparedStat(x,ref y,half,"Speed",d.maxSpeed,reference.maxSpeed," SU/s");
+        ComparedStat(x,ref y,half,"Acceleration",d.forwardThrust/Mathf.Max(.1f,d.mass),reference.forwardThrust/Mathf.Max(.1f,reference.mass)," SU/s");
+        ComparedStat(x,ref y,half,"Turn Rate",d.maxTurnRate,reference.maxTurnRate,"°/s");
         InfoHeading(x,ref y,half,"R-DRIVE");
-        InfoStat(x,ref y,half,"In-System Speed",InfoNumber(d.rdInSystemSpeed)+" SU/s");
-        InfoStat(x,ref y,half,"Interstellar Speed",InfoNumber(d.maxSpeed*d.rdInterstellarMultiplier)+" SU/s");
-        InfoStat(x,ref y,half,"Spool-Up Time",InfoNumber(d.rdSpoolTime)+" s");
-        InfoStat(x,ref y,half,"Cooldown",InfoNumber(d.rdCooldown)+" s");
+        ComparedStat(x,ref y,half,"In-System Speed",d.rdInSystemSpeed,reference.rdInSystemSpeed," SU/s");
+        ComparedStat(x,ref y,half,"Interstellar Speed",d.maxSpeed*d.rdInterstellarMultiplier,reference.maxSpeed*reference.rdInterstellarMultiplier," SU/s");
+        ComparedStat(x,ref y,half,"Spool-Up Time",d.rdSpoolTime,reference.rdSpoolTime," s",true);
+        ComparedStat(x,ref y,half,"Cooldown",d.rdCooldown,reference.rdCooldown," s",true);
         x=half+10;y=240;
         InfoHeading(x,ref y,half,"COMBAT");
-        InfoStat(x,ref y,half,"Fire Control",d.FireControlCapacity.ToString());
-        InfoStat(x,ref y,half,"Range",InfoNumber(d.FireControlRange)+" SU");
-        InfoStat(x,ref y,half,"Offensive Efficiency",InfoNumber(d.offensiveEfficiency*100)+"%");
-        InfoStat(x,ref y,half,"Defensive Efficiency",InfoNumber(d.defensiveEfficiency*100)+"%");
+        ComparedStat(x,ref y,half,"Fire Control",d.FireControlCapacity,reference.FireControlCapacity);
+        ComparedStat(x,ref y,half,"Range",d.FireControlRange,reference.FireControlRange," SU");
+        ComparedStat(x,ref y,half,"Offensive Efficiency",d.offensiveEfficiency*100,reference.offensiveEfficiency*100,"%");
+        ComparedStat(x,ref y,half,"Defensive Efficiency",d.defensiveEfficiency*100,reference.defensiveEfficiency*100,"%");
         InfoStat(x,ref y,half,"Shield Resistance","0%");
         InfoHeading(x,ref y,half,"HULL & SYSTEMS");
-        InfoStat(x,ref y,half,"Mass",InfoNumber(d.mass));
-        InfoStat(x,ref y,half,"Cargo Capacity",InfoNumber(d.cargoCapacity));
-        InfoStat(x,ref y,half,"Upgrade Slots",d.auxiliarySlots.ToString());
+        InfoStat(x,ref y,half,"Mass",InfoNumber(d.mass),purchase?null:InfoComparison(d.mass,reference.mass,true));
+        ComparedStat(x,ref y,half,"Cargo Capacity",d.cargoCapacity,reference.cargoCapacity);
+        ComparedStat(x,ref y,half,"Upgrade Slots",d.auxiliarySlots,reference.auxiliarySlots);
         InfoStat(x,ref y,half,"Reactor Capacity",ReactorCapacity.ToString());
         GUI.EndScrollView();
     }
