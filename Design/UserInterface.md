@@ -6,3 +6,5 @@ Expanded Sensor map north-up, player-relative pan, grid/path anchored to ship; s
 Sources: UnifiedHud.cs, SensorDisplay.cs, StellarDiscovery.cs, ShipLog.cs, ShipMarket.cs, WindowManager.cs.
 
 **IMPLEMENTED / runtime VERIFY:** Ordnance adjacent to Sensor, full HUD height with lock/unlock control; compact selected object at right, ship type in first information row, six square contextual icon positions with empty insets, no compact cargo scan or lock action. Reserved ModuleHudRect between Ordnance and selection; no module panels/effects yet.
+
+**IMPLEMENTED / runtime VERIFY:** selected object width reduced to two-thirds of previous proportional width (150 px minimum); six square actions in two left-aligned rows of three, available actions packed first. Affiliation below classification/status, subsequent information shifted down.

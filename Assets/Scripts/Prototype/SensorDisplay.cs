@@ -267,33 +267,34 @@ namespace UniCom.Prototype
         // Shared geometry for every selected object; only the contents and enabled actions vary.
         private Rect TargetPortraitRect(Rect p)
         {
-            float side=Mathf.Max(1,Mathf.Min((p.width-12)*.32f,p.height-25-TargetActionHeight(p)-10));
+            float side=Mathf.Max(1,Mathf.Min((p.width-12)*.25f,p.height-25-2*TargetActionHeight(p)-12));
             return new Rect(p.x+4,p.y+25,side,side);
         }
         private void DrawTargetHeading(Rect p,string name,string type,string affiliation,bool locked)
         {
             float x=p.x+4,w=p.width-8;
             var title=new GUIStyle(GUI.skin.label){fontSize=14,fontStyle=FontStyle.Bold,richText=true,clipping=TextClipping.Clip};
-            var kind=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip};
-            var owner=new GUIStyle(kind){alignment=TextAnchor.MiddleRight,fontStyle=FontStyle.Italic};
-            GUI.Label(new Rect(x,p.y+2,w*.66f,21),new GUIContent(name,name),title);
-            GUI.Label(new Rect(x+w*.66f,p.y+2,w*.34f,21),new GUIContent(affiliation,affiliation),owner);
+            GUI.Label(new Rect(x,p.y+2,w,21),new GUIContent(name,name),title);
         }
-        private float TargetActionHeight(Rect p)=>Mathf.Min(32,Mathf.Min((p.width-18)/6f,Mathf.Max(12,p.height*.17f)));
-        private float TargetInfoRow(Rect p)=>Mathf.Min(17,Mathf.Max(7,(p.height-25-TargetActionHeight(p)-10)/5));
+        private float TargetActionHeight(Rect p)=>Mathf.Min(27,Mathf.Min((p.width-16)/3f,Mathf.Max(10,(p.height-38)/8f)));
+        private float TargetInfoRow(Rect p)=>Mathf.Min(17,Mathf.Max(7,(p.height-25-2*TargetActionHeight(p)-14)/6));
         private Rect TargetActionRect(Rect p,int slot)
         {
-            float side=TargetActionHeight(p),gap=2;
-            return new Rect(p.center.x-(6*side+5*gap)*.5f+slot*(side+gap),p.yMax-side-5,side,side);
+            float side=TargetActionHeight(p),gap=3;
+            return new Rect(p.x+5+(slot%3)*(side+gap),p.yMax-2*side-gap-5+(slot/3)*(side+gap),side,side);
         }
-        private bool TargetAction(Rect p,int slot,string label,bool enabled)
+        private bool TargetAction(Rect p,int slot,int icon,string label,bool enabled)
         {
             Rect r=TargetActionRect(p,slot);
             if(!enabled){DrawReadoutInset(r);return false;}
             bool pressed=GUI.Button(r,GUIContent.none);
-            DrawTargetActionIcon(r,slot,label);
+            DrawTargetActionIcon(r,icon,label);
             QueueHudTooltip(r,label);
             return pressed;
+        }
+        private void FillTargetActions(Rect p,int count)
+        {
+            for(int i=count;i<6;i++)DrawReadoutInset(TargetActionRect(p,i));
         }
         private void DrawTargetActionIcon(Rect r,int slot,string label)
         {
@@ -317,18 +318,19 @@ namespace UniCom.Prototype
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
             GUI.Label(new Rect(x,y,w*.55f,r),NpcStatus(n),small);
             GUI.Label(new Rect(x+w*.55f,y,w*.45f,r),ShipTypeLabel(n.Definition),new GUIStyle(small){alignment=TextAnchor.MiddleRight});y+=r;
+            GUI.Label(new Rect(x,y,w,r),affiliation,new GUIStyle(small){fontStyle=FontStyle.Italic});y+=r;
             GUI.Label(new Rect(x,y,w/2,r),n.Velocity.magnitude.ToString("0")+" SU/s",small);
             GUI.Label(new Rect(x+w/2,y,w/2,r),Vector3.Distance(ship.position,NpcPosition(n)).ToString("0")+" SU",small);y+=r;
             DrawTargetBar(new Rect(x,y,w,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
             DrawTargetBar(new Rect(x,y,w,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
             GUI.Label(new Rect(x,y,w,r),"Ordnance: "+n.CombatDrones,small);
-            TargetAction(p,0,"",false);
-            if(TargetAction(p,1,"Approach",Vector3.Distance(ship.position,NpcPosition(n))<=500))StartNpcTracking(n,false);
-            if(TargetAction(p,2,trackingNpc==n&&continuousFollow?"Stop":"Follow",true))
+            int slot=0;
+            if(Vector3.Distance(ship.position,NpcPosition(n))<=500)
+                if(TargetAction(p,slot++,1,"Approach",true))StartNpcTracking(n,false);
+            if(TargetAction(p,slot++,2,trackingNpc==n&&continuousFollow?"Stop":"Follow",true))
             {if(trackingNpc==n&&continuousFollow)trackingNpc=null;else StartNpcTracking(n,true);}
-            if(TargetAction(p,3,"Hail",true))Log(ShipLog.Category.Communications,"No response to our hail...");
-            TargetAction(p,4,"",false);
-            TargetAction(p,5,"Interact",false);
+            if(TargetAction(p,slot++,3,"Hail",true))Log(ShipLog.Category.Communications,"No response to our hail...");
+            FillTargetActions(p,slot);
         }
         private string CompactBodyClassification(GalaxyChunkPrototype.Body body)
         {
@@ -380,18 +382,20 @@ namespace UniCom.Prototype
             float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
             GUI.Label(new Rect(x,y,w,r),CompactBodyClassification(body),small);y+=r;
+            GUI.Label(new Rect(x,y,w,r),CompactBodyAffiliation(body),new GUIStyle(small){fontStyle=FontStyle.Italic});y+=r;
             GUI.Label(new Rect(x,y,w,r),"Distance: "+Vector3.Distance(ship.position,body.Position).ToString("0")+" SU",small);y+=r;
             string detail=wormhole?"Destination: "+CompactWormholeDestination(body):
                 star?(IsUnexploredStar(body)?"Colony status: Unknown":body.ColonyCount>0?"Colonized":"Uncolonized"):
                 planet||moon?(body.ColonyLevel>0?"Level "+body.ColonyLevel+" Colony":"Uncolonized"):
                 bridge?"Destination: "+ChartedObjectName(galaxy.Stars[jumpBridgePairs[body].SystemIndex]):"";
             GUI.Label(new Rect(x,y,w,r),detail,small);
-            TargetAction(p,0,"",false);
-            if(TargetAction(p,1,SelectedAutopilotLabel(),true))EngageSelectedAutopilot();
-            TargetAction(p,2,"Follow",false);
-            if(TargetAction(p,3,"Hail",station))Log(ShipLog.Category.Communications,"No response to our hail...");
-            TargetAction(p,4,"",false);
-            if(TargetAction(p,5,wormhole?"Traverse":bridge?"Jump":station?"Dock":"Interact",station||bridge||wormhole))RequestObjectInteraction(body);
+            int slot=0;
+            if(TargetAction(p,slot++,1,SelectedAutopilotLabel(),true))EngageSelectedAutopilot();
+            if(station)
+                if(TargetAction(p,slot++,3,"Hail",true))Log(ShipLog.Category.Communications,"No response to our hail...");
+            if(station||bridge||wormhole)
+                if(TargetAction(p,slot++,5,wormhole?"Traverse":bridge?"Jump":"Dock",true))RequestObjectInteraction(body);
+            FillTargetActions(p,slot);
         }
         private void DrawTargetBar(Rect p,string label,float current,float max,Color color)
         {
