@@ -77,7 +77,7 @@ namespace UniCom.Prototype
             Log(ShipLog.Category.Warning,"Ship destroyed. Use Combat Testing Reset.");
         }
         private const float PenetratingDamageMultiplier=2.5f;
-        private const float DroneSpeed=160f, DroneRange=650f, WaveCooldown=6f;
+        private const float DroneSpeed=160f, WaveCooldown=6f;
         private string droneShipId;
         private int droneStock, defenders, defenceGoal, waveSize=10;
         private bool autoAttack;
@@ -205,10 +205,36 @@ namespace UniCom.Prototype
             n.CombatHull=Mathf.Max(0,n.CombatHull-remaining);
             if(n.CombatHull<=0){Log(ShipLog.Category.Warning,EnemyName(n)+" destroyed.");ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);}
         }
+        private float PlayerFireRange=>activeShipDefinition==null||systemPower[4]==0?0f:activeShipDefinition.FireControlRange*Mathf.Lerp(.75f,1.25f,systemPower[4]/6f);
+        private readonly Dictionary<WorldTraffic.Npc,LineRenderer> hostileRangeRings=new Dictionary<WorldTraffic.Npc,LineRenderer>();
+        private LineRenderer playerRangeRing;
+        private void DrawFireRange(ref LineRenderer ring,Vector3 center,float radius,Color color)
+        {
+            if(ring==null){ring=DroneLine("Fire control range");ring.positionCount=128;ring.loop=true;ring.startWidth=ring.endWidth=.18f;}
+            ring.enabled=radius>0;ring.startColor=ring.endColor=color;
+            if(radius<=0)return;
+            for(int i=0;i<128;i++){float a=i*Mathf.PI*2/128;ring.SetPosition(i,center+new Vector3(Mathf.Cos(a)*radius,.45f,Mathf.Sin(a)*radius));}
+        }
+        private void UpdateFireRanges()
+        {
+            bool visible=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&!playerWrecked;
+            DrawFireRange(ref playerRangeRing,ship.position,visible?PlayerFireRange:0,new Color(.2f,1f,.5f,.48f));
+            var stale=new List<WorldTraffic.Npc>();
+            foreach(var pair in hostileRangeRings)if(!visible||!DroneTargetValid(pair.Key)||!(engagedNpcs.Contains(pair.Key)||pair.Key.TestAggressive)){Destroy(pair.Value.gameObject);stale.Add(pair.Key);}
+            foreach(var n in stale)hostileRangeRings.Remove(n);
+            if(!visible||worldTraffic==null)return;
+            foreach(var n in worldTraffic.Ships)
+            {
+                if(!DroneTargetValid(n)||!(engagedNpcs.Contains(n)||n.TestAggressive))continue;
+                hostileRangeRings.TryGetValue(n,out var ring);
+                DrawFireRange(ref ring,n.Visual.position,n.Definition.FireControlRange,new Color(1f,.2f,.25f,.48f));
+                hostileRangeRings[n]=ring;
+            }
+        }
         private void StartNpcCycle(WorldTraffic.Npc n)
         {
             InitDroneNpc(n);
-            if(Time.time<n.CombatNextAttack||n.CombatDrones<=0)return;
+            if(Time.time<n.CombatNextAttack||n.CombatDrones<=0||Vector3.Distance(ship.position,n.Visual.position)>n.Definition.FireControlRange)return;
             CombatOrder order=(CombatOrder)Random.Range(0,3);
             if(announcedAttackers.Add(n))Log(ShipLog.Category.Warning,EnemyName(n)+" is attacking you!");
             Log(ShipLog.Category.Warning,EnemyName(n)+" engages "+(order==CombatOrder.Attack?"Offensive":order==CombatOrder.Defend?"Defensive":"Balanced")+" Ordnance.");
@@ -233,9 +259,9 @@ namespace UniCom.Prototype
             }
             if(Time.time>=nextWave)defencePool=0;
             if(IsDocked||jumpTransitActive||relativisticDriveEngaged||droneDurability==null||droneDurability.IsDestroyed){engagedNpcs.Clear();defencePool=0;}
-            engagedNpcs.RemoveWhere(n=>!DroneTargetValid(n)||Vector3.Distance(ship.position,n.Visual.position)>DroneRange);
+            engagedNpcs.RemoveWhere(n=>!DroneTargetValid(n)||Vector3.Distance(ship.position,n.Visual.position)>Mathf.Max(PlayerFireRange,n.Definition.FireControlRange));
             if(worldTraffic!=null&&!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed)
-                foreach(var n in worldTraffic.Ships)if(n.TestEnemy&&n.TestAggressive&&DroneTargetValid(n)&&Vector3.Distance(ship.position,n.Visual.position)<=DroneRange)engagedNpcs.Add(n);
+                foreach(var n in worldTraffic.Ships)if(n.TestEnemy&&n.TestAggressive&&DroneTargetValid(n)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.Definition.FireControlRange))engagedNpcs.Add(n);
             foreach(var n in engagedNpcs)StartNpcCycle(n);
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
                 if(n.CombatShields>=0&&!n.Retired&&n.CombatHull>0)
@@ -267,6 +293,7 @@ namespace UniCom.Prototype
             CheckPlayerDestruction();
             UpdateDestructionBursts(dt);
             UpdateDefenceOrbits();
+            UpdateFireRanges();
             for(int i=dronePoofs.Count-1;i>=0;i--)
             {
                 var p=dronePoofs[i];p.life-=dt;if(p.life<=0){Destroy(p.visual.gameObject);dronePoofs.RemoveAt(i);continue;}
@@ -292,7 +319,7 @@ namespace UniCom.Prototype
         private int AvailableAttackWave=>Mathf.Min(FireControlLimit,Mathf.Max(0,droneStock));
         private bool CanLaunchAttackWave()
         {
-            return AvailableAttackWave>0&&DroneTargetValid(droneLock)&&Vector3.Distance(ship.position,droneLock.Visual.position)<=DroneRange&&Time.time>=nextWave&&!IsDocked&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!jumpTransitActive&&droneDurability!=null&&!droneDurability.IsDestroyed;
+            return AvailableAttackWave>0&&DroneTargetValid(droneLock)&&Vector3.Distance(ship.position,droneLock.Visual.position)<=PlayerFireRange&&Time.time>=nextWave&&!IsDocked&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!jumpTransitActive&&droneDurability!=null&&!droneDurability.IsDestroyed;
         }
         private void TryLaunchAttackWave()
         {

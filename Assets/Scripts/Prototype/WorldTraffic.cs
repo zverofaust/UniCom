@@ -839,7 +839,7 @@ namespace UniCom.Prototype
             bool found=false;
             for(int i=0;i<48;i++)
             {
-                float radius=180f+60f*(i/12);
+                float radius=100f+30f*(i/12);
                 Vector3 pos=observer+Quaternion.Euler(0,angle+i*30f,0)*Vector3.forward*radius;
                 if(!Clear(pos,pos,npc)||ships.Exists(other=>!other.Retired&&Vector3.Distance(other.Position,pos)<Mathf.Max(30f,(other.Definition.visualLength+def.visualLength)*.75f)))continue;
                 npc.Position=npc.PreviousPosition=pos;found=true;break;
@@ -862,8 +862,8 @@ namespace UniCom.Prototype
                 npc.TestManeuver=random.Next(4);npc.TestOrbitSign=random.Next(2)==0?-1:1;
                 npc.TestManeuverUntil=simulationTime+3f+(float)random.NextDouble()*4f;
             }
-            float preferred=Mathf.Max(110f,npc.Definition.visualLength*2f);
-            Vector3 direction=distance>420f?toward:distance<preferred*.65f?-toward:
+            float preferred=npc.Definition.FireControlRange*.65f;
+            Vector3 direction=distance>npc.Definition.FireControlRange*.9f?toward:distance<preferred*.65f?-toward:
                 npc.TestManeuver==0?toward:npc.TestManeuver==1?-toward:
                 npc.TestManeuver==2?tangent:(tangent+toward*.35f).normalized;
             if(distance>preferred*2.5f&&Vector3.Dot(direction,toward)<0)direction=toward;

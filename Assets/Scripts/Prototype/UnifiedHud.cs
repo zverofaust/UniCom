@@ -74,7 +74,7 @@ namespace UniCom.Prototype
             case 0:return systemPower[i]==0?"Propulsion offline":change+" sublight speed and acceleration";
             case 1:return change+" shield recharge rate";
             case 2:return change+" sensor range and lock acquisition rate";
-            case 4:return change+" ordnance commitment capacity";
+            case 4:return change+" ordnance commitment capacity | Range "+PlayerFireRange.ToString("0.#")+" SU";
             default:
                 if(systemPower[i]<2)return "R-Drive offline (minimum 2 power)";
                 int spool=Mathf.RoundToInt((SpoolFactor()-1)*100);

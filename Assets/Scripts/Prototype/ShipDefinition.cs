@@ -37,8 +37,24 @@ namespace UniCom.Prototype
         public int maximumDrones = -1, droneControlCapacity = -1, defensiveDroneCapacity = -1;
         public int ordnanceCapacity=-1, fireControlCapacity=-1;
         public float offensiveEfficiency=1f, defensiveEfficiency=1f;
-        public int OrdnanceCapacity=>2*Mathf.Max(0,ordnanceCapacity>=0?ordnanceCapacity:maximumDrones);
-        public int FireControlCapacity=>fireControlCapacity>=0?fireControlCapacity:droneControlCapacity;
+        public int OrdnanceCapacity=>Mathf.Max(2*Mathf.Max(0,ordnanceCapacity>=0?ordnanceCapacity:maximumDrones),10*Mathf.CeilToInt((hull+shields)*2f/.875f/10f));
+        public float FireControlRange
+        {
+            get
+            {
+                switch(shipType)
+                {
+                    case "cutter":return 110f;
+                    case "corvette":return 120f;
+                    case "frigate":return 140f;
+                    case "cruiser":return 160f;
+                    case "battlecruiser":return 170f;
+                    case "battleship":return 180f;
+                    default:return 100f;
+                }
+            }
+        }
+        public int FireControlCapacity=>Mathf.Max(fireControlCapacity>=0?fireControlCapacity:droneControlCapacity,Mathf.CeilToInt((hull+shields)/(.875f*12f)));
         public bool unicomVariant;
         public string specializedCargo = "";
         public float CurrentMass => Mathf.Max(0.1f, mass + cargoMass);
