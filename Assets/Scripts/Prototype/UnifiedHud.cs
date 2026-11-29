@@ -36,7 +36,9 @@ namespace UniCom.Prototype
         Rect left=HudSection(0);string[] tabs={"LOG","STARMAP","CARGO"};
         for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(left.x+i*left.width/3,p.y+1,left.width/3-2,22),informationTab==i,tabs[i],"Button"))informationTab=i;
         if(informationTab==0)DrawShipLog();else if(informationTab==1)DrawStarmapWindow();else DrawCargoInventory();
-        DrawPowerPanel(HudSection(1));
+        Rect reactor=HudSection(1);
+        if(GUI.Toggle(new Rect(reactor.x,p.y+1,reactor.width,22),shipInfoOpen,"Ship Info","Button")!=shipInfoOpen){shipInfoOpen=!shipInfoOpen;if(shipInfoOpen)RaiseWindow(12);}
+        DrawPowerPanel(reactor);
         DrawIntegrityBars();
         DrawSensorWindow();
         DrawDroneCombat();
@@ -52,6 +54,100 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(boundary-60,p.y+1,120,22),"LOCKED",lockedStyle);
         }
         if(!string.IsNullOrEmpty(hudTipText))DrawHudTooltip(hudTipAnchor,hudTipText);
+    }
+
+    private bool shipInfoOpen;
+    private Vector2? shipInfoPosition;
+    private Vector2 shipInfoScroll;
+    private string shipInfoSpriteId;
+    private Sprite shipInfoSprite;
+    private Rect ShipInfoRect()
+    {
+        float w=Mathf.Min(650,Screen.width-16),h=Mathf.Max(100,Mathf.Min(650,Screen.height-HudHeight-16));
+        Vector2 pos=shipInfoPosition??new Vector2((Screen.width-w)*.5f,8);
+        return new Rect(Mathf.Clamp(pos.x,0,Mathf.Max(0,Screen.width-w)),Mathf.Clamp(pos.y,0,Mathf.Max(0,Screen.height-HudHeight-h)),w,h);
+    }
+    private static string InfoNumber(float value)=>value.ToString("0.##");
+    private void InfoStat(float x,ref float y,float w,string label,string value)
+    {
+        DrawReadoutInset(new Rect(x,y,w,22));
+        GUI.Label(new Rect(x+5,y,w*.55f-5,22),label,new GUIStyle(GUI.skin.label){fontSize=11,clipping=TextClipping.Clip});
+        GUI.Label(new Rect(x+w*.55f,y,w*.45f-5,22),value,new GUIStyle(GUI.skin.label){fontSize=11,alignment=TextAnchor.MiddleRight,clipping=TextClipping.Clip});
+        y+=24;
+    }
+    private void InfoHeading(float x,ref float y,float w,string label)
+    {
+        GUI.Label(new Rect(x,y,w,24),label,new GUIStyle(GUI.skin.label){fontSize=13,fontStyle=FontStyle.Bold,normal={textColor=new Color(.45f,.8f,1f)}});
+        y+=25;
+    }
+    private void InfoMeter(float x,ref float y,float w,string label,float current,float maximum,Color color)
+    {
+        GUI.Label(new Rect(x,y,w,20),label+"  "+InfoNumber(current)+" / "+InfoNumber(maximum));
+        DrawReadoutInset(new Rect(x,y+20,w,8));
+        DrawRadarLine(new Rect(x+1,y+21,(w-2)*Mathf.Clamp01(current/Mathf.Max(1,maximum)),6),color);
+        y+=34;
+    }
+    private void DrawShipInfo()
+    {
+        var d=activeShipDefinition;if(d==null)return;
+        Rect p=DragPanel(ShipInfoRect(),12,ref shipInfoPosition,36);
+        shipInfoPosition=p.position;p=ShipInfoRect();
+        DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
+        GUI.Label(new Rect(p.x+10,p.y+3,p.width-48,26),"SHIP INFO  |  "+d.displayName+"-class",new GUIStyle(GUI.skin.label){fontSize=16,fontStyle=FontStyle.Bold});
+        if(GUI.Button(new Rect(p.xMax-30,p.y+4,25,24),"X")){shipInfoOpen=false;return;}
+        if(shipInfoSpriteId!=d.sprite){shipInfoSpriteId=d.sprite;shipInfoSprite=Resources.Load<Sprite>("Ships/"+d.sprite);}
+        Rect viewport=new Rect(p.x+8,p.y+34,p.width-16,p.height-42);
+        float width=viewport.width-20,half=(width-10)*.5f;
+        shipInfoScroll=GUI.BeginScrollView(viewport,shipInfoScroll,new Rect(0,0,width,790));
+        DrawObjectPortrait(new Rect(0,0,half,150),shipInfoSprite);
+        float y=0,x=half+10;
+        InfoHeading(x,ref y,half,ShipTypeLabel(d).ToUpperInvariant()+(d.unicomVariant?" | UNICOM":""));
+        InfoMeter(x,ref y,half,"Hull",droneDurability!=null?droneDurability.Hull:d.hull,d.hull,new Color(.25f,.85f,.4f));
+        InfoMeter(x,ref y,half,"Shields",droneDurability!=null?droneDurability.Shields:d.shields,d.shields,new Color(.2f,.6f,1f));
+        InfoMeter(x,ref y,half,"Ordnance",droneStock,d.OrdnanceCapacity,new Color(.9f,.65f,.25f));
+        y=160;x=0;
+        InfoHeading(x,ref y,half,"FLIGHT | BASE / POWERED");
+        InfoStat(x,ref y,half,"Sublight SU/s",InfoNumber(d.maxSpeed)+" / "+InfoNumber(d.maxSpeed*PowerFactor(0)));
+        InfoStat(x,ref y,half,"Turn rate deg/s",InfoNumber(d.maxTurnRate));
+        InfoStat(x,ref y,half,"Angular acceleration",InfoNumber(d.angularAcceleration));
+        InfoStat(x,ref y,half,"Angular braking",InfoNumber(d.angularBraking));
+        InfoStat(x,ref y,half,"Forward acceleration",InfoNumber(d.forwardThrust/d.CurrentMass)+" / "+InfoNumber(d.forwardThrust/d.CurrentMass*PowerFactor(0)));
+        InfoStat(x,ref y,half,"Reverse thrust",InfoNumber(d.reverseThrust));
+        InfoStat(x,ref y,half,"Lateral thrust",InfoNumber(d.lateralThrust));
+        InfoStat(x,ref y,half,"Forward thrust",InfoNumber(d.forwardThrust));
+        InfoStat(x,ref y,half,"Assisted braking",InfoNumber(d.assistedBrakingThrust));
+        InfoStat(x,ref y,half,"Braking thrust",InfoNumber(d.brakingThrust));
+        InfoHeading(x,ref y,half,"RELATIVISTIC DRIVE");
+        InfoStat(x,ref y,half,"In-system SU/s",InfoNumber(d.rdInSystemSpeed)+" / "+InfoNumber(d.rdInSystemSpeed*PowerFactor(3)));
+        InfoStat(x,ref y,half,"Interstellar SU/s",InfoNumber(d.maxSpeed*d.rdInterstellarMultiplier)+" / "+InfoNumber(d.maxSpeed*d.rdInterstellarMultiplier*PowerFactor(3)));
+        InfoStat(x,ref y,half,"Spool seconds",InfoNumber(d.rdSpoolTime)+" / "+InfoNumber(d.rdSpoolTime*SpoolFactor()));
+        InfoStat(x,ref y,half,"Cooldown seconds",InfoNumber(d.rdCooldown));
+        InfoStat(x,ref y,half,"Drive status",systemPower[3]<2?"Offline":"Available");
+        InfoHeading(x,ref y,half,"HULL & LOGISTICS");
+        InfoStat(x,ref y,half,"Dry mass",InfoNumber(d.mass));
+        InfoStat(x,ref y,half,"Current mass",InfoNumber(d.CurrentMass));
+        InfoStat(x,ref y,half,"Visual length SU",InfoNumber(d.visualLength));
+        InfoStat(x,ref y,half,"Cargo capacity",InfoNumber(d.cargoCapacity));
+        InfoStat(x,ref y,half,"Specialized cargo",string.IsNullOrEmpty(d.specializedCargo)?"None":d.specializedCargo);
+        x=half+10;y=160;
+        InfoHeading(x,ref y,half,"COMBAT | BASE / POWERED");
+        InfoStat(x,ref y,half,"Fire Control",d.FireControlCapacity+" / "+FireControlLimit);
+        InfoStat(x,ref y,half,"Range SU",InfoNumber(d.FireControlRange)+" / "+InfoNumber(PlayerFireRange));
+        InfoStat(x,ref y,half,"Offensive efficiency",InfoNumber(d.offensiveEfficiency*100)+"%");
+        InfoStat(x,ref y,half,"Defensive efficiency",InfoNumber(d.defensiveEfficiency*100)+"%");
+        InfoStat(x,ref y,half,"Cycle seconds",InfoNumber(WaveCooldown));
+        InfoStat(x,ref y,half,"Shield recharge HP/s",InfoNumber(d.shieldRegenRate)+" / "+InfoNumber(d.shieldRegenRate*PowerFactor(1)));
+        InfoStat(x,ref y,half,"Recharge delay seconds",InfoNumber(d.shieldRegenDelay));
+        InfoStat(x,ref y,half,"Shield resistance",InfoNumber((1-ShieldDamageFactor)*100)+"%");
+        InfoHeading(x,ref y,half,"SYSTEMS & ATTRIBUTES");
+        InfoStat(x,ref y,half,"Sensor range SU",InfoNumber(d.sensorRange));
+        InfoStat(x,ref y,half,"Target lock seconds","1");
+        InfoStat(x,ref y,half,"Upgrade slots",d.auxiliarySlots.ToString());
+        InfoStat(x,ref y,half,"Reactor capacity",ReactorCapacity.ToString());
+        foreach(int i in allocatableSystems)InfoStat(x,ref y,half,powerNames[i],systemPower[i]+" / 6");
+        InfoStat(x,ref y,half,"UniCom variant",d.unicomVariant?"Yes":"No");
+        if(d.unicomVariant){GUI.Label(new Rect(x,y,half,65),"Enhanced durability, propulsion, sensors and drive response. Authored combat reserves and Fire Control also enhanced.",new GUIStyle(GUI.skin.label){wordWrap=true,fontSize=11});}
+        GUI.EndScrollView();
     }
     private string hudTipText;
     private Rect hudTipAnchor;

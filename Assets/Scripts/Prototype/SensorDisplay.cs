@@ -181,7 +181,7 @@ namespace UniCom.Prototype
 
         private Rect DragPanel(Rect panel, int id, ref Vector2? position, float reservedRight)
         {
-            if(UnifiedFlight&&id!=5)return panel;
+            if(UnifiedFlight&&id!=5&&id!=12)return panel;
             Event e = Event.current;
             Rect header = new Rect(panel.x, panel.y, panel.width - reservedRight, 32f);
             if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition) &&

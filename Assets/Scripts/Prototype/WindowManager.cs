@@ -5,7 +5,7 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private readonly List<int> windowOrder=new List<int>{1,2,3,4,6,7,9,10};
+        private readonly List<int> windowOrder=new List<int>{1,2,3,4,6,7,9,10,12};
         private readonly HashSet<int> hiddenWindows=new HashSet<int>();
         private Vector2? windowBarPosition;
         private int activeWindowInput,windowCapture=-1;
@@ -13,6 +13,7 @@ namespace UniCom.Prototype
         private bool routingPointer;
         private bool WindowEligible(int id)
         {
+            if(id==12)return shipInfoOpen&&UnifiedFlight;
             if(UnifiedFlight)return false;
             if(sensorExpanded||starmapExpanded)return id==1&&starmapExpanded||id==2&&sensorExpanded;
             if(IsDocked)return id==7;
@@ -22,7 +23,7 @@ namespace UniCom.Prototype
         private bool WindowVisible(int id)=>WindowEligible(id)&&(!CanCollapseWindow(id)||!hiddenWindows.Contains(id));
         private Rect WindowRect(int id)
         {
-            switch(id){case 11:return UnifiedHudRect();case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return DroneCombatRect();default:return WindowBarRect();}
+            switch(id){case 12:return ShipInfoRect();case 11:return UnifiedHudRect();case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return DroneCombatRect();default:return WindowBarRect();}
         }
         private void RaiseWindow(int id){if(windowOrder.Remove(id))windowOrder.Add(id);}
         private bool restoreExpandedStarmap,restoreExpandedSensors;
@@ -87,7 +88,7 @@ namespace UniCom.Prototype
         private void DrawCollapseButton(Rect rect,int id){}
         private void DrawManagedWindow(int id)
         {
-            switch(id){case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDroneCombat();break;}
+            switch(id){case 12:DrawShipInfo();break;case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDroneCombat();break;}
         }
         private Rect WindowBarRect()
         {
@@ -141,6 +142,7 @@ namespace UniCom.Prototype
             if(windowCapture>=0&&(e.type==EventType.MouseDrag||e.type==EventType.MouseUp))
             {activeWindowInput=windowCapture;return;}
             if(OverGlobalDevtools(e.mousePosition))activeWindowInput=5;
+            else if(WindowVisible(12)&&ShipInfoRect().Contains(e.mousePosition))activeWindowInput=12;
             else if(UnifiedFlight&&UnifiedHudRect().Contains(e.mousePosition))activeWindowInput=11;
 
             else for(int i=windowOrder.Count-1;i>=0;i--)
