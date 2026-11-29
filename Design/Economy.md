@@ -5,4 +5,4 @@
 
 Sources: CommodityMarket.cs, ShipMarket.cs, StationContacts.cs, WorldTraffic.cs. See [CrimeAndLaw](CrimeAndLaw.md).
 
-**APPROVED / IMPLEMENTED framework:** universal Dock, conditional Hangar (Shipyards and Unity guaranteed); Market commodities only; Hangar maintenance, upgrades, modules and ships. Colony development and archetype gate services; no colony upgrade ceiling. Service discovery and inventory tuning remain future work.
+**APPROVED / IMPLEMENTED framework:** universal Dock, conditional Hangar (Shipyards and Unity guaranteed); Market commodities, ships and Market Leads; Hangar maintenance, upgrades and modules. Contacts Rumours, Job Board and Commissions (contract tabs remain placeholders). Ship sales still require a Hangar. Colony development and archetype gate services; no colony upgrade ceiling. Service discovery and inventory tuning remain future work.

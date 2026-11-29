@@ -13,18 +13,19 @@ public Vector2 Scroll;
 }
 private readonly Dictionary<Body,ContactTopic[]> stationContactRecords=new Dictionary<Body,ContactTopic[]>();
 private int contactsTab,prospectCommodity;
+private int contactTopicIndex;
 private bool prospectBuy=true;
 private ContactTopic CurrentContactTopic(){
 if(!stationContactRecords.TryGetValue(dockedStation,out var topics)){
 topics=new ContactTopic[2];var rng=new System.Random(unchecked(dockedStation.SystemIndex*397+dockedStation.Name.GetHashCode()));
 for(int i=0;i<2;i++)topics[i]=new ContactTopic{NeedsBribe=rng.NextDouble()<.4};
 stationContactRecords.Add(dockedStation,topics);}
-return topics[contactsTab];}
+return topics[contactTopicIndex];}
 private sealed class ContactLead {public int System;public string Key,Message;public float Distance;}
 private string ProspectKey()=>prospectCommodity+":"+prospectBuy;
 private List<ContactLead> ContactLeads(){
 var result=new List<ContactLead>();Vector3 origin=dockedStation.Position;
-if(contactsTab==0){
+if(contactTopicIndex==0){
 var seen=new HashSet<Body>();var systems=new HashSet<int>();
 foreach(var pair in wormholePairs){
 if(!seen.Add(pair.Key))continue;seen.Add(pair.Value);
@@ -44,7 +45,7 @@ result.Add(new ContactLead{System=system,Key=ProspectKey(),Distance=(pair.Key.Po
 result.Sort((a,b)=>a.Distance.CompareTo(b.Distance));return result;}
 private void ContactLine(ContactTopic topic,string message){topic.Lines.Add(message);if(topic.Lines.Count>200)topic.Lines.RemoveAt(0);topic.Scroll.y=100000;}
 private void RequestContactInfo(ContactTopic topic,bool bribe){
-if(contactsTab==1&&topic.Given.Contains(ProspectKey())){topic.Waiting=false;ContactLine(topic,"I\'ve told you all I know.");return;}
+if(contactTopicIndex==1&&topic.Given.Contains(ProspectKey())){topic.Waiting=false;ContactLine(topic,"I\'ve told you all I know.");return;}
 var leads=ContactLeads();var lead=leads.Find(l=>!topic.Given.Contains(l.Key));
 if(lead==null){topic.Waiting=false;ContactLine(topic,leads.Count>0?"I've told you all I know.":"I don't know anything.");return;}
 if(topic.NeedsBribe&&!topic.Paid){
@@ -52,13 +53,18 @@ if(!bribe){topic.Waiting=true;ContactLine(topic,"I might have heard something, i
 if(!topic.Waiting||playerCredits<50)return;
 playerCredits-=50;topic.Paid=true;Log(ShipLog.Category.Commerce,"Contact bribe paid: 50 ₵.");}
 topic.Waiting=false;topic.Given.Add(lead.Key);knownSystems.Add(lead.System);ContactLine(topic,lead.Message);
-Log(ShipLog.Category.Intelligence,(contactsTab==0?"Rumour":"Trade lead")+" ("+dockedStation.Name+"): "+lead.Message);}
+Log(ShipLog.Category.Intelligence,(contactTopicIndex==0?"Rumour":"Trade lead")+" ("+dockedStation.Name+"): "+lead.Message);}
 private void DrawStationContacts(Rect body){
-string[] tabs={"Rumours","Prospecting","Missions","Commissions"};float tw=(body.width-16)/4;
-for(int i=0;i<4;i++)if(GUI.Toggle(new Rect(body.x+8+i*tw,body.y+8,tw-2,26),contactsTab==i,tabs[i],"Button"))contactsTab=i;
-if(contactsTab>=2)return;
-ContactTopic topic=CurrentContactTopic();float x=body.x+10,y=body.y+42,w=body.width-20;
-if(contactsTab==1){
+string[] tabs={"Rumours","Job Board","Commissions"};float tw=(body.width-16)/3;
+for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(body.x+8+i*tw,body.y+8,tw-2,26),contactsTab==i,tabs[i],"Button"))contactsTab=i;
+if(contactsTab!=0)return;
+DrawContactTopic(new Rect(body.x,body.y+34,body.width,body.height-34),0);
+}
+private void DrawMarketLeads(Rect area){DrawContactTopic(area,1);}
+private void DrawContactTopic(Rect body,int index){
+contactTopicIndex=index;
+ContactTopic topic=CurrentContactTopic();float x=body.x+10,y=body.y+8,w=body.width-20;
+if(contactTopicIndex==1){
 DrawReadoutInset(new Rect(x-3,y-2,w+6,47));
 GUI.Label(new Rect(x+4,y,w-8,19),"TRANSACTION TYPE");y+=20;
 if(GUI.Toggle(new Rect(x,y,w/2-2,24),prospectBuy,"Buy","Button")&&!prospectBuy){prospectBuy=true;topic.Waiting=false;}
@@ -72,7 +78,7 @@ var style=new GUIStyle(GUI.skin.label){wordWrap=true,fontSize=12};float width=Ma
 foreach(string line in topic.Lines)height+=Mathf.Max(22,style.CalcHeight(new GUIContent(line),width-4)+5);
 topic.Scroll=GUI.BeginScrollView(view,topic.Scroll,new Rect(0,0,width,Mathf.Max(height,view.height)));
 float yy=0;foreach(string line in topic.Lines){float h=Mathf.Max(22,style.CalcHeight(new GUIContent(line),width-4)+5);GUI.Label(new Rect(4,yy,width-4,h),line,style);yy+=h;}GUI.EndScrollView();
-if(GUI.Button(new Rect(x,body.yMax-34,w*.6f-3,26),contactsTab==0?"Ask about rumours":"Request Info"))RequestContactInfo(topic,false);
+if(GUI.Button(new Rect(x,body.yMax-34,w*.6f-3,26),contactTopicIndex==0?"Ask about rumours":"Request Info"))RequestContactInfo(topic,false);
 bool old=GUI.enabled;GUI.enabled=old&&topic.Waiting&&!topic.Paid&&playerCredits>=50;
 if(GUI.Button(new Rect(x+w*.6f,body.yMax-34,w*.4f,26),"Bribe 50 ₵"))RequestContactInfo(topic,true);GUI.enabled=old;
 }

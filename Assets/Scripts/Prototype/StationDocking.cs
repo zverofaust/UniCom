@@ -7,7 +7,7 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private enum DockPage { Overview, Market, Hangar, Contacts, SystemTelemetry, CriminalActivity }
-        private enum DockMarketTab { Commodities, Upgrades, Ships }
+        private enum DockMarketTab { Commodities, Ships, MarketLeads }
         private int hangarTab;
         private DockPage dockPage = DockPage.Overview;
         private DockMarketTab dockMarketTab = DockMarketTab.Commodities;
@@ -235,19 +235,29 @@ namespace UniCom.Prototype
             }
             else if (dockPage == DockPage.Market)
             {
-                DrawCommodityMarket(new Rect(x,y,w,body.yMax-y-6f));
+                string[] tabs={"Commodities","Ships","Market Leads"};
+                float tw=w/3f;
+                for(int i=0;i<3;i++)
+                    if(GUI.Toggle(new Rect(x+i*tw,y,tw-2,32),dockMarketTab==(DockMarketTab)i,tabs[i],"Button"))dockMarketTab=(DockMarketTab)i;
+                var area=new Rect(x,y+40,w,body.yMax-y-46);
+                if(dockMarketTab==DockMarketTab.Commodities)DrawCommodityMarket(area);
+                else if(dockMarketTab==DockMarketTab.Ships)
+                {
+                    if(HasHangar(dockedStation))DrawShipMarket(area);
+                    else GUI.Label(area,"No ships available at this station.");
+                }
+                else DrawMarketLeads(area);
             }
             else if (dockPage == DockPage.Hangar && HasHangar(dockedStation))
             {
-                string[] tabs={"Maintenance","Upgrades","Modules","Ships"};
-                float tw=w/4f;
-                for(int i=0;i<4;i++)
+                string[] tabs={"Maintenance","Upgrades","Modules"};
+                float tw=w/3f;
+                for(int i=0;i<3;i++)
                     if(GUI.Toggle(new Rect(x+i*tw,y,tw-2,32),hangarTab==i,tabs[i],"Button"))hangarTab=i;
                 var area=new Rect(x,y+40,w,body.yMax-y-46);
                 if(hangarTab==0)DrawDroneSupply(x,y+40,w);
                 else if(hangarTab==1)DrawShipUpgrades(area);
-                else if(hangarTab==2)DrawModules(area);
-                else DrawShipMarket(area);
+                else DrawModules(area);
             }
             else if (dockPage == DockPage.Contacts)
             {
