@@ -8,7 +8,15 @@ namespace UniCom.Prototype
         private const float DroneSpeed=160f, DroneRange=650f, WaveCooldown=6f;
         private string droneShipId;
         private int droneStock, defenders, defenceGoal, waveSize=10;
-        private bool autoDefence,autoAttack;
+        private bool autoAttack;
+        private enum CombatOrder { Attack, Balanced, Defend }
+        private CombatOrder nextOrder=CombatOrder.Balanced, activeOrder=CombatOrder.Balanced;
+        private float defencePool;
+        private readonly Dictionary<WorldTraffic.Npc,CombatOrder> npcOrders=new Dictionary<WorldTraffic.Npc,CombatOrder>();
+        private readonly HashSet<WorldTraffic.Npc> engagedNpcs=new HashSet<WorldTraffic.Npc>();
+        private static float OffensiveFraction(CombatOrder order)=>order==CombatOrder.Attack?1f:order==CombatOrder.Balanced?.5f:.25f;
+        private static float Interception(CombatOrder defence,CombatOrder attack)=>defence==CombatOrder.Attack?0f:defence==CombatOrder.Balanced?(attack==CombatOrder.Attack?.5f:attack==CombatOrder.Balanced?.75f:1f):(attack==CombatOrder.Attack?1.2f:attack==CombatOrder.Balanced?.4f:1f);
+        private static float ResolveFire(float incoming,ref float pool,CombatOrder defence,CombatOrder attack){float efficiency=Interception(defence,attack);if(efficiency<=0)return incoming;float blocked=Mathf.Min(incoming,pool*efficiency);pool=Mathf.Max(0,pool-blocked/efficiency);return incoming-blocked;}
         private WorldTraffic.Npc autoAttackTarget;
         private float nextWave, nextReplenish;
         private WorldTraffic.Npc droneLock, pendingDroneLock;
@@ -19,7 +27,7 @@ namespace UniCom.Prototype
         private readonly List<CombatDrone> flyingDrones=new List<CombatDrone>();
         private readonly List<LineRenderer> defenceVisuals=new List<LineRenderer>();
         private readonly List<DronePoof> dronePoofs=new List<DronePoof>();
-        private sealed class CombatDrone { public LineRenderer visual; public Vector3 position, velocity; public float life, delay; public int count; public bool hostile; public WorldTraffic.Npc target; }
+        private sealed class CombatDrone { public LineRenderer visual; public Vector3 position, velocity; public float life, delay; public int count; public bool hostile; public CombatOrder order; public WorldTraffic.Npc target; }
         private sealed class DronePoof { public LineRenderer visual; public Vector3 position; public float life; }
         private Rect DroneCombatRect()=>UnifiedFlight?HudSection(3):FloatingRect(dronePanelPosition,new Rect(Screen.width-326,Screen.height*.5f-155,312,334));
         private bool DroneTargetValid(WorldTraffic.Npc n)=>n!=null&&!n.Retired&&n.State!=WorldTraffic.State.Docked&&n.State!=WorldTraffic.State.Jumping&&!n.Relativistic&&n.Visual!=null&&n.Visual.gameObject.activeInHierarchy;
@@ -27,22 +35,15 @@ namespace UniCom.Prototype
         {
             if(n.CombatShields>=0)return;
             n.CombatShields=n.Definition.shields;n.CombatHull=n.Definition.hull;
-            n.CombatDrones=n.Definition.maximumDrones;n.CombatDefenders=Mathf.Min(n.CombatDrones,n.Definition.defensiveDroneCapacity);
+            n.CombatDrones=n.Definition.OrdnanceCapacity;n.CombatDefenders=0;
         }
         private void EnsureDroneShip()
         {
             if(activeShipDefinition==null||ship==null||droneShipId==activeShipDefinition.id)return;
-            droneShipId=activeShipDefinition.id;droneStock=activeShipDefinition.maximumDrones;defenders=defenceGoal=0;nextWave=0;droneLock=null;autoAttack=false;autoAttackTarget=null;
+            droneShipId=activeShipDefinition.id;droneStock=activeShipDefinition.OrdnanceCapacity;defencePool=0;engagedNpcs.Clear();npcOrders.Clear();nextWave=0;droneLock=null;autoAttack=false;autoAttackTarget=null;
             droneDurability=ship.GetComponent<ShipDurability>();
-            if(droneDurability!=null)droneDurability.DefensiveAbsorption=AbsorbWithDrones;
+            if(droneDurability!=null)droneDurability.DefensiveAbsorption=null;
             if(droneMaterial==null)droneMaterial=new Material(Shader.Find("Sprites/Default"));
-        }
-        private float AbsorbWithDrones(float damage)
-        {
-            int used=Mathf.Min(defenders,Mathf.CeilToInt(damage));
-            defenders-=used;droneStock-=used;
-            for(int i=0;i<Mathf.Min(used,12);i++)Poof(ship.position+Random.insideUnitSphere*activeShipDefinition.visualLength);
-            return Mathf.Max(0,damage-used);
         }
         private LineRenderer DroneLine(string name)
         {
@@ -62,7 +63,7 @@ namespace UniCom.Prototype
             var l=DroneLine("Drone expenditure");l.loop=true;l.positionCount=12;l.startWidth=l.endWidth=.12f;l.startColor=l.endColor=new Color(.75f,.75f,.75f,.65f);
             dronePoofs.Add(new DronePoof{visual=l,position=p,life=.3f});
         }
-        private void LaunchDrones(WorldTraffic.Npc target,int count,bool hostile)
+        private void LaunchDrones(WorldTraffic.Npc target,int count,bool hostile,CombatOrder order)
         {
             if(count<=0)return;
             Vector3 origin=hostile?target.Visual.position:ship.position;
@@ -74,23 +75,27 @@ namespace UniCom.Prototype
                 Vector3 dir=Quaternion.Euler(0,Random.Range(-55f,55f),0)*heading;
                 var p=origin+dir*1.5f+Vector3.up*.8f;
                 var l=DroneLine("Attack drone");PaintDrone(l,p,dir,DroneSpeed);l.enabled=false;
-                flyingDrones.Add(new CombatDrone{visual=l,position=p,velocity=dir*DroneSpeed,life=9f,delay=i*.012f,count=count/visuals+(i<count%visuals?1:0),hostile=hostile,target=target});
+                flyingDrones.Add(new CombatDrone{visual=l,position=p,velocity=dir*DroneSpeed,life=9f,delay=i*.012f,count=count/visuals+(i<count%visuals?1:0),hostile=hostile,order=order,target=target});
             }
         }
-        private void HitDroneNpc(WorldTraffic.Npc n,int count,Vector3 incomingDirection)
+        private void HitDroneNpc(WorldTraffic.Npc n,float count,Vector3 incomingDirection)
         {
             InitDroneNpc(n);float remaining=count;
             float shield=Mathf.Min(n.CombatShields,remaining);n.CombatShields-=shield;remaining-=shield;n.CombatLastHit=Time.time;
             if(shield>0)ShieldFieldVisual.Ensure(n.Visual,n.Definition).Flash(incomingDirection);
-            int used=Mathf.Min(n.CombatDefenders,Mathf.CeilToInt(remaining));n.CombatDefenders-=used;n.CombatDrones-=used;remaining=Mathf.Max(0,remaining-used);
-            if(used>0)Poof(n.Visual.position);
             n.CombatHull=Mathf.Max(0,n.CombatHull-remaining);
             if(n.CombatHull<=0){Log(ShipLog.Category.Systems,"Contact "+n.Id+" destroyed.");Poof(n.Visual.position);n.Retired=true;}
-            else if(Time.time>=n.CombatNextAttack && n.CombatDrones>n.CombatDefenders && !IsDocked && !relativisticDriveEngaged && droneDurability!=null&&!droneDurability.IsDestroyed)
-            {
-                int wave=Mathf.Min(n.Definition.droneControlCapacity,n.CombatDrones-n.CombatDefenders);
-                n.CombatDrones-=wave;n.CombatNextAttack=Time.time+WaveCooldown;LaunchDrones(n,wave,true);
-            }
+        }
+        private void StartNpcCycle(WorldTraffic.Npc n)
+        {
+            InitDroneNpc(n);
+            if(Time.time<n.CombatNextAttack||n.CombatDrones<=0)return;
+            CombatOrder order=(CombatOrder)Random.Range(0,3);
+            int wave=Mathf.Min(n.Definition.FireControlCapacity,n.CombatDrones);
+            int attack=Mathf.RoundToInt(wave*OffensiveFraction(order));
+            n.CombatDrones-=wave;n.CombatDefencePool=(wave-attack)*n.Definition.defensiveEfficiency;
+            npcOrders[n]=order;n.CombatNextAttack=Time.time+WaveCooldown;
+            LaunchDrones(n,Mathf.RoundToInt(attack*n.Definition.offensiveEfficiency),true,order);
         }
         private void UpdateDroneCombat()
         {
@@ -102,8 +107,10 @@ namespace UniCom.Prototype
                 {autoAttack=false;autoAttackTarget=null;}
                 else TryLaunchAttackWave();
             }
-            if(autoDefence&&defenders<defenceGoal&&droneStock>defenders&&Time.time>=nextReplenish)
-            {defenders=Mathf.Min(defenceGoal,droneStock);nextReplenish=Time.time+.5f;}
+            if(Time.time>=nextWave)defencePool=0;
+            if(IsDocked||jumpTransitActive||relativisticDriveEngaged||droneDurability==null||droneDurability.IsDestroyed){engagedNpcs.Clear();defencePool=0;}
+            engagedNpcs.RemoveWhere(n=>!DroneTargetValid(n)||Vector3.Distance(ship.position,n.Visual.position)>DroneRange);
+            foreach(var n in engagedNpcs)StartNpcCycle(n);
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
                 if(n.CombatShields>=0&&!n.Retired&&n.CombatHull>0)
                     n.CombatShields=Mathf.Min(n.Definition.shields,n.CombatShields+dt/3f);
@@ -112,15 +119,6 @@ namespace UniCom.Prototype
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
                 if(n.Visual!=null&&!n.Retired)
                     ShieldFieldVisual.Ensure(n.Visual,n.Definition).Draw(n.CombatShields<0?n.Definition.shields:n.CombatShields,n.Definition.shields,DroneTargetValid(n));
-            int visible=IsDocked||relativisticDriveEngaged||jumpTransitActive?0:Mathf.Min(defenders,60);
-            while(defenceVisuals.Count<visible)defenceVisuals.Add(DroneLine("Defensive drone"));
-            while(defenceVisuals.Count>visible){int i=defenceVisuals.Count-1;Destroy(defenceVisuals[i].gameObject);defenceVisuals.RemoveAt(i);}
-            for(int i=0;i<visible;i++)
-            {
-                float a=Time.time*.65f+i*2.39996f;float r=activeShipDefinition.visualLength*(.85f+.13f*(i%3))+2;
-                Vector3 p=ship.position+new Vector3(Mathf.Cos(a)*r,.9f,Mathf.Sin(a)*r);
-                PaintDrone(defenceVisuals[i],p,new Vector3(-Mathf.Sin(a),0,Mathf.Cos(a)),r*.65f);
-            }
             for(int i=flyingDrones.Count-1;i>=0;i--)
             {
                 var d=flyingDrones[i];d.delay-=dt;if(d.delay>0)continue;d.visual.enabled=true;d.life-=dt;
@@ -134,7 +132,8 @@ namespace UniCom.Prototype
                 if((delta-step*t).sqrMagnitude<=radius*radius)
                 {
                     Poof(d.position+step*t);Destroy(d.visual.gameObject);flyingDrones.RemoveAt(i);
-                    if(d.hostile)droneDurability.ApplyDamage(d.count,-d.velocity);else HitDroneNpc(d.target,d.count,-d.velocity);
+                    if(d.hostile){float damage=ResolveFire(d.count,ref defencePool,activeOrder,d.order);if(damage>0)droneDurability.ApplyDamage(damage,-d.velocity);}
+                    else {var n=d.target;CombatOrder order=npcOrders.TryGetValue(n,out var o)?o:CombatOrder.Attack;if(Time.time>=n.CombatNextAttack)n.CombatDefencePool=0;float damage=ResolveFire(d.count,ref n.CombatDefencePool,order,d.order);if(damage>0)HitDroneNpc(n,damage,-d.velocity);}
                     continue;
                 }
                 d.position+=step;PaintDrone(d.visual,d.position,d.velocity.normalized,DroneSpeed);
@@ -153,14 +152,14 @@ namespace UniCom.Prototype
         private void DrawDroneSupply(float x,float y,float w)
         {
             EnsureDroneShip();if(activeShipDefinition==null)return;
-            int missing=Mathf.Max(0,activeShipDefinition.maximumDrones-droneStock);
+            int missing=Mathf.Max(0,activeShipDefinition.OrdnanceCapacity-droneStock);
             int affordable=(int)System.Math.Min(missing,System.Math.Max(0L,playerCredits/DronePrice));
-            GUI.Label(new Rect(x,y,w,24),"Drone stockpile: "+droneStock+" / "+activeShipDefinition.maximumDrones+"   Unit price: "+DronePrice+" ₵");
+            GUI.Label(new Rect(x,y,w,24),"Ordnance: "+droneStock+" / "+activeShipDefinition.OrdnanceCapacity+"   Unit price: "+DronePrice+" ₵");
             bool old=GUI.enabled;GUI.enabled=old&&affordable>0;
-            if(GUI.Button(new Rect(x,y+28,w,28),"Purchase "+affordable+" drones — "+(affordable*DronePrice)+" ₵")){playerCredits-=affordable*DronePrice;droneStock+=affordable;}
+            if(GUI.Button(new Rect(x,y+28,w,28),"Purchase "+affordable+" ordnance — "+(affordable*DronePrice)+" ₵")){playerCredits-=affordable*DronePrice;droneStock+=affordable;}
             GUI.enabled=old;
         }
-        private int AvailableAttackWave=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.Min(activeShipDefinition.droneControlCapacity,droneStock-defenders));
+        private int AvailableAttackWave=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.Min(Mathf.FloorToInt(activeShipDefinition.FireControlCapacity*PowerFactor(4)),droneStock));
         private bool CanLaunchAttackWave()
         {
             return AvailableAttackWave>0&&DroneTargetValid(droneLock)&&Vector3.Distance(ship.position,droneLock.Visual.position)<=DroneRange&&Time.time>=nextWave&&!IsDocked&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!jumpTransitActive&&droneDurability!=null&&!droneDurability.IsDestroyed;
@@ -171,7 +170,10 @@ namespace UniCom.Prototype
             int n=Mathf.Clamp(waveSize,1,AvailableAttackWave);
             droneStock-=n;nextWave=Time.time+WaveCooldown;
             worldTraffic.Retain(droneLock,WorldTraffic.PersistenceReason.Attack,60);
-            LaunchDrones(droneLock,n,false);
+            activeOrder=nextOrder;int attack=Mathf.RoundToInt(n*OffensiveFraction(activeOrder));
+            defencePool=(n-attack)*activeShipDefinition.defensiveEfficiency;
+            engagedNpcs.Add(droneLock);StartNpcCycle(droneLock);
+            LaunchDrones(droneLock,Mathf.RoundToInt(attack*activeShipDefinition.offensiveEfficiency),false,activeOrder);
         }
         private int DroneSlider(Rect area,int value,int min,int max)
         {
@@ -205,21 +207,20 @@ namespace UniCom.Prototype
             var compact=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
             var large=new GUIStyle(compact){fontSize=16,fontStyle=FontStyle.Bold};
             int max=AvailableAttackWave;
-            GUI.Label(new Rect(x,y,w,row),droneStock+" / "+activeShipDefinition.maximumDrones,large);y+=row;
-            GUI.Label(new Rect(x,y,w,row),"Attack wave: "+Mathf.Min(waveSize,max)+" / "+max,compact);y+=row;
+            GUI.Label(new Rect(x,y,w,row),"Ordnance: "+droneStock+" / "+activeShipDefinition.OrdnanceCapacity,large);y+=row;
+            for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(x+i*w/3,y,w/3-2,row),(int)nextOrder==i,((CombatOrder)i).ToString(),"Button"))nextOrder=(CombatOrder)i;
+            y+=row;
             int shown=Mathf.Clamp(waveSize,1,Mathf.Max(1,max));
-            int chosen=DroneSlider(new Rect(x,y,w,row),shown,1,max);
-            if(chosen!=shown)waveSize=Mathf.Clamp(chosen,1,Mathf.Max(1,max));y+=row;
+            GUI.Label(new Rect(x,y,w,row),"Commitment: "+Mathf.Min(shown,max)+" / "+max,compact);y+=row;
+            waveSize=Mathf.Clamp(DroneSlider(new Rect(x,y,w,row),shown,1,max),1,Mathf.Max(1,max));y+=row;
+            int attack=Mathf.RoundToInt(Mathf.Min(waveSize,max)*OffensiveFraction(nextOrder));
+            GUI.Label(new Rect(x,y,w,row),"Offence "+attack+" | Defence "+(Mathf.Min(waveSize,max)-attack),compact);y+=row;
             bool wasAuto=autoAttack;
-            if(DroneLaunchRow(new Rect(x,y,w,row),Time.time<nextWave?"Reload "+(nextWave-Time.time).ToString("0.0")+"s":"Launch Drones",CanLaunchAttackWave(),ref autoAttack,"Auto-launch attack waves",DroneTargetValid(droneLock)||autoAttack))TryLaunchAttackWave();
+            if(DroneLaunchRow(new Rect(x,y,w,row),Time.time<nextWave?"Cycle "+(nextWave-Time.time).ToString("0.0")+"s":"Execute Order",CanLaunchAttackWave(),ref autoAttack,"Repeat combat orders",DroneTargetValid(droneLock)||autoAttack))TryLaunchAttackWave();
             if(autoAttack&&!wasAuto){autoAttackTarget=droneLock;TryLaunchAttackWave();}
             if(!autoAttack)autoAttackTarget=null;
             y+=row;
-            int cap=Mathf.Min(activeShipDefinition.defensiveDroneCapacity,droneStock);
-            GUI.Label(new Rect(x,y,w,row),"Defensive Drones "+defenders+" / "+activeShipDefinition.defensiveDroneCapacity,compact);y+=row;
-            int goal=DroneSlider(new Rect(x,y,w,row),Mathf.Min(defenceGoal,cap),0,cap);
-            if(goal!=Mathf.Min(defenceGoal,cap)){defenceGoal=Mathf.Min(goal,cap);defenders=Mathf.Min(defenders,defenceGoal);}y+=row;
-            if(DroneLaunchRow(new Rect(x,y,w,row),"Launch Defenders",true,ref autoDefence,"Auto-replenish defenders"))defenders=Mathf.Min(defenceGoal,droneStock);
+            GUI.Label(new Rect(x,y,w,row),Time.time<nextWave?activeOrder+" active | Defence "+defencePool.ToString("0.0"):"Ready",compact);
         }
     }
 }

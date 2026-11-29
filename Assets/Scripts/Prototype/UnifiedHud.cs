@@ -3,17 +3,17 @@ namespace UniCom.Prototype
 {
  public sealed partial class SpaceMovementPrototype
  {
-    private readonly int[] systemPower={3,3,3,3};
+    private readonly int[] systemPower={3,3,3,3,3};
     private static readonly float[] powerFactors={0,.4f,.7f,1,1.2f,1.4f,1.6f};
-    private static readonly string[] powerNames={"PROPULSION","SHIELDS","SENSORS","R-DRIVE"};
+    private static readonly string[] powerNames={"PROPULSION","SHIELDS","SENSORS","R-DRIVE","FIRE CONTROL"};
     private int informationTab;
     private bool UnifiedFlight=>galaxyStarted&&!IsDocked&&!sensorExpanded&&!starmapExpanded;
     private float PowerFactor(int i)=>powerFactors[systemPower[i]];
     private float SpoolFactor()=>systemPower[3]==2?1.5f:systemPower[3]==4?.8f:systemPower[3]==5?.7f:systemPower[3]==6?.6f:1f;
-    private int PowerUsed=>systemPower[0]+systemPower[1]+systemPower[2]+systemPower[3];
+    private int PowerUsed=>systemPower[0]+systemPower[1]+systemPower[2]+systemPower[3]+systemPower[4];
     private void SetPower(int i,int value)
     {
-        if(value<0||value>6||PowerUsed-systemPower[i]+value>12)return;
+        if(value<0||value>6||PowerUsed-systemPower[i]+value>15)return;
         systemPower[i]=value;
         if(i==0)ApplyShipDefinition(activeShipDefinition);
         if(i==1&&ship!=null){var d=ship.GetComponent<ShipDurability>();if(d!=null)d.RegenerationMultiplier=PowerFactor(1);}
@@ -74,6 +74,7 @@ namespace UniCom.Prototype
             case 0:return systemPower[i]==0?"Propulsion offline":change+" sublight speed and acceleration";
             case 1:return change+" shield recharge rate";
             case 2:return change+" sensor range and lock acquisition rate";
+            case 4:return change+" ordnance commitment capacity";
             default:
                 if(systemPower[i]<2)return "R-Drive offline (minimum 2 power)";
                 int spool=Mathf.RoundToInt((SpoolFactor()-1)*100);
@@ -100,17 +101,17 @@ namespace UniCom.Prototype
     {
         DrawNavigationBackground(p);GUI.Box(p,GUIContent.none);
         float x=p.x+5,w=p.width-10,y=p.y+3;
-        float row=Mathf.Min(34,(p.height-25)/4);
+        float row=Mathf.Min(34,(p.height-25)/5);
         var small=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
-        GUI.Label(new Rect(x,y,w,20),"REACTOR "+PowerUsed+" / 12",new GUIStyle(small){fontSize=14,fontStyle=FontStyle.Bold});y+=20;
-        for(int i=0;i<4;i++)
+        GUI.Label(new Rect(x,y,w,20),"REACTOR "+PowerUsed+" / 15",new GUIStyle(small){fontSize=14,fontStyle=FontStyle.Bold});y+=20;
+        for(int i=0;i<5;i++)
         {
             GUI.Label(new Rect(x,y,w,13),powerNames[i],small);
             float h=Mathf.Max(8,row-14);
             Rect minus=new Rect(x,y+13,18,h),plus=new Rect(x+w-18,y+13,18,h);
             if(GUI.Button(minus,"-"))SetPower(i,systemPower[i]-1);
             if(GUI.Button(plus,"+"))SetPower(i,systemPower[i]+1);
-            string effect=i==0?"sublight speed":i==1?"shield recharge rate":i==2?"sensor range":"R-Drive speed";
+            string effect=i==0?"sublight speed":i==1?"shield recharge rate":i==2?"sensor range":i==3?"R-Drive speed":"fire control capacity";
             QueueHudTooltip(minus,"- "+effect);
             QueueHudTooltip(plus,"+ "+effect);
             QueueHudTooltip(new Rect(x+20,y+13,Mathf.Max(1,w-40),h),PowerEffect(i));

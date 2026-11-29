@@ -311,7 +311,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x+w/2,y,w/2,r),Vector3.Distance(ship.position,NpcPosition(n)).ToString("0")+" SU",small);y+=r;
             DrawTargetBar(new Rect(x,y,w,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
             DrawTargetBar(new Rect(x,y,w,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
-            GUI.Label(new Rect(x,y,w,r),"Defenders: "+n.CombatDefenders,small);
+            GUI.Label(new Rect(x,y,w,r),"Ordnance: "+n.CombatDrones,small);
             if(TargetAction(p,0,droneLock==n?"Unlock":pendingDroneLock==n?"Acquiring...":"Lock",droneLock==n||DroneTargetValid(n)&&PowerFactor(2)>0))
             {if(droneLock==n)droneLock=null;else{pendingDroneLock=n;droneLockProgress=0;}}
             if(TargetAction(p,1,"Approach",Vector3.Distance(ship.position,NpcPosition(n))<=500))StartNpcTracking(n,false);
