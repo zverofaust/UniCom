@@ -12,3 +12,5 @@ Dates approximate where prior discussions were summarized.
 - November 29: living design directory and root AGENTS.md approved as cross-conversation reference; initial baseline 65d1127739435e371ee511da0a39d9215b6fd2d8. Source-level documentation only, no Unity runtime validation.
 
 - November 29: superseded the Improvement/Upgrade terminology distinction; both now mean stat enhancements. Specialist slotted equipment remains distinct; Modules and Module Slots proposed as its new terminology.
+
+- November 29: stat upgrade scope restricted to five systems (Propulsion, R-Drive, Shields, Sensors, Cargohold); Hull, Ordnance Storage, Fire Control, Reactor and module slots explicitly excluded. Sublight Drive naming proposed. Progression and pricing pending.

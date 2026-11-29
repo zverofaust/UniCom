@@ -6,3 +6,5 @@
 UniCom variants have enhanced characteristics; source rules authoritative. Ship Info compares effective definition to factory design; purchase compares candidate against effective current ship. Mass shown as dry/default; no planned cargo-mass gameplay. Cargo measured by volume. **APPROVED:** Improvements and Upgrades are interchangeable stat enhancements, separate from slotted specialist equipment (proposed name: Modules); future effective stat modifiers must propagate into all relevant gameplay and UI.
 
 Sources: ShipDefinition.cs, UnifiedHud.cs, ShipMarket.cs.
+
+**APPROVED:** permanent stat upgrades restricted to Propulsion, R-Drive, Shields, Sensors and Cargohold. Hull, ordnance capacity, Fire Control, reactor and specialist slot capacity remain inherent to class for upgrade purposes. See [ShipSystems](ShipSystems.md).
