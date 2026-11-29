@@ -1,6 +1,19 @@
 {
   "displayName": "Osiris",
   "hull": 155,
-  "armour": 55,
-  "shields": 75
+  "shields": 105,
+  "cargoCapacity": 48,
+  "maxSpeed": 48,
+  "maxTurnRate": 140,
+  "angularAcceleration": 270,
+  "angularBraking": 373,
+  "forwardThrust": 1173,
+  "reverseThrust": 587,
+  "lateralThrust": 570,
+  "assistedBrakingThrust": 533,
+  "brakingThrust": 1867,
+  "rdInSystemSpeed": 420,
+  "rdInterstellarMultiplier": 28.13,
+  "ordnanceCapacity": 630,
+  "fireControlCapacity": 45
 }

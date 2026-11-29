@@ -9,6 +9,7 @@ namespace UniCom.Prototype
         private float lastShieldHitTime = float.NegativeInfinity;
 
         public float RegenerationMultiplier=1f;
+        public float ShieldDamageMultiplier=1f;
         public float Hull { get; private set; }
         public float Shields { get; private set; }
         public float MaxHull => definition != null ? definition.hull : 0f;
@@ -44,11 +45,12 @@ namespace UniCom.Prototype
             float remaining = amount;
             if (Shields > 0f)
             {
-                float absorbed = Mathf.Min(Shields, remaining);
+                float multiplier=Mathf.Max(.01f,ShieldDamageMultiplier);
+                float absorbed = Mathf.Min(Shields, remaining*multiplier);
                 Shields -= absorbed;
                 var visual=GetComponent<ShieldFieldVisual>();
                 if(visual!=null)visual.Flash(incomingDirection);
-                remaining -= absorbed;
+                remaining = Mathf.Max(0f,remaining-absorbed/multiplier);
                 lastShieldHitTime = Time.time;
             }
             if (remaining > 0f && DefensiveAbsorption != null) remaining = Mathf.Clamp(DefensiveAbsorption(remaining),0f,remaining);

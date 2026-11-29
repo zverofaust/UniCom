@@ -1,6 +1,19 @@
 {
   "displayName": "Spartan",
-  "hull": 1805,
-  "armour": 1055,
-  "shields": 1155
+  "hull": 1950,
+  "shields": 1155,
+  "cargoCapacity": 150,
+  "maxSpeed": 49,
+  "maxTurnRate": 150,
+  "angularAcceleration": 289,
+  "angularBraking": 400,
+  "forwardThrust": 1198,
+  "reverseThrust": 599,
+  "lateralThrust": 611,
+  "assistedBrakingThrust": 544,
+  "brakingThrust": 1906,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 22.96,
+  "ordnanceCapacity": 7400,
+  "fireControlCapacity": 450
 }

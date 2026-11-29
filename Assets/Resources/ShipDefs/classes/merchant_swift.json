@@ -1,6 +1,19 @@
 {
   "displayName": "Swift",
-  "hull": 210,
-  "armour": 65,
-  "shields": 105
+  "hull": 220,
+  "shields": 105,
+  "cargoCapacity": 95,
+  "maxSpeed": 54,
+  "maxTurnRate": 165,
+  "angularAcceleration": 318,
+  "angularBraking": 440,
+  "forwardThrust": 1320,
+  "reverseThrust": 660,
+  "lateralThrust": 672,
+  "assistedBrakingThrust": 600,
+  "brakingThrust": 2100,
+  "rdInSystemSpeed": 368,
+  "rdInterstellarMultiplier": 21.88,
+  "ordnanceCapacity": 800,
+  "fireControlCapacity": 65
 }

@@ -1,6 +1,19 @@
 {
   "displayName": "Antilles",
-  "hull": 155,
-  "armour": 55,
-  "shields": 75
+  "hull": 170,
+  "shields": 75,
+  "cargoCapacity": 45,
+  "maxSpeed": 46,
+  "maxTurnRate": 130,
+  "angularAcceleration": 250,
+  "angularBraking": 347,
+  "forwardThrust": 1124,
+  "reverseThrust": 562,
+  "lateralThrust": 530,
+  "assistedBrakingThrust": 511,
+  "brakingThrust": 1789,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 24.46,
+  "ordnanceCapacity": 720,
+  "fireControlCapacity": 50
 }

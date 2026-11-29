@@ -1,6 +1,19 @@
 {
   "displayName": "Bulwark",
-  "hull": 350,
-  "armour": 250,
-  "shields": 240
+  "hull": 410,
+  "shields": 230,
+  "cargoCapacity": 75,
+  "maxSpeed": 43,
+  "maxTurnRate": 125,
+  "angularAcceleration": 241,
+  "angularBraking": 333,
+  "forwardThrust": 1051,
+  "reverseThrust": 526,
+  "lateralThrust": 509,
+  "assistedBrakingThrust": 478,
+  "brakingThrust": 1672,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 26.16,
+  "ordnanceCapacity": 1650,
+  "fireControlCapacity": 135
 }

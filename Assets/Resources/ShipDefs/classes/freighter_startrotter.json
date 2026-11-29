@@ -1,6 +1,19 @@
 {
   "displayName": "Startrotter",
-  "hull": 555,
-  "armour": 150,
-  "shields": 130
+  "hull": 480,
+  "shields": 210,
+  "cargoCapacity": 480,
+  "maxSpeed": 49,
+  "maxTurnRate": 150,
+  "angularAcceleration": 289,
+  "angularBraking": 400,
+  "forwardThrust": 1198,
+  "reverseThrust": 599,
+  "lateralThrust": 611,
+  "assistedBrakingThrust": 544,
+  "brakingThrust": 1906,
+  "rdInSystemSpeed": 420,
+  "rdInterstellarMultiplier": 27.55,
+  "ordnanceCapacity": 1550,
+  "fireControlCapacity": 75
 }

@@ -37,7 +37,7 @@ namespace UniCom.Prototype
         public int maximumDrones = -1, droneControlCapacity = -1, defensiveDroneCapacity = -1;
         public int ordnanceCapacity=-1, fireControlCapacity=-1;
         public float offensiveEfficiency=1f, defensiveEfficiency=1f;
-        public int OrdnanceCapacity=>Mathf.Max(2*Mathf.Max(0,ordnanceCapacity>=0?ordnanceCapacity:maximumDrones),10*Mathf.CeilToInt((hull+shields)*2f/.875f/10f));
+        public int OrdnanceCapacity=>ordnanceCapacity>=0?ordnanceCapacity:Mathf.Max(2*Mathf.Max(0,maximumDrones),10*Mathf.CeilToInt((hull+shields)*2f/.875f/10f));
         public float FireControlRange
         {
             get
@@ -54,7 +54,7 @@ namespace UniCom.Prototype
                 }
             }
         }
-        public int FireControlCapacity=>Mathf.Max(fireControlCapacity>=0?fireControlCapacity:droneControlCapacity,Mathf.CeilToInt((hull+shields)/(.875f*12f)));
+        public int FireControlCapacity=>fireControlCapacity>=0?fireControlCapacity:Mathf.Max(droneControlCapacity,Mathf.CeilToInt((hull+shields)/(.875f*12f)));
         public bool unicomVariant;
         public string specializedCargo = "";
         public float CurrentMass => Mathf.Max(0.1f, mass + cargoMass);
@@ -107,6 +107,8 @@ namespace UniCom.Prototype
             if(unicom)
             {
                 def.hull*=1.5f;def.shields*=1.5f;
+                if(def.ordnanceCapacity>=0)def.ordnanceCapacity=Mathf.RoundToInt(def.ordnanceCapacity*1.5f);
+                if(def.fireControlCapacity>=0)def.fireControlCapacity=Mathf.RoundToInt(def.fireControlCapacity*1.25f);
                 def.shieldRegenRate*=1.5f;def.shieldRegenDelay*=.75f;
                 def.forwardThrust*=1.5f;def.reverseThrust*=1.5f;def.lateralThrust*=1.5f;
                 def.assistedBrakingThrust*=1.5f;def.brakingThrust*=1.5f;

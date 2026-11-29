@@ -1,6 +1,19 @@
 {
   "displayName": "Patrician",
-  "hull": 335,
-  "armour": 95,
-  "shields": 100
+  "hull": 420,
+  "shields": 115,
+  "cargoCapacity": 265,
+  "maxSpeed": 43,
+  "maxTurnRate": 125,
+  "angularAcceleration": 241,
+  "angularBraking": 333,
+  "forwardThrust": 1051,
+  "reverseThrust": 526,
+  "lateralThrust": 509,
+  "assistedBrakingThrust": 478,
+  "brakingThrust": 1672,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 26.16,
+  "ordnanceCapacity": 1400,
+  "fireControlCapacity": 55
 }

@@ -1,6 +1,19 @@
 {
   "displayName": "Viceroy",
   "hull": 325,
-  "armour": 180,
-  "shields": 200
+  "shields": 280,
+  "cargoCapacity": 55,
+  "maxSpeed": 53,
+  "maxTurnRate": 160,
+  "angularAcceleration": 308,
+  "angularBraking": 427,
+  "forwardThrust": 1296,
+  "reverseThrust": 648,
+  "lateralThrust": 652,
+  "assistedBrakingThrust": 589,
+  "brakingThrust": 2061,
+  "rdInSystemSpeed": 368,
+  "rdInterstellarMultiplier": 22.29,
+  "ordnanceCapacity": 1450,
+  "fireControlCapacity": 105
 }

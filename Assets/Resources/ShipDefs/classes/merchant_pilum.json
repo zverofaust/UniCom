@@ -1,6 +1,19 @@
 {
   "displayName": "Pilum",
   "hull": 275,
-  "armour": 85,
-  "shields": 120
+  "shields": 165,
+  "cargoCapacity": 125,
+  "maxSpeed": 43,
+  "maxTurnRate": 125,
+  "angularAcceleration": 241,
+  "angularBraking": 333,
+  "forwardThrust": 1051,
+  "reverseThrust": 526,
+  "lateralThrust": 509,
+  "assistedBrakingThrust": 478,
+  "brakingThrust": 1672,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 26.16,
+  "ordnanceCapacity": 1050,
+  "fireControlCapacity": 45
 }
