@@ -1,6 +1,19 @@
 {
   "displayName": "Zeppelin",
-  "hull": 370,
-  "armour": 105,
-  "shields": 115
+  "hull": 300,
+  "shields": 110,
+  "cargoCapacity": 290,
+  "maxSpeed": 50,
+  "maxTurnRate": 110,
+  "angularAcceleration": 212,
+  "angularBraking": 293,
+  "forwardThrust": 1222,
+  "reverseThrust": 611,
+  "lateralThrust": 448,
+  "assistedBrakingThrust": 556,
+  "brakingThrust": 1944,
+  "rdInSystemSpeed": 298,
+  "rdInterstellarMultiplier": 19.13,
+  "ordnanceCapacity": 1000,
+  "fireControlCapacity": 75
 }

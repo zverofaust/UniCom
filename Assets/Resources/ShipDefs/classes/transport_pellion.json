@@ -1,6 +1,19 @@
 {
   "displayName": "Pellion",
-  "hull": 315,
-  "armour": 90,
-  "shields": 95
+  "hull": 330,
+  "shields": 110,
+  "cargoCapacity": 235,
+  "maxSpeed": 49,
+  "maxTurnRate": 155,
+  "angularAcceleration": 299,
+  "angularBraking": 413,
+  "forwardThrust": 1198,
+  "reverseThrust": 599,
+  "lateralThrust": 631,
+  "assistedBrakingThrust": 544,
+  "brakingThrust": 1906,
+  "rdInSystemSpeed": 368,
+  "rdInterstellarMultiplier": 24.11,
+  "ordnanceCapacity": 1050,
+  "fireControlCapacity": 50
 }

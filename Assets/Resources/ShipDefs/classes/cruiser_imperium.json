@@ -1,6 +1,19 @@
 {
   "displayName": "Imperium",
   "hull": 1150,
-  "armour": 710,
-  "shields": 795
+  "shields": 795,
+  "cargoCapacity": 120,
+  "maxSpeed": 42,
+  "maxTurnRate": 125,
+  "angularAcceleration": 241,
+  "angularBraking": 333,
+  "forwardThrust": 1027,
+  "reverseThrust": 514,
+  "lateralThrust": 509,
+  "assistedBrakingThrust": 467,
+  "brakingThrust": 1633,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 26.79,
+  "ordnanceCapacity": 4700,
+  "fireControlCapacity": 290
 }

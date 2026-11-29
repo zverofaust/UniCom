@@ -1,6 +1,19 @@
 {
   "displayName": "Calliope",
-  "hull": 1070,
-  "armour": 635,
-  "shields": 695
+  "hull": 950,
+  "shields": 800,
+  "cargoCapacity": 140,
+  "maxSpeed": 53,
+  "maxTurnRate": 160,
+  "angularAcceleration": 308,
+  "angularBraking": 427,
+  "forwardThrust": 1296,
+  "reverseThrust": 648,
+  "lateralThrust": 652,
+  "assistedBrakingThrust": 589,
+  "brakingThrust": 2061,
+  "rdInSystemSpeed": 385,
+  "rdInterstellarMultiplier": 23.35,
+  "ordnanceCapacity": 4300,
+  "fireControlCapacity": 225
 }

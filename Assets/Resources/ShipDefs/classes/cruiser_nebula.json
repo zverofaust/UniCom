@@ -1,6 +1,19 @@
 {
   "displayName": "Nebula",
   "hull": 1040,
-  "armour": 615,
-  "shields": 670
+  "shields": 760,
+  "cargoCapacity": 100,
+  "maxSpeed": 39,
+  "maxTurnRate": 135,
+  "angularAcceleration": 260,
+  "angularBraking": 360,
+  "forwardThrust": 953,
+  "reverseThrust": 477,
+  "lateralThrust": 550,
+  "assistedBrakingThrust": 433,
+  "brakingThrust": 1517,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 28.85,
+  "ordnanceCapacity": 4500,
+  "fireControlCapacity": 320
 }

@@ -1,6 +1,19 @@
 {
   "displayName": "Bowhead",
-  "hull": 620,
-  "armour": 330,
-  "shields": 375
+  "hull": 760,
+  "shields": 480,
+  "cargoCapacity": 105,
+  "maxSpeed": 38,
+  "maxTurnRate": 105,
+  "angularAcceleration": 202,
+  "angularBraking": 280,
+  "forwardThrust": 929,
+  "reverseThrust": 465,
+  "lateralThrust": 428,
+  "assistedBrakingThrust": 422,
+  "brakingThrust": 1478,
+  "rdInSystemSpeed": 333,
+  "rdInterstellarMultiplier": 28.13,
+  "ordnanceCapacity": 3200,
+  "fireControlCapacity": 125
 }

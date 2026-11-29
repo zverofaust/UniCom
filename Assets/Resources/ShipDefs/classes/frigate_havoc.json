@@ -1,6 +1,19 @@
 {
   "displayName": "Havoc",
-  "hull": 580,
-  "armour": 310,
-  "shields": 350
+  "hull": 680,
+  "shields": 420,
+  "cargoCapacity": 80,
+  "maxSpeed": 46,
+  "maxTurnRate": 135,
+  "angularAcceleration": 260,
+  "angularBraking": 360,
+  "forwardThrust": 1124,
+  "reverseThrust": 562,
+  "lateralThrust": 550,
+  "assistedBrakingThrust": 511,
+  "brakingThrust": 1789,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 24.46,
+  "ordnanceCapacity": 2750,
+  "fireControlCapacity": 175
 }

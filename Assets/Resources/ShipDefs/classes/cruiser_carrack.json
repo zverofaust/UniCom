@@ -1,6 +1,19 @@
 {
   "displayName": "Carrack",
   "hull": 1025,
-  "armour": 605,
-  "shields": 665
+  "shields": 665,
+  "cargoCapacity": 150,
+  "maxSpeed": 45,
+  "maxTurnRate": 135,
+  "angularAcceleration": 260,
+  "angularBraking": 360,
+  "forwardThrust": 1100,
+  "reverseThrust": 550,
+  "lateralThrust": 550,
+  "assistedBrakingThrust": 500,
+  "brakingThrust": 1750,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 25,
+  "ordnanceCapacity": 4400,
+  "fireControlCapacity": 300
 }

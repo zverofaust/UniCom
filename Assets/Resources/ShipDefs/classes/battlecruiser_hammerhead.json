@@ -1,0 +1,19 @@
+{
+  "displayName": "Hammerhead",
+  "hull": 1750,
+  "shields": 1550,
+  "cargoCapacity": 190,
+  "maxSpeed": 40,
+  "maxTurnRate": 115,
+  "angularAcceleration": 221,
+  "angularBraking": 307,
+  "forwardThrust": 978,
+  "reverseThrust": 489,
+  "lateralThrust": 469,
+  "assistedBrakingThrust": 444,
+  "brakingThrust": 1556,
+  "rdInSystemSpeed": 333,
+  "rdInterstellarMultiplier": 26.72,
+  "ordnanceCapacity": 8200,
+  "fireControlCapacity": 330
+}

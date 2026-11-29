@@ -1,6 +1,19 @@
 {
   "displayName": "Providence",
-  "hull": 490,
-  "armour": 135,
-  "shields": 115
+  "hull": 620,
+  "shields": 130,
+  "cargoCapacity": 550,
+  "maxSpeed": 41,
+  "maxTurnRate": 115,
+  "angularAcceleration": 221,
+  "angularBraking": 307,
+  "forwardThrust": 1002,
+  "reverseThrust": 501,
+  "lateralThrust": 469,
+  "assistedBrakingThrust": 456,
+  "brakingThrust": 1594,
+  "rdInSystemSpeed": 322,
+  "rdInterstellarMultiplier": 25.24,
+  "ordnanceCapacity": 1900,
+  "fireControlCapacity": 80
 }

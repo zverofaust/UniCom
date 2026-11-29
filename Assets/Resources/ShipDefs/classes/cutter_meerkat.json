@@ -1,6 +1,19 @@
 {
   "displayName": "Meerkat",
-  "hull": 155,
-  "armour": 55,
-  "shields": 75
+  "hull": 125,
+  "shields": 75,
+  "cargoCapacity": 35,
+  "maxSpeed": 57,
+  "maxTurnRate": 175,
+  "angularAcceleration": 337,
+  "angularBraking": 467,
+  "forwardThrust": 1393,
+  "reverseThrust": 697,
+  "lateralThrust": 713,
+  "assistedBrakingThrust": 633,
+  "brakingThrust": 2217,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 19.74,
+  "ordnanceCapacity": 470,
+  "fireControlCapacity": 45
 }

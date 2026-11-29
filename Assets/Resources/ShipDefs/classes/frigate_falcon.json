@@ -1,6 +1,19 @@
 {
   "displayName": "Falcon",
-  "hull": 625,
-  "armour": 335,
-  "shields": 375
+  "hull": 600,
+  "shields": 375,
+  "cargoCapacity": 80,
+  "maxSpeed": 53,
+  "maxTurnRate": 160,
+  "angularAcceleration": 308,
+  "angularBraking": 427,
+  "forwardThrust": 1296,
+  "reverseThrust": 648,
+  "lateralThrust": 652,
+  "assistedBrakingThrust": 589,
+  "brakingThrust": 2061,
+  "rdInSystemSpeed": 368,
+  "rdInterstellarMultiplier": 22.29,
+  "ordnanceCapacity": 2550,
+  "fireControlCapacity": 165
 }
