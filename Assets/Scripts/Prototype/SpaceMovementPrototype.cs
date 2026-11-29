@@ -426,6 +426,7 @@ namespace UniCom.Prototype
             marketTime+=Time.fixedDeltaTime;
             UpdateStellarDiscovery();
             worldTraffic?.Tick(Time.fixedDeltaTime, ship.position);
+            TickRecoverables(Time.fixedDeltaTime);
             if (selectedNpc != null && (selectedNpc.Retired || selectedNpc.State == WorldTraffic.State.Docked)) selectedNpc = null;
             if(playerWrecked)return;
             if (IsDocked)

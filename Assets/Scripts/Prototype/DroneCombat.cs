@@ -203,7 +203,7 @@ namespace UniCom.Prototype
             float shield=Mathf.Min(n.CombatShields,remaining);n.CombatShields-=shield;remaining-=shield;n.CombatLastHit=Time.time;
             if(shield>0)ShieldFieldVisual.Ensure(n.Visual,n.Definition).Flash(incomingDirection);
             n.CombatHull=Mathf.Max(0,n.CombatHull-remaining);
-            if(n.CombatHull<=0){Log(ShipLog.Category.Warning,EnemyName(n)+" destroyed.");ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);}
+            if(n.CombatHull<=0){Log(ShipLog.Category.Warning,EnemyName(n)+" destroyed.");CreateShipWreck(n);ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);}
         }
         private float PlayerFireRange=>activeShipDefinition==null||systemPower[4]==0?0f:activeShipDefinition.FireControlRange*Mathf.Lerp(.75f,1.25f,systemPower[4]/6f);
         private readonly Dictionary<WorldTraffic.Npc,LineRenderer> hostileRangeRings=new Dictionary<WorldTraffic.Npc,LineRenderer>();

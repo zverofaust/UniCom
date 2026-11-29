@@ -11,15 +11,125 @@ namespace UniCom.Prototype
         private sealed class ModuleState { public int power; public bool active; public float readyAt; public int charges; }
         private readonly Dictionary<string,ModuleState> moduleStates=new Dictionary<string,ModuleState>();
         private ShipDefinition moduleOwner;
+        private sealed class Recoverable
+        {
+            public string name,kind;
+            public float mass,spin,expires,coastUntil;
+            public Vector3 position,velocity;
+            public Transform visual;
+            public ShipDefinition definition;
+        }
+        private readonly List<Recoverable> recoverables=new List<Recoverable>();
+        private Recoverable selectedRecoverable, extractionTarget;
+        private float nextResourceSpawn, extractionCycle;
+        private int extractionAttempts;
+        private string extractionKind;
+        private static Vector3 ResourceDirection(){float a=UnityEngine.Random.Range(0f,Mathf.PI*2);return new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));}
+        private Recoverable CreateRecoverable(string name,string kind,Sprite sprite,Vector3 position,Vector3 motion,float size,float mass,float spin)
+        {
+            if(sprite==null)return null;
+            var go=new GameObject(name);go.transform.position=position;
+            var art=new GameObject("Artwork");art.transform.SetParent(go.transform,false);
+            art.transform.localRotation=Quaternion.Euler(90,0,0);
+            float scale=size/Mathf.Max(.01f,sprite.bounds.size.y);
+            art.transform.localScale=new Vector3(scale,scale,1);
+            var renderer=art.AddComponent<SpriteRenderer>();renderer.sprite=sprite;renderer.sortingOrder=4;
+            if(kind=="wreck")renderer.color=new Color(.23f,.23f,.23f);
+            var item=new Recoverable{name=name,kind=kind,mass=mass,position=position,velocity=motion,spin=spin,expires=Time.time+180,visual=go.transform};
+            recoverables.Add(item);return item;
+        }
+        private void CreateShipWreck(WorldTraffic.Npc n)
+        {
+            var w=CreateRecoverable(n.Definition.displayName+"-class wreck","wreck",n.Sprite,n.Position,n.Velocity,n.Definition.visualLength,n.Definition.CurrentMass,0);
+            if(w==null)return;
+            w.definition=n.Definition;w.coastUntil=Time.time+15;
+            if(n.Visual!=null)w.visual.rotation=n.Visual.rotation;
+            int fires=UnityEngine.Random.Range(1,4);
+            for(int i=0;i<fires;i++){
+                var fire=new GameObject("Wreck fire");fire.transform.SetParent(w.visual,false);
+                fire.transform.localPosition=ResourceDirection()*n.Definition.visualLength*.2f;
+                var ps=fire.AddComponent<ParticleSystem>();var main=ps.main;
+                main.startLifetime=1.4f;main.startSpeed=.7f;main.startSize=Mathf.Max(.3f,n.Definition.visualLength*.08f);main.startColor=new ParticleSystem.MinMaxGradient(new Color(1,.35f,.04f),new Color(.2f,.2f,.2f,.45f));main.simulationSpace=ParticleSystemSimulationSpace.World;
+                var emission=ps.emission;emission.rateOverTime=7;
+            }
+        }
+        private void SpawnResource(Vector3 origin,bool interstellar)
+        {
+            bool comet=UnityEngine.Random.value<.25f;
+            int size=interstellar?UnityEngine.Random.Range(1,comet?2:3):UnityEngine.Random.Range(0,comet?2:3);
+            string tier=size==0?"small":size==1?"medium":"big";
+            int count=comet?1:size==0?7:size==1?6:2;
+            string kind=comet?"comet":"asteroid";
+            var sprite=Resources.Load<Sprite>("Bodies/"+kind+"_"+tier+UnityEngine.Random.Range(1,count+1));
+            Vector3 pos=origin+ResourceDirection()*UnityEngine.Random.Range(500f,3500f);
+            if(galaxy.IsInGravityWell(pos))return;
+            if(!interstellar&&size>0){var star=galaxy.Stars[ClosestStarIndex(pos)];if(Vector3.Distance(pos,star.Position)<galaxy.SystemRadius(star.SystemIndex)*.35f)return;}
+            CreateRecoverable(tier+" "+kind,kind,sprite,pos,ResourceDirection()*UnityEngine.Random.Range(10f,40f),size==0?12:size==1?28:65,(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
+        }
+        private void TickRecoverables(float dt)
+        {
+            if(Time.time>=nextResourceSpawn){
+                nextResourceSpawn=Time.time+8;
+                int local=0;foreach(var o in recoverables)if(o.kind!="wreck"&&Vector3.Distance(o.position,ship.position)<6000)local++;
+                if(local<8)SpawnResource(ship.position,!galaxy.IsInsideSolarSystem(ship.position));
+            }
+            for(int i=recoverables.Count-1;i>=0;i--){
+                var o=recoverables[i];
+                if(o==selectedRecoverable||o==extractionTarget)o.expires=Time.time+180;
+                if(Time.time>o.expires&&Vector3.Distance(o.position,ship.position)>BaseSensorRange){Destroy(o.visual.gameObject);recoverables.RemoveAt(i);continue;}
+                if(o.kind=="wreck"){float remaining=o.coastUntil-Time.time;o.velocity=remaining>0?o.velocity*Mathf.Clamp01(1-dt/Mathf.Max(dt,remaining)):Vector3.zero;}
+                o.position+=o.velocity*dt;o.visual.position=o.position;o.visual.Rotate(Vector3.up,o.spin*dt,Space.World);
+            }
+            if(extractionTarget==null)return;
+            if(!ModuleActive(extractionKind)||Vector3.Distance(ship.position,extractionTarget.position)>50){if(moduleStates.TryGetValue(extractionKind,out var s))s.active=false;extractionTarget=null;return;}
+            if(Time.time<extractionCycle)return;
+            extractionCycle=Time.time+5;
+            if(UnityEngine.Random.value>Mathf.Min(1,.5f+.05f*extractionAttempts++))return;
+            var target=extractionTarget;
+            int amount=Mathf.Max(1,Mathf.RoundToInt(target.mass*UnityEngine.Random.Range(.08f,.18f)));
+            int commodity=target.kind=="comet"?1:target.kind=="wreck"?2:0;
+            int accepted=Mathf.Min(amount,Mathf.Max(0,PlayerCargoCapacity-PlayerCargoUsed));
+            playerCargo.Add((WorldTraffic.Commodity)commodity,accepted);
+            Log(ShipLog.Category.Commerce,"Recovered "+accepted+" units; "+(amount-accepted)+" lost to overflow.");
+            moduleStates[extractionKind].active=false;extractionTarget=null;
+            if(selectedRecoverable==target)selectedRecoverable=null;
+            recoverables.Remove(target);Destroy(target.visual.gameObject);
+        }
+        private void DrawRecoverableContacts(Vector3 center,float scale,float cx,float cy)
+        {
+            foreach(var o in recoverables){
+                if(Vector3.Distance(ship.position,o.position)>BaseSensorRange)continue;
+                Vector3 d=SensorDelta(o.position-center);float x=cx+d.x*scale,y=cy-d.z*scale;
+                DrawRadarDisc(x,y,3,o.kind=="wreck"?Color.gray:new Color(.75f,.65f,.45f));
+                if(o==selectedRecoverable){DrawSelectionCorners(x,y,7);GUI.Label(new Rect(x+8,y-10,150,20),o.name);}
+            }
+        }
+        private bool SelectRecoverableAt(Vector2 local,Vector3 center,float scale,Rect radar)
+        {
+            selectedRecoverable=null;float best=8;
+            foreach(var o in recoverables){
+                if(Vector3.Distance(ship.position,o.position)>BaseSensorRange)continue;
+                Vector3 d=SensorDelta(o.position-center);
+                float dist=Vector2.Distance(local,new Vector2(radar.width*.5f+d.x*scale,radar.height*.5f-d.z*scale));
+                if(dist<best){best=dist;selectedRecoverable=o;}
+            }
+            if(selectedRecoverable==null)return false;
+            selectedNpc=null;selectedNavigationBody=null;return true;
+        }
         private string moduleMapMode;
         private float nextRadiationBurst, marketPingUntil;
         private Vector3 marketPingOrigin, probePosition, probeDestination;
         private float probeExpires;
         private readonly List<(int system,int commodity)> marketSignals=new List<(int,int)>();
         private bool ModuleActive(string id)=>moduleStates.TryGetValue(id,out var s)&&s.active&&ModuleConditions(id,s);
-        private static bool ModuleImplemented(string id)=>id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe";
+        private static bool ModuleImplemented(string id)=>id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining";
         private void ActivateModule(string id,ModuleState s)
         {
+            if(id=="salvage"||id=="mining"){
+                if(s.active){s.active=false;extractionTarget=null;return;}
+                if(selectedRecoverable==null||(id=="salvage")!=(selectedRecoverable.kind=="wreck")||Vector3.Distance(ship.position,selectedRecoverable.position)>50)return;
+                extractionTarget=selectedRecoverable;extractionKind=id;extractionAttempts=0;extractionCycle=Time.time+5;s.active=true;return;
+            }
             if(id=="cartography"||id=="transwarp"||id=="probe"){
                 moduleMapMode=id;showStarmap=true;starmapExpanded=true;sensorExpanded=false;starmapPanned=false;return;
             }
@@ -194,6 +304,7 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(p.x+3,p.y+42,p.width-6,32),m.description,label);
                 string info=ModulePowerRequirement(id)>0?"Power "+s.power+" / "+ModulePowerRequirement(id):id=="probe"?"Fire Control 2":"";
                 GUI.Label(new Rect(p.x+3,p.y+78,p.width-6,25),info,label);
+                if(id=="salvage"||id=="mining")GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,48),selectedRecoverable==null?"Select resource contact":selectedRecoverable.name+"\n"+Vector3.Distance(ship.position,selectedRecoverable.position).ToString("0")+" SU",label);
                 if(id=="probe")GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,24),"Probes "+s.charges+" / 5",label);
                 if(id=="repair"&&ship!=null){
                     var d=ship.GetComponent<ShipDurability>();

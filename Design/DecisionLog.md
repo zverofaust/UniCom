@@ -22,3 +22,5 @@ Dates approximate where prior discussions were summarized.
 - Approved individual module mechanics and consumables; first implementation stage adds reactor allocation, installation-order panels, consumables and self-repair. Remaining effects pending Unity validation and implementation.
 
 - Added initial intelligence/navigation and electronic warfare module effects; physical probe, full cloak AI, radiation FX and remaining effects pending.
+
+- Added initial recoverable wrecks and procedural resource contacts, with salvage and mining extraction. Runtime verification pending.

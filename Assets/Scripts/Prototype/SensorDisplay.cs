@@ -594,6 +594,7 @@ namespace UniCom.Prototype
             float sensorRadiusPixels = BaseSensorRange * scale;
             if (RadarOn(RadarFilter.Range)) DrawRadarCircle(localCx+playerX, localCy+playerY, sensorRadiusPixels,
                 new Color(0.32f, 0.95f, 0.72f, 0.72f));
+            DrawRecoverableContacts(center,scale,localCx,localCy);
             int npcContacts = DrawWorldTrafficContacts(scale, localCx+playerX, localCy+playerY, radar.width, radar.height);
             if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(center, scale, localCx, localCy);
             DrawMapGlyph(MapGlyph.Player,localCx+playerX,localCy+playerY,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg-SensorHeading);
@@ -983,6 +984,7 @@ namespace UniCom.Prototype
                 nearest = body;
                 best = dist;
             }
+            if(SelectRecoverableAt(local,center,scale,radar)){e.Use();return;}
             var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f+(ship.position.x-center.x)*scale, radar.height * 0.5f-(ship.position.z-center.z)*scale, BaseSensorRange, radarFiltersOnly: true);
             if (npc != null)
             {
