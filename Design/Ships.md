@@ -3,6 +3,6 @@
 
 **IMPLEMENTED:** definitions resolved from global/type/class JSON and variant rules; distinct class profiles. Frankfurt baseline, Eidelon upgrade, Valkyrie fast offensive, Takara durable slow, Argo cargo shuttle. Vanguard balanced battlecruiser; Valiant faster offensive battleship versus durable Dreadnought. Exact stats and roster authoritative in Assets/Resources/ShipDefs and Ships assets; do not infer roster from older sprite lists.
 
-UniCom variants have enhanced characteristics; source rules authoritative. Ship Info compares effective definition to factory design; purchase compares candidate against effective current ship. Mass shown as dry/default; no planned cargo-mass gameplay. Cargo measured by volume. **APPROVED:** Improvements separate from specialist Upgrades; future effective stat modifiers must propagate into all relevant gameplay and UI.
+UniCom variants have enhanced characteristics; source rules authoritative. Ship Info compares effective definition to factory design; purchase compares candidate against effective current ship. Mass shown as dry/default; no planned cargo-mass gameplay. Cargo measured by volume. **APPROVED:** Improvements and Upgrades are interchangeable stat enhancements, separate from slotted specialist equipment (proposed name: Modules); future effective stat modifiers must propagate into all relevant gameplay and UI.
 
 Sources: ShipDefinition.cs, UnifiedHud.cs, ShipMarket.cs.

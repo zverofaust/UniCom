@@ -10,3 +10,5 @@ Dates approximate where prior discussions were summarized.
 - November 29: ordnance prototype integrated into main at 59946934; prior branches retained. Unified HUD, individual ship profiles, dynamic Ship Info and purchase comparisons adopted.
 - November 29: visited infrastructure charting, ship-relative sensor pan, four quadrants with shared central Sector 001; quadrant overlay visual only, criminal jurisdiction still proposed.
 - November 29: living design directory and root AGENTS.md approved as cross-conversation reference; initial baseline 65d1127739435e371ee511da0a39d9215b6fd2d8. Source-level documentation only, no Unity runtime validation.
+
+- November 29: superseded the Improvement/Upgrade terminology distinction; both now mean stat enhancements. Specialist slotted equipment remains distinct; Modules and Module Slots proposed as its new terminology.
