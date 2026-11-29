@@ -1284,7 +1284,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width - 114f, 12f, 100f, 26f);
         private bool freeShips,freeCommodities;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,44f,270f,414f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,44f,270f,combatTestDropdown?Mathf.Min(650f,Screen.height-60f):414f));
         private void DrawGlobalDevtools()
         {
             GUI.depth = -100;
@@ -1308,13 +1308,49 @@ namespace UniCom.Prototype
                 long seconds=(long)System.Math.Max(0,marketTime);
                 GUI.Label(new Rect(panel.x+10f,panel.y+251f,250f,24f),
                     string.Format("GAME TIME: {0:00}:{1:00}:{2:00}",seconds/3600,(seconds/60)%60,seconds%60));
-                GUI.Box(new Rect(panel.x+5f,panel.y+280f,260f,128f),"SHIP TESTING");
-                if(ship!=null)ship.GetComponent<ShipSpriteRuntime>()?.DrawDamageTesting(
-                    new Rect(panel.x+10f,panel.y+305f,250f,100f));
+                DrawCombatTesting(panel);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }
             else {teleportEnabled=false;if(draggingPanel==5)draggingPanel=0;}
             GUI.depth = 0;
+        }
+        private bool combatTestDropdown;
+        private Sprite[] combatTestSprites;
+        private string[] combatTestLabels;
+        private int combatTestIndex;
+        private Vector2 combatTestScroll;
+        private void DrawCombatTesting(Rect panel)
+        {
+            if(combatTestSprites==null)
+            {
+                var sprites=new System.Collections.Generic.List<Sprite>();
+                foreach(var sprite in Resources.LoadAll<Sprite>("Ships"))if(sprite.name.StartsWith("ship_",System.StringComparison.Ordinal))sprites.Add(sprite);
+                sprites.Sort((a,b)=>string.CompareOrdinal(a.name,b.name));
+                combatTestSprites=sprites.ToArray();combatTestLabels=new string[sprites.Count+1];combatTestLabels[0]="Duplicate";
+                for(int i=0;i<sprites.Count;i++){var d=ShipDefinition.Resolve(sprites[i].name.Substring(5));combatTestLabels[i+1]=d.displayName+"-class ("+d.shipType+")"+(sprites[i].name.EndsWith("_unicom")?" [UniCom]":"");}
+            }
+            GUI.Box(new Rect(panel.x+5,panel.y+280,260,panel.height-286),"COMBAT TESTING");
+            if(GUI.Button(new Rect(panel.x+10,panel.y+305,250,25),combatTestLabels[combatTestIndex]+"  ▼"))combatTestDropdown=!combatTestDropdown;
+            bool old=GUI.enabled;GUI.enabled=old&&ship!=null&&worldTraffic!=null&&activeShipDefinition!=null&&!IsDocked&&!relativisticDriveEngaged&&!jumpTransitActive;
+            if(GUI.Button(new Rect(panel.x+10,panel.y+333,250,25),"Spawn Passive Enemy"))SpawnCombatTestEnemy(false);
+            if(GUI.Button(new Rect(panel.x+10,panel.y+361,250,25),"Spawn Hostile Enemy"))SpawnCombatTestEnemy(true);
+            GUI.enabled=old;
+            if(combatTestDropdown)
+            {
+                Rect list=new Rect(panel.x+10,panel.y+391,250,Mathf.Max(1,panel.height-397));
+                combatTestScroll=GUI.BeginScrollView(list,combatTestScroll,new Rect(0,0,230,combatTestLabels.Length*24));
+                for(int i=0;i<combatTestLabels.Length;i++)if(GUI.Button(new Rect(0,i*24,230,23),combatTestLabels[i])){combatTestIndex=i;combatTestDropdown=false;}
+                GUI.EndScrollView();
+            }
+        }
+        private void SpawnCombatTestEnemy(bool hostile)
+        {
+            Sprite sprite=combatTestIndex==0?null:combatTestSprites[combatTestIndex-1];
+            if(combatTestIndex==0)foreach(var candidate in combatTestSprites)if(candidate.name=="ship_"+activeShipDefinition.id){sprite=candidate;break;}
+            var npc=worldTraffic.SpawnTestEnemy(sprite,ship.position,hostile);
+            if(npc==null){Log(ShipLog.Category.Warning,"Combat test spawn failed: no clear location or sprite.");return;}
+            InitDroneNpc(npc);
+            Log(ShipLog.Category.Systems,(hostile?"Hostile":"Passive")+" test enemy spawned: "+npc.Definition.displayName+"-class.");
         }
         private bool injectFundsOpen;
         private string injectFundsText="1000";

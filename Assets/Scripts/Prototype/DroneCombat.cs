@@ -110,6 +110,8 @@ namespace UniCom.Prototype
             if(Time.time>=nextWave)defencePool=0;
             if(IsDocked||jumpTransitActive||relativisticDriveEngaged||droneDurability==null||droneDurability.IsDestroyed){engagedNpcs.Clear();defencePool=0;}
             engagedNpcs.RemoveWhere(n=>!DroneTargetValid(n)||Vector3.Distance(ship.position,n.Visual.position)>DroneRange);
+            if(worldTraffic!=null&&!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed)
+                foreach(var n in worldTraffic.Ships)if(n.TestEnemy&&n.TestAggressive&&DroneTargetValid(n)&&Vector3.Distance(ship.position,n.Visual.position)<=DroneRange)engagedNpcs.Add(n);
             foreach(var n in engagedNpcs)StartNpcCycle(n);
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
                 if(n.CombatShields>=0&&!n.Retired&&n.CombatHull>0)
@@ -172,6 +174,7 @@ namespace UniCom.Prototype
             worldTraffic.Retain(droneLock,WorldTraffic.PersistenceReason.Attack,60);
             activeOrder=nextOrder;int attack=Mathf.RoundToInt(n*OffensiveFraction(activeOrder));
             defencePool=(n-attack)*activeShipDefinition.defensiveEfficiency;
+            if(droneLock.TestEnemy)droneLock.TestAggressive=true;
             engagedNpcs.Add(droneLock);StartNpcCycle(droneLock);
             LaunchDrones(droneLock,Mathf.RoundToInt(attack*activeShipDefinition.offensiveEfficiency),false,activeOrder);
         }

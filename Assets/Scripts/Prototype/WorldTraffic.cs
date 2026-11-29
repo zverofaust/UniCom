@@ -46,6 +46,9 @@ namespace UniCom.Prototype
             internal float CombatShields=-1, CombatHull, CombatLastHit;
             internal int CombatDrones, CombatDefenders;
             internal float CombatNextAttack, CombatDefencePool;
+            internal bool TestEnemy, TestAggressive;
+            internal float TestManeuverUntil;
+            internal int TestManeuver, TestOrbitSign=1;
             public GalaxyChunkPrototype.Body Home, Destination;
             public enum Allegiance { Civilian, UniCom, Pirate }
             public Allegiance Affiliation = Allegiance.Civilian;
@@ -816,6 +819,51 @@ namespace UniCom.Prototype
         public Vector3 RenderPosition(Npc npc, float frameOffset = 0f) =>
             Vector3.Lerp(npc.PreviousPosition, npc.Position, Mathf.Clamp01((tickAccumulator + frameOffset) / Step));
 
+        public Npc SpawnTestEnemy(Sprite sprite, Vector3 observer, bool hostile)
+        {
+            if(sprite==null||galaxy.Stars.Count==0)return null;
+            var def=ShipDefinition.Resolve(sprite.name.Substring(5));
+            var npc=new Npc{Definition=def,Sprite=sprite,TestEnemy=true,TestAggressive=hostile,
+                Affiliation=Npc.Allegiance.Pirate,Duty=Assignment.Guard,State=State.Holding};
+            float angle=(float)random.NextDouble()*360f;
+            bool found=false;
+            for(int i=0;i<48;i++)
+            {
+                float radius=180f+60f*(i/12);
+                Vector3 pos=observer+Quaternion.Euler(0,angle+i*30f,0)*Vector3.forward*radius;
+                if(!Clear(pos,pos,npc)||ships.Exists(other=>!other.Retired&&Vector3.Distance(other.Position,pos)<Mathf.Max(30f,(other.Definition.visualLength+def.visualLength)*.75f)))continue;
+                npc.Position=npc.PreviousPosition=pos;found=true;break;
+            }
+            if(!found)return null;
+            npc.Home=galaxy.Stars[0];
+            foreach(var star in galaxy.Stars)if((star.Position-npc.Position).sqrMagnitude<(npc.Home.Position-npc.Position).sqrMagnitude)npc.Home=star;
+            npc.Id=++nextId;npc.A=npc.Position;npc.B=observer;
+            ships.Add(npc);RefreshVisuals(observer);return npc;
+        }
+        private void AdvanceTestEnemy(Npc npc,float dt,Vector3 observer)
+        {
+            if(!npc.TestAggressive){npc.Velocity=Vector3.zero;return;}
+            Vector3 delta=observer-npc.Position;delta.y=0;
+            float distance=delta.magnitude;
+            Vector3 toward=distance>.01f?delta/distance:Vector3.forward;
+            Vector3 tangent=Vector3.Cross(Vector3.up,toward)*npc.TestOrbitSign;
+            if(simulationTime>=npc.TestManeuverUntil)
+            {
+                npc.TestManeuver=random.Next(4);npc.TestOrbitSign=random.Next(2)==0?-1:1;
+                npc.TestManeuverUntil=simulationTime+3f+(float)random.NextDouble()*4f;
+            }
+            float preferred=Mathf.Max(110f,npc.Definition.visualLength*2f);
+            Vector3 direction=distance>420f?toward:distance<preferred*.65f?-toward:
+                npc.TestManeuver==0?toward:npc.TestManeuver==1?-toward:
+                npc.TestManeuver==2?tangent:(tangent+toward*.35f).normalized;
+            if(distance>preferred*2.5f&&Vector3.Dot(direction,toward)<0)direction=toward;
+            float speed=npc.Definition.maxSpeed*.55f;
+            float accel=Mathf.Max(1f,npc.Definition.forwardThrust/npc.Definition.CurrentMass);
+            Vector3 v=Vector3.MoveTowards(npc.Velocity,direction*speed,accel*dt);
+            Vector3 end=npc.Position+v*dt;
+            if(!Clear(npc.Position,end,npc)){v=Vector3.zero;end=npc.Position;npc.TestManeuverUntil=0;}
+            npc.Velocity=v;npc.Position=end;
+        }
         public void Tick(float dt, Vector3 observer)
         {
             ObservePosition(observer);
@@ -831,14 +879,15 @@ namespace UniCom.Prototype
                     var npc = ships[i];
                     if (npc.Duty == Assignment.Fleet) continue;
                     npc.PreviousPosition = npc.Position;
-                    if (!IsSystemActive(npc.Home.SystemIndex) && !IsPersistent(npc) && npc.State != State.Jumping)
+                    if(npc.TestEnemy){if(!npc.Retired)AdvanceTestEnemy(npc,Step,observer);}
+                    else if (!IsSystemActive(npc.Home.SystemIndex) && !IsPersistent(npc) && npc.State != State.Jumping)
                         npc.Retired = true;
                     else Advance(npc, Step);
                     if (!npc.Retired) continue;
                     if (npc.Visual != null) UnityEngine.Object.Destroy(npc.Visual.gameObject);
                     npc.Visual = null;
                     nearby.Remove(npc);
-                    if (npc.Authority == Organization.None) populations[npc.Home.SystemIndex]--;
+                    if (!npc.TestEnemy && npc.Authority == Organization.None) populations[npc.Home.SystemIndex]--;
                     ships.RemoveAt(i);
                 }
                 Replenish(Step);
@@ -1135,7 +1184,7 @@ namespace UniCom.Prototype
             nearby.Clear();
             float range2 = activationRange * activationRange;
             foreach (var npc in ships)
-                if (npc.State != State.Docked && npc.State != State.Jumping && (npc.Position-observer).sqrMagnitude <= range2)
+                if (!npc.Retired && npc.State != State.Docked && npc.State != State.Jumping && (npc.Position-observer).sqrMagnitude <= range2)
                     nearby.Add(npc);
             nearby.Sort((a,b) => (a.Position-observer).sqrMagnitude.CompareTo((b.Position-observer).sqrMagnitude));
             if (nearby.Count > visualLimit) nearby.RemoveRange(visualLimit, nearby.Count-visualLimit);

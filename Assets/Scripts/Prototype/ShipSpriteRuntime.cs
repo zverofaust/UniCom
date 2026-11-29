@@ -52,18 +52,5 @@ namespace UniCom.Prototype
             durability.Initialize(definition);
         }
 
-        public void DrawDamageTesting(Rect rect)
-        {
-            if(definition==null||durability==null)return;
-            GUI.Label(new Rect(rect.x,rect.y,rect.width,22),
-                definition.displayName+"-class ("+definition.shipType+")");
-            GUI.Label(new Rect(rect.x,rect.y+23,rect.width,22),
-                "Hull "+durability.Hull.ToString("0")+"/"+durability.MaxHull.ToString("0"));
-            GUI.Label(new Rect(rect.x,rect.y+46,rect.width,22),
-                "Shields "+durability.Shields.ToString("0")+"/"+durability.MaxShields.ToString("0")+
-                "   Regen "+definition.shieldRegenRate.ToString("0.#")+"/s");
-            if(GUI.Button(new Rect(rect.x,rect.y+72,rect.width,25),"TEST HIT: 100"))
-                durability.ApplyDamage(100f);
-        }
     }
 }
