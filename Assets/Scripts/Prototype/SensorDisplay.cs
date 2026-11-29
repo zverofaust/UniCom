@@ -12,8 +12,7 @@ namespace UniCom.Prototype
         private float expandedSensorRange = 8000f;
         private int starmapZoomTier = 1;
         private bool sensorExpanded;
-        private Vector3 sensorPanCenter;
-        private int sensorPanSystem=-1;
+        private Vector3 sensorPanOffset;
         private bool sensorPanned, sensorPointerDown, sensorDragging;
         private Vector2 sensorPress;
         private int sensorClickCount;
@@ -33,7 +32,7 @@ namespace UniCom.Prototype
                 StarmapZoomFractions[starmapZoomTier];
             // Preserve identical world units per pixel on both axes.
             // The galaxy is circular, not an ellipse, regardless of viewport shape.
-            float span = Mathf.Max(full.width, full.height) * fraction;
+            float span = Mathf.Max(Mathf.Max(full.width, full.height),showQuadrants?galaxy.RingBoundary(3)*2.4f:0f) * fraction;
             float shortSide = Mathf.Min(viewport.width, viewport.height);
             float worldWidth = span * viewport.width / shortSide;
             float worldHeight = span * viewport.height / shortSide;
@@ -466,6 +465,7 @@ namespace UniCom.Prototype
         {
             if (body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)
                 return WormholeInSensorRange(body) && (body == selectedNavigationBody || RadarOn(RadarFilter.Anomalies));
+            if ((body.Kind==GalaxyChunkPrototype.BodyKind.Station||body.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge)&&!exploredSystems.Contains(body.SystemIndex))return false;
             if (body == selectedNavigationBody) return true;
             switch (body.Kind)
             {
@@ -506,7 +506,7 @@ namespace UniCom.Prototype
             {
                 sensorExpanded = !sensorExpanded;
                 if(sensorExpanded) expandedSensorRange=SensorRanges[sensorZoomTier];
-                sensorPanned=false; sensorPointerDown=false; sensorPanSystem=-1;
+                sensorPanned=false; sensorPointerDown=false; sensorPanOffset=Vector3.zero;
                 if (sensorExpanded) { starmapExpanded = false; starmapPanned=false; starmapPointerDown=false; starmapDragging=false; }
             }
             var radar = sensorExpanded ? ExpandedRadarViewport(panel) :
@@ -556,7 +556,8 @@ namespace UniCom.Prototype
             {
                 if (!RadarBodyVisible(body)) continue;
                 // Major celestial objects remain charted even outside active sensor range.
-                bool major = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ||
+                bool major = body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.Star ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
@@ -594,6 +595,7 @@ namespace UniCom.Prototype
                 }
             }
             if(!sensorExpanded&&GUI.Button(new Rect(radar.x+3,radar.y+3,25,19),new GUIContent(dynamicSensors?"D":"N","Toggle north-up / heading-up")))dynamicSensors=!dynamicSensors;
+            if(sensorExpanded&&GUI.Button(new Rect(radar.x,radar.yMax+5,120,24),"Center on Ship")){sensorPanned=false;sensorPanOffset=Vector3.zero;}
             if (sensorExpanded) DrawExpandedSelection(panel, true);
         }
 
@@ -707,6 +709,7 @@ namespace UniCom.Prototype
             DrawChartedWormholes(map, bounds);
             DrawFleetDebugOverlay(map, bounds);
             if (showSectorGrid) DrawSectorGrid(map, bounds);
+            if (showQuadrants) DrawQuadrants(map,bounds);
             if (autopilotActive && HasNavigationTarget)
             {
                 Vector3 previous = ship.position;
@@ -751,6 +754,25 @@ namespace UniCom.Prototype
 
         }
 
+        private void DrawQuadrants(Rect map,Rect bounds)
+        {
+            float radius=galaxy.RingBoundary(3),inner=galaxy.RingBoundary(0);
+            Vector2 Point(float x,float z)=>new Vector2((x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-z)/bounds.height*map.height);
+            Color color=new Color(.75f,.55f,.35f,.85f);
+            for(int i=0;i<4;i++)
+            {
+                float a=i*Mathf.PI*.5f;
+                DrawStarmapConnection(Point(Mathf.Sin(a)*inner,Mathf.Cos(a)*inner),Point(Mathf.Sin(a)*radius,Mathf.Cos(a)*radius),color);
+            }
+            string[] names={"Alpha","Beta","Gamma","Delta"};
+            var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=starmapExpanded?14:10,normal={textColor=color}};
+            for(int i=0;i<4;i++)
+            {
+                float a=(-45+90*i)*Mathf.Deg2Rad;
+                Vector2 pos=Point(Mathf.Sin(a)*radius*1.09f,Mathf.Cos(a)*radius*1.09f);
+                if(pos.x>=0&&pos.x<=map.width&&pos.y>=0&&pos.y<=map.height)GUI.Label(new Rect(pos.x-35,pos.y-10,70,20),names[i],style);
+            }
+        }
         private void DrawSectorGrid(Rect map, Rect bounds)
         {
             Color gridColor = new Color(0.43f, 0.75f, 0.85f, 0.78f);
@@ -888,13 +910,6 @@ namespace UniCom.Prototype
         private Vector3 SensorMapCenter(Rect radar,float scale)
         {
             if(!sensorExpanded)return ship.position;
-            int system=ClosestStarIndex(ship.position);
-            if(system!=sensorPanSystem)
-            {
-                sensorPanSystem=system;sensorPanned=false;sensorPointerDown=false;
-            }
-            Vector3 star=galaxy.Stars[system].Position;
-            float radius=galaxy.SystemRadius(system);
             Event e=Event.current;
             bool allowed=radar.Contains(e.mousePosition) && !OverGlobalDevtools(e.mousePosition) &&
                 true;
@@ -908,13 +923,13 @@ namespace UniCom.Prototype
                 if(!sensorDragging && (e.mousePosition-sensorPress).sqrMagnitude>=16f)
                 {
                     sensorDragging=true;
-                    if(!sensorPanned)sensorPanCenter=ship.position;
+                    if(!sensorPanned)sensorPanOffset=Vector3.zero;
                     sensorPanned=true;
                     Vector2 movement=e.mousePosition-sensorPress;
-                    sensorPanCenter+=new Vector3(-movement.x/scale,0f,movement.y/scale);
+                    sensorPanOffset+=new Vector3(-movement.x/scale,0f,movement.y/scale);
                 }
                 else if(sensorDragging)
-                    sensorPanCenter+=new Vector3(-e.delta.x/scale,0f,e.delta.y/scale);
+                    sensorPanOffset+=new Vector3(-e.delta.x/scale,0f,e.delta.y/scale);
                 e.Use();
             }
             else if(e.type==EventType.MouseUp && e.button==0)
@@ -925,8 +940,8 @@ namespace UniCom.Prototype
                 sensorDragging=false;
             }
             if(!sensorPanned)return ship.position;
-            sensorPanCenter=star+Vector3.ClampMagnitude(sensorPanCenter-star,radius);
-            return sensorPanCenter;
+            sensorPanOffset=Vector3.ClampMagnitude(sensorPanOffset,Mathf.Max(expandedSensorRange*2f,galaxy.SystemRadius(ClosestStarIndex(ship.position))));
+            return ship.position+sensorPanOffset;
         }
 
         private void HandleSensorSelection(Rect radar, float scale, Vector3 center)
@@ -942,7 +957,7 @@ namespace UniCom.Prototype
             foreach (var body in galaxy.Bodies)
             {
                 if (!RadarBodyVisible(body)) continue;
-                bool major = body.Kind != GalaxyChunkPrototype.BodyKind.Station && body.Kind != GalaxyChunkPrototype.BodyKind.Wormhole;
+                bool major = body.Kind != GalaxyChunkPrototype.BodyKind.Wormhole;
                 if (!major && !nearbyContacts.Contains(body)) continue;
                 Vector3 delta = SensorDelta(body.Position - center);
                 Vector2 p = new Vector2(radar.width * 0.5f + delta.x * scale,
@@ -1041,7 +1056,7 @@ namespace UniCom.Prototype
             bool planet = body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
                 body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
                 body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
-            return (star ? (body.SystemIndex == 0 ? 214f : 236f) : bridge ? 112f : planet ? 90f : 70f) +
+            return (star ? (body.SystemIndex == 0 ? 236f : 258f) : bridge ? 112f : planet ? 90f : 70f) +
                 (showDistance && !bridge ? 23f : 0f);
         }
 
@@ -1127,6 +1142,8 @@ namespace UniCom.Prototype
                             galaxy.GetRegion(body.Position)), style);
                     y += 22f;
                 }
+                GUI.Label(new Rect(info.x+10f,y,info.width-20f,20f),"QUADRANT: "+galaxy.QuadrantName(body.Position),style);
+                y+=22f;
                 GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
                     "JUMPS: " + JumpDistanceToSystem(body.SystemIndex), style);
                 y += 22f;
@@ -1195,7 +1212,7 @@ namespace UniCom.Prototype
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Moon)moons++;
             }
             float contentWidth=Mathf.Max(1,width-22);
-            float contentHeight=(sensors&&star!=null?220+stations*24:100)+340;
+            float contentHeight=(sensors&&star!=null?242+stations*24:122)+340;
             Vector2 scroll=GUI.BeginScrollView(column,sensors?sensorInfoScroll:starInfoScroll,new Rect(0,0,contentWidth,Mathf.Max(column.height,contentHeight)));
             if(sensors)sensorInfoScroll=scroll;else starInfoScroll=scroll;
             var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold};
@@ -1204,6 +1221,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(6,y,w,20),"System: "+(star==null?"N/A":star.Name));y+=22;
             GUI.Label(new Rect(6,y,w,20),"Ring: "+GalaxyChunkPrototype.RegionName(galaxy.GetRegion(ship.position)));y+=22;
             GUI.Label(new Rect(6,y,w,20),"Sector: "+galaxy.GetSector(ship.position).ToString("000"));y+=22;
+            GUI.Label(new Rect(6,y,w,20),"Quadrant: "+galaxy.QuadrantName(ship.position));y+=22;
             if(sensors&&star!=null)
             {
                 string[] lines={"Star type: "+GalaxyChunkPrototype.StellarTypeName(star.StarType),"Planets: "+star.PlanetCount,"Moons: "+moons,"Colonies: "+star.ColonyCount,"UniCom authority: "+star.UniComAuthority+" / 10","Stations: "+stations};
@@ -1211,7 +1229,8 @@ namespace UniCom.Prototype
                 foreach(var body in galaxy.Bodies)
                     if(body.SystemIndex==system&&body.Kind==GalaxyChunkPrototype.BodyKind.Station)
                     {
-                        if(GUI.Toggle(new Rect(6,y,w,22),selectedNavigationBody==body,body.Name,"Button")){if(selectedNavigationBody!=body)SelectInfoStation(body);}
+                        var link=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleLeft,fontStyle=FontStyle.Bold,normal={textColor=selectedNavigationBody==body?Color.white:new Color(.35f,.8f,1f)}};
+                        if(GUI.Button(new Rect(20,y,w-14,22),new GUIContent(body.Name,"Select station"),link))SelectInfoStation(body);
                         y+=24;
                     }
             }

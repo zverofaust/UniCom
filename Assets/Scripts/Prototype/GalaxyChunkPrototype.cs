@@ -150,6 +150,11 @@ namespace UniCom.Prototype
                 region == GalacticRegion.Mids ? 14 : 38;
             return offset + wedge;
         }
+        public string QuadrantName(Vector3 position)
+        {
+            if(GetSector(position)==1)return "Central";
+            return position.z>=0?(position.x<0?"Alpha":"Beta"):(position.x<0?"Delta":"Gamma");
+        }
         public static string RegionName(GalacticRegion region)
         {
             switch (region)
