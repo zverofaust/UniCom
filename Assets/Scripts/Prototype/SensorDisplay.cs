@@ -720,6 +720,7 @@ namespace UniCom.Prototype
                     DrawSelectionCorners(x, y, 7f);
                 }
             }
+            DrawModuleMapOverlay(map,bounds);
             DrawChartedWormholes(map, bounds);
             DrawFleetDebugOverlay(map, bounds);
             if (showSectorGrid) DrawSectorGrid(map, bounds);
@@ -1021,6 +1022,7 @@ namespace UniCom.Prototype
             Event e = Event.current;
             if (e.type != (starmapExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
                 !map.Contains(e.mousePosition) || (!starmapExpanded&&e.mousePosition.x>map.xMax-22) || OverGlobalDevtools(e.mousePosition)) return;
+            if(HandleModuleMapClick(map,bounds))return;
             GalaxyChunkPrototype.Body nearest = null;
             float best = 7f;
             foreach (var star in galaxy.Stars)

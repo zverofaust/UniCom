@@ -55,6 +55,7 @@ namespace UniCom.Prototype
             if (remaining > 0f) Hull = Mathf.Max(0f, Hull - remaining);
         }
 
+        public void ApplyHullDamage(float amount){if(definition!=null&&!IsDestroyed&&amount>0)Hull=Mathf.Max(0,Hull-amount);}
         public void RepairHull(float amount)
         {
             if (definition == null || amount <= 0f) return;

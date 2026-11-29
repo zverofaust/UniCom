@@ -11,6 +11,101 @@ namespace UniCom.Prototype
         private sealed class ModuleState { public int power; public bool active; public float readyAt; public int charges; }
         private readonly Dictionary<string,ModuleState> moduleStates=new Dictionary<string,ModuleState>();
         private ShipDefinition moduleOwner;
+        private string moduleMapMode;
+        private float nextRadiationBurst, marketPingUntil;
+        private Vector3 marketPingOrigin, probePosition, probeDestination;
+        private float probeExpires;
+        private readonly List<(int system,int commodity)> marketSignals=new List<(int,int)>();
+        private bool ModuleActive(string id)=>moduleStates.TryGetValue(id,out var s)&&s.active&&ModuleConditions(id,s);
+        private static bool ModuleImplemented(string id)=>id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe";
+        private void ActivateModule(string id,ModuleState s)
+        {
+            if(id=="cartography"||id=="transwarp"||id=="probe"){
+                moduleMapMode=id;showStarmap=true;starmapExpanded=true;sensorExpanded=false;starmapPanned=false;return;
+            }
+            if(id=="emp"){
+                if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
+                    if(!n.Retired&&(n.TestAggressive||engagedNpcs.Contains(n)||n.Affiliation==WorldTraffic.Npc.Allegiance.Pirate)&&Vector3.Distance(n.Position,ship.position)<=100f){
+                        n.ModuleStunnedUntil=Time.time+5f;n.CombatNextAttack=Mathf.Max(n.CombatNextAttack,Time.time+5f);
+                    }
+                s.readyAt=Time.time+300f;return;
+            }
+            if(id=="market_receiver"){
+                marketSignals.Clear();marketPingOrigin=ship.position;marketPingUntil=Time.time+60f;
+                foreach(var pair in commodityMarkets){
+                    if(Vector3.Distance(pair.Key.Position,ship.position)>250000f)continue;
+                    foreach(var o in pair.Value.Orders)
+                        if(o.StationSells&&o.Quantity>0&&(int)o.Commodity!=6&&o.Price<CommodityMarket.ReferencePrice(o.Commodity)){
+                            var signal=(pair.Key.SystemIndex,(int)o.Commodity);
+                            if(!marketSignals.Contains(signal))marketSignals.Add(signal);
+                            knownSystems.Add(signal.Item1);
+                        }
+                }
+                s.readyAt=Time.time+600f;return;
+            }
+            s.active=!s.active;
+        }
+        private bool HandleModuleMapClick(Rect map,Rect bounds)
+        {
+            if(string.IsNullOrEmpty(moduleMapMode))return false;
+            var e=Event.current;
+            if(!moduleStates.TryGetValue(moduleMapMode,out var s)||!ModuleConditions(moduleMapMode,s)){moduleMapMode=null;e.Use();return true;}
+            Vector3 point=new Vector3(bounds.xMin+(e.mousePosition.x-map.x)/map.width*bounds.width,0,bounds.yMax-(e.mousePosition.y-map.y)/map.height*bounds.height);
+            string id=moduleMapMode;e.Use();
+            if(id=="transwarp"){
+                if(Vector3.Distance(point,ship.position)>150000f)return true;
+                TeleportTo(point);s.readyAt=Time.time+900f;
+            }else if(id=="cartography"){
+                Vector3 direction=point-ship.position;if(direction.sqrMagnitude<1f)return true;
+                foreach(var star in galaxy.Stars){Vector3 delta=star.Position-ship.position;if(delta.magnitude<=300000f&&Vector3.Angle(direction,delta)<=12.5f)RecordStellarScan(star.SystemIndex);}
+                s.readyAt=Time.time+1200f;
+            }else if(id=="probe"){
+                if(!s.active){if(s.charges<=0)return true;s.charges--;s.active=true;probePosition=ship.position;probeExpires=Time.time+600f;}
+                probeDestination=point;
+            }
+            moduleMapMode=null;starmapExpanded=false;return true;
+        }
+        private void DrawModuleMapOverlay(Rect map,Rect bounds)
+        {
+            Vector2 Point(Vector3 p)=>new Vector2((p.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-p.z)/bounds.height*map.height);
+            if(moduleMapMode=="transwarp"||Time.time<marketPingUntil){
+                bool jump=moduleMapMode=="transwarp";Vector3 origin=jump?ship.position:marketPingOrigin;
+                float radius=jump?150000f:250000f*Mathf.Clamp01((Time.time-(marketPingUntil-60f))/3f);
+                Vector2 previous=Point(origin+Vector3.right*radius);
+                for(int i=1;i<=96;i++){float a=i*Mathf.PI*2/96;Vector2 next=Point(origin+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*radius);DrawStarmapConnection(previous,next,new Color(.3f,.9f,.7f,.7f));previous=next;}
+            }
+            if(Time.time<marketPingUntil)foreach(var signal in marketSignals){
+                Vector2 p=Point(galaxy.Stars[signal.system].Position);DrawCommodityIcon(new Rect(p.x+5+signal.commodity*12,p.y-8,12,12),signal.commodity);
+            }
+            if(ModuleActive("probe")){Vector2 p=Point(probePosition);DrawRadarDisc(p.x,p.y,4f,Color.cyan);}
+            if(!string.IsNullOrEmpty(moduleMapMode))GUI.Label(new Rect(8,8,map.width-16,24),moduleMapMode=="transwarp"?"CLICK TO ENGAGE TRANSWARP JUMP":"CLICK ANYWHERE ON STARMAP");
+        }
+        private void UpdateModuleWorld()
+        {
+            if(!starmapExpanded)moduleMapMode=null;
+            if(Time.time>=nextRadiationBurst){
+                nextRadiationBurst=Time.time+10f;
+                foreach(var star in galaxy.Stars)if(star.StarType==GalaxyChunkPrototype.StellarType.Neutron&&Vector3.Distance(star.Position,ship.position)<=star.Radius*12f){
+                    if(!ModuleActive("radiation"))ship.GetComponent<ShipDurability>()?.ApplyHullDamage(100f);break;
+                }
+            }
+            if(moduleStates.TryGetValue("probe",out var p)&&p.active){
+                if(Time.time>=probeExpires){p.active=false;p.readyAt=Time.time+600f;}
+                else{
+                    probePosition=Vector3.MoveTowards(probePosition,probeDestination,1000f*Time.deltaTime);
+                    foreach(var star in galaxy.Stars){
+                        float distance=Vector3.Distance(star.Position,probePosition);
+                        if(distance<=6000f)RecordStellarScan(star.SystemIndex);
+                        if(distance<=galaxy.SystemRadius(star.SystemIndex))RecordModuleVisit(star.SystemIndex);
+                    }
+                }
+            }
+        }
+        private void RecordModuleVisit(int system){
+            knownSystems.Add(system);exploredSystems.Add(system);
+            visitedSectors.Add(galaxy.GetSector(galaxy.Stars[system].Position));
+            if(jumpNetwork!=null)foreach(var link in jumpNetwork.Connections){if(link.From==system)knownSystems.Add(link.To);if(link.To==system)knownSystems.Add(link.From);}
+        }
         private string[] InstalledModuleIds=>activeShipDefinition?.installedModules??Array.Empty<string>();
         private void SyncModuleStates()
         {
@@ -41,11 +136,12 @@ namespace UniCom.Prototype
         private void UpdateModuleEffects()
         {
             SyncModuleStates();
+            UpdateModuleWorld();
             foreach(var pair in moduleStates)
             {
                 var s=pair.Value;
                 if(!s.active)continue;
-                if(!ModuleConditions(pair.Key,s)){s.active=false;continue;}
+                if(!ModuleConditions(pair.Key,s)){s.active=false;if(pair.Key=="probe")s.readyAt=Time.time+600f;continue;}
                 if(pair.Key=="repair")
                 {
                     var d=ship==null?null:ship.GetComponent<ShipDurability>();
@@ -103,11 +199,11 @@ namespace UniCom.Prototype
                     var d=ship.GetComponent<ShipDurability>();
                     if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
                 }
-                bool implemented=id=="repair";
-                string status=!implemented?"Effect pending":s.active?"ACTIVE":ModuleConditions(id,s)?"READY":"Insufficient power";
+                bool implemented=ModuleImplemented(id);
+                string status=!implemented?"Effect pending":s.active?"ACTIVE":Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);
-                bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleConditions(id,s));
-                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),s.active?"STOP":"USE"))s.active=!s.active;
+                bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
+                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"REDIRECT PROBE":"LAUNCH PROBE"):s.active?"STOP":"USE"))ActivateModule(id,s);
                 GUI.enabled=old;
             }
         }

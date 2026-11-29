@@ -53,7 +53,8 @@ namespace UniCom.Prototype
         private void DrawChartedStar(int index,float x,float y)
         {
             if(showAllStarsDev || exploredSystems.Contains(index))DrawRadarDisc(x,y,3f,showAuthorityColors?AuthorityColor(galaxy.Stars[index].UniComAuthority):galaxy.Stars[index].Tint);
-            else DrawUnknownStar(x,y,!scannedSystems.Contains(index));
+            else if(scannedSystems.Contains(index))DrawRadarDisc(x,y,3f,galaxy.Stars[index].Tint);
+            else DrawUnknownStar(x,y,true);
         }
         private Color AuthorityColor(int authority)
         {

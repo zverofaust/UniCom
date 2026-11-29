@@ -20,3 +20,5 @@ Dates approximate where prior discussions were summarized.
 - Ship-bound modules, variable slot costs, hull compatibility and colony/archetype Hangar service restrictions approved; initial purchase UI and data framework implemented, effects pending.
 
 - Approved individual module mechanics and consumables; first implementation stage adds reactor allocation, installation-order panels, consumables and self-repair. Remaining effects pending Unity validation and implementation.
+
+- Added initial intelligence/navigation and electronic warfare module effects; physical probe, full cloak AI, radiation FX and remaining effects pending.

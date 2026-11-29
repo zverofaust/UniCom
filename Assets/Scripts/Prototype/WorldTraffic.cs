@@ -46,6 +46,7 @@ namespace UniCom.Prototype
             internal float CombatShields=-1, CombatHull, CombatLastHit;
             internal int CombatDrones;
             internal float CombatNextAttack, CombatDefencePool;
+            internal float ModuleStunnedUntil;
             internal bool TestEnemy, TestAggressive;
             internal float TestManeuverUntil;
             internal int TestManeuver, TestOrbitSign=1;
@@ -889,7 +890,8 @@ namespace UniCom.Prototype
                     var npc = ships[i];
                     if (npc.Duty == Assignment.Fleet) continue;
                     npc.PreviousPosition = npc.Position;
-                    if(npc.TestEnemy){if(!npc.Retired)AdvanceTestEnemy(npc,Step,observer);}
+                    if(Time.time<npc.ModuleStunnedUntil&&!npc.Retired){npc.Relativistic=false;npc.Spool=0;npc.Position+=npc.Velocity*Step;}
+                    else if(npc.TestEnemy){if(!npc.Retired)AdvanceTestEnemy(npc,Step,observer);}
                     else if (!IsSystemActive(npc.Home.SystemIndex) && !IsPersistent(npc) && npc.State != State.Jumping)
                         npc.Retired = true;
                     else Advance(npc, Step);
