@@ -27,10 +27,12 @@ namespace UniCom.Prototype
     private Rect HudSection(int i)
     {
         Rect p=UnifiedHudRect();float[] edges={0,.23f,.39f,.58f,.79f,1};
-        if(i==3){float w=Mathf.Max(110,p.width*.105f);return new Rect(p.width*.685f-w*.5f,p.y+24,w,p.height-27);}
+        if(i==3){float w=Mathf.Max(110,p.width*.105f);return new Rect(p.width*.58f+3,p.y+1,w,p.height-4);}
+        if(i==4){float w=Mathf.Max(190,p.width*.155f);return new Rect(p.xMax-w-3,p.y+24,w,p.height-27);}
         return new Rect(p.width*edges[i]+3+(i==2?34:0),p.y+24,p.width*(edges[i+1]-edges[i])-6-(i==2?34:0),p.height-27);
     }
-    private Rect CompactSelectedRect(){Rect p=HudSection(4);p.height*=.75f;return p;}
+    private Rect CompactSelectedRect()=>HudSection(4);
+    private Rect ModuleHudRect(){Rect a=HudSection(3),b=HudSection(4);return new Rect(a.xMax+6,a.y,Mathf.Max(0,b.x-a.xMax-12),a.height);}
     private void DrawUnifiedHud()
     {
         Rect p=UnifiedHudRect();hudTipText=null;DrawOpaqueDockingBackground(p);
@@ -47,13 +49,6 @@ namespace UniCom.Prototype
         Rect nav=HudSection(2);
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),"SPD "+velocity.magnitude.ToString("0.0")+" U/s");
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),autopilotActive||trackingNpc!=null?"AUTO: ON":"AUTO: OFF",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight});
-        if(droneLock!=null)
-        {
-            float boundary=(HudSection(3).xMax+HudSection(4).x)*.5f;
-            var lockedStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=14,fontStyle=FontStyle.Bold};
-            lockedStyle.normal.textColor=new Color(1f,.25f,.25f);
-            GUI.Label(new Rect(boundary-60,p.y+1,120,22),"LOCKED",lockedStyle);
-        }
         if(!string.IsNullOrEmpty(hudTipText))DrawHudTooltip(hudTipAnchor,hudTipText);
     }
 

@@ -4,3 +4,5 @@
 Expanded Sensor map north-up, player-relative pan, grid/path anchored to ship; system info and contextual selected object, indented station links. Starmap location, sector/ring/quadrant, colony/station filters, discovery, optional quadrant overlay independent of zoom. Mini quadrant labels italic. Ship Log filters N S C I W C, communications italic, trade/rumour station links select not auto-navigate. Scroll UI should not zoom camera. Verify actual layout and interactions.
 
 Sources: UnifiedHud.cs, SensorDisplay.cs, StellarDiscovery.cs, ShipLog.cs, ShipMarket.cs, WindowManager.cs.
+
+**IMPLEMENTED / runtime VERIFY:** Ordnance adjacent to Sensor, full HUD height with lock/unlock control; compact selected object at right, ship type in first information row, six square contextual icon positions with empty insets, no compact cargo scan or lock action. Reserved ModuleHudRect between Ordnance and selection; no module panels/effects yet.

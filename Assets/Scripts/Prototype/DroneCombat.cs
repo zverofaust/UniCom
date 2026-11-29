@@ -362,9 +362,23 @@ namespace UniCom.Prototype
         {
             EnsureDroneShip();if(activeShipDefinition==null)return;
             Rect p=DroneCombatRect();DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
-            float x=p.x+4,y=p.y+2,w=p.width-8,row=Mathf.Min(28,(p.height-4)/7f);
+            float x=p.x+4,y=p.y+2,w=p.width-8,row=Mathf.Min(28,(p.height-4)/8f);
             var compact=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
             var large=new GUIStyle(compact){fontSize=11,fontStyle=FontStyle.Bold};
+            var target=selectedNpc;
+            bool locked=DroneTargetValid(droneLock),pending=pendingDroneLock!=null;
+            bool previous=GUI.enabled;
+            GUI.enabled=previous&&(locked||pending||DroneTargetValid(target));
+            Color lockColor=GUI.backgroundColor;
+            if(locked)GUI.backgroundColor=new Color(.35f,.85f,.65f);
+            if(GUI.Button(new Rect(x,y,w,row),locked?"UNLOCK":pending?"CANCEL LOCK":"LOCK"))
+            {
+                if(locked||pending){droneLock=null;pendingDroneLock=null;droneLockProgress=0;}
+                else {pendingDroneLock=target;droneLockProgress=0;}
+            }
+            GUI.backgroundColor=lockColor;GUI.enabled=previous;
+            QueueHudTooltip(new Rect(x,y,w,row),locked?"Locked: "+EnemyName(droneLock):pending?"Acquiring target":"Lock selected ship");
+            y+=row;
             int max=AvailableAttackWave;
             GUI.Label(new Rect(x,y,w,row),"Ordnance: "+droneStock+" / "+activeShipDefinition.OrdnanceCapacity,large);y+=row;
             for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(x+i*w/3,y,w/3-2,row),(int)nextOrder==i,((CombatOrder)i).ToString(),new GUIStyle(GUI.skin.button){fontSize=9,padding=new RectOffset(0,0,0,0)}))nextOrder=(CombatOrder)i;
