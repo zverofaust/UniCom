@@ -32,7 +32,7 @@ namespace UniCom.Prototype
                 StarmapZoomFractions[starmapZoomTier];
             // Preserve identical world units per pixel on both axes.
             // The galaxy is circular, not an ellipse, regardless of viewport shape.
-            float span = Mathf.Max(Mathf.Max(full.width, full.height),showQuadrants?galaxy.RingBoundary(3)*2.4f:0f) * fraction;
+            float span = Mathf.Max(Mathf.Max(full.width, full.height),galaxy.RingBoundary(3)*2.4f) * fraction;
             float shortSide = Mathf.Min(viewport.width, viewport.height);
             float worldWidth = span * viewport.width / shortSide;
             float worldHeight = span * viewport.height / shortSide;
@@ -709,7 +709,7 @@ namespace UniCom.Prototype
             DrawChartedWormholes(map, bounds);
             DrawFleetDebugOverlay(map, bounds);
             if (showSectorGrid) DrawSectorGrid(map, bounds);
-            if (showQuadrants) DrawQuadrants(map,bounds);
+            if (showQuadrants || !starmapExpanded) DrawQuadrants(map,bounds);
             if (autopilotActive && HasNavigationTarget)
             {
                 Vector3 previous = ship.position;
@@ -758,14 +758,14 @@ namespace UniCom.Prototype
         {
             float radius=galaxy.RingBoundary(3),inner=galaxy.RingBoundary(0);
             Vector2 Point(float x,float z)=>new Vector2((x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-z)/bounds.height*map.height);
-            Color color=new Color(.75f,.55f,.35f,.85f);
+            Color color=new Color(.75f,.55f,.35f,.32f);
             for(int i=0;i<4;i++)
             {
                 float a=i*Mathf.PI*.5f;
-                DrawStarmapConnection(Point(Mathf.Sin(a)*inner,Mathf.Cos(a)*inner),Point(Mathf.Sin(a)*radius,Mathf.Cos(a)*radius),color);
+                if(starmapExpanded&&showQuadrants)DrawStarmapConnection(Point(Mathf.Sin(a)*inner,Mathf.Cos(a)*inner),Point(Mathf.Sin(a)*radius,Mathf.Cos(a)*radius),color);
             }
             string[] names={"Alpha","Beta","Gamma","Delta"};
-            var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=starmapExpanded?14:10,normal={textColor=color}};
+            var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Italic,fontSize=starmapExpanded?14:10,normal={textColor=new Color(.75f,.55f,.35f,.48f)}};
             for(int i=0;i<4;i++)
             {
                 float a=(-45+90*i)*Mathf.Deg2Rad;
