@@ -1285,7 +1285,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width - 114f, 12f, 100f, 26f);
         private bool freeShips,freeCommodities;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,44f,270f,(combatTestDropdown||playerShipDropdown)?Mathf.Min(740f,Screen.height-60f):475f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,44f,270f,475f));
         private void DrawGlobalDevtools()
         {
             GUI.depth = -100;
@@ -1312,10 +1312,17 @@ namespace UniCom.Prototype
                 DrawCombatTesting(panel);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }
-            else {teleportEnabled=false;if(draggingPanel==5)draggingPanel=0;}
+            else {teleportEnabled=false;combatTestDropdown=playerShipDropdown=false;if(draggingPanel==5)draggingPanel=0;}
             GUI.depth = 0;
         }
         private bool combatTestDropdown,playerShipDropdown;
+        private Rect CombatShipDropdownRect(Rect panel)
+        {
+            float bottom=Screen.height-HudHeight-8f;
+            float width=Mathf.Min(310f,Mathf.Max(1f,panel.x-12f));
+            float height=Mathf.Min(480f,Mathf.Max(1f,bottom-12f));
+            return new Rect(Mathf.Max(4f,panel.x-width-6f),Mathf.Clamp(panel.y+40f,8f,Mathf.Max(8f,bottom-height)),width,height);
+        }
         private Sprite[] combatTestSprites;
         private string[] combatTestLabels;
         private int combatTestIndex;
@@ -1343,10 +1350,13 @@ namespace UniCom.Prototype
             if(GUI.Button(new Rect(panel.x+10,panel.y+417,250,28),"Reset"))ResetCombatTesting();
             if(combatTestDropdown||playerShipDropdown)
             {
-                Rect list=new Rect(panel.x+10,panel.y+475,250,Mathf.Max(1,panel.height-481));
-                combatTestScroll=GUI.BeginScrollView(list,combatTestScroll,new Rect(0,0,230,combatTestLabels.Length*24));
-                for(int i=playerShipDropdown?1:0;i<combatTestLabels.Length;i++)if(GUI.Button(new Rect(0,i*24,230,23),combatTestLabels[i])){if(playerShipDropdown){if(!playerWrecked&&ship.GetComponent<ShipSpriteRuntime>().SelectShip(combatTestSprites[i-1].name.Substring(5))){ClearCombatTestState();StopTestFlight();droneShipId=null;EnsureDroneShip();}playerShipDropdown=false;}else{combatTestIndex=i;combatTestDropdown=false;}}
+                Rect list=CombatShipDropdownRect(panel);
+                DrawOpaqueDockingBackground(list);GUI.Box(list,GUIContent.none);
+                float contentWidth=Mathf.Max(1,list.width-20);
+                combatTestScroll=GUI.BeginScrollView(list,combatTestScroll,new Rect(0,0,contentWidth,combatTestLabels.Length*24));
+                for(int i=playerShipDropdown?1:0;i<combatTestLabels.Length;i++)if(GUI.Button(new Rect(0,i*24,contentWidth,23),combatTestLabels[i])){if(playerShipDropdown){if(!playerWrecked&&ship.GetComponent<ShipSpriteRuntime>().SelectShip(combatTestSprites[i-1].name.Substring(5))){ClearCombatTestState();StopTestFlight();droneShipId=null;EnsureDroneShip();}playerShipDropdown=false;}else{combatTestIndex=i;combatTestDropdown=false;}}
                 GUI.EndScrollView();
+                if(Event.current.isMouse&&list.Contains(Event.current.mousePosition))Event.current.Use();
             }
         }
         private void SpawnCombatTestEnemy(bool hostile)
@@ -1377,7 +1387,7 @@ namespace UniCom.Prototype
             if(Event.current.isMouse)Event.current.Use();
         }
         private bool OverGlobalDevtools(Vector2 point) =>
-            injectFundsOpen || draggingPanel==5 || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && GlobalDevtoolsPanel.Contains(point));
+            injectFundsOpen || draggingPanel==5 || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && (GlobalDevtoolsPanel.Contains(point)||((combatTestDropdown||playerShipDropdown)&&CombatShipDropdownRect(GlobalDevtoolsPanel).Contains(point))));
         private void DrawFleetDebugOverlay(Rect map, Rect bounds)
         {
             if (!showFleetsDev || worldTraffic == null) return;
