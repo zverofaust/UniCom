@@ -62,7 +62,7 @@ namespace UniCom.Prototype
         if(Event.current.type!=EventType.Repaint)return;
         var style=new GUIStyle(GUI.skin.label){fontSize=11,alignment=TextAnchor.MiddleCenter};
         Vector2 size=style.CalcSize(new GUIContent(text))+new Vector2(12,6);
-        Rect tip=new Rect(Mathf.Clamp(anchor.center.x-size.x*.5f,0,Mathf.Max(0,Screen.width-size.x)),Mathf.Min(anchor.yMax+3,Screen.height-size.y),size.x,size.y);
+        Rect tip=new Rect(Mathf.Clamp(anchor.center.x-size.x*.5f,0,Mathf.Max(0,Screen.width-size.x)),anchor.yMax+3+size.y<=Screen.height?anchor.yMax+3:Mathf.Max(0,anchor.y-size.y-3),size.x,size.y);
         DrawOpaqueDockingBackground(tip);GUI.Box(tip,GUIContent.none);GUI.Label(tip,text,style);
     }
     private string PowerEffect(int i)
@@ -95,7 +95,9 @@ namespace UniCom.Prototype
         Color hull=hu>.65f?new Color(.25f,.85f,.4f):hu>.3f?new Color(.95f,.8f,.2f):new Color(.95f,.25f,.2f);
         for(int i=0;i<20;i++){float h=(b.height-16)/20;float y=b.yMax-13-(i+1)*h;DrawRadarLine(new Rect(b.x+3,y,11,Mathf.Max(1,h-1)),sh*20>i?new Color(.2f,.6f,1):new Color(.12f,.18f,.23f));DrawRadarLine(new Rect(b.x+17,y,11,Mathf.Max(1,h-1)),hu*20>i?hull:new Color(.12f,.18f,.23f));}
         GUI.Label(new Rect(b.x+2,b.yMax-15,30,15),"S  H",new GUIStyle(GUI.skin.label){fontSize=10});
-        GUI.Label(b,new GUIContent("", "Shields "+droneDurability.Shields.ToString("0")+"/"+droneDurability.MaxShields+" | Hull "+droneDurability.Hull.ToString("0")+"/"+droneDurability.MaxHull));
+        string shieldStatus=droneDurability.Shields>=droneDurability.MaxShields?"Full":droneDurability.ShieldRechargeRate<=0?"Offline":droneDurability.ShieldRechargeDelayRemaining>0?"Recharge in "+droneDurability.ShieldRechargeDelayRemaining.ToString("0.0")+"s":"+"+droneDurability.ShieldRechargeRate.ToString("0.0")+" HP/s";
+        QueueHudTooltip(new Rect(b.x,b.y,16,b.height),"Shields: "+droneDurability.Shields.ToString("0.0")+" / "+droneDurability.MaxShields.ToString("0")+" ("+(sh*100).ToString("0.0")+"%) | "+shieldStatus);
+        QueueHudTooltip(new Rect(b.x+16,b.y,16,b.height),"Hull: "+droneDurability.Hull.ToString("0.0")+" / "+droneDurability.MaxHull.ToString("0")+" ("+(hu*100).ToString("0.0")+"%)");
     }
     private void DrawPowerPanel(Rect p)
     {
@@ -116,7 +118,17 @@ namespace UniCom.Prototype
             QueueHudTooltip(plus,"+ "+effect);
             QueueHudTooltip(new Rect(x+20,y+13,Mathf.Max(1,w-40),h),PowerEffect(i));
             float step=(w-40)/6;
-            for(int j=0;j<6;j++)DrawRadarLine(new Rect(x+20+j*step,y+15,Mathf.Max(1,step-2),Mathf.Max(3,h-4)),j<systemPower[i]?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
+            for(int j=0;j<6;j++)
+            {
+                Rect slot=new Rect(x+20+j*step,y+13,Mathf.Max(1,step),h);
+                int desired=j+1;
+                bool old=GUI.enabled;
+                GUI.enabled=old&&PowerUsed-systemPower[i]+desired<=15;
+                if(GUI.Button(slot,GUIContent.none,GUIStyle.none))SetPower(i,desired);
+                GUI.enabled=old;
+                DrawRadarLine(new Rect(slot.x,slot.y+2,Mathf.Max(1,slot.width-2),Mathf.Max(3,h-4)),j<systemPower[i]?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
+                QueueHudTooltip(slot,"Set "+powerNames[i]+" to "+desired+" | "+PowerEffect(i)+(PowerUsed-systemPower[i]+desired>15?" | Insufficient power":""));
+            }
             y+=row;
         }
 

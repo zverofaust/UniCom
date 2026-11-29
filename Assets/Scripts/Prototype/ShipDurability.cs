@@ -23,12 +23,14 @@ namespace UniCom.Prototype
             lastShieldHitTime = float.NegativeInfinity;
         }
 
+        public float ShieldRechargeRate=>definition==null?0f:Mathf.Max(0f,definition.shieldRegenRate*RegenerationMultiplier);
+        public float ShieldRechargeDelayRemaining=>definition==null?0f:Mathf.Max(0f,definition.shieldRegenDelay-(Time.time-lastShieldHitTime));
         private void Update()
         {
-            if (definition == null || IsDestroyed || Shields >= MaxShields) return;
+            if (definition == null || IsDestroyed || Shields >= MaxShields || ShieldRechargeDelayRemaining>0f) return;
 
             Shields = Mathf.Min(MaxShields,
-                Shields + RegenerationMultiplier / 3f * Time.deltaTime);
+                Shields + ShieldRechargeRate * Time.deltaTime);
         }
 
         /// <summary>Simple shield -> defensive drones -> hull damage order; resistances are future work.</summary>

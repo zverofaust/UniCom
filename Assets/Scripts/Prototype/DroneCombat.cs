@@ -160,7 +160,7 @@ namespace UniCom.Prototype
             if(activeShipDefinition==null||ship==null||droneShipId==activeShipDefinition.id)return;
             droneShipId=activeShipDefinition.id;droneStock=activeShipDefinition.OrdnanceCapacity;defencePool=0;playerOrbitCommitment=0;playerInitialDefence=0;engagedNpcs.Clear();npcOrders.Clear();nextWave=0;droneLock=null;autoAttack=false;autoAttackTarget=null;
             droneDurability=ship.GetComponent<ShipDurability>();
-            if(droneDurability!=null)droneDurability.DefensiveAbsorption=null;
+            if(droneDurability!=null){droneDurability.DefensiveAbsorption=null;droneDurability.RegenerationMultiplier=PowerFactor(1);}
             if(droneMaterial==null)droneMaterial=new Material(Shader.Find("Sprites/Default"));
         }
         private LineRenderer DroneLine(string name)
@@ -264,8 +264,8 @@ namespace UniCom.Prototype
                 foreach(var n in worldTraffic.Ships)if(n.TestEnemy&&n.TestAggressive&&DroneTargetValid(n)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.Definition.FireControlRange))engagedNpcs.Add(n);
             foreach(var n in engagedNpcs)StartNpcCycle(n);
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
-                if(n.CombatShields>=0&&!n.Retired&&n.CombatHull>0)
-                    n.CombatShields=Mathf.Min(n.Definition.shields,n.CombatShields+dt/3f);
+                if(n.CombatShields>=0&&!n.Retired&&n.CombatHull>0&&Time.time-n.CombatLastHit>=n.Definition.shieldRegenDelay)
+                    n.CombatShields=Mathf.Min(n.Definition.shields,n.CombatShields+Mathf.Max(0f,n.Definition.shieldRegenRate)*dt);
             if(droneDurability!=null)
                 ShieldFieldVisual.Ensure(ship,activeShipDefinition).Draw(droneDurability.Shields,droneDurability.MaxShields,!IsDocked&&!relativisticDriveEngaged&&!jumpTransitActive);
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
