@@ -45,6 +45,7 @@ namespace UniCom.Prototype
         DrawIntegrityBars();
         DrawSensorWindow();
         DrawDroneCombat();
+        DrawModuleHud();
         if(HasSelectedObject)DrawFloatingSelectedObject();else GUI.Box(CompactSelectedRect(),GUIContent.none);
         Rect nav=HudSection(2);
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),"SPD "+velocity.magnitude.ToString("0.0")+" U/s");
