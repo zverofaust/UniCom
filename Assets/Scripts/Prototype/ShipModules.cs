@@ -22,13 +22,14 @@ namespace UniCom.Prototype
                 bool installed=Array.IndexOf(d.installedModules,m.id)>=0;
                 bool compatible=m.Compatible(d);
                 GUI.Label(new Rect(0,y,w,22),m.name+" | "+m.slots+" slots | "+m.price.ToString("N0")+" ₵");
-                GUI.Label(new Rect(0,y+22,w*.68f,22),installed?"Installed (effect pending)":!compatible?"Incompatible hull":used+m.slots>d.auxiliarySlots?"Insufficient slots":m.description);
+                GUI.Label(new Rect(0,y+22,w*.68f,22),installed?(m.id=="repair"?"Installed":"Installed (effect pending)"):!compatible?"Incompatible hull":used+m.slots>d.auxiliarySlots?"Insufficient slots":m.description);
                 bool old=GUI.enabled;
                 GUI.enabled=old&&(installed||StationOffersModule(dockedStation,m)&&compatible&&used+m.slots<=d.auxiliarySlots&&playerCredits>=m.price);
                 if(GUI.Button(new Rect(w*.69f,y+22,w*.31f,30),installed?"Remove":"Purchase & Install"))
                 {
                     if(installed){d.installedModules=d.installedModules.Where(id=>id!=m.id).ToArray();long refund=m.price/3;playerCredits+=refund;d.moduleInvestment=Math.Max(0,d.moduleInvestment-m.price);Log(ShipLog.Category.Commerce,m.name+" removed.");}
                     else {playerCredits-=m.price;d.moduleInvestment+=m.price;d.installedModules=d.installedModules.Concat(new[]{m.id}).ToArray();Log(ShipLog.Category.Commerce,m.name+" installed.");}
+                    SyncModuleStates();
                 }
                 GUI.enabled=old;
             }

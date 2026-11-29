@@ -7,7 +7,7 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private enum DockPage { Overview, Market, Hangar, Contacts, SystemTelemetry, CriminalActivity }
-        private enum DockMarketTab { Commodities, Ships, MarketLeads }
+        private enum DockMarketTab { Commodities, Ships, MarketLeads, Consumables }
         private int hangarTab;
         private DockPage dockPage = DockPage.Overview;
         private DockMarketTab dockMarketTab = DockMarketTab.Commodities;
@@ -235,9 +235,9 @@ namespace UniCom.Prototype
             }
             else if (dockPage == DockPage.Market)
             {
-                string[] tabs={"Commodities","Ships","Market Leads"};
-                float tw=w/3f;
-                for(int i=0;i<3;i++)
+                string[] tabs={"Commodities","Ships","Market Leads","Consumables"};
+                float tw=w/4f;
+                for(int i=0;i<4;i++)
                     if(GUI.Toggle(new Rect(x+i*tw,y,tw-2,32),dockMarketTab==(DockMarketTab)i,tabs[i],"Button"))dockMarketTab=(DockMarketTab)i;
                 var area=new Rect(x,y+40,w,body.yMax-y-46);
                 if(dockMarketTab==DockMarketTab.Commodities)DrawCommodityMarket(area);
@@ -246,6 +246,7 @@ namespace UniCom.Prototype
                     if(HasHangar(dockedStation))DrawShipMarket(area);
                     else GUI.Label(area,"No ships available at this station.");
                 }
+                else if(dockMarketTab==DockMarketTab.Consumables)DrawModuleConsumables(area);
                 else DrawMarketLeads(area);
             }
             else if (dockPage == DockPage.Hangar && HasHangar(dockedStation))

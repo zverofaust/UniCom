@@ -363,6 +363,7 @@ namespace UniCom.Prototype
                 if (dockingWindowMinimized) HandleWorldNavigationInput();
                 return;
             }
+            UpdateModuleEffects();
             ReadControls();
             HandleWorldNavigationInput();
             UpdateGalacticAutopilot();

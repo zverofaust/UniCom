@@ -12,3 +12,5 @@ Sources: UnifiedHud.cs, SensorDisplay.cs, StellarDiscovery.cs, ShipLog.cs, ShipM
 **IMPLEMENTED / runtime VERIFY:** selected object spans full HUD height; two rows of three square actions expand to panel width with 5 px side margins and 3 px gaps, subject to vertical information-space constraint.
 
 **IMPLEMENTED / runtime VERIFY:** three blank full-height Module HUD panels, equal widths with 6 px gaps, drawn using the same empty GUI.Box as the unselected object panel. Layout and rendering isolated in ModuleHud.cs; no module behavior yet.
+
+**IMPLEMENTED / VERIFY:** Module panels show installed equipment in installation order, power and status; self-repair functional in source, other controls disabled pending effects. Reactor rows dynamically include installed module subsystems; Market Consumables includes ordnance and probes.

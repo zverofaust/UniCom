@@ -13,7 +13,7 @@ namespace UniCom.Prototype
     private float PowerFactor(int i)=>powerFactors[systemPower[i]];
     private float ShieldDamageFactor=>Mathf.Lerp(1.25f,.75f,systemPower[1]/6f);
     private float SpoolFactor()=>systemPower[3]==2?1.5f:systemPower[3]==4?.8f:systemPower[3]==5?.7f:systemPower[3]==6?.6f:1f;
-    private int PowerUsed=>systemPower[0]+systemPower[1]+systemPower[3]+systemPower[4];
+    private int PowerUsed=>systemPower[0]+systemPower[1]+systemPower[3]+systemPower[4]+ModulePowerUsed;
     private void SetPower(int i,int value)
     {
         if(i==2||value<0||value>6||PowerUsed-systemPower[i]+value>ReactorCapacity)return;
@@ -304,7 +304,9 @@ namespace UniCom.Prototype
     {
         DrawNavigationBackground(p);GUI.Box(p,GUIContent.none);
         float x=p.x+5,w=p.width-10,y=p.y+3;
-        float row=Mathf.Min(42,(p.height-25)/4);
+        SyncModuleStates();
+        int extra=0;foreach(var id in InstalledModuleIds)if(ModulePowerRequirement(id)>0&&id!="iff")extra++;
+        float row=Mathf.Min(42,(p.height-25)/(4+extra));
         var small=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
         GUI.Label(new Rect(x,y,w,20),"REACTOR "+PowerUsed+" / "+ReactorCapacity,new GUIStyle(small){fontSize=14,fontStyle=FontStyle.Bold});y+=20;
         foreach(int i in allocatableSystems)
@@ -332,7 +334,7 @@ namespace UniCom.Prototype
             }
             y+=row;
         }
-
+        DrawModulePowerRows(x,y,w,row,small);
     }
  }
 }
