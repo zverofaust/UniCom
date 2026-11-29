@@ -7,7 +7,7 @@ private Rect NavigationWindowRect()=>FloatingRect(navigationWindowPosition,new R
 private static void DrawReadoutInset(Rect rect){Color old=GUI.color;GUI.color=new Color(.025f,.035f,.048f,1);GUI.DrawTexture(rect,Texture2D.whiteTexture);GUI.color=old;GUI.Box(rect,GUIContent.none);}
 private void DrawNavigationWindow(){
 Rect p=DragPanel(NavigationWindowRect(),9,ref navigationWindowPosition,70);
-DrawNavigationBackground(p);GUI.Box(p,"NAVIGATION");DrawCollapseButton(p,9);
+DrawNavigationBackground(p);GUI.Box(p,"NAVIGATION");
 if(GUI.Button(new Rect(p.xMax-64,p.y+5,27,24),navigationWindowMinimized?"+":"-")){navigationWindowPosition=p.position;navigationWindowMinimized=!navigationWindowMinimized;}
 DrawReadoutInset(new Rect(p.x+7,p.y+30,p.width-14,navigationWindowMinimized?24:92));
 GUI.Label(new Rect(p.x+12,p.y+32,p.width-24,20),string.Format("SPEED: {0:0.0} SU/s",velocity.magnitude));
