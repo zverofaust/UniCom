@@ -600,14 +600,17 @@ namespace UniCom.Prototype
                     var member=fleet.Members[i];if(member.Retired)continue;
                     eligible=member.DrivePower>=2&&Vector3.Distance(member.Position,fleet.Position+FormationOffset(fleet,i))<35f&&FlightRoute.WellClearance(galaxy,member.Position,goal+FormationOffset(fleet,i))>500f+drive*dt+drive*drive/1400f;
                 }
-                bool ready=eligible&&fleet.Speed<2f;
-                foreach(var member in fleet.Members)if(!member.Retired)ready&=member.Velocity.magnitude<2f&&Vector3.Angle(member.FlightHeading,fleet.Heading)<3f&&member.Cooldown<=0;
+                float spoolTravel=cruise*Mathf.Max(0f,spool-fleet.Spool);
+                bool ready=eligible&&fleet.Speed<=cruise+1f&&FlightRoute.WellClearance(galaxy,fleet.Position,goal)>500f+drive*dt+drive*drive/1400f+spoolTravel;
+                for(int i=0;i<fleet.Members.Count;i++){
+                    var member=fleet.Members[i];if(member.Retired)continue;
+                    ready&=!galaxy.IsInGravityWell(member.Position)&&member.Velocity.magnitude<=member.Definition.maxSpeed*member.PropulsionFactor+1f&&Vector3.Angle(member.FlightHeading,fleet.Heading)<3f&&member.Cooldown<=0&&FlightRoute.WellClearance(galaxy,member.Position,goal+FormationOffset(fleet,i))>500f+drive*dt+drive*drive/1400f+spoolTravel;
+                }
                 if(!fleet.Driving)fleet.Spool=ready?fleet.Spool+dt:0f;
                 bool rd=eligible&&(fleet.Driving||fleet.Spool>=Mathf.Max(.2f,spool));
                 if(fleet.Driving&&!rd){fleet.Spool=0;foreach(var member in fleet.Members)member.Cooldown=Mathf.Max(member.Cooldown,member.Definition.rdCooldown);}
                 foreach(var member in fleet.Members)member.ChargeProgress=!rd&&fleet.Spool>0?Mathf.Clamp01(fleet.Spool/Mathf.Max(.2f,spool)):0f;
-                bool prepare=eligible&&fleet.Members.TrueForAll(n=>n.Retired||n.Cooldown<=0);
-                float desiredSpeed=rd?drive:prepare?0f:Mathf.Min(cruise*.75f,Mathf.Sqrt(2f*20f*distance))*Mathf.Clamp01(1f-headingError/90f);
+                float desiredSpeed=rd?drive:Mathf.Min(cruise*.75f,Mathf.Sqrt(2f*20f*distance))*Mathf.Clamp01(1f-headingError/90f);
                 fleet.Speed=Mathf.MoveTowards(fleet.Speed,desiredSpeed,(rd?220f:Mathf.Max(20f,fleet.Speed>cruise?DriveExitBraking:20f))*dt);
                 float speed=fleet.Speed;
                 // Swept collision check for the flagship; detour around blocking bodies.
@@ -1050,15 +1053,18 @@ namespace UniCom.Prototype
             if(delta.magnitude<20f&&n.EscapeRoute!=null){n.EscapeIndex++;StopNpcDrive(n);CombatMove(n,Vector3.zero,dt);return;}
             Vector3 dir2=delta.normalized;
             float drive=n.Definition.rdInSystemSpeed*ReactorRules.Factor(6);
-            bool safe=!galaxy.IsInGravityWell(n.Position)&&FlightRoute.WellClearance(galaxy,n.Position,n.Position+delta)>500f+drive*dt+drive*drive/1400f;
+            float spoolDuration=Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(6));
+            float spoolTravel=n.Relativistic?0f:n.Definition.maxSpeed*Mathf.Max(0f,spoolDuration-n.Spool);
+            bool safe=!galaxy.IsInGravityWell(n.Position)&&FlightRoute.WellClearance(galaxy,n.Position,n.Position+delta)>500f+drive*dt+drive*drive/1400f+spoolTravel;
             if(!safe||n.Cooldown>0){
                 StopNpcDrive(n);n.SetProfile(ReactorProfile.SublightEscape);
                 CombatMove(n,dir2*n.Definition.maxSpeed*n.PropulsionFactor,dt);return;
             }
             n.EscapeDriving=true;n.SetProfile(ReactorProfile.DriveEscape);
             if(!n.Relativistic){
-                CombatMove(n,dir2*Mathf.Min(1f,n.Definition.maxSpeed),dt);
-                if(Vector3.Angle(n.FlightHeading,dir2)<3f&&n.Velocity.magnitude<2f)n.Spool+=dt;else n.Spool=0;
+                float cruise=n.Definition.maxSpeed*n.PropulsionFactor;
+                CombatMove(n,dir2*cruise,dt);
+                if(Vector3.Angle(n.FlightHeading,dir2)<3f&&n.Velocity.magnitude<=cruise+1f&&!galaxy.IsInGravityWell(n.Position))n.Spool+=dt;else n.Spool=0;
                 n.ChargeProgress=n.Spool>0?Mathf.Clamp01(n.Spool/Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(n.DrivePower))):0f;
                 if(n.Spool>=Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(n.DrivePower))){n.Relativistic=true;n.Spool=0;n.ChargeProgress=0;}
                 return;
@@ -1324,7 +1330,7 @@ namespace UniCom.Prototype
                 (driveSpeed * driveSpeed - cruise * cruise) / (2f * DriveExitBraking)) +
                 driveSpeed * dt + 20f;
             float spoolDistance = cruise * Mathf.Max(0f, (npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower)) - npc.Spool);
-            bool eligible = npc.DrivePower>=2 && npc.Destination != null &&
+            bool eligible = npc.DrivePower>=2 && npc.Destination != null && !galaxy.IsInGravityWell(npc.Position) &&
                 Vector3.Distance(npc.SegmentStart,goal) >= MinimumDriveLeg &&
                 distance > exitDistance + spoolDistance &&
                 clearDistance > wellExitDistance + spoolDistance + driveSpeed * 2f &&
@@ -1336,8 +1342,11 @@ namespace UniCom.Prototype
             }
             if (!npc.Relativistic)
             {
-                if(eligible){CombatMove(npc,delta.normalized*Mathf.Min(1f,cruise),dt);if(npc.Velocity.magnitude<2f&&Vector3.Angle(npc.FlightHeading,delta)<3f&&!galaxy.IsInGravityWell(npc.Position))npc.Spool+=dt;else npc.Spool=0;npc.ChargeProgress=npc.Spool>0?Mathf.Clamp01(npc.Spool/Mathf.Max(.2f,npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower))):0f;if(npc.Spool<Mathf.Max(.2f,npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower)))return;}else npc.Spool=0;
-                if (eligible && npc.Spool >= Mathf.Max(0f,(npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower))))
+                float duration=Mathf.Max(.2f,npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower));
+                bool aligned=Vector3.Angle(npc.FlightHeading,delta)<3f;
+                if(eligible&&aligned&&npc.Velocity.magnitude<=cruise+1f)npc.Spool+=dt;else npc.Spool=0;
+                npc.ChargeProgress=npc.Spool>0?Mathf.Clamp01(npc.Spool/duration):0f;
+                if (eligible && npc.Spool >= duration)
                 {
                     npc.Relativistic = true;
                     npc.Spool = 0f;npc.ChargeProgress=0;
