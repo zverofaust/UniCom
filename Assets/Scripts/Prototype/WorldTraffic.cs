@@ -313,6 +313,10 @@ namespace UniCom.Prototype
             public GalaxyChunkPrototype.Body Destination;
             public Vector3 Position, Heading = Vector3.forward;
             public float Wait, Spool, Speed;
+            public List<Vector3> Route;
+            public int RouteIndex;
+            public Vector3 RouteGoal;
+            public bool Driving;
             public readonly Queue<GalaxyChunkPrototype.Body> Gates = new Queue<GalaxyChunkPrototype.Body>();
             public bool Jumping;
         }
@@ -415,19 +419,36 @@ namespace UniCom.Prototype
             if (outward.sqrMagnitude < 0.01f) outward = Vector3.forward;
             return site.Position + outward * (site.Radius * 3f + 350f);
         }
-        private void PlaceFleet(NavalFleet fleet, bool snap, float dt)
+        private Vector3 FormationOffset(NavalFleet fleet,int i)
         {
-            Vector3 side = Vector3.Cross(Vector3.up, fleet.Heading);
-            for (int i = 0; i < fleet.Members.Count; i++)
-            {
-                var npc = fleet.Members[i];
-                Vector3 offset = i == 0 ? Vector3.zero : side * ((i % 2 == 0 ? -1f : 1f) * (80f + 40f*((i-1)/2))) - fleet.Heading * (100f + 90f*((i-1)/2));
-                npc.PreviousPosition = npc.Position;
-                npc.Position = fleet.Position + offset;
-                if (snap) npc.PreviousPosition = npc.Position;
-                npc.Velocity = snap ? Vector3.zero : (npc.Position - npc.PreviousPosition)/dt;
-                npc.A = npc.Position; npc.B = npc.Position + fleet.Heading;
-                npc.State = fleet.Jumping ? State.Jumping : State.Transit;
+            if(i==0)return Vector3.zero;
+            Vector3 side=Vector3.Cross(Vector3.up,fleet.Heading);
+            return side*((i%2==0?-1f:1f)*(80f+40f*((i-1)/2)))-fleet.Heading*(100f+90f*((i-1)/2));
+        }
+        private void PlaceFleet(NavalFleet fleet,bool snap,float dt)
+        {
+            for(int i=0;i<fleet.Members.Count;i++){
+                var npc=fleet.Members[i];if(npc.Retired)continue;
+                Vector3 slot=fleet.Position+FormationOffset(fleet,i);
+                npc.PreviousPosition=npc.Position;
+                if(snap){npc.Position=slot;npc.PreviousPosition=slot;npc.Velocity=Vector3.zero;npc.FlightHeading=fleet.Heading;npc.AngularVelocity=0;}
+                else if(fleet.Driving){
+                    // Coordinated drive translation preserves the existing separation.
+                    npc.Velocity=fleet.Heading*fleet.Speed;
+                    npc.Position+=npc.Velocity*dt;
+                    npc.FlightHeading=fleet.Heading;
+                }else{
+                    Vector3 error=slot-npc.Position;
+                    float cap=npc.Definition.maxSpeed*npc.PropulsionFactor;
+                    Vector3 desired=Vector3.ClampMagnitude(fleet.Heading*Mathf.Min(fleet.Speed,cap)+error*.8f,cap);
+                    npc.Velocity=SteerVelocity(npc,desired,dt);
+                    Vector3 v=npc.Velocity;
+                    npc.Position=galaxy.ResolveMovement(npc.Position,npc.Position+v*dt,Mathf.Max(1.8f,npc.Definition.visualLength*.5f),ref v);
+                    npc.Velocity=v;
+                }
+                npc.Relativistic=fleet.Driving;
+                npc.A=npc.Position;npc.B=npc.Position+fleet.Heading;
+                npc.State=fleet.Jumping?State.Jumping:State.Transit;
             }
         }
         // Compare direct travel with a gate-network itinerary using travel-time weights.
@@ -503,13 +524,14 @@ namespace UniCom.Prototype
                 if (fleet.Wait > 0f)
                 {
                     fleet.Wait -= dt;
-                    if (fleet.Wait > 0f) { PlaceFleet(fleet,false,dt); continue; }
+                    if (fleet.Wait > 0f) { fleet.Driving=false;fleet.Speed=0;PlaceFleet(fleet,false,dt); continue; }
                     if (fleet.Jumping)
                     {
                         var gate = fleet.Gates.Dequeue();
                         var receiving = bridgePairs[gate];
                         gateActivated?.Invoke(receiving,true);
                         fleet.Position = NavalArrival(receiving);
+                        fleet.Route=null;fleet.Driving=false;
                         foreach (var npc in fleet.Members) npc.Home = receiving;
                         fleet.Jumping = false;
                         PlaceFleet(fleet,true,dt);
@@ -518,28 +540,40 @@ namespace UniCom.Prototype
                     PlanFleet(fleet);
                 }
                 var target = fleet.Gates.Count > 0 ? fleet.Gates.Peek() : fleet.Destination;
-                Vector3 goal = fleet.Gates.Count > 0 ? target.Position : NavalArrival(target);
-                Vector3 delta = goal - fleet.Position;
+                Vector3 destination=fleet.Gates.Count>0?target.Position:NavalArrival(target);
+                if(fleet.Route==null||Vector3.Distance(fleet.RouteGoal,destination)>5f){
+                    fleet.RouteGoal=destination;fleet.RouteIndex=0;
+                    fleet.Route=FlightRoute.Plan(galaxy,fleet.Position,destination,230f,true)??FlightRoute.Plan(galaxy,fleet.Position,destination,20f,false);
+                }
+                if(fleet.Route==null){fleet.Speed=0;fleet.Driving=false;PlaceFleet(fleet,false,dt);continue;}
+                Vector3 goal=fleet.Route[fleet.RouteIndex];
+                Vector3 delta=goal-fleet.Position;
                 float distance = delta.magnitude;
-                if (distance < 10f)
-                {
+                if(distance<10f){
+                    if(fleet.RouteIndex+1<fleet.Route.Count){fleet.RouteIndex++;fleet.Driving=false;fleet.Spool=0;PlaceFleet(fleet,false,dt);continue;}
+                    fleet.Route=null;fleet.Driving=false;
                     fleet.Speed = fleet.Spool = 0f;
                     foreach (var npc in fleet.Members) npc.Relativistic = false;
                     if (fleet.Gates.Count > 0) { gateActivated?.Invoke(target,false); fleet.Jumping = true; fleet.Wait = 2.5f; }
                     else { fleet.Wait = 60f + (float)random.NextDouble()*120f; foreach (var npc in fleet.Members) npc.Home = target; }
                     PlaceFleet(fleet,false,dt); continue;
                 }
-                fleet.Heading = delta.normalized;
+                float headingError=Vector3.Angle(fleet.Heading,delta);
+                fleet.Heading=Vector3.RotateTowards(fleet.Heading,delta.normalized,Mathf.Deg2Rad*15f*dt,0f).normalized;
                 float cruise = float.PositiveInfinity;
                 float spool = 0f;
                 foreach (var npc in fleet.Members) { cruise = Mathf.Min(cruise,npc.Definition.maxSpeed*npc.PropulsionFactor); spool = Mathf.Max(spool,(npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower))); }
                 bool clear = !galaxy.IsInGravityWell(fleet.Position);
                 float drive = FleetDriveSpeed(fleet);
                 // Naval fleets never use interstellar RD speed; gates connect systems.
-                bool eligible = clear && FlightRoute.WellClearance(galaxy,fleet.Position,goal)>500f+drive*dt+drive*drive/1400f;
+                bool eligible=clear&&headingError<3f&&FlightRoute.WellClearance(galaxy,fleet.Position,goal)>500f+drive*dt+drive*drive/1400f;
+                for(int i=0;i<fleet.Members.Count&&eligible;i++){
+                    var member=fleet.Members[i];if(member.Retired)continue;
+                    eligible=member.DrivePower>=2&&Vector3.Distance(member.Position,fleet.Position+FormationOffset(fleet,i))<35f&&FlightRoute.WellClearance(galaxy,member.Position,goal+FormationOffset(fleet,i))>500f+drive*dt+drive*drive/1400f;
+                }
                 fleet.Spool = eligible ? fleet.Spool + dt : 0f;
                 bool rd = eligible && fleet.Spool >= spool;
-                float desiredSpeed=rd?drive:Mathf.Min(cruise,Mathf.Sqrt(2f*20f*distance));
+                float desiredSpeed=rd?drive:Mathf.Min(cruise*.75f,Mathf.Sqrt(2f*20f*distance))*Mathf.Clamp01(1f-headingError/90f);
                 fleet.Speed=Mathf.MoveTowards(fleet.Speed,desiredSpeed,(rd?220f:Mathf.Max(20f,fleet.Speed>cruise?DriveExitBraking:20f))*dt);
                 float speed=fleet.Speed;
                 // Swept collision check for the flagship; detour around blocking bodies.
@@ -554,7 +588,7 @@ namespace UniCom.Prototype
                     if (!Clear(fleet.Position,fleet.Position+step,lead)) step = Vector3.zero;
                 }
                 fleet.Position += step;
-                foreach (var npc in fleet.Members) npc.Relativistic = rd;
+                fleet.Driving=rd;
                 PlaceFleet(fleet,false,dt);
             }
         }
@@ -864,6 +898,38 @@ namespace UniCom.Prototype
             ships.Add(npc);RefreshVisuals(observer);return npc;
         }
         private ShipDefinition flightReference;
+        private Vector3 trafficObserver;
+        private Vector3 AvoidTraffic(Npc n,Vector3 desired)
+        {
+            float speed=desired.magnitude;if(speed<.1f)return desired;
+            Vector3 direction=desired/speed,side=Vector3.Cross(Vector3.up,direction);
+            Vector3 correction=Vector3.zero;float slow=1f;
+            void Consider(Vector3 position,Vector3 velocity,float safe){
+                Vector3 separation=position-n.Position;
+                Vector3 relative=desired-velocity;
+                if(separation.sqrMagnitude>Mathf.Pow(safe+relative.magnitude*3f,2f))return;
+                float t=Mathf.Clamp(Vector3.Dot(separation,relative)/Mathf.Max(.01f,relative.sqrMagnitude),0f,3f);
+                Vector3 closest=separation-relative*t;
+                if(closest.sqrMagnitude>=safe*safe)return;
+                float urgency=(1f-closest.magnitude/safe)*(1f-t/4f);
+                // Keep right on head-on encounters; otherwise move away from predicted crossing.
+                float sign=Vector3.Dot(closest,side)>.2f?-1f:1f;
+                if(Vector3.Dot(direction,velocity.normalized)<-.7f)sign=1f;
+                correction+=side*sign*speed*urgency;
+                slow=Mathf.Min(slow,Mathf.Clamp(1f-urgency*.8f,.15f,1f));
+            }
+            foreach(var other in ships){
+                if(other==n||other.Retired||other.Relativistic||other.State==State.Docked||other.State==State.Jumping)continue;
+                Consider(other.Position,other.Velocity,Mathf.Max(12f,(n.Definition.visualLength+other.Definition.visualLength)*.65f));
+            }
+            Consider(trafficObserver,Vector3.zero,Mathf.Max(12f,n.Definition.visualLength*.65f+5f));
+            Vector3 result=Vector3.ClampMagnitude(desired*slow+correction,speed);
+            if(!Clear(n.Position,n.Position+result*1.5f,n)){
+                Vector3 alternate=Vector3.ClampMagnitude(desired*slow-correction,speed);
+                result=Clear(n.Position,n.Position+alternate*1.5f,n)?alternate:Vector3.zero;
+            }
+            return result;
+        }
         private Vector3 SteerVelocity(Npc n,Vector3 desired,float dt)
         {
             if(flightReference==null)flightReference=ShipDefinition.Resolve("shuttle_axiom");
@@ -881,25 +947,7 @@ namespace UniCom.Prototype
             if(Mathf.Abs(angle)<Mathf.Abs(turn)&&Mathf.Sign(angle)==Mathf.Sign(turn)){turn=angle;n.AngularVelocity=0;}
             n.FlightHeading=Quaternion.AngleAxis(turn,Vector3.up)*n.FlightHeading;
             Vector3 right=Vector3.Cross(Vector3.up,n.FlightHeading);
-            // Predict nearby traffic conflicts; keep formation members out of local avoidance.
-            if(n.Duty!=Assignment.Fleet&&desired.sqrMagnitude>1f){
-                Vector3 avoidance=Vector3.zero;
-                foreach(var other in ships){
-                    if(other==n||other.Retired||other.State==State.Docked||other.State==State.Jumping)continue;
-                    Vector3 separation=other.Position-n.Position;
-                    float safe=Mathf.Max(12f,(d.visualLength+other.Definition.visualLength)*.65f);
-                    if(separation.sqrMagnitude>Mathf.Pow(safe+desired.magnitude*2f,2f))continue;
-                    Vector3 relative=desired-other.Velocity;
-                    float t=Mathf.Clamp(Vector3.Dot(separation,relative)/Mathf.Max(.01f,relative.sqrMagnitude),0f,2f);
-                    Vector3 closest=separation-relative*t;
-                    if(closest.sqrMagnitude<safe*safe){
-                        Vector3 side=Vector3.Cross(Vector3.up,desired.normalized);
-                        avoidance+=side*desired.magnitude*.65f;
-                    }
-                }
-                desired=Vector3.ClampMagnitude(desired+avoidance,desired.magnitude);
-                if(!Clear(n.Position,n.Position+desired*dt,n))desired=Vector3.zero;
-            }
+            desired=AvoidTraffic(n,desired);
             Vector3 error=desired-n.Velocity;
             float power=n.PropulsionFactor*d.sublightUpgradeFactor;
             float referenceMass=Mathf.Max(.1f,flightReference.CurrentMass);
@@ -937,6 +985,7 @@ namespace UniCom.Prototype
         }
         public void Tick(float dt, Vector3 observer)
         {
+            trafficObserver=observer;
             ObservePosition(observer);
             tickAccumulator += dt;
             while (tickAccumulator >= Step)
@@ -1187,7 +1236,10 @@ namespace UniCom.Prototype
             float desired = Mathf.Min(cruise, Mathf.Sqrt(2f * brake * distance));
             if(!npc.Relativistic&&npc.PathIndex+1<npc.Path.Count){
                 Vector3 onward=npc.Path[npc.PathIndex+1]-goal;
-                if(Vector3.Angle(delta,onward)<15f&&Clear(npc.Position,npc.Path[npc.PathIndex+1],npc)&&distance<Mathf.Max(12f,npc.Velocity.magnitude*dt*2f)){
+                float corner=Vector3.Angle(delta,onward);
+                float cornerSpeed=cruise*Mathf.Clamp01(1f-corner/120f);
+                desired=Mathf.Min(cruise,Mathf.Sqrt(cornerSpeed*cornerSpeed+2f*brake*distance));
+                if(corner<60f&&Clear(npc.Position,npc.Path[npc.PathIndex+1],npc)&&distance<Mathf.Max(12f,npc.Velocity.magnitude*.5f)){
                     npc.PathIndex++;npc.SegmentStart=npc.Position;return;
                 }
             }

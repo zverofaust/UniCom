@@ -12,3 +12,5 @@ Sources: WorldTraffic.cs, DroneCombat.cs.
 Shared FlightRoute planning, predictive local NPC traffic avoidance, slower waypoint capture and directional thrust for inspection/undocking added. Fleet and orbital movement remain simplified; dynamic traffic avoidance is heuristic, not a collision guarantee.
 
 Offset planetary plane simplifies physical clearance for NPCs. Fleet drive eligibility checks projected well clearance and fleet speed ramps rather than jumping immediately; undocking checks swept solid clearance; nearly straight intermediate waypoints may be skipped without stopping. Formation steering and orbital motion remain simplified.
+
+**IMPLEMENTED (source):** three-second predictive traffic avoidance with speed reduction, lateral correction and solid-obstacle checks; player position included as a stationary avoidance contact. Conventional intermediate waypoint speeds depend on turn angle. Naval fleets use shared routes, a gradually turning formation reference, individually steered escorts and coordinated R-Drive eligibility; formation snap retained for spawning and gate arrival. Runtime validation pending.
