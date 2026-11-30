@@ -262,7 +262,7 @@ namespace UniCom.Prototype
             var pool=ResourceArt(comet);
             if(pool.Length==0){Debug.LogWarning("No resource sprites found for "+kind);return;}
             var sprite=pool[UnityEngine.Random.Range(0,pool.Length)];
-            Vector3 pos=origin+ResourceDirection()*Mathf.Sqrt(UnityEngine.Random.Range(.0004f,1f))*(chart?ProbeSensorRange:ResourceSpawnRadius);
+            Vector3 pos=origin+ResourceDirection()*Mathf.Sqrt(UnityEngine.Random.Range(.0004f,1f))*ResourceSpawnRadius;
             if(galaxy.IsInGravityWell(pos))return;
             foreach(var body in galaxy.Bodies)if(body.Kind!=GalaxyChunkPrototype.BodyKind.Star&&Vector3.Distance(pos,body.Position)<Mathf.Max(1000f,body.Radius*3f))return;
             interstellar=!galaxy.IsInsideSolarSystem(pos);
@@ -294,7 +294,7 @@ namespace UniCom.Prototype
                 if(o==selectedRecoverable||o==extractionTarget||o==towedWreck)o.encountered=true;
                 if(viewCamera!=null&&Vector3.Distance(o.position,ship.position)<BaseSensorRange){var v=viewCamera.WorldToViewportPoint(o.position);if(v.z>0&&v.x>=0&&v.x<=1&&v.y>=0&&v.y<=1&&!IsDocked&&!sensorExpanded&&!starmapExpanded)o.encountered=true;}
                 bool remove=false;
-                if(o.procedural){bool nearby=Vector3.Distance(o.position,ship.position)<=ResourceSpawnRadius||ModuleActive("probe")&&Vector3.Distance(o.position,probePosition)<=ProbeSensorRange;
+                if(o.procedural){bool nearby=Vector3.Distance(o.position,ship.position)<=ResourceSpawnRadius;
                     if(nearby||o==towedWreck)o.outsideSince=-1f;else{if(o.outsideSince<0)o.outsideSince=Time.time;remove=!o.encountered||Time.time-o.outsideSince>=300f;}
                 }else{if(o==selectedRecoverable||o==extractionTarget||o==towedWreck)o.expires=Time.time+180;remove=Time.time>o.expires&&Vector3.Distance(o.position,ship.position)>BaseSensorRange;}
                 if(remove){if(selectedRecoverable==o)selectedRecoverable=null;if(extractionTarget==o){moduleStates[extractionKind].active=false;extractionTarget=null;}chartedResources.Remove(o);surveyResourcePings.Remove(o);Destroy(o.visual.gameObject);recoverables.RemoveAt(i);continue;}
@@ -345,8 +345,8 @@ namespace UniCom.Prototype
         private Vector3 marketPingOrigin, probePosition, probeDestination;
         private float probeExpires;
         private const float ProbeSensorRange=6000f;
-        private float nextProbeResourceSpawn;
-        private bool ResourceDetected(Recoverable o)=>showAllStellarObjects||Vector3.Distance(ship.position,o.position)<=BaseSensorRange||((o.kind!="wreck"||o.procedural)&&ModuleActive("probe")&&Vector3.Distance(probePosition,o.position)<=ProbeSensorRange);
+        
+        private bool ResourceDetected(Recoverable o)=>showAllStellarObjects||Vector3.Distance(ship.position,o.position)<=BaseSensorRange;
         private bool selectedProbe;
         private bool ProbeSelected=>selectedProbe&&ModuleActive("probe")&&selectedNpc==null&&selectedNavigationBody==null&&selectedRecoverable==null;
         private void SelectProbe(bool sensors){selectedProbe=true;selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectionFromSensors=sensors;}
@@ -506,12 +506,6 @@ namespace UniCom.Prototype
                 if(Time.time>=probeExpires){p.active=false;p.readyAt=Time.time+600f;}
                 else{
                     probePosition=Vector3.MoveTowards(probePosition,probeDestination,1500f*Time.deltaTime);
-                    if(Time.time>=nextProbeResourceSpawn){
-                        nextProbeResourceSpawn=Time.time+ResourceSpawnInterval;
-                        int local=0;foreach(var o in recoverables)if(o.procedural&&Vector3.Distance(o.position,probePosition)<ProbeSensorRange)local++;
-                        if(local<8)SpawnResource(probePosition,!galaxy.IsInsideSolarSystem(probePosition),true);
-                    }
-                    foreach(var o in recoverables)if((o.kind!="wreck"||o.procedural)&&Vector3.Distance(o.position,probePosition)<=ProbeSensorRange){chartedResources.Add(o);o.encountered=true;}
                     foreach(var star in galaxy.Stars){
                         float distance=Vector3.Distance(star.Position,probePosition);
                         if(distance<=ProbeSensorRange)RecordStellarScan(star.SystemIndex);
