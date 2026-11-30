@@ -222,7 +222,7 @@ namespace UniCom.Prototype
             if (selectedNpc != null)
             {
                 DrawNpcInfo(info);
-                if(GUI.Button(new Rect(info.x,info.yMax+7,info.width,30),"Scan Cargo"))ScanSelectedCargo();
+
             }
             else
             {

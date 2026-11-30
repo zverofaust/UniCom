@@ -158,7 +158,7 @@ namespace UniCom.Prototype
         }
         private void ScanSelectedCargo()
         {
-            if(selectedNpc==null)return;
+            if(!moduleStates.TryGetValue("cargo_scanner",out var scanner)||!ModuleConditions("cargo_scanner",scanner)||!ModuleTargetInRange("cargo_scanner"))return;
             var npc=selectedNpc;
             worldTraffic?.Retain(npc,WorldTraffic.PersistenceReason.CargoScan,900f);
             var message=new System.Text.StringBuilder("Cargo scan: "+npc.Definition.displayName+"-class.");

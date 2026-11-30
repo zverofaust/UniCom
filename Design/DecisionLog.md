@@ -32,3 +32,5 @@ Dates approximate where prior discussions were summarized.
 - Removed separate tractor Fire Control requirement; added salvage visual, recoverable context panel and module logs.
 
 - Approved variable tractor power, shield suppression and deterministic propulsion resistance; implemented initial NPC lock integrity and HUD.
+
+- Cargo scanning moved from universal selected-object action to a one-slot, one-power entry-level Equipment Module.

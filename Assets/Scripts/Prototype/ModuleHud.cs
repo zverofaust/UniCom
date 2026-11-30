@@ -239,9 +239,10 @@ namespace UniCom.Prototype
         private float probeExpires;
         private readonly List<(int system,int commodity)> marketSignals=new List<(int,int)>();
         private bool ModuleActive(string id)=>moduleStates.TryGetValue(id,out var s)&&s.active&&ModuleConditions(id,s);
-        private static bool ModuleImplemented(string id)=>id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer";
+        private static bool ModuleImplemented(string id)=>id=="cargo_scanner"||id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer";
         private void ActivateModule(string id,ModuleState s)
         {
+            if(id=="cargo_scanner"){if(ModuleConditions(id,s)&&ModuleTargetInRange(id)){ScanSelectedCargo();s.readyAt=Time.time+5f;}return;}
             if(id=="tractor"){StartTow(s);return;}
             if(id=="interdictor"){StartInterdict(s);return;}
             if(id=="salvage"||id=="mining"){
@@ -355,6 +356,7 @@ namespace UniCom.Prototype
         private static int ModulePowerRequirement(string id)
         {
             switch(id){
+                case "cargo_scanner":return 1;
                 case "tractor":case "repair":case "jammer":return 3;
                 case "salvage":case "mining":case "market_receiver":case "cartography":case "iff":return 2;
                 case "cloak":case "emp":return 4;
@@ -419,6 +421,7 @@ namespace UniCom.Prototype
             return new Rect(area.x+index*(width+ModulePanelGap),area.y,width,area.height);
         }
         private bool ModuleTargetInRange(string id){
+            if(id=="cargo_scanner")return selectedNpc!=null&&!selectedNpc.Retired&&selectedNpc.State!=WorldTraffic.State.Docked&&Vector3.Distance(ship.position,selectedNpc.Position)<=BaseSensorRange;
             if(id=="tractor"){
                 if(towedWreck!=null)return Vector3.Distance(ship.position,towedWreck.position)<=80;
                 if(towedNpc!=null)return Vector3.Distance(ship.position,towedNpc.Position)<=80;
@@ -484,10 +487,10 @@ namespace UniCom.Prototype
                     if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
                 }
                 bool implemented=ModuleImplemented(id);
-                string status=!implemented?"Effect pending":s.active?"ACTIVE":Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
+                string status=!implemented?"Effect pending":s.active?"ACTIVE":Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);
                 bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleTargetInRange(id)&&(id!="tractor"||!TractorShielded)&&ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
-                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"REDIRECT PROBE":"LAUNCH PROBE"):s.active?"STOP":"USE"))ActivateModule(id,s);
+                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"REDIRECT PROBE":"LAUNCH PROBE"):s.active?"STOP":id=="cargo_scanner"?"SCAN":"USE"))ActivateModule(id,s);
                 GUI.enabled=old;
             }
         }
