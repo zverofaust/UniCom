@@ -34,3 +34,5 @@ Dates approximate where prior discussions were summarized.
 - Approved variable tractor power, shield suppression and deterministic propulsion resistance; implemented initial NPC lock integrity and HUD.
 
 - Cargo scanning moved from universal selected-object action to a one-slot, one-power entry-level Equipment Module.
+
+- Cargo Scanner range limited to 120 SU; distance-dependent success and +5 percentage points per extra power, single-cell overcharge indication.

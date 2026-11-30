@@ -242,7 +242,7 @@ namespace UniCom.Prototype
         private static bool ModuleImplemented(string id)=>id=="cargo_scanner"||id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer";
         private void ActivateModule(string id,ModuleState s)
         {
-            if(id=="cargo_scanner"){if(ModuleConditions(id,s)&&ModuleTargetInRange(id)){ScanSelectedCargo();s.readyAt=Time.time+5f;}return;}
+            if(id=="cargo_scanner"){if(ModuleConditions(id,s)&&ModuleTargetInRange(id)){if(UnityEngine.Random.value<CargoScanChance(s))ScanSelectedCargo();else Log(ShipLog.Category.Intelligence,"Cargo scan failed: unable to resolve target cargo manifest.");s.readyAt=Time.time+5f;}return;}
             if(id=="tractor"){StartTow(s);return;}
             if(id=="interdictor"){StartInterdict(s);return;}
             if(id=="salvage"||id=="mining"){
@@ -420,8 +420,9 @@ namespace UniCom.Prototype
             float width=Mathf.Max(0f,(area.width-ModulePanelGap*(ModulePanelCount-1))/ModulePanelCount);
             return new Rect(area.x+index*(width+ModulePanelGap),area.y,width,area.height);
         }
+        private float CargoScanChance(ModuleState s)=>selectedNpc==null?0f:Mathf.Clamp01(1f-.5f*Mathf.Clamp01(Vector3.Distance(ship.position,selectedNpc.Position)/120f)+.05f*Mathf.Max(0,s.power-1));
         private bool ModuleTargetInRange(string id){
-            if(id=="cargo_scanner")return selectedNpc!=null&&!selectedNpc.Retired&&selectedNpc.State!=WorldTraffic.State.Docked&&Vector3.Distance(ship.position,selectedNpc.Position)<=BaseSensorRange;
+            if(id=="cargo_scanner")return selectedNpc!=null&&!selectedNpc.Retired&&selectedNpc.State!=WorldTraffic.State.Docked&&Vector3.Distance(ship.position,selectedNpc.Position)<=120f;
             if(id=="tractor"){
                 if(towedWreck!=null)return Vector3.Distance(ship.position,towedWreck.position)<=80;
                 if(towedNpc!=null)return Vector3.Distance(ship.position,towedNpc.Position)<=80;
@@ -471,7 +472,7 @@ namespace UniCom.Prototype
                     float start=p.center.x-(required*cell+(required-1)*3)*.5f;
                     for(int j=0;j<required;j++){
                         Rect r=new Rect(start+j*(cell+3),p.y+93,cell,10);
-                        bool boosted=id=="tractor"&&allocated-required>j;
+                        bool boosted=(id=="tractor"||id=="cargo_scanner")&&allocated-required>j;
                         if(boosted)DrawRadarLine(new Rect(r.x-1,r.y-1,r.width+2,r.height+2),new Color(1f,.72f,.12f,.38f+.12f*Mathf.Sin(Time.unscaledTime*4)));
                         DrawRadarLine(r,boosted?new Color(1f,.88f,.28f):j<allocated?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
                     }
