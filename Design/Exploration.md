@@ -24,3 +24,5 @@ Comet and wreck particles explicitly use a shared transparent particle material 
 Procedural resources: 80-second spawn attempts, 25,000 SU player radius (area-uniform), eight local encounters maximum, 1,000 SU or three body radii clearance from nonstellar bodies. Probe retains local sensor-radius spawning at same cadence. Unencountered procedural objects despawn outside active coverage; directly viewed/selected/interacted or probe-discovered objects retain five minutes outside coverage. Mining yield multiplied by ten; salvage unchanged. Five percent of eligible attempts produce a derelict from radial ship-type pools; derelicts reuse wreck salvage and towing. Comet emission 135 particles/s.
 
 Supersession: probes neither spawn nor detect asteroids, comets or derelicts and do not extend their lifetime. Procedural encounter spawning and retention are player-centered only; stellar cartography remains unchanged.
+
+Supersession: procedural small objects are sensor-only; neither probes nor Stellar Cartography detect them and they never appear on the Starmap.

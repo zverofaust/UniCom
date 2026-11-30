@@ -1488,8 +1488,7 @@ namespace UniCom.Prototype
         private void DrawFleetDebugOverlay(Rect map, Rect bounds)
         {
             if (!showAllStellarObjects || worldTraffic == null) return;
-            foreach(var npc in worldTraffic.Ships){if(npc.Retired)continue;float x=(npc.Position.x-bounds.xMin)/bounds.width*map.width,y=(bounds.yMax-npc.Position.z)/bounds.height*map.height;if(x>=0&&y>=0&&x<=map.width&&y<=map.height)DrawRadarDisc(x,y,2f,npc.Affiliation==WorldTraffic.Npc.Allegiance.UniCom?UniComMapColor:Color.gray);}
-            foreach(var body in galaxy.Bodies){if(body.Kind==GalaxyChunkPrototype.BodyKind.Star||body.Kind==GalaxyChunkPrototype.BodyKind.Wormhole)continue;float x=(body.Position.x-bounds.xMin)/bounds.width*map.width,y=(bounds.yMax-body.Position.z)/bounds.height*map.height;if(x>=0&&y>=0&&x<=map.width&&y<=map.height)DrawRadarDisc(x,y,2f,new Color(.65f,.75f,.8f));}
+
             foreach (var fleet in worldTraffic.RoamingFleetPositions())
             {
                 float x = (fleet.x-bounds.xMin)/bounds.width*map.width;
