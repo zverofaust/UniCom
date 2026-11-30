@@ -36,3 +36,5 @@ Dates approximate where prior discussions were summarized.
 - Cargo scanning moved from universal selected-object action to a one-slot, one-power entry-level Equipment Module.
 
 - Cargo Scanner range limited to 120 SU; distance-dependent success and +5 percentage points per extra power, single-cell overcharge indication.
+
+- Polished module panels, timed cargo scanning and expanded-map survey/market overlays.

@@ -11,7 +11,28 @@ namespace UniCom.Prototype
         private sealed class ModuleState { public int power; public bool active; public float readyAt; public int charges; }
         private readonly Dictionary<string,ModuleState> moduleStates=new Dictionary<string,ModuleState>();
         private ShipDefinition moduleOwner;
-        private LineRenderer salvageRay;
+        private LineRenderer salvageRay, cargoScanRay;
+        private WorldTraffic.Npc cargoScanTarget;
+        private float cargoScanEnds, surveyUntil;
+        private Vector3 surveyOrigin, surveyDirection;
+        private void FinishCargoScan(string failure=null){
+            if(moduleStates.TryGetValue("cargo_scanner",out var s)){s.active=false;s.readyAt=Time.time+5f;}
+            if(cargoScanRay!=null)cargoScanRay.enabled=false;
+            cargoScanTarget=null;
+            if(failure!=null)Log(ShipLog.Category.Intelligence,"Cargo scan failed: "+failure+".");
+        }
+        private void UpdateCargoScan(){
+            if(cargoScanTarget==null)return;
+            var n=cargoScanTarget;
+            if(!moduleStates.TryGetValue("cargo_scanner",out var s)||!s.active||!ModuleConditions("cargo_scanner",s)||IsDocked||playerWrecked||relativisticDriveEngaged){FinishCargoScan("scan interrupted");return;}
+            if(n.Retired||n.State==WorldTraffic.State.Docked||Vector3.Distance(ship.position,n.Position)>120f){FinishCargoScan("target lost or out of range");return;}
+            if(Time.time>=cargoScanEnds){if(UnityEngine.Random.value<CargoScanChance(s,n))ReportCargoScan(n);else Log(ShipLog.Category.Intelligence,"Cargo scan failed: unable to resolve target cargo manifest.");FinishCargoScan();return;}
+            if(cargoScanRay==null)cargoScanRay=DroneLine("Cargo scanner beam");
+            cargoScanRay.enabled=true;cargoScanRay.positionCount=2;cargoScanRay.startWidth=.2f;cargoScanRay.endWidth=.5f;cargoScanRay.startColor=cargoScanRay.endColor=new Color(.15f,.65f,1,.85f);
+            Vector3 side=Vector3.Cross(Vector3.up,(n.Position-ship.position).normalized);
+            float sweep=Mathf.PingPong((3f-(cargoScanEnds-Time.time))*2f/3f,1f);
+            cargoScanRay.SetPosition(0,ship.position+Vector3.up);cargoScanRay.SetPosition(1,n.Position+side*Mathf.Lerp(-n.Definition.visualLength*.35f,n.Definition.visualLength*.35f,sweep)+Vector3.up);
+        }
         private string ModuleName(string id)=>ModuleDefinition.Catalogue.FirstOrDefault(m=>m.id==id)?.name??id;
         private void DrawSalvageRay(){
             if(extractionTarget==null||extractionKind!="salvage"||!ModuleActive("salvage")){
@@ -242,7 +263,7 @@ namespace UniCom.Prototype
         private static bool ModuleImplemented(string id)=>id=="cargo_scanner"||id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer";
         private void ActivateModule(string id,ModuleState s)
         {
-            if(id=="cargo_scanner"){if(ModuleConditions(id,s)&&ModuleTargetInRange(id)){if(UnityEngine.Random.value<CargoScanChance(s))ScanSelectedCargo();else Log(ShipLog.Category.Intelligence,"Cargo scan failed: unable to resolve target cargo manifest.");s.readyAt=Time.time+5f;}return;}
+            if(id=="cargo_scanner"){if(s.active){FinishCargoScan("cancelled");return;}if(ModuleConditions(id,s)&&ModuleTargetInRange(id)){cargoScanTarget=selectedNpc;cargoScanEnds=Time.time+3f;s.active=true;Log(ShipLog.Category.Intelligence,"Cargo scan initiated.");}return;}
             if(id=="tractor"){StartTow(s);return;}
             if(id=="interdictor"){StartInterdict(s);return;}
             if(id=="salvage"||id=="mining"){
@@ -261,6 +282,7 @@ namespace UniCom.Prototype
                 s.readyAt=Time.time+300f;Log(ShipLog.Category.Systems,"EMP pulse emitted.");return;
             }
             if(id=="market_receiver"){
+                showStarmap=true;starmapExpanded=true;sensorExpanded=false;starmapPanned=false;moduleMapMode=null;
                 marketSignals.Clear();marketPingOrigin=ship.position;marketPingUntil=Time.time+60f;
                 foreach(var pair in commodityMarkets){
                     if(Vector3.Distance(pair.Key.Position,ship.position)>250000f)continue;
@@ -287,24 +309,32 @@ namespace UniCom.Prototype
                 TeleportTo(point);s.readyAt=Time.time+900f;Log(ShipLog.Category.Navigation,"TransWarp jump completed.");
             }else if(id=="cartography"){
                 Vector3 direction=point-ship.position;if(direction.sqrMagnitude<1f)return true;
+                surveyOrigin=ship.position;surveyDirection=direction.normalized;surveyUntil=Time.time+60f;
                 foreach(var star in galaxy.Stars){Vector3 delta=star.Position-ship.position;if(delta.magnitude<=300000f&&Vector3.Angle(direction,delta)<=12.5f)RecordStellarScan(star.SystemIndex);}
                 s.readyAt=Time.time+1200f;Log(ShipLog.Category.Intelligence,"Stellar Cartography survey completed.");
             }else if(id=="probe"){
                 if(!s.active){if(s.charges<=0)return true;s.charges--;s.active=true;probePosition=ship.position;probeExpires=Time.time+600f;}
                 probeDestination=point;Log(ShipLog.Category.Intelligence,"Reconnaissance probe destination assigned.");
             }
-            moduleMapMode=null;starmapExpanded=false;return true;
+            moduleMapMode=null;if(id!="cartography")starmapExpanded=false;return true;
         }
         private void DrawModuleMapOverlay(Rect map,Rect bounds)
         {
             Vector2 Point(Vector3 p)=>new Vector2((p.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-p.z)/bounds.height*map.height);
-            if(moduleMapMode=="transwarp"||Time.time<marketPingUntil){
+            if(starmapExpanded&&Time.time<surveyUntil){
+                Vector2 origin=Point(surveyOrigin);Color color=new Color(.25f,.85f,1f,.65f);
+                Vector2 previous=Point(surveyOrigin+Quaternion.AngleAxis(-12.5f,Vector3.up)*surveyDirection*300000f);
+                DrawStarmapConnection(origin,previous,color);
+                for(int i=1;i<=32;i++){Vector2 next=Point(surveyOrigin+Quaternion.AngleAxis(-12.5f+25f*i/32f,Vector3.up)*surveyDirection*300000f);DrawStarmapConnection(previous,next,color);if(i%4==0)DrawStarmapConnection(origin,next,new Color(.25f,.85f,1f,.12f));previous=next;}
+                DrawStarmapConnection(origin,previous,color);
+            }
+            if(moduleMapMode=="transwarp"||starmapExpanded&&Time.time<marketPingUntil){
                 bool jump=moduleMapMode=="transwarp";Vector3 origin=jump?ship.position:marketPingOrigin;
                 float radius=jump?150000f:250000f*Mathf.Clamp01((Time.time-(marketPingUntil-60f))/3f);
                 Vector2 previous=Point(origin+Vector3.right*radius);
                 for(int i=1;i<=96;i++){float a=i*Mathf.PI*2/96;Vector2 next=Point(origin+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*radius);DrawStarmapConnection(previous,next,new Color(.3f,.9f,.7f,.7f));previous=next;}
             }
-            if(Time.time<marketPingUntil)foreach(var group in marketSignals.GroupBy(s=>s.system)){
+            if(starmapExpanded&&Time.time<marketPingUntil)foreach(var group in marketSignals.GroupBy(s=>s.system)){
                 var star=galaxy.Stars[group.Key];
                 if(!KnownStar(star.SystemIndex)||!StarmapSystemVisible(star))continue;
                 Vector2 p=Point(star.Position);
@@ -377,6 +407,7 @@ namespace UniCom.Prototype
         {
             SyncModuleStates();
             UpdateModuleWorld();
+            UpdateCargoScan();
             DrawTractorRays();
             DrawSalvageRay();
             UpdateInterdict();
@@ -420,7 +451,7 @@ namespace UniCom.Prototype
             float width=Mathf.Max(0f,(area.width-ModulePanelGap*(ModulePanelCount-1))/ModulePanelCount);
             return new Rect(area.x+index*(width+ModulePanelGap),area.y,width,area.height);
         }
-        private float CargoScanChance(ModuleState s)=>selectedNpc==null?0f:Mathf.Clamp01(1f-.5f*Mathf.Clamp01(Vector3.Distance(ship.position,selectedNpc.Position)/120f)+.05f*Mathf.Max(0,s.power-1));
+        private float CargoScanChance(ModuleState s,WorldTraffic.Npc target)=>target==null?0f:Mathf.Clamp01(1f-.5f*Mathf.Clamp01(Vector3.Distance(ship.position,target.Position)/120f)+.05f*Mathf.Max(0,s.power-1));
         private bool ModuleTargetInRange(string id){
             if(id=="cargo_scanner")return selectedNpc!=null&&!selectedNpc.Retired&&selectedNpc.State!=WorldTraffic.State.Docked&&Vector3.Distance(ship.position,selectedNpc.Position)<=120f;
             if(id=="tractor"){
@@ -463,15 +494,15 @@ namespace UniCom.Prototype
                 if(m==null)continue;
                 var label=new GUIStyle(GUI.skin.label){wordWrap=true,alignment=TextAnchor.MiddleCenter,fontSize=11};
                 GUI.Label(new Rect(p.x+3,p.y+4,p.width-6,34),m.name.ToUpperInvariant(),label);
-                GUI.Label(new Rect(p.x+3,p.y+42,p.width-6,32),m.description,label);
+
                 int required=id=="probe"?2:ModulePowerRequirement(id);
                 int allocated=id=="probe"?systemPower[4]:s.power;
                 if(required>0){
-                    GUI.Label(new Rect(p.x+3,p.y+75,p.width-6,16),id=="probe"?"FIRE CONTROL POWER":"POWER",label);
+                    GUI.Label(new Rect(p.x+3,p.y+42,p.width-6,16),id=="probe"?"FIRE CONTROL POWER":"POWER",label);
                     float cell=Mathf.Min(13,(p.width-12)/required-3);
                     float start=p.center.x-(required*cell+(required-1)*3)*.5f;
                     for(int j=0;j<required;j++){
-                        Rect r=new Rect(start+j*(cell+3),p.y+93,cell,10);
+                        Rect r=new Rect(start+j*(cell+3),p.y+60,cell,10);
                         bool boosted=(id=="tractor"||id=="cargo_scanner")&&allocated-required>j;
                         if(boosted)DrawRadarLine(new Rect(r.x-1,r.y-1,r.width+2,r.height+2),new Color(1f,.72f,.12f,.38f+.12f*Mathf.Sin(Time.unscaledTime*4)));
                         DrawRadarLine(r,boosted?new Color(1f,.88f,.28f):j<allocated?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
@@ -488,7 +519,7 @@ namespace UniCom.Prototype
                     if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
                 }
                 bool implemented=ModuleImplemented(id);
-                string status=!implemented?"Effect pending":s.active?"ACTIVE":Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
+                string status=!implemented?"Effect pending":s.active?(id=="cargo_scanner"?"SCANNING "+Mathf.CeilToInt(Mathf.Max(0,cargoScanEnds-Time.time))+"s":"ACTIVE"):Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);
                 bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleTargetInRange(id)&&(id!="tractor"||!TractorShielded)&&ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
                 if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"REDIRECT PROBE":"LAUNCH PROBE"):s.active?"STOP":id=="cargo_scanner"?"SCAN":"USE"))ActivateModule(id,s);

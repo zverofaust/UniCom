@@ -33,3 +33,5 @@ Tractor activation now requires three dedicated subsystem power points only; sep
 **IMPLEMENTED (source): Cargo Scanner** — 1 slot, 1 dedicated reactor power, ₵5,000, colony level 1 Commercial Hubs and existing eligible Shipyards/Unity Station (Hangar required). All hulls with sufficient slots. Manual SCAN against a selected undocked NPC within sensor range; existing Intelligence manifest and 900-second NPC retention reused. Five-second provisional cooldown. Former unrestricted Scan Cargo button removed.
 
 Cargo Scanner tuning: maximum range 120 SU; success probability scales linearly from 100% at zero distance to 50% at 120 SU, plus five percentage points per reactor point above one (capped at 100%). Failed scans consume the normal cooldown and report failure. One HUD cell, yellow at two or more power.
+
+Cargo Scanner performs a three-second blue sweeping beam scan against the original target; range/power checked throughout and probability evaluated on completion. Cartography displays its 25-degree survey sector on the expanded map for 60 seconds; market receiver opens expanded map and displays signals only there.
