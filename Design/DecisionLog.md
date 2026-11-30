@@ -30,3 +30,5 @@ Dates approximate where prior discussions were summarized.
 - Corrected market signal icon offsets, tractor range cutoff, recoverable selection and module power/status presentation.
 
 - Removed separate tractor Fire Control requirement; added salvage visual, recoverable context panel and module logs.
+
+- Approved variable tractor power, shield suppression and deterministic propulsion resistance; implemented initial NPC lock integrity and HUD.

@@ -265,7 +265,7 @@ namespace UniCom.Prototype
                 foreach(var n in worldTraffic.Ships)if((n.TestEnemy&&n.TestAggressive||n.ModuleHostile)&&DroneTargetValid(n)&&(!ModuleActive("cloak")||Vector3.Distance(ship.position,n.Position)<=25f)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.Definition.FireControlRange))engagedNpcs.Add(n);
             foreach(var n in engagedNpcs)StartNpcCycle(n);
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
-                if(n.CombatShields>=0&&!n.Retired&&n.CombatHull>0&&Time.time-n.CombatLastHit>=n.Definition.shieldRegenDelay)
+                if(n.CombatShields>=0&&!n.ModuleTowed&&!n.Retired&&n.CombatHull>0&&Time.time-n.CombatLastHit>=n.Definition.shieldRegenDelay)
                     n.CombatShields=Mathf.Min(n.Definition.shields,n.CombatShields+Mathf.Max(0f,n.Definition.shieldRegenRate)*dt);
             if(droneDurability!=null)
                 ShieldFieldVisual.Ensure(ship,activeShipDefinition).Draw(droneDurability.Shields,droneDurability.MaxShields,!IsDocked&&!relativisticDriveEngaged&&!jumpTransitActive);

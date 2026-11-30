@@ -32,7 +32,10 @@ namespace UniCom.Prototype
         }
         private Recoverable towedWreck;
         private WorldTraffic.Npc towedNpc;
-        private float towFailureAt, interdictUntil;
+        private float towFailureAt, interdictUntil, towIntegrity=100f;
+        private float TractorStrength=>moduleStates.TryGetValue("tractor",out var t)?1f+.25f*Mathf.Clamp(t.power-3,0,3):1f;
+        private bool TractorShielded=>selectedNpc!=null&&(selectedNpc.CombatShields<0?selectedNpc.Definition.shields:selectedNpc.CombatShields)>0f;
+        private float TractorResistance=>towedNpc==null||Time.time<towedNpc.ModuleStunnedUntil?0f:Mathf.Max(0,towedNpc.Definition.forwardThrust)/Mathf.Max(1f,activeShipDefinition.forwardThrust*TractorStrength);
         private Vector3 interdictCenter;
         private GameObject interdictVisual;
         private Material interdictMaterial;
@@ -41,11 +44,11 @@ namespace UniCom.Prototype
         private bool TowActive=>ModuleActive("tractor")&&(towedWreck!=null||towedNpc!=null);
         private float TowMass=>towedWreck!=null?towedWreck.mass:towedNpc!=null?towedNpc.Definition.CurrentMass:0;
         private float TowSpeedFactor {
-            get {if(!TowActive)return 1;float ratio=TowMass/Mathf.Max(.1f,activeShipDefinition.CurrentMass);return ratio<=1?1-.25f*ratio:Mathf.Max(0,.75f*(2-ratio));}
+            get {if(!TowActive)return 1;float ratio=TowMass/Mathf.Max(.1f,activeShipDefinition.CurrentMass*TractorStrength);return ratio<=1?1-.25f*ratio:Mathf.Max(0,.75f*(2-ratio));}
         }
         private void ReleaseTow(string reason="released"){
             Log(ShipLog.Category.Systems,"Tractor Beam deactivated: "+reason+".");
-            if(towedNpc!=null)towedNpc.ModuleTowed=false;
+            if(towedNpc!=null){towedNpc.ModuleTowed=false;towedNpc.Relativistic=false;towedNpc.Spool=0;}
             towedNpc=null;towedWreck=null;
             if(moduleStates.TryGetValue("tractor",out var s)){s.active=false;s.readyAt=Time.time+10;}
             foreach(var ray in tractorRays)ray.enabled=false;
@@ -53,18 +56,22 @@ namespace UniCom.Prototype
         private void StartTow(ModuleState s){
             if(s.active){ReleaseTow();return;}
             if(selectedRecoverable!=null&&selectedRecoverable.kind=="wreck"&&Vector3.Distance(ship.position,selectedRecoverable.position)<=80)towedWreck=selectedRecoverable;
-            else if(selectedNpc!=null&&!selectedNpc.Retired&&selectedNpc.State!=WorldTraffic.State.Docked&&!selectedNpc.Relativistic&&Vector3.Distance(ship.position,selectedNpc.Position)<=80){towedNpc=selectedNpc;towedNpc.ModuleTowed=true;}
+            else if(selectedNpc!=null&&!TractorShielded&&!selectedNpc.Retired&&selectedNpc.State!=WorldTraffic.State.Docked&&!selectedNpc.Relativistic&&Vector3.Distance(ship.position,selectedNpc.Position)<=80){towedNpc=selectedNpc;towedNpc.ModuleTowed=true;}
             else return;
-            s.active=true;towFailureAt=Time.time+5;Log(ShipLog.Category.Systems,"Tractor Beam activated.");
+            s.active=true;towIntegrity=100;towFailureAt=Time.time+5;Log(ShipLog.Category.Systems,towedNpc!=null?"Tractor lock acquired; target shield regeneration suppressed.":"Tractor Beam activated on wreck.");
         }
         private void UpdateTow(float dt){
             if(!TowActive||towedNpc!=null&&towedNpc.Retired){if(towedNpc!=null||towedWreck!=null)ReleaseTow();return;}
             if(Vector3.Distance(ship.position,towedWreck!=null?towedWreck.position:towedNpc.Position)>80f){ReleaseTow("target out of range");return;}
             if(TowSpeedFactor<=0){if(Time.time>=towFailureAt)ReleaseTow("target mass exceeds towing capacity");return;}
+            float resistance=TractorResistance;
+            towIntegrity=Mathf.Clamp(towIntegrity+(resistance>1f?-20f*(resistance-1f):10f*(1f-resistance))*dt,0,100);
+            if(towIntegrity<=0){ReleaseTow("target broke tractor lock through propulsion resistance");return;}
             Vector3 pos=towedWreck!=null?towedWreck.position:towedNpc.Position;
             Vector3 desired=ship.position-ship.forward*(activeShipDefinition.visualLength*.5f+12);
-            pos=Vector3.MoveTowards(pos,desired,Mathf.Max(25,velocity.magnitude*1.5f)*dt*TowSpeedFactor);
+            pos=Vector3.MoveTowards(pos,desired,Mathf.Max(25,velocity.magnitude*1.5f)*dt*TowSpeedFactor*TractorStrength/Mathf.Max(1f,resistance));
             if(relativisticDriveEngaged)pos=desired;
+            if(towedNpc!=null&&resistance>1f&&!relativisticDriveEngaged)pos+=(pos-ship.position).normalized*Mathf.Min(towedNpc.Definition.maxSpeed,10f*(resistance-1f))*dt;
             if(towedWreck!=null){towedWreck.position=pos;towedWreck.velocity=Vector3.zero;towedWreck.expires=Time.time+180;towedWreck.visual.position=pos;}
             else {towedNpc.Position=pos;towedNpc.PreviousPosition=pos;towedNpc.Velocity=velocity;towedNpc.Relativistic=relativisticDriveEngaged;}
         }
@@ -453,13 +460,17 @@ namespace UniCom.Prototype
                 var label=new GUIStyle(GUI.skin.label){wordWrap=true,alignment=TextAnchor.MiddleCenter,fontSize=11};
                 GUI.Label(new Rect(p.x+3,p.y+4,p.width-6,34),m.name.ToUpperInvariant(),label);
                 GUI.Label(new Rect(p.x+3,p.y+42,p.width-6,32),m.description,label);
-                int required=id=="probe"?2:ModulePowerRequirement(id);
+                int required=id=="tractor"?6:id=="probe"?2:ModulePowerRequirement(id);
                 int allocated=id=="probe"?systemPower[4]:s.power;
                 if(required>0){
                     GUI.Label(new Rect(p.x+3,p.y+75,p.width-6,16),id=="probe"?"FIRE CONTROL POWER":"POWER",label);
                     float cell=Mathf.Min(13,(p.width-12)/required-3);
                     float start=p.center.x-(required*cell+(required-1)*3)*.5f;
                     for(int j=0;j<required;j++)DrawRadarLine(new Rect(start+j*(cell+3),p.y+93,cell,10),j<allocated?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
+                }
+                if(id=="tractor"){
+                    GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,18),"Strength "+Mathf.RoundToInt(TractorStrength*100)+"%",label);
+                    if(TowActive){GUI.Label(new Rect(p.x+3,p.y+124,p.width-6,18),"LOCK INTEGRITY",label);DrawReadoutInset(new Rect(p.x+7,p.y+143,p.width-14,9));DrawRadarLine(new Rect(p.x+8,p.y+144,(p.width-16)*towIntegrity/100,7),towIntegrity<30?new Color(.9f,.25f,.2f):new Color(.3f,.72f,.85f));GUI.Label(new Rect(p.x+3,p.y+153,p.width-6,16),Mathf.RoundToInt(towIntegrity)+"%",label);}
                 }
                 if(id=="salvage"||id=="mining")GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,48),selectedRecoverable==null?"Select resource contact":selectedRecoverable.name+"\n"+Vector3.Distance(ship.position,selectedRecoverable.position).ToString("0")+" SU",label);
                 if(id=="probe")GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,24),"Probes "+s.charges+" / 5",label);
@@ -468,9 +479,9 @@ namespace UniCom.Prototype
                     if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
                 }
                 bool implemented=ModuleImplemented(id);
-                string status=!implemented?"Effect pending":s.active?"ACTIVE":Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":!ModuleTargetInRange(id)?"Out of range":ModuleConditions(id,s)?"READY":"Insufficient power";
+                string status=!implemented?"Effect pending":s.active?"ACTIVE":Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);
-                bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleTargetInRange(id)&&ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
+                bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleTargetInRange(id)&&(id!="tractor"||!TractorShielded)&&ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
                 if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"REDIRECT PROBE":"LAUNCH PROBE"):s.active?"STOP":"USE"))ActivateModule(id,s);
                 GUI.enabled=old;
             }
