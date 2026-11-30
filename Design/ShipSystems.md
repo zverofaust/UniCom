@@ -37,3 +37,5 @@ Cargo Scanner tuning: maximum range 120 SU; success probability scales linearly 
 Cargo Scanner performs a three-second blue sweeping beam scan against the original target; range/power checked throughout and probability evaluated on completion. Cartography displays its 25-degree survey sector on the expanded map for 60 seconds; market receiver opens expanded map and displays signals only there.
 
 Market signals reveal progressively at the expanding ring, with individual icon pings. Cartography range increased to 600,000 SU; mouse-directed preview cone replaced on confirmation by a three-second angular sweep, revealing stars and currently spawned non-wreck resource contacts with pings. Resource contacts remain charted while their transient objects exist.
+
+Cartography retains cone during green sweep with fading trail; market signals grouped by station archetype, green system rings, six reused commodity icons and temporary S/R/C labels pending icon approval.

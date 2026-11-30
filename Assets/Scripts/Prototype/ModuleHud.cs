@@ -274,7 +274,7 @@ namespace UniCom.Prototype
         private float nextRadiationBurst, marketPingUntil;
         private Vector3 marketPingOrigin, probePosition, probeDestination;
         private float probeExpires;
-        private readonly List<(int system,int commodity)> marketSignals=new List<(int,int)>();
+        private readonly List<(int system,int stationType)> marketSignals=new List<(int,int)>();
         private bool ModuleActive(string id)=>moduleStates.TryGetValue(id,out var s)&&s.active&&ModuleConditions(id,s);
         private static bool ModuleImplemented(string id)=>id=="cargo_scanner"||id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer";
         private void ActivateModule(string id,ModuleState s)
@@ -304,12 +304,12 @@ namespace UniCom.Prototype
                     if(Vector3.Distance(pair.Key.Position,ship.position)>250000f)continue;
                     foreach(var o in pair.Value.Orders)
                         if(o.StationSells&&o.Quantity>0&&(int)o.Commodity!=6&&o.Price<CommodityMarket.ReferencePrice(o.Commodity)){
-                            var signal=(pair.Key.SystemIndex,(int)o.Commodity);
+                            var signal=(pair.Key.SystemIndex,(int)pair.Key.StationType);
                             if(!marketSignals.Contains(signal))marketSignals.Add(signal);
 
                         }
                 }
-                s.readyAt=Time.time+600f;Log(ShipLog.Category.Intelligence,"Galactic Market Receiver: "+marketSignals.Count+" favourable commodity signals found.");return;
+                s.readyAt=Time.time+600f;Log(ShipLog.Category.Intelligence,"Galactic Market Receiver: "+marketSignals.Count+" station-type signals found.");return;
             }
             s.active=!s.active;Log(ShipLog.Category.Systems,ModuleName(id)+(s.active?" activated.":" deactivated."));
         }
@@ -336,26 +336,28 @@ namespace UniCom.Prototype
         private void DrawModuleMapOverlay(Rect map,Rect bounds)
         {
             Vector2 Point(Vector3 p)=>new Vector2((p.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-p.z)/bounds.height*map.height);
-            if(starmapExpanded&&moduleMapMode=="cartography"){
+            if(starmapExpanded&&(moduleMapMode=="cartography"||surveyUntil>0)){
                 Vector2 mouse=Event.current.mousePosition;
                 Vector3 point=new Vector3(bounds.xMin+mouse.x/map.width*bounds.width,0,bounds.yMax-mouse.y/map.height*bounds.height);
-                Vector3 direction=(point-ship.position).normalized;
+                Vector3 coneOrigin=surveyUntil>0?surveyOrigin:ship.position;
+                Vector3 direction=surveyUntil>0?surveyDirection:(point-ship.position).normalized;
                 if(direction.sqrMagnitude>.01f){
-                    Vector2 origin=Point(ship.position);Color color=new Color(.25f,.85f,1f,.65f);
-                    Vector2 previous=Point(ship.position+Quaternion.AngleAxis(-12.5f,Vector3.up)*direction*SurveyRange);
+                    Vector2 origin=Point(coneOrigin);Color color=new Color(.3f,.9f,.45f,.45f);
+                    Vector2 previous=Point(coneOrigin+Quaternion.AngleAxis(-12.5f,Vector3.up)*direction*SurveyRange);
                     DrawStarmapConnection(origin,previous,color);
-                    for(int i=1;i<=32;i++){Vector2 next=Point(ship.position+Quaternion.AngleAxis(-12.5f+25f*i/32f,Vector3.up)*direction*SurveyRange);DrawStarmapConnection(previous,next,color);previous=next;}
+                    for(int i=1;i<=32;i++){Vector2 next=Point(coneOrigin+Quaternion.AngleAxis(-12.5f+25f*i/32f,Vector3.up)*direction*SurveyRange);DrawStarmapConnection(previous,next,color);previous=next;}
                     DrawStarmapConnection(origin,previous,color);
                 }
             }
             if(starmapExpanded&&surveyUntil>0){
                 Vector3 direction=Quaternion.AngleAxis(Mathf.Lerp(-12.5f,12.5f,SurveyProgress),Vector3.up)*surveyDirection;
-                DrawStarmapConnection(Point(surveyOrigin),Point(surveyOrigin+direction*SurveyRange),new Color(.15f,.65f,1f,.95f));
+                for(int trail=8;trail>=1;trail--){float progress=SurveyProgress-trail*.012f;if(progress<0)continue;Vector3 ghost=Quaternion.AngleAxis(Mathf.Lerp(-12.5f,12.5f,progress),Vector3.up)*surveyDirection;DrawStarmapConnection(Point(surveyOrigin),Point(surveyOrigin+ghost*SurveyRange),new Color(.25f,1f,.4f,.32f*(1f-trail/9f)));}
+                DrawStarmapConnection(Point(surveyOrigin),Point(surveyOrigin+direction*SurveyRange),new Color(.25f,1f,.4f,.95f));
             }
             if(starmapExpanded){
-                foreach(var ping in surveyPings)DrawMapPing(Point(galaxy.Stars[ping.Key].Position),Time.time-ping.Value,Color.cyan);
+                foreach(var ping in surveyPings)DrawMapPing(Point(galaxy.Stars[ping.Key].Position),Time.time-ping.Value,Color.green);
                 chartedResources.RemoveWhere(r=>!recoverables.Contains(r));
-                foreach(var resource in chartedResources){Vector2 p=Point(resource.position);if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;DrawRadarDisc(p.x,p.y,3f,new Color(.65f,.8f,.9f));if(surveyResourcePings.TryGetValue(resource,out var at))DrawMapPing(p,Time.time-at,Color.cyan);}
+                foreach(var resource in chartedResources){Vector2 p=Point(resource.position);if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;DrawRadarDisc(p.x,p.y,3f,new Color(.65f,.8f,.9f));if(surveyResourcePings.TryGetValue(resource,out var at))DrawMapPing(p,Time.time-at,Color.green);}
             }
             if(moduleMapMode=="transwarp"||starmapExpanded&&Time.time<marketPingUntil){
                 bool jump=moduleMapMode=="transwarp";Vector3 origin=jump?ship.position:marketPingOrigin;
@@ -369,10 +371,13 @@ namespace UniCom.Prototype
                 Vector2 p=Point(star.Position);
                 if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;
                 int index=0;var old=GUI.color;GUI.color=new Color(.45f,1f,.55f);
-                foreach(var signal in group.OrderBy(s=>s.commodity)){
+                DrawRadarCircle(p.x,p.y,7f,new Color(.3f,1f,.45f,.85f));
+                foreach(var signal in group.OrderBy(s=>s.stationType)){
                     float x=p.x+5+(index%3)*12,y=p.y-15-(index/3)*12;
                     float age=Time.time-reached;GUI.color=new Color(.45f,1f,.55f,age<.35f?.45f+.55f*Mathf.Abs(Mathf.Sin(age*30f)):1f);
-                    DrawCommodityIcon(new Rect(x,y,11,11),signal.commodity);DrawMapPing(new Vector2(x+5.5f,y+5.5f),age,new Color(.45f,1f,.55f));index++;
+                    int[] commodityByStation={0,1,2,5,4,3};
+                    if(signal.stationType<commodityByStation.Length)DrawCommodityIcon(new Rect(x,y,11,11),commodityByStation[signal.stationType]);
+                    else GUI.Label(new Rect(x,y-3,15,17),signal.stationType==6?"S":signal.stationType==7?"R":"C",new GUIStyle(GUI.skin.label){fontSize=10,normal={textColor=new Color(.45f,1f,.55f)}});DrawMapPing(new Vector2(x+5.5f,y+5.5f),age,new Color(.45f,1f,.55f));index++;
                 }
                 GUI.color=old;
             }

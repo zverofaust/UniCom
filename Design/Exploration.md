@@ -6,3 +6,5 @@
 **VERIFY:** exact POI implementation, wormhole counts and save behavior. Sources: StellarDiscovery.cs, SensorDisplay.cs, StationContacts.cs. See [Economy](Economy.md).
 
 **IMPLEMENTED / VERIFY:** NPC destruction creates recoverable sprite wrecks with dark tint, particle fires and 15-second momentum decay. Local procedural asteroid/comet contacts use supplied Bodies sprites, 10–40 SU/s drift and spin, larger bodies biased away from inner systems. Initial local cap eight, spawn attempt every eight seconds, expiry after 180 seconds outside sensor range; selection/extraction refreshes expiry. Mass bands 20/100/500 with ±25% variation. Global background population and durable persistence remain pending.
+
+Selected known systems always show sector, ring and quadrant; scanned systems reveal stellar classification and planet count without revealing colonies, station counts or authority.

@@ -353,7 +353,7 @@ namespace UniCom.Prototype
             var kind=body.Kind;
             var culture=System.Globalization.CultureInfo.InvariantCulture;
             if(kind==GalaxyChunkPrototype.BodyKind.Star)
-                return body.StarType==GalaxyChunkPrototype.StellarType.YellowG?"Yellow Dwarf Star":
+                return IsUnexploredStar(body)&&!scannedSystems.Contains(body.SystemIndex)?"Unknown star type":body.StarType==GalaxyChunkPrototype.StellarType.YellowG?"Yellow Dwarf Star":
                     culture.TextInfo.ToTitleCase(GalaxyChunkPrototype.StellarTypeName(body.StarType).ToLowerInvariant());
             if(kind==GalaxyChunkPrototype.BodyKind.RockyPlanet||kind==GalaxyChunkPrototype.BodyKind.GasGiant||kind==GalaxyChunkPrototype.BodyKind.Moon)
             {
@@ -394,17 +394,22 @@ namespace UniCom.Prototype
             bool moon=body.Kind==GalaxyChunkPrototype.BodyKind.Moon;
             string type=wormhole?"Anomaly":bridge?"Jump Bridge":station?"Station":planet?"Planet":body.Kind.ToString();
             DrawTargetHeading(p,wormhole?"Wormhole":ChartedObjectName(body),type,CompactBodyAffiliation(body),false);
-            Rect art=TargetPortraitRect(p);DrawObjectPortrait(art,body.ArtworkSprite);
+            Rect art=TargetPortraitRect(p);DrawObjectPortrait(art,star&&IsUnexploredStar(body)&&!scannedSystems.Contains(body.SystemIndex)?null:body.ArtworkSprite);
             float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
             GUI.Label(new Rect(x,y,w,r),CompactBodyClassification(body),small);y+=r;
-            GUI.Label(new Rect(x,y,w,r),CompactBodyAffiliation(body),new GUIStyle(small){fontStyle=FontStyle.Italic});y+=r;
+            if(star){
+                GUI.Label(new Rect(x,y,w,r),"Sector: "+galaxy.GetSector(body.Position).ToString("000"),small);y+=r;
+                GUI.Label(new Rect(x,y,w,r),"Ring: "+GalaxyChunkPrototype.RegionName(galaxy.GetRegion(body.Position)),small);y+=r;
+                GUI.Label(new Rect(x,y,w,r),"Quadrant: "+galaxy.QuadrantName(body.Position),small);y+=r;
+                GUI.Label(new Rect(x,y,w,r),"Planets: "+(!IsUnexploredStar(body)||scannedSystems.Contains(body.SystemIndex)?body.PlanetCount.ToString():"Unknown"),small);y+=r;
+            }else{GUI.Label(new Rect(x,y,w,r),CompactBodyAffiliation(body),new GUIStyle(small){fontStyle=FontStyle.Italic});y+=r;}
             GUI.Label(new Rect(x,y,w,r),"Distance: "+Vector3.Distance(ship.position,body.Position).ToString("0")+" SU",small);y+=r;
             string detail=wormhole?"Destination: "+CompactWormholeDestination(body):
                 star?(IsUnexploredStar(body)?"Colony status: Unknown":body.ColonyCount>0?"Colonized":"Uncolonized"):
                 planet||moon?(body.ColonyLevel>0?"Level "+body.ColonyLevel+" Colony":"Uncolonized"):
                 bridge?"Destination: "+ChartedObjectName(galaxy.Stars[jumpBridgePairs[body].SystemIndex]):"";
-            GUI.Label(new Rect(x,y,w,r),detail,small);
+            if(!star)GUI.Label(new Rect(x,y,w,r),detail,small);
             int slot=0;
             if(TargetAction(p,slot++,1,SelectedAutopilotLabel(),true))EngageSelectedAutopilot();
             if(station)
@@ -1085,7 +1090,7 @@ namespace UniCom.Prototype
         private float SelectedInfoHeight(GalaxyChunkPrototype.Body body, bool showDistance)
         {
             if (body == null) return 70f;
-            if(IsUnexploredStar(body))return 126f;
+            if(IsUnexploredStar(body))return 236f+(showDistance?23f:0f);
             bool star = body.Kind == GalaxyChunkPrototype.BodyKind.Star;
             bool bridge = body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge;
             bool planet = body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
@@ -1115,7 +1120,7 @@ namespace UniCom.Prototype
             int[] values={star.PlanetCount,star.ColonyCount,star.StationCount,star.UniComAuthority};
             for(int i=0;i<labels.Length;i++)
                 GUI.Label(new Rect(info.x+10f,y+i*22f,info.width-20f,20f),
-                    labels[i]+": "+(known?values[i].ToString()+(i==3?" / 10":""):"Unknown"),style);
+                    labels[i]+": "+((known||i==0&&scannedSystems.Contains(star.SystemIndex))?values[i].ToString()+(i==3?" / 10":""):"Unknown"),style);
         }
 
         private void DrawSelectedObjectInfo(Rect info, bool showDistance)
@@ -1125,7 +1130,12 @@ namespace UniCom.Prototype
             GUI.Box(info, ChartedObjectName(body));
             if(IsUnexploredStar(body))
             {
-                DrawStarSystemSummary(info,body,info.y+30f,false);
+                var unknownStyle=new GUIStyle(GUI.skin.label){fontSize=10};
+                float uy=info.y+30f;
+                string[] rows={"CLASSIFICATION: "+(scannedSystems.Contains(body.SystemIndex)?GalaxyChunkPrototype.StellarTypeName(body.StarType):"Unknown"),"SECTOR: "+galaxy.GetSector(body.Position).ToString("000"),"RING: "+GalaxyChunkPrototype.RegionName(galaxy.GetRegion(body.Position)),"QUADRANT: "+galaxy.QuadrantName(body.Position)};
+                foreach(string row in rows){GUI.Label(new Rect(info.x+10,uy,info.width-20,20),row,unknownStyle);uy+=22;}
+                DrawStarSystemSummary(info,body,uy,false);
+                if(showDistance)GUI.Label(new Rect(info.x+10,uy+88,info.width-20,20),"DISTANCE: "+Vector3.Distance(ship.position,body.Position).ToString("0")+" SU",unknownStyle);
                 return;
             }
             bool star = body.Kind == GalaxyChunkPrototype.BodyKind.Star;
