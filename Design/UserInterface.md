@@ -40,3 +40,5 @@ Selected Object context buttons use cached transparent 128px procedural glyphs m
 Supersession: context buttons use the approved imported PNG artwork directly from Resources/UI/ContextIcons as full button surfaces. Procedural glyph generation removed; hover/pressed tint and tooltips retained.
 
 Context hover uses the new Input System. Sensor glyphs have black outlines; stations render and hit-test ahead of overlapping contacts. Compact ship identification scan is a provisional instant standard-sensor action within sensor range, distinct from cargo scanning; scanned ships reveal live operational details until retired.
+
+Identification scans now take two seconds, with one white beam sweep across the target; information unlocks on successful completion. Scans abort on docking, destruction, R-Drive/jump transit or loss of target/range.

@@ -353,7 +353,7 @@ namespace UniCom.Prototype
             Rect art=TargetPortraitRect(p);DrawObjectPortrait(art,n.Sprite);
             float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
-            GUI.Label(new Rect(x,y,w*.55f,r),identified?NpcStatus(n):"Unscanned",small);
+            GUI.Label(new Rect(x,y,w*.55f,r),identified?NpcStatus(n):identificationTarget==n?"Scanning...":"Unscanned",small);
             GUI.Label(new Rect(x+w*.55f,y,w*.45f,r),ShipTypeLabel(n.Definition),new GUIStyle(small){alignment=TextAnchor.MiddleRight});y+=r;
             GUI.Label(new Rect(x,y,w,r),identified?affiliation:"",new GUIStyle(small){fontStyle=FontStyle.Italic});y+=r;
             GUI.Label(new Rect(x,y,w/2,r),n.Velocity.magnitude.ToString("0")+" SU/s",small);
@@ -368,7 +368,7 @@ namespace UniCom.Prototype
             if(TargetAction(p,slot++,2,trackingNpc==n&&continuousFollow?"Stop":"Follow",true))
             {if(trackingNpc==n&&continuousFollow)trackingNpc=null;else StartNpcTracking(n,true);}
             if(TargetAction(p,slot++,3,"Hail",true))Log(ShipLog.Category.Communications,"No response to our hail...");
-            if(!identified&&TargetAction(p,slot++,4,"Scan",Vector3.Distance(ship.position,NpcPosition(n))<=BaseSensorRange)){identifiedShips.Add(n);Log(ShipLog.Category.Intelligence,"Identification scan complete: "+n.Definition.displayName+"-class.");}
+            if(!identified&&TargetAction(p,slot++,4,"Scan",identificationTarget==null&&!relativisticDriveEngaged&&Vector3.Distance(ship.position,NpcPosition(n))<=BaseSensorRange))StartIdentificationScan(n);
             FillTargetActions(p,slot);
         }
         private string CompactBodyClassification(GalaxyChunkPrototype.Body body)

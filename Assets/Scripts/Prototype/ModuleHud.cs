@@ -37,6 +37,35 @@ namespace UniCom.Prototype
             cargoScanTarget=null;
             if(failure!=null)Log(ShipLog.Category.Intelligence,"Cargo scan failed: "+failure+".");
         }
+        private const float IdentificationScanDuration=2f;
+        private WorldTraffic.Npc identificationTarget;
+        private float identificationScanEnds;
+        private LineRenderer identificationRay;
+        private void StartIdentificationScan(WorldTraffic.Npc target){
+            if(identificationTarget!=null||target==null||target.Retired||IsDocked||playerWrecked||relativisticDriveEngaged)return;
+            identificationTarget=target;identificationScanEnds=Time.time+IdentificationScanDuration;
+            Log(ShipLog.Category.Intelligence,"Identification scan initiated.");
+        }
+        private void FinishIdentificationScan(bool success){
+            if(identificationRay!=null)identificationRay.enabled=false;
+            if(success){identifiedShips.Add(identificationTarget);Log(ShipLog.Category.Intelligence,"Identification scan complete: "+identificationTarget.Definition.displayName+"-class.");}
+            else Log(ShipLog.Category.Intelligence,"Identification scan interrupted.");
+            identificationTarget=null;
+        }
+        private void UpdateIdentificationScan(){
+            if(identificationTarget==null)return;
+            var n=identificationTarget;
+            if(IsDocked||playerWrecked||relativisticDriveEngaged||jumpTransitActive||n.Retired||n.State==WorldTraffic.State.Docked||Vector3.Distance(ship.position,n.Position)>BaseSensorRange){FinishIdentificationScan(false);return;}
+            if(Time.time>=identificationScanEnds){FinishIdentificationScan(true);return;}
+            if(identificationRay==null)identificationRay=DroneLine("Identification scanner beam");
+            identificationRay.enabled=true;identificationRay.positionCount=2;
+            identificationRay.startWidth=.15f;identificationRay.endWidth=.35f;
+            identificationRay.startColor=identificationRay.endColor=new Color(1,1,1,.9f);
+            float sweep=Mathf.Clamp01(1f-(identificationScanEnds-Time.time)/IdentificationScanDuration);
+            Vector3 side=Vector3.Cross(Vector3.up,(n.Position-ship.position).normalized);
+            identificationRay.SetPosition(0,ship.position+Vector3.up);
+            identificationRay.SetPosition(1,n.Position+side*Mathf.Lerp(-n.Definition.visualLength*.5f,n.Definition.visualLength*.5f,sweep)+Vector3.up);
+        }
         private void UpdateCargoScan(){
             if(cargoScanTarget==null)return;
             var n=cargoScanTarget;
@@ -562,6 +591,7 @@ namespace UniCom.Prototype
             SyncModuleStates();
             UpdateModuleWorld();
             UpdateCargoScan();
+            UpdateIdentificationScan();
             DrawTractorRays();
             DrawSalvageRay();
             UpdateInterdict();
