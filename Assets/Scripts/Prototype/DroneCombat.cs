@@ -297,6 +297,7 @@ namespace UniCom.Prototype
             if(worldTraffic!=null){
                 worldTraffic.CombatTargetAvailable=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed;
                 worldTraffic.CombatTargetVelocity=velocity;
+                worldTraffic.ObservedEnemyFireRange=PlayerFireRange;
                 worldTraffic.ObservedEnemyStrength=(activeShipDefinition.hull+activeShipDefinition.shields)*Mathf.Max(1,activeShipDefinition.FireControlCapacity);
                 foreach(var n in worldTraffic.Ships)n.CombatAlert=engagedNpcs.Contains(n);
             }

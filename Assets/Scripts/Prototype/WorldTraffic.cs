@@ -1027,6 +1027,7 @@ namespace UniCom.Prototype
             return v;
         }
         public float ObservedEnemyStrength=1f;
+        public float ObservedEnemyFireRange;
         public bool CombatTargetAvailable;
         public Vector3 CombatTargetVelocity;
         internal static bool ContactAvailable(Npc n)=>n!=null&&!n.Retired&&n.State!=State.Docked&&n.State!=State.Jumping;
@@ -1039,7 +1040,7 @@ namespace UniCom.Prototype
             float distance=Vector3.Distance(n.Position,observer);
             bool visible=CombatTargetAvailable&&(!PlayerCloaked||distance<=25f);
             bool threatened=opponent!=null||visible&&(n.CombatAlert||n.ModuleHostile||n.TestAggressive||simulationTime<n.ThreatUntil);
-            if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted)return;
+            if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted&&n.Authority==Organization.None)return;
             if(!threatened){if(n.Intent!=CombatIntent.Routine){StopNpcDrive(n);n.Path=null;}n.Intent=CombatIntent.Routine;n.EscapeDriving=false;n.EscapeRoute=null;return;}
             if(simulationTime<n.DecisionAt)return;
             n.DecisionAt=simulationTime+2f;
@@ -1052,10 +1053,16 @@ namespace UniCom.Prototype
             float ratio=strength/Mathf.Max(1,opponent!=null?(opponent.Definition.hull+opponent.Definition.shields)*Mathf.Max(1,opponent.Definition.FireControlCapacity):ObservedEnemyStrength)*(hull*.65f+shield*.35f)*(1f+Mathf.Min(1,support));
             bool civilian=n.Authority==Organization.None&&n.Affiliation!=Npc.Allegiance.Pirate&&!n.TestEnemy;
             float courage=n.Authority==Organization.Navy?.22f:n.Authority==Organization.ComSec?.35f:.5f;
-            if((civilian&&n.Id%2==0)||hull<courage||ammo<.08f||ratio<.18f){
+            if(n.Authority==Organization.None&&((civilian&&n.Id%2==0)||hull<courage||ammo<.08f||ratio<.18f)){
                 StopNpcDrive(n);n.Intent=CombatIntent.Escape;n.EscapeUntil=simulationTime+18f;n.EscapeRoute=null;n.EscapeDriving=false;n.EscapeCompleted=false;n.Path=null;return;
             }
-            n.Intent=hull<.65f||shield<.2f?CombatIntent.Withdraw:ratio<.65f?CombatIntent.Defend:distance>n.Definition.FireControlRange*.8f?CombatIntent.Pursue:CombatIntent.Engage;
+            if(n.Authority!=Organization.None){
+                float withdrawalHull=n.Authority==Organization.Navy?.30f:n.Authority==Organization.ComSec?.45f:.60f;
+                float withdrawalRatio=n.Authority==Organization.Navy?.30f:n.Authority==Organization.ComSec?.45f:.65f;
+                bool withdrawing=n.Intent==CombatIntent.Withdraw;
+                bool withdraw=hull<withdrawalHull||ammo<.08f||ratio<withdrawalRatio||shield<(withdrawing?.45f:.12f);
+                n.Intent=withdraw?CombatIntent.Withdraw:ratio<.8f?CombatIntent.Defend:distance>n.FireRange*.8f?CombatIntent.Pursue:CombatIntent.Engage;
+            }else n.Intent=hull<.65f||shield<.2f?CombatIntent.Withdraw:ratio<.65f?CombatIntent.Defend:distance>n.Definition.FireControlRange*.8f?CombatIntent.Pursue:CombatIntent.Engage;
         }
         private void StopNpcDrive(Npc n)
         {
@@ -1115,10 +1122,12 @@ namespace UniCom.Prototype
             if(npc.Intent==CombatIntent.Routine){CombatMove(npc,Vector3.zero,dt);return;}
             Vector3 delta=observer-npc.Position;delta.y=0;
             float distance=delta.magnitude;Vector3 toward=distance>.01f?delta/distance:Vector3.forward;
-            float preferred=Mathf.Max(20,npc.FireRange*(npc.Intent==CombatIntent.Withdraw?.95f:npc.Intent==CombatIntent.Defend?.8f:.6f));
+            bool tactical=npc.Authority!=Organization.None&&npc.Intent==CombatIntent.Withdraw;
+            float enemyRange=ContactAvailable(npc.CombatOpponent)?npc.CombatOpponent.FireRange:ObservedEnemyFireRange;
+            float preferred=tactical?Mathf.Max(20,enemyRange+Mathf.Max(15f,enemyRange*.1f)):Mathf.Max(20,npc.FireRange*(npc.Intent==CombatIntent.Withdraw?.95f:npc.Intent==CombatIntent.Defend?.8f:.6f));
             float speed=npc.Definition.maxSpeed*npc.PropulsionFactor;
             float radial=Mathf.Clamp((distance-preferred)*.8f,-speed,speed);
-            if(npc.Intent==CombatIntent.Withdraw)radial=Mathf.Min(radial,-speed*.5f);
+            if(npc.Intent==CombatIntent.Withdraw&&!tactical)radial=Mathf.Min(radial,-speed*.5f);
             Vector3 tangent=Vector3.Cross(Vector3.up,toward)*(npc.Id%2==0?1:-1);
             Vector3 desired=toward*radial+tangent*speed*.2f+ (ContactAvailable(npc.CombatOpponent)?npc.CombatOpponent.Velocity:CombatTargetVelocity)*.6f;
             CombatMove(npc,Vector3.ClampMagnitude(desired,speed),dt);
@@ -1136,11 +1145,11 @@ namespace UniCom.Prototype
                 foreach(var n in ships){n.ChargeProgress=0;n.Cooldown=Mathf.Max(0,n.Cooldown-Step);AssessCombat(n,observer);}
                 foreach(var fleet in fleets){
                     bool engaged=false,retreat=false;
-                    foreach(var n in fleet.Members)if(!n.Retired){engaged|=n.Intent!=CombatIntent.Routine;retreat|=n.Intent==CombatIntent.Escape;}
+                    foreach(var n in fleet.Members)if(!n.Retired){engaged|=n.Intent!=CombatIntent.Routine;retreat|=n.Intent==CombatIntent.Withdraw;}
                     if(!engaged)continue;
                     foreach(var n in fleet.Members)if(!n.Retired&&Vector3.Distance(n.Position,observer)<500f){
                         n.ThreatUntil=Mathf.Max(n.ThreatUntil,simulationTime+3f);
-                        if(retreat&&n.Intent!=CombatIntent.Escape){StopNpcDrive(n);n.Intent=CombatIntent.Escape;n.EscapeUntil=simulationTime+18f;n.EscapeRoute=null;n.EscapeCompleted=false;}
+                        if(retreat&&n.Intent==CombatIntent.Routine){n.Intent=CombatIntent.Regroup;}
                         else if(n.Intent==CombatIntent.Routine)n.Intent=CombatIntent.Regroup;
                     }
                 }

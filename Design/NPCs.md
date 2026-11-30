@@ -26,3 +26,5 @@ Flight correction: combat and formation steering apply drive-exit braking to res
 **IMPLEMENTED (initial source):** quadrant-bound roaming fleet destinations and gate routes; civilian contract cargo includes capacity-limited rare contraband. NPC inspections, autonomous combat and incident responders remain pending.
 
 **IMPLEMENTED (initial source):** PACE can select nearby civilian NPCs, approach and scan for three seconds, then establish reciprocal combat opponents on contraband detection. NPC-vs-NPC cycles use existing ordnance/interception rules with immediate logical resolution; no projectile presentation yet. Civilian retreat choice provisional. Shared incidents, dedicated responders and Wanted levels pending.
+
+**IMPLEMENTED (source):** UniCom PACE, ComSec and Navy do not choose outright Escape. Tactical withdrawal maintains a standoff beyond opponent effective fire range, with role-dependent hull and strength thresholds and shield recovery hysteresis. Civilian and pirate escape remains available. Naval fleet members no longer collectively enter Escape. Reinforcement requests and persistent contact tracking remain pending.

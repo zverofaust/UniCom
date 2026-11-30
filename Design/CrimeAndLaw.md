@@ -10,3 +10,5 @@ Sources for existing foundations: WorldTraffic.cs, GalaxyChunkPrototype.cs. See 
 **APPROVED refinement:** distinguish standing UniCom traffic (ambient patrols, guards and fleets) from incident-spawned responders. Standing forces are opportunistic wildcards, joining under applicable local recruitment and sensor detection rules; APBs alone do not dispatch distant standing forces. Dedicated responders form the predictable escalating response, spawn for incidents and despawn after response duties conclude. Shared sensor reports guide engaged responders without globally mobilizing ambient traffic.
 
 **IMPLEMENTED (initial source):** NPC customs scan and reciprocal NPC combat foundation. Security incident escalation and Wanted/APB mechanics remain pending.
+
+**APPROVED:** UniCom forces never deliberately flee combat outright; tactical withdrawal maintains contact outside hostile weapons range while awaiting reinforcement. PACE is more cautious than ComSec, Navy most resolute. Initial standoff movement implemented; incident reinforcement and sensor contact lifecycle pending.
