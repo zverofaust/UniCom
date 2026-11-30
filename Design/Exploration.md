@@ -18,3 +18,5 @@ Resource visuals halved (6/14/32.5 SU nominal size), mass unchanged. Recoverable
 Resource art now loads arbitrary sprites from Resources/Asteroids and Resources/Comets, with legacy Bodies art fallback when empty. All three size bands use Frankfurt, Pilum and Havoc visual lengths with ±15% variation; both resource types can be large. Comets emit a pale blue-white particle tail opposite travel. Mass and extraction unchanged.
 
 Canonical resource art folders are Assets/Art/CelestialBodies/Asteroids and Comets. CelestialArtCatalogBuilder discovers PNG sprites and serializes references into UniComCelestialArt for runtime/build use; legacy Resources/Bodies fallback superseded. Initial catalog includes nine asteroid and three comet sprites.
+
+Comet and wreck particles explicitly use a shared transparent particle material and soft radial texture to avoid default magenta shader rendering. Comet emission radius scales with artwork bounds; off-white blue particles and yellow-orange-red wreck fire fade over lifetime.

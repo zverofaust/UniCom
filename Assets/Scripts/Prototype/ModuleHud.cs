@@ -180,6 +180,28 @@ namespace UniCom.Prototype
         private int extractionAttempts;
         private string extractionKind;
         private static Vector3 ResourceDirection(){float a=UnityEngine.Random.Range(0f,Mathf.PI*2);return new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));}
+        private Material recoverableParticleMaterial;
+        private void ConfigureRecoverableParticles(ParticleSystem ps){
+            if(recoverableParticleMaterial==null){
+                var shader=Shader.Find("Universal Render Pipeline/Particles/Unlit");
+                if(shader==null||!shader.isSupported)shader=Shader.Find("Sprites/Default");
+                recoverableParticleMaterial=new Material(shader);
+                var texture=new Texture2D(32,32,TextureFormat.RGBA32,false);
+                for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+                    float r=Vector2.Distance(new Vector2(x,y),new Vector2(15.5f,15.5f))/15.5f;
+                    texture.SetPixel(x,y,new Color(1,1,1,Mathf.Pow(Mathf.Clamp01(1-r),1.5f)));
+                }
+                texture.Apply();texture.wrapMode=TextureWrapMode.Clamp;
+                recoverableParticleMaterial.mainTexture=texture;
+                if(recoverableParticleMaterial.HasProperty("_Surface"))recoverableParticleMaterial.SetFloat("_Surface",1);
+                if(recoverableParticleMaterial.HasProperty("_SrcBlend"))recoverableParticleMaterial.SetFloat("_SrcBlend",(float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if(recoverableParticleMaterial.HasProperty("_DstBlend"))recoverableParticleMaterial.SetFloat("_DstBlend",(float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                if(recoverableParticleMaterial.HasProperty("_ZWrite"))recoverableParticleMaterial.SetFloat("_ZWrite",0);
+                recoverableParticleMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                recoverableParticleMaterial.renderQueue=3000;
+            }
+            var renderer=ps.GetComponent<ParticleSystemRenderer>();renderer.sharedMaterial=recoverableParticleMaterial;renderer.sortingOrder=5;
+        }
         private Recoverable CreateRecoverable(string name,string kind,Sprite sprite,Vector3 position,Vector3 motion,float size,float mass,float spin)
         {
             if(sprite==null)return null;
@@ -194,11 +216,11 @@ namespace UniCom.Prototype
             if(kind=="comet"){
                 var tail=new GameObject("Comet tail");tail.transform.SetParent(go.transform,false);
                 tail.transform.rotation=Quaternion.LookRotation(motion.sqrMagnitude>.01f?-motion.normalized:Vector3.back,Vector3.up);
-                var ps=tail.AddComponent<ParticleSystem>();ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-                var main=ps.main;main.loop=true;main.startLifetime=new ParticleSystem.MinMaxCurve(1.2f,2.8f);main.startSpeed=new ParticleSystem.MinMaxCurve(size*.6f,size*1.6f);main.startSize=new ParticleSystem.MinMaxCurve(size*.035f,size*.12f);main.startColor=new ParticleSystem.MinMaxGradient(new Color(.65f,.85f,1f,.65f),new Color(.9f,.95f,1f,.35f));main.simulationSpace=ParticleSystemSimulationSpace.World;
+                var ps=tail.AddComponent<ParticleSystem>();ConfigureRecoverableParticles(ps);ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main=ps.main;main.loop=true;main.startLifetime=new ParticleSystem.MinMaxCurve(1.2f,2.8f);main.startSpeed=new ParticleSystem.MinMaxCurve(size*.6f,size*1.6f);main.startSize=new ParticleSystem.MinMaxCurve(size*.035f,size*.12f);main.startColor=new ParticleSystem.MinMaxGradient(new Color(.82f,.90f,.98f,.75f),new Color(.96f,.97f,1f,.55f));main.simulationSpace=ParticleSystemSimulationSpace.World;
                 var emission=ps.emission;emission.rateOverTime=45;
-                var shape=ps.shape;shape.shapeType=ParticleSystemShapeType.Cone;shape.angle=16;shape.radius=size*.12f;
-                var color=ps.colorOverLifetime;color.enabled=true;var gradient=new Gradient();gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(new Color(.55f,.75f,1f),1)},new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(0,1)});color.color=gradient;
+                var shape=ps.shape;shape.shapeType=ParticleSystemShapeType.Cone;shape.angle=16;shape.radius=Mathf.Max(renderer.bounds.extents.x,renderer.bounds.extents.z)*.85f;shape.radiusThickness=1f;
+                var color=ps.colorOverLifetime;color.enabled=true;var gradient=new Gradient();gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(new Color(.78f,.88f,1f),1)},new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(0,1)});color.color=gradient;
                 item.cometTail=tail.transform;ps.Play();
             }
             recoverables.Add(item);return item;
@@ -213,9 +235,10 @@ namespace UniCom.Prototype
             for(int i=0;i<fires;i++){
                 var fire=new GameObject("Wreck fire");fire.transform.SetParent(w.visual,false);
                 fire.transform.localPosition=ResourceDirection()*n.Definition.visualLength*.2f;
-                var ps=fire.AddComponent<ParticleSystem>();var main=ps.main;
-                main.startLifetime=1.4f;main.startSpeed=.7f;main.startSize=Mathf.Max(.3f,n.Definition.visualLength*.08f);main.startColor=new ParticleSystem.MinMaxGradient(new Color(1,.35f,.04f),new Color(.2f,.2f,.2f,.45f));main.simulationSpace=ParticleSystemSimulationSpace.World;
+                var ps=fire.AddComponent<ParticleSystem>();ConfigureRecoverableParticles(ps);var main=ps.main;
+                main.startLifetime=1.4f;main.startSpeed=.7f;main.startSize=Mathf.Max(.3f,n.Definition.visualLength*.08f);main.startColor=new ParticleSystem.MinMaxGradient(new Color(1,.95f,.65f,1),new Color(1,.7f,.2f,.9f));main.simulationSpace=ParticleSystemSimulationSpace.World;
                 var emission=ps.emission;emission.rateOverTime=7;
+                var color=ps.colorOverLifetime;color.enabled=true;var gradient=new Gradient();gradient.SetKeys(new[]{new GradientColorKey(new Color(1,.95f,.65f),0),new GradientColorKey(new Color(1,.45f,.06f),.35f),new GradientColorKey(new Color(.65f,.12f,.02f),.8f),new GradientColorKey(new Color(.2f,.12f,.08f),1)},new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(.8f,.45f),new GradientAlphaKey(0,1)});color.color=gradient;
             }
         }
         private Sprite[] asteroidArt,cometArt;
