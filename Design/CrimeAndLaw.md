@@ -12,3 +12,5 @@ Sources for existing foundations: WorldTraffic.cs, GalaxyChunkPrototype.cs. See 
 **IMPLEMENTED (initial source):** NPC customs scan and reciprocal NPC combat foundation. Security incident escalation and Wanted/APB mechanics remain pending.
 
 **APPROVED:** UniCom forces never deliberately flee combat outright; tactical withdrawal maintains contact outside hostile weapons range while awaiting reinforcement. PACE is more cautious than ComSec, Navy most resolute. Initial standoff movement implemented; incident reinforcement and sensor contact lifecycle pending.
+
+**IMPLEMENTED (initial source):** shared player/NPC incident records, local sensor recruitment, 10-second L2 and authority-scaled L3 escalation, capped dedicated responder groups, offence-driven L4/5, system/sector/quadrant scope and 5/20/60-minute expiry, HUD alert. Initial response spawn near last known contact; interstellar drive pursuit, durable warrants, standing penalties, bounty and detailed notification/devtools remain incomplete. Runtime verification pending.

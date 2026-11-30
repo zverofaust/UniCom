@@ -207,7 +207,7 @@ namespace UniCom.Prototype
             float roll=ModuleActive("jammer")?UnityEngine.Random.value:1;
             if(roll<.7f||n.InspectionRepeated&&roll<.9f){n.InspectionUntil=0;n.InspectionReady=Time.time+300;return;}
             if(roll<.9f){n.InspectionRepeated=true;n.InspectionUntil=Time.time+3;return;}
-            n.InspectionUntil=0;n.ModuleHostile=true;engagedNpcs.Add(n);
+            n.InspectionUntil=0;n.ModuleHostile=true;engagedNpcs.Add(n);worldTraffic.ReportPlayerCrime(n,ship.position,1);
             Log(ShipLog.Category.Warning,"PACE detected contraband. Hostile response initiated.");
         }
         private void UpdateInspectionVisuals(){
@@ -215,7 +215,7 @@ namespace UniCom.Prototype
             worldTraffic.PlayerInspectable=!IsDocked&&!relativisticDriveEngaged&&!playerWrecked&&!ModuleActive("cloak");
             worldTraffic.PlayerCloaked=ModuleActive("cloak");
             foreach(var n in worldTraffic.Ships){
-                if(n.InspectionUntil>0&&Time.time>=n.InspectionUntil)ResolveInspection(n);
+                if(n.InspectionOpponent==null&&n.InspectionUntil>0&&Time.time>=n.InspectionUntil)ResolveInspection(n);
                 if(n.InspectionOpponent!=null||n.InspectionUntil<=0||!worldTraffic.PlayerInspectable){if(inspectionRays.TryGetValue(n,out var old))old.enabled=false;continue;}
                 if(!inspectionRays.TryGetValue(n,out var ray)){ray=DroneLine("PACE inspection beam");inspectionRays[n]=ray;}
                 ray.enabled=true;ray.positionCount=2;ray.startWidth=.2f;ray.endWidth=.5f;ray.startColor=ray.endColor=new Color(.15f,.65f,1,.85f);

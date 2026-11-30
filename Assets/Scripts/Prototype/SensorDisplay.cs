@@ -1557,6 +1557,10 @@ namespace UniCom.Prototype
                 DrawInjectFunds();
                 return;
             }
+            if(worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0){
+                var wantedStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=15};wantedStyle.normal.textColor=new Color(1f,.35f,.25f);
+                GUI.Label(new Rect(Screen.width*.5f-150,10,300,26),worldTraffic.PlayerWantedLevel>0?"WANTED LEVEL "+worldTraffic.PlayerWantedLevel:"ALERT ACTIVE — OUTSIDE JURISDICTION",wantedStyle);
+            }
             BeginWindowInput();
             DrawRouted(5,DrawGlobalDevtools);
             if(injectFundsOpen){EndWindowInput();return;}

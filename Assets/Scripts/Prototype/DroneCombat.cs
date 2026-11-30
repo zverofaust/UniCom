@@ -256,7 +256,7 @@ namespace UniCom.Prototype
             if(worldTraffic==null)return;
             foreach(var n in worldTraffic.Ships){
                 var target=n.CombatOpponent;
-                if(!WorldTraffic.ContactAvailable(n)||!WorldTraffic.ContactAvailable(target)||n.Relativistic||target.Relativistic||n.Intent==WorldTraffic.CombatIntent.Escape||Time.time<n.ModuleStunnedUntil||Vector3.Distance(n.Position,target.Position)>n.FireRange)continue;
+                if(n.Incident!=null&&!n.Incident.Contact||!WorldTraffic.ContactAvailable(n)||!WorldTraffic.ContactAvailable(target)||n.Relativistic||target.Relativistic||n.Intent==WorldTraffic.CombatIntent.Escape||Time.time<n.ModuleStunnedUntil||Vector3.Distance(n.Position,target.Position)>n.FireRange)continue;
                 InitDroneNpc(n);InitDroneNpc(target);
                 if(Time.time<n.CombatNextAttack||n.CombatDrones<=0)continue;
                 var order=n.Intent==WorldTraffic.CombatIntent.Engage?CombatOrder.Attack:n.Intent==WorldTraffic.CombatIntent.Defend||n.Intent==WorldTraffic.CombatIntent.Withdraw?CombatOrder.Defend:CombatOrder.Balanced;
@@ -269,6 +269,7 @@ namespace UniCom.Prototype
                 var defence=npcOrders.TryGetValue(target,out var existing)?existing:CombatOrder.Attack;
                 float damage=ResolveFire(attack*n.Definition.offensiveEfficiency,ref target.CombatDefencePool,defence,order)*PenetratingDamageMultiplier;
                 if(damage<=0)continue;
+                if(target.Authority!=WorldTraffic.Organization.None&&n.Authority==WorldTraffic.Organization.None)worldTraffic.ReportNpcCrime(n,target);
                 if(target.Visual!=null)HitDroneNpc(target,damage,n.Position-target.Position);
                 else{
                     float factor=ReactorRules.ShieldDamage(target.ShieldPower);
@@ -373,6 +374,7 @@ namespace UniCom.Prototype
             defencePool=(n-attack)*activeShipDefinition.defensiveEfficiency;
             playerOrbitCommitment=activeOrder==CombatOrder.Defend?n:n-attack;playerInitialDefence=defencePool;
             if(droneLock.TestEnemy)droneLock.TestAggressive=true;
+            if(droneLock.Authority!=WorldTraffic.Organization.None)worldTraffic.ReportPlayerCrime(droneLock,ship.position,2);
             engagedNpcs.Add(droneLock);StartNpcCycle(droneLock);
             LaunchDrones(droneLock,Mathf.RoundToInt(attack*activeShipDefinition.offensiveEfficiency),false,activeOrder);
         }

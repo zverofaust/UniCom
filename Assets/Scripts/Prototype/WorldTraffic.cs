@@ -56,6 +56,8 @@ namespace UniCom.Prototype
             public int FirePower=>Profiles[(int)Profile,3];
             internal bool CombatAlert;
             internal Npc CombatOpponent,InspectionOpponent;
+            internal SecurityIncident Incident;
+            internal bool DedicatedResponder;
             internal float NextCivilianInspection;
             public CombatIntent Intent {get;internal set;}
             internal float ThreatUntil, DecisionAt, EscapeUntil;
@@ -115,6 +117,111 @@ namespace UniCom.Prototype
             internal float ChargeProgress;
         }
 
+        internal sealed class SecurityIncident {
+            internal Npc Suspect;
+            internal int Level=1,System,Sector,Authority,Offences;
+            internal string Quadrant;
+            internal float Started,LastContact,NextResponse,LastOffence;
+            internal Vector3 LastPosition;
+            internal bool Contact;
+        }
+        private readonly List<SecurityIncident> incidents=new List<SecurityIncident>();
+        private SecurityIncident playerIncident;
+        public int PlayerWantedLevel=>playerIncident!=null&&InJurisdiction(playerIncident,trafficObserver)?playerIncident.Level:0;
+        public int PlayerAlertLevel=>playerIncident==null?0:playerIncident.Level;
+        public bool PlayerSecurityAvailable=true;
+        private int SystemAt(Vector3 p){
+            int best=-1;float distance=float.PositiveInfinity;
+            foreach(var star in galaxy.Stars){
+                float d=(p-star.Position).sqrMagnitude,r=galaxy.SystemRadius(star.SystemIndex);
+                if(d<=r*r&&d<distance){best=star.SystemIndex;distance=d;}
+            }
+            return best;
+        }
+        private bool InJurisdiction(SecurityIncident incident,Vector3 p){
+            if(incident.Level<=3)return SystemAt(p)==incident.System;
+            if(incident.Level==4)return galaxy.GetSector(p)==incident.Sector;
+            return galaxy.QuadrantName(p)==incident.Quadrant;
+        }
+        private void ReportIncident(Npc suspect,Npc witness,Vector3 position,int severity){
+            int system=SystemAt(position);
+            if(system<0||galaxy.Stars[system].UniComAuthority==0)return;
+            var incident=suspect==null?playerIncident:incidents.Find(x=>x.Suspect==suspect);
+            if(incident==null){
+                incident=new SecurityIncident{Suspect=suspect,System=system,Sector=galaxy.GetSector(position),Quadrant=galaxy.QuadrantName(position),Authority=galaxy.Stars[system].UniComAuthority,Started=simulationTime,NextResponse=simulationTime+10};
+                incidents.Add(incident);if(suspect==null)playerIncident=incident;
+            }
+            if(incident.Offences==0||severity>1&&simulationTime>=incident.LastOffence+5f){incident.Offences+=severity;incident.LastOffence=simulationTime;}
+            if(incident.Offences>=12)incident.Level=5;else if(incident.Offences>=6)incident.Level=Mathf.Max(4,incident.Level);
+            incident.LastContact=simulationTime;incident.LastPosition=position;incident.Contact=true;
+            if(witness!=null)AssignIncident(witness,incident);
+        }
+        public void ReportPlayerCrime(Npc witness,Vector3 position,int severity)=>ReportIncident(null,witness,position,severity);
+        internal void ReportNpcCrime(Npc suspect,Npc witness)=>ReportIncident(suspect,witness,suspect.Position,2);
+        private void AssignIncident(Npc n,SecurityIncident incident){
+            if(n.Authority==Organization.None||!ContactAvailable(n)||n.Incident==incident)return;
+            n.Incident=incident;n.CombatOpponent=incident.Suspect;n.DecisionAt=0;
+            if(incident.Suspect==null)n.ModuleHostile=true;
+        }
+        private void ReleaseIncident(Npc n){
+            n.Incident=null;n.CombatOpponent=null;n.ModuleHostile=false;n.CombatAlert=false;n.ThreatUntil=0;n.Intent=CombatIntent.Routine;n.Path=null;
+            if(n.DedicatedResponder)n.Retired=true;
+        }
+        private void SpawnResponder(SecurityIncident incident){
+            int authority=incident.Authority;
+            string type=authority<=2?"frigate":authority<=6?"cruiser":authority<=8?"battlecruiser":"dreadnought";
+            var choices=authorityCatalog.FindAll(x=>x.name.StartsWith("ship_"+type+"_",StringComparison.Ordinal));
+            if(choices.Count==0)choices=authorityCatalog.FindAll(x=>x.name.StartsWith("ship_frigate_",StringComparison.Ordinal));
+            if(choices.Count==0)return;
+            int count=authority<=4?1:authority<=6?2:authority<=8?3:4;
+            for(int i=0;i<count;i++){
+                var sprite=choices[random.Next(choices.Count)];
+                var n=new Npc{Id=++nextId,Home=galaxy.Stars[incident.System],Definition=ShipDefinition.Resolve(sprite.name.Substring(5)),Sprite=sprite,Authority=incident.Level>=4?Organization.Navy:Organization.ComSec,Affiliation=Npc.Allegiance.UniCom,State=State.Transit,Duty=Assignment.Guard,DedicatedResponder=true};
+                bool placed=false;
+                for(int k=0;k<36;k++){
+                    Vector3 p=incident.LastPosition+Quaternion.AngleAxis(k*137.5f+i*40f,Vector3.up)*Vector3.forward*(650f+100f*i+50f*(k/12));
+                    if(!InJurisdiction(incident,p)||!Clear(p,p,n)||ships.Exists(other=>!other.Retired&&Vector3.Distance(other.Position,p)<50f))continue;
+                    n.Position=n.PreviousPosition=n.A=n.B=p;placed=true;break;
+                }
+                if(!placed)continue;
+                ships.Add(n);AssignIncident(n,incident);
+            }
+        }
+        private void UpdateSecurity(Vector3 observer){
+            for(int i=incidents.Count-1;i>=0;i--){
+                var incident=incidents[i];var suspect=incident.Suspect;
+                bool available=suspect==null?PlayerSecurityAvailable:ContactAvailable(suspect);
+                Vector3 position=suspect==null?observer:suspect.Position;
+                bool jurisdiction=InJurisdiction(incident,position);
+                incident.Contact=false;
+                if(available&&jurisdiction){
+                    foreach(var n in ships){
+                        if(n.Authority==Organization.None||!ContactAvailable(n)||!InJurisdiction(incident,n.Position))continue;
+                        if(SystemAt(n.Position)<0&&(incident.Level<4||n.Authority!=Organization.Navy))continue;
+                        float distance=Vector3.Distance(n.Position,position);
+                        if(suspect==null&&PlayerCloaked&&distance>25f)continue;
+                        if(distance>n.Definition.sensorRange)continue;
+                        incident.Contact=true;
+                        float recruit=incident.Level==1?150f:incident.Level==2?500f:n.Definition.sensorRange;
+                        if(distance<=recruit&&(n.Incident==null||n.Incident==incident))AssignIncident(n,incident);
+                    }
+                }
+                if(incident.Contact){
+                    incident.LastPosition=position;incident.LastContact=simulationTime;
+                    if(incident.Level<2&&simulationTime-incident.Started>=10f)incident.Level=2;
+                    if(incident.Level==2&&simulationTime-incident.Started>=Mathf.Max(20f,80f-incident.Authority*6f))incident.Level=3;
+                    if(incident.Level>=2&&simulationTime>=incident.NextResponse){
+                        int active=0;foreach(var n in ships)if(!n.Retired&&n.DedicatedResponder&&n.Incident==incident)active++;
+                        if(active<12)SpawnResponder(incident);
+                        incident.NextResponse=simulationTime+(incident.Authority<=2?60:incident.Authority<=4?45:incident.Authority<=6?30:incident.Authority<=8?20:12);
+                    }
+                }
+                float expiry=incident.Level<=3?300:incident.Level==4?1200:3600;
+                bool ended=simulationTime-incident.LastContact>=expiry||suspect!=null&&suspect.Retired;
+                foreach(var n in ships)if(n.Incident==incident&&(ended||!jurisdiction||!available||!InJurisdiction(incident,n.Position)||SystemAt(n.Position)<0&&(incident.Level<4||n.Authority!=Organization.Navy)))ReleaseIncident(n);
+                if(ended){if(incident==playerIncident)playerIncident=null;incidents.RemoveAt(i);}
+            }
+        }
         private readonly List<Npc> ships = new List<Npc>();
         public IReadOnlyList<Npc> Ships => ships;
         public int DriveEngagements { get; private set; }
@@ -177,7 +284,7 @@ namespace UniCom.Prototype
             if(n.InspectionUntil<=0)n.InspectionUntil=Time.time+3f;
             if(Time.time>=n.InspectionUntil){
                 n.InspectionUntil=0;n.InspectionOpponent=null;n.InspectionReady=Time.time+300f;
-                if(target.Cargo.Quantity(Commodity.BlackMarketGoods)>0){n.CombatOpponent=target;target.CombatOpponent=n;n.DecisionAt=target.DecisionAt=0;}
+                if(target.Cargo.Quantity(Commodity.BlackMarketGoods)>0){n.CombatOpponent=target;target.CombatOpponent=n;n.DecisionAt=target.DecisionAt=0;ReportIncident(target,n,target.Position,1);}
             }
             return true;
         }
@@ -191,6 +298,7 @@ namespace UniCom.Prototype
         public bool IsPersistent(Npc npc)
         {
             if (npc == null || npc.Retired) return false;
+            if(npc.Incident!=null)return true;
             if (npc.Authority == Organization.Navy && npc.FleetId > 0) return true;
             foreach (float expiry in npc.PersistenceUntil) if (expiry > simulationTime) return true;
             return false;
@@ -1036,10 +1144,10 @@ namespace UniCom.Prototype
             if(!ContactAvailable(n)){n.CombatOpponent=null;n.InspectionOpponent=null;return;}
             if(!ContactAvailable(n.CombatOpponent))n.CombatOpponent=null;
             var opponent=n.CombatOpponent;
-            if(opponent!=null)observer=opponent.Position;
+            if(n.Incident!=null)observer=n.Incident.LastPosition;else if(opponent!=null)observer=opponent.Position;
             float distance=Vector3.Distance(n.Position,observer);
             bool visible=CombatTargetAvailable&&(!PlayerCloaked||distance<=25f);
-            bool threatened=opponent!=null||visible&&(n.CombatAlert||n.ModuleHostile||n.TestAggressive||simulationTime<n.ThreatUntil);
+            bool threatened=n.Incident!=null||opponent!=null||visible&&(n.CombatAlert||n.ModuleHostile||n.TestAggressive||simulationTime<n.ThreatUntil);
             if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted&&n.Authority==Organization.None)return;
             if(!threatened){if(n.Intent!=CombatIntent.Routine){StopNpcDrive(n);n.Path=null;}n.Intent=CombatIntent.Routine;n.EscapeDriving=false;n.EscapeRoute=null;return;}
             if(simulationTime<n.DecisionAt)return;
@@ -1116,7 +1224,8 @@ namespace UniCom.Prototype
         }
         private void AdvanceTestEnemy(Npc npc,float dt,Vector3 observer)
         {
-            if(ContactAvailable(npc.CombatOpponent))observer=npc.CombatOpponent.Position;
+            if(npc.Incident!=null)observer=npc.Incident.LastPosition;else if(ContactAvailable(npc.CombatOpponent))observer=npc.CombatOpponent.Position;
+            if(npc.Incident!=null&&!npc.Incident.Contact){CombatMove(npc,Vector3.ClampMagnitude((observer-npc.Position)*.5f,npc.Definition.maxSpeed*npc.PropulsionFactor),dt);return;}
             if(npc.Intent==CombatIntent.Escape){AdvanceEscape(npc,dt,observer);return;}
             if(npc.Relativistic)StopNpcDrive(npc);
             if(npc.Intent==CombatIntent.Routine){CombatMove(npc,Vector3.zero,dt);return;}
@@ -1142,6 +1251,7 @@ namespace UniCom.Prototype
                 tickAccumulator -= Step;
                 simulationTime += Step;
                 ExpireSystems();
+                UpdateSecurity(observer);
                 foreach(var n in ships){n.ChargeProgress=0;n.Cooldown=Mathf.Max(0,n.Cooldown-Step);AssessCombat(n,observer);}
                 foreach(var fleet in fleets){
                     bool engaged=false,retreat=false;
