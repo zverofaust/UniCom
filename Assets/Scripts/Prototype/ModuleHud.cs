@@ -213,7 +213,13 @@ namespace UniCom.Prototype
             string tier=size==0?"small":size==1?"medium":"big";
             int count=comet?1:size==0?7:size==1?6:2;
             string kind=comet?"comet":"asteroid";
-            var sprite=Resources.Load<Sprite>("Bodies/"+kind+"_"+tier+UnityEngine.Random.Range(1,count+1));
+            string path="Bodies/"+kind+"_"+tier+UnityEngine.Random.Range(1,count+1);
+            var sprite=Resources.Load<Sprite>(path);
+            if(sprite==null){
+                var texture=Resources.Load<Texture2D>(path);
+                if(texture!=null)sprite=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),100f);
+                else{Debug.LogWarning("Resource spawn failed: missing asset "+path);return;}
+            }
             Vector3 pos=origin+ResourceDirection()*UnityEngine.Random.Range(500f,3500f);
             if(galaxy.IsInGravityWell(pos))return;
             if(!interstellar&&size>0){var star=galaxy.Stars[ClosestStarIndex(pos)];if(Vector3.Distance(pos,star.Position)<galaxy.SystemRadius(star.SystemIndex)*.35f)return;}
