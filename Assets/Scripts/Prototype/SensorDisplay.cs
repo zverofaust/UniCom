@@ -866,11 +866,7 @@ namespace UniCom.Prototype
             float radius=galaxy.RingBoundary(3),inner=galaxy.RingBoundary(0);
             Vector2 Point(float x,float z)=>new Vector2((x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-z)/bounds.height*map.height);
             Color color=new Color(.75f,.55f,.35f,.32f);
-            for(int i=0;i<4;i++)
-            {
-                float a=i*Mathf.PI*.5f;
-                if(starmapExpanded&&showQuadrants)DrawStarmapConnection(Point(Mathf.Sin(a)*inner,Mathf.Cos(a)*inner),Point(Mathf.Sin(a)*radius,Mathf.Cos(a)*radius),color);
-            }
+            if(starmapExpanded&&showQuadrants)DrawJurisdictionEdges(map,bounds,true);
             string[] names={"Alpha","Beta","Gamma","Delta"};
             var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Italic,fontSize=starmapExpanded?14:10,normal={textColor=new Color(.75f,.55f,.35f,.48f)}};
             for(int i=0;i<4;i++)
@@ -880,48 +876,41 @@ namespace UniCom.Prototype
                 if(pos.x>=0&&pos.x<=map.width&&pos.y>=0&&pos.y<=map.height)GUI.Label(new Rect(pos.x-35,pos.y-10,70,20),names[i],style);
             }
         }
-        private void DrawSectorGrid(Rect map, Rect bounds)
-        {
-            Color gridColor = new Color(0.43f, 0.75f, 0.85f, 0.78f);
-            float scaleX = map.width / bounds.width;
-            float scaleY = map.height / bounds.height;
-            Vector2 center = new Vector2(-bounds.xMin * scaleX, bounds.yMax * scaleY);
-            Vector2 Point(float radius,float angle) =>
-                center+new Vector2(Mathf.Sin(angle)*radius*scaleX,-Mathf.Cos(angle)*radius*scaleY);
-            // Draw each circular boundary only where at least one adjacent sector
-            // is known. A common 72-part angular grid aligns all three rings.
-            const int segments=144;
-            int SectorAt(int ring,int segment)
-            {
-                if(ring==0)return 1;
-                int wedges=GalaxyChunkPrototype.SectorsPerRing*ring;
-                int offset=ring==1?2:ring==2?14:38;
-                return offset+segment*wedges/segments;
-            }
-            for(int boundary=0;boundary<=3;boundary++)
-            {
-                float radius=galaxy.RingBoundary(boundary);
-                for(int i=0;i<segments;i++)
-                {
-                    if(!KnownSector(SectorAt(boundary,i)) &&
-                       !(boundary<3 && KnownSector(SectorAt(boundary+1,i))))continue;
-                    DrawStarmapConnection(Point(radius,i*2f*Mathf.PI/segments),
-                        Point(radius,(i+1)*2f*Mathf.PI/segments),gridColor);
-                }
-            }
-            for(int ring=1;ring<=3;ring++)
-            {
-                int wedges=GalaxyChunkPrototype.SectorsPerRing*ring;
-                int offset=ring==1?2:ring==2?14:38;
-                for(int i=0;i<wedges;i++)
-                {
-                    if(!KnownSector(offset+i) && !KnownSector(offset+(i+wedges-1)%wedges))continue;
-                    float angle=i*2f*Mathf.PI/wedges;
-                    DrawStarmapConnection(Point(galaxy.RingBoundary(ring-1),angle),
-                        Point(galaxy.RingBoundary(ring),angle),gridColor);
-                }
+        private struct JurisdictionEdge { public Vector2 A,B; public int Left,Right; }
+        private readonly List<JurisdictionEdge> jurisdictionEdges=new List<JurisdictionEdge>();
+        private GalaxyChunkPrototype jurisdictionMapGalaxy;
+        private void BuildJurisdictionEdges(){
+            jurisdictionEdges.Clear();jurisdictionMapGalaxy=galaxy;
+            float radius=galaxy.RingBoundary(3);
+            const int cells=256;
+            float step=radius*2f/cells;
+            var sectors=new int[cells,cells];
+            for(int x=0;x<cells;x++)for(int z=0;z<cells;z++)
+                sectors[x,z]=galaxy.GetSector(new Vector3(-radius+(x+.5f)*step,0,-radius+(z+.5f)*step));
+            for(int x=0;x<cells;x++)for(int z=0;z<cells;z++){
+                float a=-radius+x*step,b=-radius+z*step;
+                int here=sectors[x,z];
+                if(x+1<cells&&here!=sectors[x+1,z])jurisdictionEdges.Add(new JurisdictionEdge{A=new Vector2(a+step,b),B=new Vector2(a+step,b+step),Left=here,Right=sectors[x+1,z]});
+                if(z+1<cells&&here!=sectors[x,z+1])jurisdictionEdges.Add(new JurisdictionEdge{A=new Vector2(a,b+step),B=new Vector2(a+step,b+step),Left=here,Right=sectors[x,z+1]});
             }
         }
+        private static int SectorQuadrant(int sector){
+            if(sector==1)return -1;
+            int offset=sector<14?2:sector<38?14:38;
+            int count=sector<14?12:sector<38?24:36;
+            return (sector-offset)/(count/4);
+        }
+        private void DrawJurisdictionEdges(Rect map,Rect bounds,bool quadrants){
+            if(jurisdictionMapGalaxy!=galaxy)BuildJurisdictionEdges();
+            Vector2 Point(Vector2 p)=>new Vector2((p.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-p.y)/bounds.height*map.height);
+            Color color=quadrants?new Color(.75f,.55f,.35f,.8f):new Color(.43f,.75f,.85f,.78f);
+            foreach(var e in jurisdictionEdges){
+                if(quadrants){if(SectorQuadrant(e.Left)==SectorQuadrant(e.Right))continue;}
+                else if(!KnownSector(e.Left)&&!KnownSector(e.Right))continue;
+                DrawStarmapConnection(Point(e.A),Point(e.B),color);
+            }
+        }
+        private void DrawSectorGrid(Rect map,Rect bounds)=>DrawJurisdictionEdges(map,bounds,false);
 
         private void DrawStarmapConnection(Vector2 a, Vector2 b, Color color)
         {

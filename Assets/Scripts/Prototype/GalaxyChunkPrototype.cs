@@ -126,7 +126,8 @@ namespace UniCom.Prototype
             return Mathf.Lerp(FirstSectorRadius, SectorOuterRadius,
                 Mathf.Clamp(ring, 0, 3) / 3f);
         }
-        public GalacticRegion GetRegion(Vector3 position)
+        public GalacticRegion GetRegion(Vector3 position) => RawRegion(JurisdictionAnchor(position));
+        private GalacticRegion RawRegion(Vector3 position)
         {
             float radius = new Vector2(position.x, position.z).magnitude;
             if (radius <= FirstSectorRadius) return GalacticRegion.FirstSector;
@@ -136,7 +137,8 @@ namespace UniCom.Prototype
         }
         public int GetSector(Vector3 position)
         {
-            GalacticRegion region = GetRegion(position);
+            position=JurisdictionAnchor(position);
+            GalacticRegion region = RawRegion(position);
             if (region == GalacticRegion.FirstSector) return 1;
 
             // Angular subdivisions, clockwise from galactic north (+Z).
@@ -152,7 +154,8 @@ namespace UniCom.Prototype
         }
         public string QuadrantName(Vector3 position)
         {
-            if(GetSector(position)==1)return "Central";
+            position=JurisdictionAnchor(position);
+            if(RawRegion(position)==GalacticRegion.FirstSector)return "Central";
             return position.z>=0?(position.x<0?"Alpha":"Beta"):(position.x<0?"Delta":"Gamma");
         }
         public static string RegionName(GalacticRegion region)
@@ -209,6 +212,16 @@ namespace UniCom.Prototype
         public readonly List<Body> Bodies = new List<Body>();
         public readonly List<Body> Stars = new List<Body>();
         private readonly List<float> systemRadii = new List<float>();
+        // Use the same protected system envelope for map and jurisdiction.
+        public Vector3 JurisdictionAnchor(Vector3 position)
+        {
+            int best=-1;float nearest=float.PositiveInfinity;
+            for(int i=0;i<systemRadii.Count;i++){
+                float d=(Stars[i].Position-position).sqrMagnitude;
+                if(d<=systemRadii[i]*systemRadii[i]&&d<nearest){best=i;nearest=d;}
+            }
+            return best>=0?Stars[best].Position:position;
+        }
         public float SystemRadius(int index) =>
             index >= 0 && index < systemRadii.Count ? systemRadii[index] : 23000f;
         public void FinalizeSystemBoundaries()
@@ -217,8 +230,7 @@ namespace UniCom.Prototype
             for (int i = 0; i < Stars.Count; i++) systemRadii.Add(0f);
             foreach (var body in Bodies)
             {
-                if (body.Kind == BodyKind.Station || (body.Kind == BodyKind.JumpBridge || body.Kind == BodyKind.Wormhole) ||
-                    body.Kind == BodyKind.Star) continue;
+                if (body.Kind == BodyKind.Wormhole || body.Kind == BodyKind.Star) continue;
                 // Include the full orbital envelope of moons, not just their current position.
                 float extent = body.Radius;
                 Body current = body;
@@ -227,6 +239,7 @@ namespace UniCom.Prototype
                     extent += current.OrbitRadius;
                     current = current.Parent;
                 }
+                extent=Mathf.Max(extent,Vector3.Distance(body.Position,Stars[body.SystemIndex].Position)+body.Radius);
                 systemRadii[body.SystemIndex] = Mathf.Max(systemRadii[body.SystemIndex], extent);
             }
             for (int i = 0; i < systemRadii.Count; i++)

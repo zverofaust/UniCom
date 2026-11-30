@@ -8,3 +8,5 @@ Star types: YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar, Bl
 Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Navigation](Navigation.md), [Exploration](Exploration.md).
 
 **APPROVED (pending):** system sector/ring/quadrant determined by central star. Adjust solid visible boundaries around entire system envelopes including gates, with consistent logical jurisdiction in interstellar space. Preserve central Sector 001 special classification; its fleet assignment requires resolution. UCN roaming fleets bound to quadrants, not rings.
+
+**IMPLEMENTED (initial source):** jurisdiction queries anchor to the nearest containing finalized system envelope; envelopes include stations and jump gates. Starmap sector/quadrant edges use a cached 256×256 sampled classification grid (approximate visual boundary). Overlapping envelopes use nearest star; runtime verification pending.

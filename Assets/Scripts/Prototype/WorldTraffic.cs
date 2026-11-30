@@ -339,7 +339,7 @@ namespace UniCom.Prototype
             foreach (var fleet in fleets) yield return fleet.Position;
         }
         private readonly List<GalaxyChunkPrototype.Body>[] navalSites = {
-            new List<GalaxyChunkPrototype.Body>(), new List<GalaxyChunkPrototype.Body>(), new List<GalaxyChunkPrototype.Body>() };
+            new List<GalaxyChunkPrototype.Body>(), new List<GalaxyChunkPrototype.Body>(), new List<GalaxyChunkPrototype.Body>(), new List<GalaxyChunkPrototype.Body>() };
         private Npc CreateNavalShip(string type, GalaxyChunkPrototype.Body site, int fleetId)
         {
             string prefix = type;
@@ -359,10 +359,8 @@ namespace UniCom.Prototype
             {
                 if (!IsUniComSystem(entry.Key)) continue;
                 if (entry.Key == 0) { home.AddRange(entry.Value); continue; }
-                var region = galaxy.GetRegion(galaxy.Stars[entry.Key].Position);
-                int ring = region == GalaxyChunkPrototype.GalacticRegion.Rim ? 2 :
-                    region == GalaxyChunkPrototype.GalacticRegion.Mids ? 1 : 0;
-                navalSites[ring].AddRange(entry.Value);
+                int quadrant=Array.IndexOf(new[]{"Alpha","Beta","Gamma","Delta"},galaxy.QuadrantName(galaxy.Stars[entry.Key].Position));
+                if(quadrant>=0)navalSites[quadrant].AddRange(entry.Value);
             }
             home.Sort((a,b) => b.ColonyLevel.CompareTo(a.ColonyLevel));
             if (home.Count == 0 && galaxy.Stars.Count > 0) home.Add(galaxy.Stars[0]);
@@ -379,7 +377,7 @@ namespace UniCom.Prototype
                 npc.A = npc.Position; npc.B = npc.A + Vector3.forward;
             }
             var rings = new List<int>();
-            for (int i = 2; i >= 0; i--) if (navalSites[i].Count > 0) rings.Add(i);
+            for (int i = 0; i < 4; i++) if (navalSites[i].Count > 0) rings.Add(i);
             int count = galaxy.Stars.Count / 100;
             for (int i = 0; i < count && rings.Count > 0; i++)
             {
@@ -410,7 +408,7 @@ namespace UniCom.Prototype
                     report.Append("\n  Fleet ").Append(npc.FleetId).Append(" | ").Append(npc.Definition.displayName)
                         .Append("-class ").Append(npc.Definition.shipType).Append(" | ").Append(npc.Home.Name);
             foreach (var fleet in fleets) report.Append("\n  Fleet ").Append(fleet.Id).Append(" | ").Append(fleet.Name)
-                .Append(" | ").Append(new[]{"Core","Mids","Rim"}[fleet.Region]).Append(" | ").Append(fleet.Members.Count).Append(" ships");
+                .Append(" | ").Append(new[]{"Alpha","Beta","Gamma","Delta"}[fleet.Region]).Append(" | ").Append(fleet.Members.Count).Append(" ships");
             Debug.Log(report.ToString());
         }
         private GalaxyChunkPrototype.Body ChooseNavalSite(List<GalaxyChunkPrototype.Body> sites)
@@ -479,6 +477,8 @@ namespace UniCom.Prototype
             if (start == end) {fleet.Destination=next;return;}
             // Only paired gate traversals may cross system boundaries.
             var gates=new List<GalaxyChunkPrototype.Body>(bridgePairs.Keys);
+            string quadrant=new[]{"Alpha","Beta","Gamma","Delta"}[fleet.Region];
+            gates.RemoveAll(g=>galaxy.QuadrantName(galaxy.Stars[g.SystemIndex].Position)!=quadrant);
             int finish=gates.Count+1, count=finish+1;
             float drive=FleetDriveSpeed(fleet);
             float spool=0f;
@@ -1207,7 +1207,12 @@ namespace UniCom.Prototype
         {
             npc.Cargo.Clear();
             int capacity = Mathf.Max(0, Mathf.FloorToInt(npc.Definition.cargoCapacity));
-            if (npc.Role == Role.Civilian || capacity == 0 || destination == null) return;
+            if(capacity==0||destination==null)return;
+            double contraband=cargoRandom.NextDouble();
+            int illicit=contraband<.001?cargoRandom.Next(50,501):contraband<.05?cargoRandom.Next(1,21):0;
+            npc.Cargo.Add(Commodity.BlackMarketGoods,Mathf.Min(capacity,illicit));
+            capacity-=npc.Cargo.Total;
+            if(npc.Role==Role.Civilian||capacity==0)return;
             // Empty repositioning legs are normal; otherwise carry a partial load.
             if (cargoRandom.NextDouble() < 0.15) return;
             int quantity = Mathf.Clamp(Mathf.RoundToInt(capacity *
