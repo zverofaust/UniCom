@@ -280,7 +280,7 @@ namespace UniCom.Prototype
             var title=new GUIStyle(GUI.skin.label){fontSize=14,fontStyle=FontStyle.Bold,richText=true,clipping=TextClipping.Clip};
             GUI.Label(new Rect(x,p.y+2,w,21),new GUIContent(name,name),title);
         }
-        private float TargetActionHeight(Rect p)=>Mathf.Max(1,Mathf.Min((p.width-16)/3f,(p.height-84)/2f));
+        private float TargetActionHeight(Rect p)=>Mathf.Max(1,Mathf.Min((p.width-16)/3f,(p.height-132)/2f));
         private float TargetInfoRow(Rect p)=>Mathf.Min(17,Mathf.Max(7,(p.height-25-2*TargetActionHeight(p)-14)/6));
         private Rect TargetActionRect(Rect p,int slot)
         {
@@ -349,18 +349,22 @@ namespace UniCom.Prototype
             string affiliation=n.Authority==WorldTraffic.Organization.None?n.Affiliation.ToString():
                 n.Authority==WorldTraffic.Organization.Navy?"UniCom Navy":
                 n.Authority.ToString().ToUpperInvariant()=="PACE"?"PACE":"ComSec";
-            DrawTargetHeading(p,n.Definition.displayName+"-Class",ShipTypeLabel(n.Definition),identified?affiliation:"",droneLock==n);
-            Rect art=TargetPortraitRect(p);DrawObjectPortrait(art,n.Sprite);
-            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);
+            DrawTargetHeading(p,n.Definition.displayName+"-Class",ShipTypeLabel(n.Definition),affiliation,droneLock==n);
+            float available=Mathf.Max(1,p.height-30-2*TargetActionHeight(p)-8);
+            float portraitWidth=Mathf.Min((p.width-12)*.32f,available*.55f);
+            Rect art=new Rect(p.x+4,p.y+25,portraitWidth,portraitWidth);
+            DrawObjectPortrait(art,n.Sprite);
+            if(identified)DrawScannedModules(n.Definition,art,available-portraitWidth);
+            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=Mathf.Min(22f,available/6f);
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
-            GUI.Label(new Rect(x,y,w*.55f,r),identified?NpcStatus(n):identificationTarget==n?"Scanning...":"Unscanned",small);
+            GUI.Label(new Rect(x,y,w*.55f,r),NpcStatus(n),small);
             GUI.Label(new Rect(x+w*.55f,y,w*.45f,r),ShipTypeLabel(n.Definition),new GUIStyle(small){alignment=TextAnchor.MiddleRight});y+=r;
-            GUI.Label(new Rect(x,y,w,r),identified?affiliation:"",new GUIStyle(small){fontStyle=FontStyle.Italic});y+=r;
+            GUI.Label(new Rect(x,y,w,r),affiliation,new GUIStyle(small){fontStyle=FontStyle.Italic});y+=r;
             GUI.Label(new Rect(x,y,w/2,r),n.Velocity.magnitude.ToString("0")+" SU/s",small);
             GUI.Label(new Rect(x+w/2,y,w/2,r),Vector3.Distance(ship.position,NpcPosition(n)).ToString("0")+" SU",small);y+=r;
-            if(identified){DrawTargetBar(new Rect(x,y,w,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
+            DrawTargetBar(new Rect(x,y,w,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
             DrawTargetBar(new Rect(x,y,w,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
-            GUI.Label(new Rect(x,y,w,r),"Ordnance: "+n.CombatDrones,small);}
+            GUI.Label(new Rect(x,y,w,r),identified?"Ordnance: "+n.CombatDrones:identificationTarget==n?"Scanning...":"Ordnance: ?",small);
             identifiedShips.RemoveWhere(v=>v.Retired);
             int slot=0;
             if(Vector3.Distance(ship.position,NpcPosition(n))<=500)
@@ -370,6 +374,25 @@ namespace UniCom.Prototype
             if(TargetAction(p,slot++,3,"Hail",true))Log(ShipLog.Category.Communications,"No response to our hail...");
             if(!identified&&TargetAction(p,slot++,4,"Scan",identificationTarget==null&&!relativisticDriveEngaged&&Vector3.Distance(ship.position,NpcPosition(n))<=IdentificationScanRange))StartIdentificationScan(n);
             FillTargetActions(p,slot);
+        }
+        private void DrawScannedModules(ShipDefinition definition,Rect art,float remaining)
+        {
+            if(definition.installedModules==null)return;
+            float side=Mathf.Min(26f,Mathf.Min((art.width-3f)/2f,(remaining-6f)/2f));
+            if(side<6f)return;
+            int count=0;
+            foreach(string id in definition.installedModules){
+                ModuleDefinition module=null;
+                foreach(var candidate in ModuleDefinition.Catalogue)if(candidate.id==id){module=candidate;break;}
+                if(module==null)continue;
+                float x=count==0?art.center.x-side*.5f:art.center.x+(count==1?-side-1.5f:1.5f);
+                float y=art.yMax+3f+(count==0?0:side+2f);
+                Rect icon=new Rect(x,y,side,side);
+                DrawReadoutInset(icon);
+                GUI.Label(icon,"◆",new GUIStyle(GUI.skin.label){fontSize=Mathf.RoundToInt(side*.65f),alignment=TextAnchor.MiddleCenter});
+                if(icon.Contains(Event.current.mousePosition))QueueHudTooltip(icon,module.name);
+                if(++count>=3)break;
+            }
         }
         private string CompactBodyClassification(GalaxyChunkPrototype.Body body)
         {
@@ -1308,7 +1331,8 @@ namespace UniCom.Prototype
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Moon)moons++;
             }
             float contentWidth=Mathf.Max(1,width-22);
-            float contentHeight=(sensors&&star!=null?242+stations*24:122)+340;
+            float npcPanelHeight=Mathf.Max(300f,Mathf.Min(420f,contentWidth*.95f+120f));
+            float contentHeight=(sensors&&star!=null?242+stations*24:122)+Mathf.Max(340f,npcPanelHeight+48f);
             Vector2 scroll=GUI.BeginScrollView(column,sensors?sensorInfoScroll:starInfoScroll,new Rect(0,0,contentWidth,Mathf.Max(column.height,contentHeight)));
             if(sensors)sensorInfoScroll=scroll;else starInfoScroll=scroll;
             var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold};
@@ -1332,7 +1356,7 @@ namespace UniCom.Prototype
             }
             y+=8;GUI.Label(new Rect(6,y,w,22),"SELECTED OBJECT",heading);y+=24;
             if(ProbeSelected)DrawProbeInfo(new Rect(6,y,w,220),!sensors);
-            else if(selectedNpc!=null)DrawCompactNpc(new Rect(6,y,w,220));
+            else if(selectedNpc!=null){Rect targetPanel=new Rect(6,y,w,npcPanelHeight);GUI.Box(targetPanel,GUIContent.none);DrawCompactNpc(targetPanel);}
             else if(selectedNavigationBody!=null)
             {
                 float height=SelectedInfoHeight(selectedNavigationBody,sensors);
