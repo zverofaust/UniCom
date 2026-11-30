@@ -168,7 +168,7 @@ namespace UniCom.Prototype
                 if (relativisticDriveEngaged) trail.Clear();
                 trail.emitting = moving;
             }
-            playerWarpEffects?.Render(relativisticDriveEngaged, Time.deltaTime);
+            playerWarpEffects?.Render(relativisticDriveEngaged, Time.deltaTime, false, relativisticDriveCharging?Mathf.Max(.01f,1f-relativisticCountdown/Mathf.Max(.01f,(activeShipDefinition!=null?activeShipDefinition.rdSpoolTime:5f)*SpoolFactor())):0f);
         }
 
     }

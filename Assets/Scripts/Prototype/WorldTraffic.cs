@@ -110,6 +110,7 @@ namespace UniCom.Prototype
             internal Sprite Sprite;
             internal Transform Visual;
             internal ShipWarpEffects WarpEffects;
+            internal float ChargeProgress;
         }
 
         private readonly List<Npc> ships = new List<Npc>();
@@ -460,6 +461,7 @@ namespace UniCom.Prototype
                     npc.Position=galaxy.ResolveMovement(npc.Position,npc.Position+v*dt,Mathf.Max(1.8f,npc.Definition.visualLength*.5f),ref v);
                     npc.Velocity=v;
                 }
+                if(!fleet.Driving&&npc.Relativistic)npc.Cooldown=Mathf.Max(npc.Cooldown,npc.Definition.rdCooldown);
                 npc.Relativistic=fleet.Driving;
                 npc.A=npc.Position;npc.B=npc.Position+fleet.Heading;
                 npc.State=fleet.Jumping?State.Jumping:State.Transit;
@@ -598,9 +600,14 @@ namespace UniCom.Prototype
                     var member=fleet.Members[i];if(member.Retired)continue;
                     eligible=member.DrivePower>=2&&Vector3.Distance(member.Position,fleet.Position+FormationOffset(fleet,i))<35f&&FlightRoute.WellClearance(galaxy,member.Position,goal+FormationOffset(fleet,i))>500f+drive*dt+drive*drive/1400f;
                 }
-                fleet.Spool = eligible ? fleet.Spool + dt : 0f;
-                bool rd = eligible && fleet.Spool >= spool;
-                float desiredSpeed=rd?drive:Mathf.Min(cruise*.75f,Mathf.Sqrt(2f*20f*distance))*Mathf.Clamp01(1f-headingError/90f);
+                bool ready=eligible&&fleet.Speed<2f;
+                foreach(var member in fleet.Members)if(!member.Retired)ready&=member.Velocity.magnitude<2f&&Vector3.Angle(member.FlightHeading,fleet.Heading)<3f&&member.Cooldown<=0;
+                if(!fleet.Driving)fleet.Spool=ready?fleet.Spool+dt:0f;
+                bool rd=eligible&&(fleet.Driving||fleet.Spool>=Mathf.Max(.2f,spool));
+                if(fleet.Driving&&!rd){fleet.Spool=0;foreach(var member in fleet.Members)member.Cooldown=Mathf.Max(member.Cooldown,member.Definition.rdCooldown);}
+                foreach(var member in fleet.Members)member.ChargeProgress=!rd&&fleet.Spool>0?Mathf.Clamp01(fleet.Spool/Mathf.Max(.2f,spool)):0f;
+                bool prepare=eligible&&fleet.Members.TrueForAll(n=>n.Retired||n.Cooldown<=0);
+                float desiredSpeed=rd?drive:prepare?0f:Mathf.Min(cruise*.75f,Mathf.Sqrt(2f*20f*distance))*Mathf.Clamp01(1f-headingError/90f);
                 fleet.Speed=Mathf.MoveTowards(fleet.Speed,desiredSpeed,(rd?220f:Mathf.Max(20f,fleet.Speed>cruise?DriveExitBraking:20f))*dt);
                 float speed=fleet.Speed;
                 // Swept collision check for the flagship; detour around blocking bodies.
@@ -1052,7 +1059,8 @@ namespace UniCom.Prototype
             if(!n.Relativistic){
                 CombatMove(n,dir2*Mathf.Min(1f,n.Definition.maxSpeed),dt);
                 if(Vector3.Angle(n.FlightHeading,dir2)<3f&&n.Velocity.magnitude<2f)n.Spool+=dt;else n.Spool=0;
-                if(n.Spool>=Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(n.DrivePower))){n.Relativistic=true;n.Spool=0;}
+                n.ChargeProgress=n.Spool>0?Mathf.Clamp01(n.Spool/Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(n.DrivePower))):0f;
+                if(n.Spool>=Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(n.DrivePower))){n.Relativistic=true;n.Spool=0;n.ChargeProgress=0;}
                 return;
             }
             n.FlightHeading=dir2;n.Velocity=dir2*Mathf.MoveTowards(n.Velocity.magnitude,drive,220f*dt);
@@ -1084,7 +1092,7 @@ namespace UniCom.Prototype
                 tickAccumulator -= Step;
                 simulationTime += Step;
                 ExpireSystems();
-                foreach(var n in ships){n.Cooldown=Mathf.Max(0,n.Cooldown-Step);AssessCombat(n,observer);}
+                foreach(var n in ships){n.ChargeProgress=0;n.Cooldown=Mathf.Max(0,n.Cooldown-Step);AssessCombat(n,observer);}
                 foreach(var fleet in fleets){
                     bool engaged=false,retreat=false;
                     foreach(var n in fleet.Members)if(!n.Retired){engaged|=n.Intent!=CombatIntent.Routine;retreat|=n.Intent==CombatIntent.Escape;}
@@ -1137,7 +1145,7 @@ namespace UniCom.Prototype
                     npc.Visual.rotation = Quaternion.RotateTowards(npc.Visual.rotation,
                         Quaternion.LookRotation(heading, Vector3.up),
                         Mathf.Max(1f,npc.Definition.maxTurnRate) * dt);
-                npc.WarpEffects?.Render(npc.Relativistic && npc.State == State.Transit, dt);
+                npc.WarpEffects?.Render(npc.Relativistic && npc.State == State.Transit, dt, false, npc.ChargeProgress);
             }
         }
 
@@ -1328,11 +1336,11 @@ namespace UniCom.Prototype
             }
             if (!npc.Relativistic)
             {
-                if(eligible){CombatMove(npc,delta.normalized*Mathf.Min(1f,cruise),dt);if(npc.Velocity.magnitude<2f&&Vector3.Angle(npc.FlightHeading,delta)<3f&&!galaxy.IsInGravityWell(npc.Position))npc.Spool+=dt;else npc.Spool=0;if(npc.Spool<Mathf.Max(.2f,npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower)))return;}else npc.Spool=0;
+                if(eligible){CombatMove(npc,delta.normalized*Mathf.Min(1f,cruise),dt);if(npc.Velocity.magnitude<2f&&Vector3.Angle(npc.FlightHeading,delta)<3f&&!galaxy.IsInGravityWell(npc.Position))npc.Spool+=dt;else npc.Spool=0;npc.ChargeProgress=npc.Spool>0?Mathf.Clamp01(npc.Spool/Mathf.Max(.2f,npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower))):0f;if(npc.Spool<Mathf.Max(.2f,npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower)))return;}else npc.Spool=0;
                 if (eligible && npc.Spool >= Mathf.Max(0f,(npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower))))
                 {
                     npc.Relativistic = true;
-                    npc.Spool = 0f;
+                    npc.Spool = 0f;npc.ChargeProgress=0;
                     DriveEngagements++;
                 }
             }
@@ -1461,7 +1469,7 @@ namespace UniCom.Prototype
                 renderer.sprite = npc.Sprite;
                 renderer.sortingOrder = 20;
                 npc.WarpEffects = new ShipWarpEffects(npc.Visual, root, effectHost);
-                npc.WarpEffects.Render(npc.Relativistic && npc.State == State.Transit, 0f, true);
+                npc.WarpEffects.Render(npc.Relativistic && npc.State == State.Transit, 0f, true, npc.ChargeProgress);
             }
         }
     }

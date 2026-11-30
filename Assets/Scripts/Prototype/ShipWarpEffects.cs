@@ -14,6 +14,10 @@ namespace UniCom.Prototype
         private bool warpBubbleWasEngaged;
         private static Sprite warpCollapseSprite, warpWakeSprite, warpIgnitionSprite;
         private SpriteRenderer warpWake;
+        private static Sprite chargeSprite;
+        private SpriteRenderer chargeGlow;
+        private SpriteRenderer[] chargeParticles;
+        private float chargeClock;
         private const float WarpBubbleFadeSeconds = 3f;
 
         public ShipWarpEffects(Transform ship, Transform effectRoot, MonoBehaviour host)
@@ -55,8 +59,9 @@ namespace UniCom.Prototype
             bubble.SetActive(false);
         }
 
-        public void Render(bool engaged, float dt, bool initial = false)
+        public void Render(bool engaged, float dt, bool initial = false, float charge = 0f)
         {
+            RenderCharge(engaged?0f:charge,dt);
             if (warpBubble == null) return;
             if (initial && engaged) { warpBubbleWasEngaged = true; warpBubbleFade = 1f; }
             bool entering = !warpBubbleWasEngaged && engaged;
@@ -104,6 +109,64 @@ namespace UniCom.Prototype
             warpBubble.localScale = new Vector3(longitudinal / effect.bounds.size.x,
                 transverse / effect.bounds.size.y,1f);
             UpdateWarpWake(length, transverse, entering, dt);
+        }
+
+        private SpriteRenderer CreateChargeRenderer(string name,int order)
+        {
+            if(chargeSprite==null){
+                const int size=64;
+                var texture=new Texture2D(size,size,TextureFormat.RGBA32,false);
+                texture.name="RD charging energy";texture.wrapMode=TextureWrapMode.Clamp;texture.filterMode=FilterMode.Bilinear;
+                var pixels=new Color[size*size];
+                for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+                    float dx=(x+.5f)/size*2f-1f,dy=(y+.5f)/size*2f-1f;
+                    float r=dx*dx+dy*dy;
+                    pixels[y*size+x]=new Color(1,1,1,Mathf.Exp(-r*5f)*(1f-Mathf.SmoothStep(.65f,1f,r)));
+                }
+                texture.SetPixels(pixels);texture.Apply(false,true);
+                chargeSprite=Sprite.Create(texture,new Rect(0,0,size,size),new Vector2(.5f,.5f),size,0,SpriteMeshType.FullRect);
+            }
+            var obj=new GameObject(name);obj.transform.SetParent(ship,false);
+            obj.transform.localRotation=Quaternion.LookRotation(Vector3.up,Vector3.forward);
+            var sr=obj.AddComponent<SpriteRenderer>();sr.sprite=chargeSprite;sr.sortingOrder=order;return sr;
+        }
+        private void RenderCharge(float progress,float dt)
+        {
+            if(progress<=0){
+                chargeClock=0;
+                if(chargeGlow!=null)chargeGlow.gameObject.SetActive(false);
+                if(chargeParticles!=null)foreach(var p in chargeParticles)p.gameObject.SetActive(false);
+                return;
+            }
+            progress=Mathf.Clamp01(progress);chargeClock+=dt;
+            var hull=ship.Find("Ship Sprite");
+            var sr=hull!=null?hull.GetComponent<SpriteRenderer>():null;
+            float length=sr!=null&&sr.sprite!=null?sr.sprite.bounds.size.y*Mathf.Abs(hull.localScale.y):5f;
+            float width=sr!=null&&sr.sprite!=null?sr.sprite.bounds.size.x*Mathf.Abs(hull.localScale.x):length*.7f;
+            if(chargeGlow==null){
+                chargeGlow=CreateChargeRenderer("RD charging glow",sr!=null?sr.sortingOrder-1:0);
+                chargeParticles=new SpriteRenderer[24];
+                for(int i=0;i<chargeParticles.Length;i++)chargeParticles[i]=CreateChargeRenderer("RD converging energy",20);
+            }
+            chargeGlow.gameObject.SetActive(true);
+            chargeGlow.transform.localPosition=new Vector3(0,.02f,0);
+            chargeGlow.transform.localScale=new Vector3(Mathf.Max(width*2.8f,length*1.4f),length*2.5f,1);
+            chargeGlow.color=new Color(.38f,.67f,1f,Mathf.Lerp(.07f,.32f,progress));
+            for(int i=0;i<chargeParticles.Length;i++){
+                var p=chargeParticles[i];
+                float cycle=chargeClock*(.85f+(i%5)*.11f)+i*.618034f;
+                float t=cycle-Mathf.Floor(cycle);
+                float angle=i*2.399963f+Mathf.Floor(cycle)*1.731f;
+                float radius=length*Mathf.Lerp(2.1f,.12f,t*t);
+                Vector3 direction=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+                p.gameObject.SetActive(i<8+Mathf.RoundToInt(progress*16f));
+                p.transform.localPosition=direction*radius+Vector3.up*.8f;
+                p.transform.localRotation=Quaternion.LookRotation(Vector3.up,-direction);
+                float size=Mathf.Max(.13f,length*.045f);
+                p.transform.localScale=new Vector3(size,size*Mathf.Lerp(1.2f,4f,t),1);
+                float alpha=Mathf.Sin(t*Mathf.PI)*Mathf.Lerp(.45f,.95f,progress);
+                p.color=new Color(.65f,.85f,1f,alpha);
+            }
         }
 
         // The wake artwork points down its local Y axis (aft).

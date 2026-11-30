@@ -12,3 +12,5 @@ NPC conventional steering uses independent heading and velocity with directional
 **APPROVED / IMPLEMENTED (source):** offset planetary plane. Rocky planets, gas giants and moons are non-solid to flight and no longer repel ships; stars and stations remain solid. Planetary gravity wells retain their existing size and R-Drive restrictions. Planet artwork/shading/lights use lower sprite sorting order; planetary approach targets projected center. Shared route planner distinguishes solid bodies from wells.
 
 NPC traffic avoidance predicts three seconds ahead; conventional corner speed is reduced according to heading change. Fleet formation reference follows shared gravity-aware routes with individual conventional station keeping.
+
+**IMPLEMENTED (source):** shared R-Drive charging visuals use actual player, individual NPC and fleet spool progress. Blue-white converging particles and hull underglow intensify during charging and disappear at cancellation or ignition. Fleet charging now requires aligned, nearly stationary members and respects cooldown; existing ignition flash retained. Runtime verification pending.
