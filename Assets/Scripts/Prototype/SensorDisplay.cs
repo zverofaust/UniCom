@@ -1588,9 +1588,9 @@ namespace UniCom.Prototype
                 Vector3 p=viewCamera.WorldToScreenPoint(selectedRecoverable.position);
                 if(p.z<=0)return;
                 var renderer=selectedRecoverable.visual.GetComponentInChildren<SpriteRenderer>();
-                float half=12f;
-                if(renderer!=null){var bounds=renderer.bounds;for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2){Vector3 corner=viewCamera.WorldToScreenPoint(bounds.center+new Vector3(bounds.extents.x*x,0,bounds.extents.z*z));half=Mathf.Max(half,Mathf.Abs(corner.x-p.x)+8f,Mathf.Abs(corner.y-p.y)+8f);}}
-                DrawSelectionCorners(p.x,Screen.height-p.y,half);return;
+                float recoverableHalf=12f;
+                if(renderer!=null){var bounds=renderer.bounds;for(int sx=-1;sx<=1;sx+=2)for(int z=-1;z<=1;z+=2){Vector3 corner=viewCamera.WorldToScreenPoint(bounds.center+new Vector3(bounds.extents.x*sx,0,bounds.extents.z*z));recoverableHalf=Mathf.Max(recoverableHalf,Mathf.Abs(corner.x-p.x)+8f,Mathf.Abs(corner.y-p.y)+8f);}}
+                DrawSelectionCorners(p.x,Screen.height-p.y,recoverableHalf);return;
             }
             if (selectedNpc != null)
             {
