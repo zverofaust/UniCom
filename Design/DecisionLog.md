@@ -48,3 +48,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-11-30: Adopt offset planetary plane instead of FTL traversal through celestial obstacles. Planets/moons non-solid, gravity wells retained, stars remain solid, planetary art below flight/UI effects.
 
 - 2026-11-30: Approved shared NPC/player security incident framework, NPC customs inspections, system/sector/quadrant Wanted jurisdiction (5/20/60 minute alerts), system-aware borders, and quadrant-bound UCN fleets responding to Level 5 contacts. Existing warrant rules remain separate. Implementation pending.
+
+- 2026-11-30: Superseded automatic quadrant-wide mobilization of roaming UCN fleets. Quadrant patrol assignments retained; standing forces are opportunistic participants under local recruitment/detection rules. Incident-spawned/despawned responders provide the escalating security response.
