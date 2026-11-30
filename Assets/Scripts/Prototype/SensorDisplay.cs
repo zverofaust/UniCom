@@ -481,8 +481,8 @@ namespace UniCom.Prototype
                 {
                     int glyphIndex = label == "Transports" ? 22 : label == "Freighters" ? 23 : index++;
                     uint bit = 1u << glyphIndex;
-                    bool available = label != "Outposts" && label != "Derelicts & Wrecks" &&
-                        label != "Hostile" && label != "Unidentified" && label != "Small Objects" &&
+                    bool available = label != "Outposts" &&
+                        label != "Hostile" && label != "Unidentified" &&
                         label != "Unknown Signals";
                     bool enabled = GUI.enabled;
                     GUI.enabled = enabled && available;

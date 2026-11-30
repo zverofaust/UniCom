@@ -253,7 +253,7 @@ namespace UniCom.Prototype
         private void DrawRecoverableContacts(Vector3 center,float scale,float cx,float cy)
         {
             foreach(var o in recoverables){
-                if(!ResourceDetected(o))continue;
+                if(!ResourceDetected(o)||!RadarOn(o.kind=="wreck"?RadarFilter.Wrecks:RadarFilter.Small))continue;
                 Vector3 d=SensorDelta(o.position-center);float x=cx+d.x*scale,y=cy-d.z*scale;
                 DrawRadarDisc(x,y,3,o.kind=="wreck"?Color.gray:new Color(.75f,.65f,.45f));
                 if(o==selectedRecoverable){DrawSelectionCorners(x,y,7);GUI.Label(new Rect(x+8,y-10,150,20),o.name);}
@@ -263,7 +263,7 @@ namespace UniCom.Prototype
         {
             selectedRecoverable=null;float best=8;
             foreach(var o in recoverables){
-                if(!ResourceDetected(o))continue;
+                if(!ResourceDetected(o)||!RadarOn(o.kind=="wreck"?RadarFilter.Wrecks:RadarFilter.Small))continue;
                 Vector3 d=SensorDelta(o.position-center);
                 float dist=Vector2.Distance(local,new Vector2(radar.width*.5f+d.x*scale,radar.height*.5f-d.z*scale));
                 if(dist<best){best=dist;selectedRecoverable=o;}
