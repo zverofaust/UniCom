@@ -259,6 +259,10 @@ namespace UniCom.Prototype
         DrawReadoutInset(rect);
         int count=Mathf.Clamp(d.auxiliarySlots,0,3);
         if(count==0){GUI.Label(rect,"No module slots",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter});return;}
+        DrawModuleSockets(rect,d,false);
+    }
+    private void DrawModuleSockets(Rect rect,ShipDefinition d,bool shop)
+    {
         if(moduleHexTexture==null){
             moduleHexTexture=new Texture2D(64,64,TextureFormat.RGBA32,false);moduleHexTexture.filterMode=FilterMode.Bilinear;
             for(int yy=0;yy<64;yy++)for(int xx=0;xx<64;xx++){
@@ -266,18 +270,46 @@ namespace UniCom.Prototype
                 moduleHexTexture.SetPixel(xx,yy,b<=.87f&&a+b*.57735f<=1f?Color.white:Color.clear);
             }moduleHexTexture.Apply();
         }
-        var slots=ModuleSlotContents(d);float cell=(rect.width-8)/count;
+        var slots=ModuleSlotContents(d);
+        int usable=Mathf.Clamp(d.auxiliarySlots,0,3),count=shop?3:usable;
+        if(count==0)return;
+        float cell=(rect.width-8)/count,side=Mathf.Max(8,Mathf.Min(cell*.75f,shop?70:70));
+        float cy=rect.y+20+35;
         var label=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter,wordWrap=true};
         Color old=GUI.color;
-        for(int i=0;i<count;i++){
-            float cx=rect.x+4+cell*(i+.5f),side=Mathf.Min(cell-4,70);
-            GUI.Label(new Rect(cx-cell/2,rect.y+2,cell,18),"Module Slot "+(i+1),label);
-            Rect hex=new Rect(cx-side/2,rect.y+20+(70-side)/2,side,side);
-            GUI.color=new Color(.32f,.44f,.52f);GUI.DrawTexture(hex,moduleHexTexture);
-            GUI.color=slots[i]==null?new Color(.045f,.075f,.10f):new Color(.20f,.43f,.53f);
-            GUI.DrawTexture(new Rect(hex.x+3,hex.y+3,hex.width-6,hex.height-6),moduleHexTexture);
-            GUI.color=old;
-            if(slots[i]!=null)GUI.Label(new Rect(cx-cell/2+2,hex.y,cell-4,hex.height),slots[i].name,label);
+        for(int i=0;i<count;){
+            var module=slots[i];int end=i;
+            if(module!=null)while(end+1<usable&&slots[end+1]==module)end++;
+            float first=rect.x+4+cell*(i+.5f),last=rect.x+4+cell*(end+.5f),mid=(first+last)*.5f;
+            bool selected=shop&&selectedModuleSlot>=i&&selectedModuleSlot<=end;
+            Color edge=selected?new Color(.35f,.8f,.95f):new Color(.32f,.44f,.52f);
+            Color fill=module==null?new Color(.045f,.075f,.10f):new Color(.20f,.43f,.53f);
+            if(end>i){
+                Rect bridge=new Rect(first,cy-side/3,last-first,side*2/3);
+                DrawRadarLine(bridge,edge);
+                DrawRadarLine(new Rect(bridge.x,bridge.y+3,bridge.width,bridge.height-6),fill);
+            }
+            for(int j=i;j<=end;j++){
+                float cx=rect.x+4+cell*(j+.5f);
+                if(j<usable)GUI.Label(new Rect(cx-cell/2,rect.y+2,cell,18),"Module Slot "+(j+1),label);
+                Rect hex=new Rect(cx-side/2,cy-side/2,side,side);
+                GUI.color=j<usable?edge:new Color(.14f,.19f,.23f);GUI.DrawTexture(hex,moduleHexTexture);
+                GUI.color=j<usable?fill:new Color(.035f,.05f,.065f);
+                GUI.DrawTexture(new Rect(hex.x+3,hex.y+3,hex.width-6,hex.height-6),moduleHexTexture);
+                GUI.color=old;
+            }
+            Rect group=new Rect(first-side/2,cy-side/2,last-first+side,side);
+            if(module!=null)GUI.Label(new Rect(group.x+3,group.y,group.width-6,group.height),module.name,label);
+            if(shop&&i<usable){
+                if(Event.current.type==EventType.MouseDown&&Event.current.button==0&&group.Contains(Event.current.mousePosition)){
+                    selectedModuleSlot=i;selectedShopModule=null;moduleScroll=Vector2.zero;Event.current.Use();
+                }
+                if(module!=null){
+                    float bw=Mathf.Min(100,group.width);
+                    if(GUI.Button(new Rect(mid-bw/2,cy+side/2+2,bw,20),"Uninstall")){pendingModule=module;pendingModuleRemoval=true;}
+                }
+            }
+            i=end+1;
         }
         GUI.color=old;
     }

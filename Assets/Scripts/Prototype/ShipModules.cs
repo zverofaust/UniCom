@@ -40,20 +40,11 @@ namespace UniCom.Prototype
             var d=activeShipDefinition;if(d==null||!HasHangar(dockedStation))return;
             if(!ReferenceEquals(moduleShopOwner,d)||moduleShopStation!=dockedStation){moduleShopOwner=d;moduleShopStation=dockedStation;selectedModuleSlot=-1;selectedShopModule=null;pendingModule=null;moduleScroll=Vector2.zero;}
             var slots=ModuleSlotContents(d);
-            float cell=(rect.width-12)/3f,sw=cell*.75f;
-            var slotStyle=new GUIStyle(GUI.skin.button){wordWrap=true,alignment=TextAnchor.MiddleCenter};
-            for(int i=0;i<3;i++){
-                Rect box=new Rect(rect.x+i*(cell+6)+(cell-sw)*.5f,rect.y,sw,58);
-                bool usable=i<d.auxiliarySlots;
-                if(!usable){DrawReadoutInset(box);continue;}
-                string label="SLOT "+(i+1)+"\n"+(slots[i]?.name??"Empty");
-                if(GUI.Toggle(box,selectedModuleSlot==i,label,slotStyle)&&selectedModuleSlot!=i){selectedModuleSlot=i;selectedShopModule=null;moduleScroll=Vector2.zero;}
-                if(slots[i]!=null&&GUI.Button(new Rect(box.x,box.yMax+2,box.width,20),"Uninstall")){pendingModule=slots[i];pendingModuleRemoval=true;}
-            }
-            GUI.Label(new Rect(rect.x,rect.y+82,rect.width,20),"Module Slots: "+slots.Count(a=>a!=null)+" / "+d.auxiliarySlots+"    Credits: "+playerCredits.ToString("N0")+" ₵");
+            DrawModuleSockets(new Rect(rect.x,rect.y,rect.width,112),d,true);
+            GUI.Label(new Rect(rect.x,rect.y+114,rect.width,20),"Module Slots: "+slots.Count(a=>a!=null)+" / "+d.auxiliarySlots+"    Credits: "+playerCredits.ToString("N0")+" ₵");
             if(selectedModuleSlot<0||selectedModuleSlot>=d.auxiliarySlots)return;
             var installed=slots[selectedModuleSlot];
-            var list=new Rect(rect.x,rect.y+106,rect.width,Mathf.Max(24,rect.height-148));
+            var list=new Rect(rect.x,rect.y+138,rect.width,Mathf.Max(24,rect.height-180));
             DrawReadoutInset(list);
             var visible=ModuleDefinition.Catalogue.Where(m=>StationOffersModule(dockedStation,m)||d.installedModules.Contains(m.id)).ToArray();
             float w=Mathf.Max(1,list.width-24),y=24;
