@@ -468,7 +468,7 @@ namespace UniCom.Prototype
                     if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
                 }
                 bool implemented=ModuleImplemented(id);
-                string status=!implemented?"Effect pending":s.active?"ACTIVE":Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":!ModuleTargetInRange(id)?"Out of range":ModuleConditions(id,s)?"READY":"Insufficient power";
+                string status=!implemented?"Effect pending":s.active?"ACTIVE":Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":!ModuleTargetInRange(id)?"Out of range":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);
                 bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleTargetInRange(id)&&ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
                 if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"REDIRECT PROBE":"LAUNCH PROBE"):s.active?"STOP":"USE"))ActivateModule(id,s);
