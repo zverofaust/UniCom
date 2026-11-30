@@ -806,6 +806,37 @@ namespace UniCom.Prototype
             }
         }
 
+        private string WantedCountdown(){
+            int seconds=worldTraffic==null?0:worldTraffic.PlayerAlertSeconds;
+            return (seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
+        }
+        private Texture2D wantedMask;
+        private GalaxyChunkPrototype wantedMaskGalaxy;
+        private int wantedMaskLevel,wantedMaskSector;
+        private string wantedMaskQuadrant;
+        private int[,] jurisdictionSamples;
+        private void DrawWantedMapFill(Rect map,Rect bounds){
+            if(!showWantedMap||worldTraffic==null||worldTraffic.PlayerAlertLevel<4)return;
+            if(jurisdictionMapGalaxy!=galaxy)BuildJurisdictionEdges();
+            int level=worldTraffic.PlayerAlertLevel,sector=worldTraffic.PlayerAlertSector;
+            string quadrant=worldTraffic.PlayerAlertQuadrant;
+            float radius=galaxy.RingBoundary(3);
+            if(wantedMask==null||wantedMaskGalaxy!=galaxy||wantedMaskLevel!=level||wantedMaskSector!=sector||wantedMaskQuadrant!=quadrant){
+                if(wantedMask!=null)Destroy(wantedMask);
+                int cells=jurisdictionSamples.GetLength(0);
+                wantedMask=new Texture2D(cells,cells,TextureFormat.RGBA32,false);
+                wantedMask.filterMode=FilterMode.Point;wantedMask.wrapMode=TextureWrapMode.Clamp;
+                var pixels=new Color32[cells*cells];
+                int q=quadrant=="Alpha"?0:quadrant=="Beta"?1:quadrant=="Gamma"?2:quadrant=="Delta"?3:-1;
+                for(int z=0;z<cells;z++)for(int x=0;x<cells;x++){
+                    int id=jurisdictionSamples[x,z];
+                    if(level==4?id==sector:SectorQuadrant(id)==q)pixels[z*cells+x]=new Color32(210,25,25,75);
+                }
+                wantedMask.SetPixels32(pixels);wantedMask.Apply();
+                wantedMaskGalaxy=galaxy;wantedMaskLevel=level;wantedMaskSector=sector;wantedMaskQuadrant=quadrant;
+            }
+            GUI.DrawTexture(new Rect((-radius-bounds.xMin)/bounds.width*map.width,(bounds.yMax-radius)/bounds.height*map.height,2*radius/bounds.width*map.width,2*radius/bounds.height*map.height),wantedMask);
+        }
         private void DrawStarmap(Rect panel)
         {
             var map = starmapExpanded ? ExpandedRadarViewport(panel) :
@@ -818,6 +849,7 @@ namespace UniCom.Prototype
             starmapClipSize = map.size;
             HandleStarmapSelection(map, bounds);
             GUI.BeginGroup(map);
+            DrawWantedMapFill(map,bounds);
             if (showJumpConnections && jumpNetwork != null)
             {
                 Color linkColor = new Color(0.48f, 0.52f, 0.55f, 0.52f);
@@ -846,6 +878,7 @@ namespace UniCom.Prototype
                 float y = (bounds.yMax - star.Position.z) / bounds.height * map.height;
                 if (x < 0f || x > map.width || y < 0f || y > map.height) continue;
                 DrawChartedStar(star.SystemIndex,x,y);
+                if(showWantedMap&&worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0&&worldTraffic.PlayerAlertLevel<=3&&worldTraffic.PlayerAlertSystem==star.SystemIndex)DrawRadarCircle(x,y,10f,new Color(1f,.18f,.15f,.95f));
                 if (star == selectedNavigationBody)
                 {
                     DrawSelectionCorners(x, y, 7f);
@@ -933,6 +966,7 @@ namespace UniCom.Prototype
                 if(x+1<cells&&here!=sectors[x+1,z])jurisdictionEdges.Add(new JurisdictionEdge{A=new Vector2(a+step,b),B=new Vector2(a+step,b+step),Left=here,Right=sectors[x+1,z]});
                 if(z+1<cells&&here!=sectors[x,z+1])jurisdictionEdges.Add(new JurisdictionEdge{A=new Vector2(a,b+step),B=new Vector2(a+step,b+step),Left=here,Right=sectors[x,z+1]});
             }
+            jurisdictionSamples=sectors;
             // Snap central junctions to the exact circle, after tracing the grid.
             rawJurisdictionEdges=jurisdictionEdges.ToArray();
             SmoothJurisdictionEdges(step);
@@ -1456,7 +1490,7 @@ namespace UniCom.Prototype
             }
             float contentWidth=Mathf.Max(1,width-22);
             float npcPanelHeight=Mathf.Max(300f,Mathf.Min(420f,contentWidth*.95f+120f));
-            float contentHeight=(sensors&&star!=null?242+stations*24:122)+Mathf.Max(340f,npcPanelHeight+48f);
+            float contentHeight=(sensors&&star!=null?242+stations*24:122)+Mathf.Max(340f,npcPanelHeight+72f);
             Vector2 scroll=GUI.BeginScrollView(column,sensors?sensorInfoScroll:starInfoScroll,new Rect(0,0,contentWidth,Mathf.Max(column.height,contentHeight)));
             if(sensors)sensorInfoScroll=scroll;else starInfoScroll=scroll;
             var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold};
@@ -1479,6 +1513,10 @@ namespace UniCom.Prototype
                     }
             }
             y+=8;GUI.Label(new Rect(6,y,w,22),"SELECTED OBJECT",heading);y+=24;
+            if(!sensors&&showWantedMap&&worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0&&selectedNavigationBody!=null&&worldTraffic.PlayerAlertApplies(galaxy.Stars[selectedNavigationBody.SystemIndex].Position)){
+                var warning=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,normal={textColor=new Color(1f,.35f,.25f)}};
+                GUI.Label(new Rect(6,y,w,22),"Wanted Level "+worldTraffic.PlayerAlertLevel+"  "+WantedCountdown(),warning);y+=24;
+            }
             if(ProbeSelected)DrawProbeInfo(new Rect(6,y,w,220),!sensors);
             else if(selectedNpc!=null){Rect targetPanel=new Rect(6,y,w,npcPanelHeight);GUI.Box(targetPanel,GUIContent.none);DrawCompactNpc(targetPanel);}
             else if(selectedNavigationBody!=null)
@@ -1557,12 +1595,16 @@ namespace UniCom.Prototype
                 DrawInjectFunds();
                 return;
             }
-            if(worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0){
+            if(worldTraffic!=null&&worldTraffic.PlayerWantedLevel>0){
                 var wantedStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=15};wantedStyle.normal.textColor=new Color(1f,.35f,.25f);
                 float top=UnifiedHudRect().y;
                 var pursuitStyle=new GUIStyle(wantedStyle){fontStyle=FontStyle.Italic,fontSize=11};
                 GUI.Label(new Rect(Screen.width*.5f-150,top-43,300,18),worldTraffic.PlayerPursuitStatus,pursuitStyle);
-                GUI.Label(new Rect(Screen.width*.5f-150,top-26,300,24),"WANTED LEVEL "+worldTraffic.PlayerAlertLevel,wantedStyle);
+                string wanted="WANTED LEVEL "+worldTraffic.PlayerWantedLevel;
+                float labelWidth=wantedStyle.CalcSize(new GUIContent(wanted)).x;
+                GUI.Label(new Rect(Screen.width*.5f-labelWidth*.5f,top-26,labelWidth,24),wanted,wantedStyle);
+                var timerStyle=new GUIStyle(pursuitStyle){fontStyle=FontStyle.Normal,alignment=TextAnchor.MiddleLeft};
+                GUI.Label(new Rect(Screen.width*.5f+labelWidth*.5f+8,top-26,80,24),WantedCountdown(),timerStyle);
             }
             BeginWindowInput();
             DrawRouted(5,DrawGlobalDevtools);

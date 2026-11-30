@@ -129,6 +129,17 @@ namespace UniCom.Prototype
         private SecurityIncident playerIncident;
         public int PlayerWantedLevel=>playerIncident!=null&&InJurisdiction(playerIncident,trafficObserver)?playerIncident.Level:0;
         public int PlayerAlertLevel=>playerIncident==null?0:playerIncident.Level;
+        public int PlayerAlertSystem=>playerIncident==null?-1:playerIncident.System;
+        public int PlayerAlertSector=>playerIncident==null?-1:playerIncident.Sector;
+        public string PlayerAlertQuadrant=>playerIncident==null?"":playerIncident.Quadrant;
+        public int PlayerAlertSeconds {
+            get {
+                if(playerIncident==null)return 0;
+                int duration=playerIncident.Level<=3?300:playerIncident.Level==4?1200:3600;
+                return playerIncident.Contact?duration:Mathf.Max(0,Mathf.CeilToInt(duration-(simulationTime-playerIncident.LastContact)));
+            }
+        }
+        public bool PlayerAlertApplies(Vector3 position)=>playerIncident!=null&&InJurisdiction(playerIncident,position);
         public string PlayerPursuitStatus {
             get {
                 if(playerIncident==null)return "";

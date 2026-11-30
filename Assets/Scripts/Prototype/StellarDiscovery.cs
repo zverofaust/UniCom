@@ -68,6 +68,7 @@ namespace UniCom.Prototype
         private bool showQuadrants=true;
         private Vector2 starmapFilterScroll;
         private bool colonizedOnly,stationsOnly;
+        private bool showWantedMap=true;
         private bool showStarmapStations=true,showStandingFleets=true,smoothBorders=true;
         private bool StarmapSystemVisible(GalaxyChunkPrototype.Body star)
         {
@@ -80,7 +81,7 @@ namespace UniCom.Prototype
             var rect=new Rect(panel.x+12f,panel.y+39f,map.x-panel.x-24f,panel.height-101f);
             GUI.Box(rect,GUIContent.none);
             var viewport=new Rect(rect.x+2,rect.y+2,Mathf.Max(1,rect.width-4),Mathf.Max(1,rect.height-4));
-            float contentHeight=showAuthorityColors?490f:456f;
+            float contentHeight=showAuthorityColors?510f:476f;
             starmapFilterScroll=GUI.BeginScrollView(viewport,starmapFilterScroll,new Rect(0,0,Mathf.Max(1,viewport.width-18),contentHeight));
             rect=new Rect(0,0,Mathf.Max(1,viewport.width-18),contentHeight);
             var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,fontSize=12};
@@ -96,6 +97,7 @@ namespace UniCom.Prototype
             showChartedWormholes=Filter(showChartedWormholes,"Wormholes");
             showStarmapStations=Filter(showStarmapStations,"Stations");
             showStandingFleets=Filter(showStandingFleets,"UCN Standing Fleets");
+            showWantedMap=Filter(showWantedMap,"Wanted Level");
             y+=6f;
             colonizedOnly=Filter(colonizedOnly,"Show Only Colonized Stars");
             stationsOnly=Filter(stationsOnly,"Show Only Stations");
@@ -118,7 +120,7 @@ namespace UniCom.Prototype
             DrawUnknownStar(rect.x+17f,y+13f,true);
             GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Unexplored");y+=30f;
             if(GUI.Button(new Rect(rect.x+8f,y,rect.width-16f,24f),"Reset Filters"))
-            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;showAuthorityColors=false;showStarmapStations=showStandingFleets=smoothBorders=true;colonizedOnly=stationsOnly=false;}
+            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;showAuthorityColors=false;showWantedMap=showStarmapStations=showStandingFleets=smoothBorders=true;colonizedOnly=stationsOnly=false;}
             GUI.EndScrollView();
         }
     }
