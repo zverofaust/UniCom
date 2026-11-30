@@ -7,8 +7,8 @@ namespace UniCom.Prototype
     // intervening wells are treated as obstacles when planning a drive route.
     internal static class FlightRoute
     {
-        private static bool Solid(GalaxyChunkPrototype.Body b)=>b.Kind!=GalaxyChunkPrototype.BodyKind.JumpBridge&&b.Kind!=GalaxyChunkPrototype.BodyKind.Wormhole;
-        private static bool Well(GalaxyChunkPrototype.Body b)=>Solid(b)&&b.Kind!=GalaxyChunkPrototype.BodyKind.Station;
+        private static bool Solid(GalaxyChunkPrototype.Body b)=>GalaxyChunkPrototype.IsFlightObstacle(b.Kind);
+        private static bool Well(GalaxyChunkPrototype.Body b)=>b.Kind==GalaxyChunkPrototype.BodyKind.Star||GalaxyChunkPrototype.IsOffsetPlanet(b.Kind);
         private static float DistanceToSegment(Vector3 p,Vector3 a,Vector3 b){
             Vector3 d=b-a;return Vector3.Distance(p,a+d*Mathf.Clamp01(Vector3.Dot(p-a,d)/Mathf.Max(.001f,d.sqrMagnitude)));
         }
@@ -27,13 +27,13 @@ namespace UniCom.Prototype
         internal static List<Vector3> Plan(GalaxyChunkPrototype galaxy,Vector3 start,Vector3 goal,float padding,bool drive){
             var bodies=new List<GalaxyChunkPrototype.Body>();var radii=new List<float>();
             foreach(var body in galaxy.Bodies){
-                if(!Solid(body))continue;
-                float radius=body.Radius+padding;
+                if(!Solid(body)&&!(drive&&Well(body)))continue;
+                float radius=Solid(body)?body.Radius+padding:0f;
                 if(drive&&Well(body)){
                     float well=body.Radius*3f+padding+30f;
                     if(Vector3.Distance(start,body.Position)>well&&Vector3.Distance(goal,body.Position)>well)radius=well;
                 }
-                bodies.Add(body);radii.Add(radius);
+                if(radius>0){bodies.Add(body);radii.Add(radius);}
             }
             bool Clear(Vector3 a,Vector3 b){
                 for(int i=0;i<bodies.Count;i++){
@@ -295,7 +295,7 @@ namespace UniCom.Prototype
             float offset = (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole) ? 35f :
                 body.Radius + (body.Kind == GalaxyChunkPrototype.BodyKind.Star ? 350f :
                 body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ? 45f : 20f);
-            return body.Position + outward.normalized * offset;
+            return GalaxyChunkPrototype.IsOffsetPlanet(body.Kind)?body.Position:body.Position + outward.normalized * offset;
         }
 
         // Gravity wells affect drive eligibility, never sublight route clearance.
@@ -312,7 +312,7 @@ namespace UniCom.Prototype
             if (len2 < 0.001f) return true;
             foreach (var obstacle in galaxy.Bodies)
             {
-                if ((obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || obstacle.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)) continue;
+                if(!GalaxyChunkPrototype.IsFlightObstacle(obstacle.Kind))continue;
                 float safe = NavigationClearance(obstacle);
                 Vector2 center = XZ(obstacle.Position);
                 float t = Mathf.Clamp01(Vector2.Dot(center - p, pq) / len2);

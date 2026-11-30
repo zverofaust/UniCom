@@ -848,6 +848,7 @@ namespace UniCom.Prototype
                 var renderer = visual.AddComponent<SpriteRenderer>();
                 renderer.sprite = artwork;
                 renderer.color = Color.white;
+                if(IsOffsetPlanet(kind))renderer.sortingOrder=-100;
                 if (kind != BodyKind.Star && kind != BodyKind.Station &&
                     artCatalog != null && artCatalog.shadingMask != null)
                 {
@@ -883,7 +884,7 @@ namespace UniCom.Prototype
                 var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 disc.name = name;
                 disc.transform.SetParent(parent);
-                disc.transform.position = position + Vector3.down * 0.12f;
+                disc.transform.position = position + Vector3.down * (IsOffsetPlanet(kind)?2f:.12f);
                 disc.transform.localScale = new Vector3(radius * 2f, 0.12f, radius * 2f);
                 Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
                 if (shader == null) shader = Shader.Find("Unlit/Color");
@@ -920,11 +921,13 @@ namespace UniCom.Prototype
             return false;
         }
 
+        public static bool IsOffsetPlanet(BodyKind kind)=>kind==BodyKind.RockyPlanet||kind==BodyKind.GasGiant||kind==BodyKind.Moon;
+        public static bool IsFlightObstacle(BodyKind kind)=>kind==BodyKind.Star||kind==BodyKind.Station;
         public void ApplyProximityRepulsion(Vector3 position, ref Vector3 velocity, float dt)
         {
             foreach (var body in Bodies)
             {
-                if (body.Kind == BodyKind.Station || (body.Kind == BodyKind.JumpBridge || body.Kind == BodyKind.Wormhole)) continue;
+                if(body.Kind!=BodyKind.Star)continue;
                 Vector3 away = position - body.Position;
                 away.y = 0f;
                 float distance = away.magnitude;
@@ -962,7 +965,7 @@ namespace UniCom.Prototype
             Vector3 displacement = to - from;
             foreach (var body in Bodies)
             {
-                if ((body.Kind == BodyKind.JumpBridge || body.Kind == BodyKind.Wormhole)) continue;
+                if(!IsFlightObstacle(body.Kind))continue;
                 float radius = body.Radius + shipRadius;
                 Vector2 origin = new Vector2(from.x - body.Position.x, from.z - body.Position.z);
                 Vector2 motion = new Vector2(displacement.x, displacement.z);

@@ -44,3 +44,5 @@ Dates approximate where prior discussions were summarized.
 - Galactic Market Receiver no longer filters by favourable commodity offers; station presence alone determines detection.
 
 - Module station UI redesigned around slot selection and confirmation; uninstall refund superseded by permanent destruction without refund.
+
+- 2026-11-30: Adopt offset planetary plane instead of FTL traversal through celestial obstacles. Planets/moons non-solid, gravity wells retained, stars remain solid, planetary art below flight/UI effects.

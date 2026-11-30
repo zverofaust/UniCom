@@ -8,3 +8,5 @@ Relativistic Drive (R-Drive): nominal 5-second spool, gravity-well restrictions,
 NPC conventional steering uses independent heading and velocity with directional thrust and angular acceleration/braking; see NPCs.md for remaining simplified cases.
 
 **IMPLEMENTED (source):** shared FlightRoute bounded visibility graph for NPC routes and player autopilot; intervening gravity wells expanded to avoidance discs on drive routes, endpoint wells permit local approach/departure. Physical-only fallback, persistent player detours, predictive drive-leg clearance and lateral drift correction. Galactic gate selection and ETA remain approximate. Runtime verification pending.
+
+**APPROVED / IMPLEMENTED (source):** offset planetary plane. Rocky planets, gas giants and moons are non-solid to flight and no longer repel ships; stars and stations remain solid. Planetary gravity wells retain their existing size and R-Drive restrictions. Planet artwork/shading/lights use lower sprite sorting order; planetary approach targets projected center. Shared route planner distinguishes solid bodies from wells.

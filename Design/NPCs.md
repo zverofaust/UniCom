@@ -10,3 +10,5 @@ Sources: WorldTraffic.cs, DroneCombat.cs.
 **IMPLEMENTED (source):** NPC conventional route and combat steering now maintain logical heading/angular velocity independent of rendered orientation, with player-derived angular inertia and Axiom-reference directional thrust scaled by propulsion power. Route movement checks swept body clearance and replans on blockage. Fleet, orbit, docking, inspection, RD and final waypoint capture retain simplified motion; full parity and avoidance remain pending.
 
 Shared FlightRoute planning, predictive local NPC traffic avoidance, slower waypoint capture and directional thrust for inspection/undocking added. Fleet and orbital movement remain simplified; dynamic traffic avoidance is heuristic, not a collision guarantee.
+
+Offset planetary plane simplifies physical clearance for NPCs. Fleet drive eligibility checks projected well clearance and fleet speed ramps rather than jumping immediately; undocking checks swept solid clearance; nearly straight intermediate waypoints may be skipped without stopping. Formation steering and orbital motion remain simplified.

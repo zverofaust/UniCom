@@ -536,10 +536,12 @@ namespace UniCom.Prototype
                 bool clear = !galaxy.IsInGravityWell(fleet.Position);
                 float drive = FleetDriveSpeed(fleet);
                 // Naval fleets never use interstellar RD speed; gates connect systems.
-                bool eligible = clear && distance > 500f + drive*dt + drive*drive/1400f;
+                bool eligible = clear && FlightRoute.WellClearance(galaxy,fleet.Position,goal)>500f+drive*dt+drive*drive/1400f;
                 fleet.Spool = eligible ? fleet.Spool + dt : 0f;
                 bool rd = eligible && fleet.Spool >= spool;
-                float speed = rd ? drive : Mathf.Min(cruise,Mathf.Sqrt(2f*20f*distance));
+                float desiredSpeed=rd?drive:Mathf.Min(cruise,Mathf.Sqrt(2f*20f*distance));
+                fleet.Speed=Mathf.MoveTowards(fleet.Speed,desiredSpeed,(rd?220f:Mathf.Max(20f,fleet.Speed>cruise?DriveExitBraking:20f))*dt);
+                float speed=fleet.Speed;
                 // Swept collision check for the flagship; detour around blocking bodies.
                 Vector3 step = fleet.Heading * Mathf.Min(distance,speed*dt);
                 var lead = fleet.Members[0];
@@ -778,7 +780,7 @@ namespace UniCom.Prototype
             Vector3 ab = b-a;
             foreach (var body in galaxy.Bodies)
             {
-                if (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole) continue;
+                if(!GalaxyChunkPrototype.IsFlightObstacle(body.Kind))continue;
                 float t = Mathf.Clamp01(Vector3.Dot(body.Position-a, ab) / Mathf.Max(.001f, ab.sqrMagnitude));
                 float radius = body.Radius + Mathf.Max(5f, npc.Definition.visualLength * 0.5f);
                 if((a-body.Position).sqrMagnitude<radius*radius&&Vector3.Dot(ab,a-body.Position)>=0&&ab.sqrMagnitude>.001f)continue;
@@ -1092,7 +1094,8 @@ namespace UniCom.Prototype
                 return;
             }
             npc.Velocity=SteerVelocity(npc,delta.normalized*Mathf.Min(speed,Mathf.Sqrt(10f*delta.magnitude)),dt);
-            npc.Position+=npc.Velocity*dt;
+            Vector3 next=npc.Position+npc.Velocity*dt;
+            if(Clear(npc.Position,next,npc))npc.Position=next;else npc.Velocity=Vector3.zero;
         }
         private void Advance(Npc npc, float dt)
         {
@@ -1182,6 +1185,12 @@ namespace UniCom.Prototype
                 }
             }
             float desired = Mathf.Min(cruise, Mathf.Sqrt(2f * brake * distance));
+            if(!npc.Relativistic&&npc.PathIndex+1<npc.Path.Count){
+                Vector3 onward=npc.Path[npc.PathIndex+1]-goal;
+                if(Vector3.Angle(delta,onward)<15f&&Clear(npc.Position,npc.Path[npc.PathIndex+1],npc)&&distance<Mathf.Max(12f,npc.Velocity.magnitude*dt*2f)){
+                    npc.PathIndex++;npc.SegmentStart=npc.Position;return;
+                }
+            }
             float current = npc.Velocity.magnitude;
             float speed = npc.Relativistic ? driveSpeed : Mathf.MoveTowards(current, desired,
                 (current > cruise ? DriveExitBraking : desired < current ? brake : accel) * dt);
