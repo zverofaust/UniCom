@@ -300,14 +300,11 @@ namespace UniCom.Prototype
             if(id=="market_receiver"){
                 showStarmap=true;starmapExpanded=true;sensorExpanded=false;starmapPanned=false;moduleMapMode=null;
                 marketSignals.Clear();marketPings.Clear();marketPingOrigin=ship.position;marketPingUntil=Time.time+60f;
-                foreach(var pair in commodityMarkets){
-                    if(Vector3.Distance(pair.Key.Position,ship.position)>250000f)continue;
-                    foreach(var o in pair.Value.Orders)
-                        if(o.StationSells&&o.Quantity>0&&(int)o.Commodity!=6&&o.Price<CommodityMarket.ReferencePrice(o.Commodity)){
-                            var signal=(pair.Key.SystemIndex,(int)pair.Key.StationType);
-                            if(!marketSignals.Contains(signal))marketSignals.Add(signal);
-
-                        }
+                foreach(var station in galaxy.Bodies){
+                    if(station.Kind!=GalaxyChunkPrototype.BodyKind.Station)continue;
+                    if(Vector3.Distance(galaxy.Stars[station.SystemIndex].Position,marketPingOrigin)>250000f)continue;
+                    var signal=(station.SystemIndex,(int)station.StationType);
+                    if(!marketSignals.Contains(signal))marketSignals.Add(signal);
                 }
                 s.readyAt=Time.time+600f;Log(ShipLog.Category.Intelligence,"Galactic Market Receiver: "+marketSignals.Count+" station-type signals found.");return;
             }

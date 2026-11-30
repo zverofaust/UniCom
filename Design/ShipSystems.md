@@ -41,3 +41,5 @@ Market signals reveal progressively at the expanding ring, with individual icon 
 Cartography retains cone during green sweep with fading trail; market signals grouped by station archetype, green system rings, six reused commodity icons and temporary S/R/C labels pending icon approval.
 
 Approved Shipyard spaceship, Research Outpost laboratory flask and Commercial Hub circled cedi icons replace temporary labels; generated monochrome transparent textures use the market overlay tint.
+
+**Market Receiver detection supersession:** detects all station archetypes present in systems within 250,000 SU, regardless of commodity prices, orders, stock or market availability. One icon per archetype per system; reveal when ring reaches system center.

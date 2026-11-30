@@ -40,3 +40,5 @@ Dates approximate where prior discussions were summarized.
 - Polished module panels, timed cargo scanning and expanded-map survey/market overlays.
 
 - Market and cartography discovery synchronized with animated sweeps; cartography range doubled.
+
+- Galactic Market Receiver no longer filters by favourable commodity offers; station presence alone determines detection.
