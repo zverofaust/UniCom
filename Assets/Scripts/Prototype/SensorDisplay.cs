@@ -1628,6 +1628,19 @@ namespace UniCom.Prototype
         private void DrawWorldSelectionIndicator()
         {
             if (viewCamera == null) return;
+            if(droneLock!=null&&droneLock!=selectedNpc&&DroneTargetValid(droneLock)&&droneLock.Visual!=null)
+            {
+                Vector3 lockedPosition=viewCamera.WorldToScreenPoint(droneLock.Visual.position);
+                if(lockedPosition.z>0f)
+                {
+                    Vector3 lockedEdge=viewCamera.WorldToScreenPoint(droneLock.Visual.position+
+                        viewCamera.transform.right*droneLock.Definition.visualLength*.5f);
+                    float lockedHalf=Mathf.Clamp(Mathf.Abs(lockedEdge.x-lockedPosition.x)+8f,12f,1000f);
+                    float lockedY=Screen.height-lockedPosition.y;
+                    if(lockedPosition.x+lockedHalf>=0&&lockedPosition.x-lockedHalf<=Screen.width&&lockedY+lockedHalf>=0&&lockedY-lockedHalf<=Screen.height)
+                        DrawSelectionCorners(lockedPosition.x,lockedY,lockedHalf,new Color(.75f,.12f,.12f,.45f));
+                }
+            }
             if(selectedRecoverable!=null&&selectedRecoverable.visual!=null){
                 Vector3 p=viewCamera.WorldToScreenPoint(selectedRecoverable.position);
                 if(p.z<=0)return;

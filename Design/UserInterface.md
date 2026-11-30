@@ -48,3 +48,5 @@ Standard identification scan beam is thinner and more translucent than the cargo
 Identification scan range is 100 SU. World selection corners remain white until lock acquisition, during which larger red corners contract over two seconds; locked corners and Ordnance unlock button are red.
 
 Successful ordnance lock acquisition automatically initiates the standard identification scan for an unidentified target, subject to the same range and interruption rules. Already identified targets are not rescanned.
+
+A locked but deselected ship retains dim red world-view targeting corners; selecting it again restores bright red corners. Unlocking or losing the lock removes the persistent indicator.
