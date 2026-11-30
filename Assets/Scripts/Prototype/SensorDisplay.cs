@@ -100,6 +100,8 @@ namespace UniCom.Prototype
         {
             float diameter = Mathf.Max(3f, radius * 2f);
             Color previous = GUI.color;
+            GUI.color = Color.black;
+            GUI.DrawTexture(new Rect(x-diameter*.5f-1,y-diameter*.5f-1,diameter+2,diameter+2),RadarDiscTexture());
             GUI.color = tint;
             GUI.DrawTexture(new Rect(x - diameter * 0.5f, y - diameter * 0.5f,
                 diameter, diameter), RadarDiscTexture());
@@ -313,7 +315,7 @@ namespace UniCom.Prototype
             if(texture!=null){
                 var old=GUI.color;
                 bool hover=r.Contains(Event.current.mousePosition);
-                float brightness=hover?(Input.GetMouseButton(0)?.75f:1.12f):1f;
+                float brightness=hover?((Mouse.current!=null&&Mouse.current.leftButton.isPressed)?.75f:1.12f):1f;
                 GUI.color=new Color(old.r*brightness,old.g*brightness,old.b*brightness,old.a);
                 GUI.DrawTexture(r,texture,ScaleMode.ScaleToFit,true);
                 GUI.color=old;
@@ -340,30 +342,33 @@ namespace UniCom.Prototype
             if(TargetAction(p,0,1,"Approach",true))ApproachRecoverable();
             FillTargetActions(p,1);
         }
+        private readonly System.Collections.Generic.HashSet<WorldTraffic.Npc> identifiedShips=new System.Collections.Generic.HashSet<WorldTraffic.Npc>();
         private void DrawCompactNpc(Rect p)
         {
-            var n=selectedNpc;InitDroneNpc(n);
+            var n=selectedNpc;InitDroneNpc(n);bool identified=identifiedShips.Contains(n);
             string affiliation=n.Authority==WorldTraffic.Organization.None?n.Affiliation.ToString():
                 n.Authority==WorldTraffic.Organization.Navy?"UniCom Navy":
                 n.Authority.ToString().ToUpperInvariant()=="PACE"?"PACE":"ComSec";
-            DrawTargetHeading(p,n.Definition.displayName+"-Class",ShipTypeLabel(n.Definition),affiliation,droneLock==n);
+            DrawTargetHeading(p,n.Definition.displayName+"-Class",ShipTypeLabel(n.Definition),identified?affiliation:"",droneLock==n);
             Rect art=TargetPortraitRect(p);DrawObjectPortrait(art,n.Sprite);
             float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
-            GUI.Label(new Rect(x,y,w*.55f,r),NpcStatus(n),small);
+            GUI.Label(new Rect(x,y,w*.55f,r),identified?NpcStatus(n):"Unscanned",small);
             GUI.Label(new Rect(x+w*.55f,y,w*.45f,r),ShipTypeLabel(n.Definition),new GUIStyle(small){alignment=TextAnchor.MiddleRight});y+=r;
-            GUI.Label(new Rect(x,y,w,r),affiliation,new GUIStyle(small){fontStyle=FontStyle.Italic});y+=r;
+            GUI.Label(new Rect(x,y,w,r),identified?affiliation:"",new GUIStyle(small){fontStyle=FontStyle.Italic});y+=r;
             GUI.Label(new Rect(x,y,w/2,r),n.Velocity.magnitude.ToString("0")+" SU/s",small);
             GUI.Label(new Rect(x+w/2,y,w/2,r),Vector3.Distance(ship.position,NpcPosition(n)).ToString("0")+" SU",small);y+=r;
-            DrawTargetBar(new Rect(x,y,w,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
+            if(identified){DrawTargetBar(new Rect(x,y,w,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
             DrawTargetBar(new Rect(x,y,w,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
-            GUI.Label(new Rect(x,y,w,r),"Ordnance: "+n.CombatDrones,small);
+            GUI.Label(new Rect(x,y,w,r),"Ordnance: "+n.CombatDrones,small);}
+            identifiedShips.RemoveWhere(v=>v.Retired);
             int slot=0;
             if(Vector3.Distance(ship.position,NpcPosition(n))<=500)
                 if(TargetAction(p,slot++,1,"Approach",true))StartNpcTracking(n,false);
             if(TargetAction(p,slot++,2,trackingNpc==n&&continuousFollow?"Stop":"Follow",true))
             {if(trackingNpc==n&&continuousFollow)trackingNpc=null;else StartNpcTracking(n,true);}
             if(TargetAction(p,slot++,3,"Hail",true))Log(ShipLog.Category.Communications,"No response to our hail...");
+            if(!identified&&TargetAction(p,slot++,4,"Scan",Vector3.Distance(ship.position,NpcPosition(n))<=BaseSensorRange)){identifiedShips.Add(n);Log(ShipLog.Category.Intelligence,"Identification scan complete: "+n.Definition.displayName+"-class.");}
             FillTargetActions(p,slot);
         }
         private string CompactBodyClassification(GalaxyChunkPrototype.Body body)
@@ -607,7 +612,7 @@ namespace UniCom.Prototype
             }
             foreach (var body in galaxy.Bodies)
             {
-                if (!RadarBodyVisible(body)) continue;
+                if (body.Kind==GalaxyChunkPrototype.BodyKind.Station||!RadarBodyVisible(body)) continue;
                 // Major celestial objects remain charted even outside active sensor range.
                 bool major = body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ||
@@ -638,6 +643,29 @@ namespace UniCom.Prototype
             int npcContacts = DrawWorldTrafficContacts(scale, localCx+playerX, localCy+playerY, radar.width, radar.height);
             if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(center, scale, localCx, localCy);
             DrawMapGlyph(MapGlyph.Player,localCx+playerX,localCy+playerY,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg-SensorHeading);
+            foreach (var body in galaxy.Bodies)
+            {
+                if (body.Kind!=GalaxyChunkPrototype.BodyKind.Station||!RadarBodyVisible(body)) continue;
+                // Major celestial objects remain charted even outside active sensor range.
+                bool major = body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.Star ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
+                    body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
+                if (!major && !nearbyContacts.Contains(body)) continue;
+                Vector3 delta = SensorDelta(body.Position - center);
+                float px = localCx + delta.x * scale;
+                float py = localCy - delta.z * scale;
+                float radius = MapBodySize(body,scale)*.5f;
+                if (px + radius < 0f || px - radius > radar.width ||
+                    py + radius < 0f || py - radius > radar.height) continue;
+                DrawMapBody(body,px,py,radius*2f);
+                if (RadarOn(RadarFilter.Labels) && sensorExpanded && (body == selectedNavigationBody || new Rect(px-radius-5f, py-radius-5f, radius*2f+10f, radius*2f+10f).Contains(Event.current.mousePosition)))
+                    GUI.Label(new Rect(px + radius + 4f, py - 10f, 180f, 20f), ChartedObjectName(body));
+                if (body == selectedNavigationBody)
+                    DrawSelectionCorners(px, py, Mathf.Max(7f, radius + 4f));
+            }
             GUI.EndGroup();
             if (!sensorExpanded)
             {
@@ -1022,13 +1050,13 @@ namespace UniCom.Prototype
                     radar.height * 0.5f - delta.z * scale);
                 float dist = Vector2.Distance(p, local);
                 float hitRadius = Mathf.Max(5f, MapBodySize(body,scale)*.5f);
-                if (dist > hitRadius || dist >= best) continue;
+                if (dist > hitRadius || (nearest!=null&&nearest.Kind==GalaxyChunkPrototype.BodyKind.Station&&body.Kind!=GalaxyChunkPrototype.BodyKind.Station) || (dist>=best&&!(body.Kind==GalaxyChunkPrototype.BodyKind.Station&&nearest!=null&&nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station))) continue;
                 nearest = body;
                 best = dist;
             }
-            if(SelectRecoverableAt(local,center,scale,radar)){e.Use();return;}
+            if((nearest==null||nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station)&&SelectRecoverableAt(local,center,scale,radar)){e.Use();return;}
             var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f+(ship.position.x-center.x)*scale, radar.height * 0.5f-(ship.position.z-center.z)*scale, BaseSensorRange, radarFiltersOnly: true);
-            if (npc != null)
+            if (npc != null && (nearest==null||nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station))
             {
                 SelectNpc(npc);
                 selectionFromSensors = true;

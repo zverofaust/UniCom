@@ -79,6 +79,9 @@ namespace UniCom.Prototype
             var old=GUI.color; var matrix=GUI.matrix;
             GUI.color=color;
             if(angle!=0f) GUIUtility.RotateAroundPivot(angle,new Vector2(x,y));
+            GUI.color=Color.black;
+            for(int ox=-1;ox<=1;ox++)for(int oy=-1;oy<=1;oy++)if(ox!=0||oy!=0)GUI.DrawTexture(new Rect(x-size*.5f+ox,y-size*.5f+oy,size,size),MapGlyphTexture(glyph));
+            GUI.color=color;
             GUI.DrawTexture(new Rect(x-size*.5f,y-size*.5f,size,size),MapGlyphTexture(glyph));
             GUI.matrix=matrix; GUI.color=old;
         }

@@ -44,10 +44,10 @@ namespace UniCom.Prototype
             var local=transform.InverseTransformDirection(incomingDirection);
             flashAngle=Mathf.Atan2(local.x,local.z);flashTime=Time.time;
         }
-        public void Draw(float shields,float maximum,bool visible)
+        public void Draw(float shields,float maximum,bool visible,int power=3)
         {
             if(renderer==null)return;
-            renderer.enabled=visible&&shields>0&&maximum>0;
+            renderer.enabled=power>0&&visible&&shields>0&&maximum>0;
             if(!renderer.enabled)return;
             float strength=Mathf.Clamp01(shields/maximum);
             float flash=Mathf.Clamp01(1-(Time.time-flashTime)/.65f);
@@ -56,7 +56,7 @@ namespace UniCom.Prototype
                 float a=i*Mathf.PI*2/Segments;
                 float shimmer=.7f+.3f*Mathf.Sin(a*5-Time.time*2.5f);
                 float localFlash=Mathf.Pow(Mathf.Max(0,Mathf.Cos(a-flashAngle)),5)*flash;
-                float alpha=(.075f*shimmer+.78f*localFlash)*Mathf.Lerp(.45f,1,strength);
+                float alpha=(.075f*shimmer*(power/3f)+.78f*localFlash)*Mathf.Lerp(.45f,1,strength);
                 for(int j=0;j<3;j++)
                 {
                     float r=1+(j-1)*(.045f+.035f*localFlash);

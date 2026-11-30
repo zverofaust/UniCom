@@ -49,3 +49,5 @@ Probe Launcher now has independent reactor allocation (2 power), replacing Fire 
 Module uninstall now permanently destroys equipment without refund; removal reduces module investment. Station purchase/removal requires explicit confirmation. Existing trade-in rules otherwise unchanged.
 
 Hangar maintenance full hull repair provisional price 5 cedi per missing HP rounded up; full consumable refill uses existing ordnance and probe prices, requires sufficient credits for entire refill.
+
+Shield power zero drains stored shield integrity and hides the field; restoring power resumes normal recharge. Idle field alpha scales with power (3 baseline, 6 twice baseline), damage flash unchanged.

@@ -8,7 +8,8 @@ namespace UniCom.Prototype
         private ShipDefinition definition;
         private float lastShieldHitTime = float.NegativeInfinity;
 
-        public float RegenerationMultiplier=1f;
+        private float regenerationMultiplier=1f;
+        public float RegenerationMultiplier { get=>regenerationMultiplier; set { regenerationMultiplier=value;if(value<=0)Shields=0; } }
         public float ShieldDamageMultiplier=1f;
         public float Hull { get; private set; }
         public float Shields { get; private set; }
@@ -20,7 +21,7 @@ namespace UniCom.Prototype
         {
             definition = shipDef;
             Hull = Mathf.Max(0f, shipDef.hull);
-            Shields = Mathf.Max(0f, shipDef.shields);
+            Shields = RegenerationMultiplier<=0?0:Mathf.Max(0f, shipDef.shields);
             lastShieldHitTime = float.NegativeInfinity;
         }
 
@@ -28,6 +29,7 @@ namespace UniCom.Prototype
         public float ShieldRechargeDelayRemaining=>definition==null?0f:Mathf.Max(0f,definition.shieldRegenDelay-(Time.time-lastShieldHitTime));
         private void Update()
         {
+            if(RegenerationMultiplier<=0){Shields=0;return;}
             if (definition == null || IsDestroyed || Shields >= MaxShields || ShieldRechargeDelayRemaining>0f) return;
 
             Shields = Mathf.Min(MaxShields,

@@ -38,3 +38,5 @@ Show All Stellar Objects reveals explored-style stars, wormholes, UCN fleet mark
 Selected Object context buttons use cached transparent 128px procedural glyphs matching the approved cyan icon concepts (Approach/Autopilot, Follow, Stop, Hail, Dock, Jump, Traverse, Scan). Scan glyph is available for future contextual scan actions; no module behavior changes.
 
 Supersession: context buttons use the approved imported PNG artwork directly from Resources/UI/ContextIcons as full button surfaces. Procedural glyph generation removed; hover/pressed tint and tooltips retained.
+
+Context hover uses the new Input System. Sensor glyphs have black outlines; stations render and hit-test ahead of overlapping contacts. Compact ship identification scan is a provisional instant standard-sensor action within sensor range, distinct from cargo scanning; scanned ships reveal live operational details until retired.
