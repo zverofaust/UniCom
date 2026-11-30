@@ -6,3 +6,5 @@ Star types: YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar, Bl
 **APPROVED:** seed reproducibility, variable noncentral content, editable/random seed and 1–999 stars; spawn at Sector 001 or near a station in random Mids/Rim system. Isolated systems preferentially Rim/Mids/Core 70/25/5, with dangerous stars prioritized; exact generator distribution VERIFY. Isolated systems should lack regular UniCom presence. UCN roaming fleets use gates only.
 
 Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Navigation](Navigation.md), [Exploration](Exploration.md).
+
+**APPROVED (pending):** system sector/ring/quadrant determined by central star. Adjust solid visible boundaries around entire system envelopes including gates, with consistent logical jurisdiction in interstellar space. Preserve central Sector 001 special classification; its fleet assignment requires resolution. UCN roaming fleets bound to quadrants, not rings.
