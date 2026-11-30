@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 517d554ed299bf64b899232dc51d1ef7
+guid: c818aeaeb22e84047a72b6c4ade73c74
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -3978118525627967464
-    second: ship_merchant_swift_0
+      213: 3028870549198057985
+    second: ship_frigate_viceroy_unicom_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_merchant_swift_0
+      name: ship_frigate_viceroy_unicom_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 51
-        height: 47
+        width: 38
+        height: 66
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 8185b852742eac8c0800000000000000
-      internalID: -3978118525627967464
+      spriteID: 102b79387b5b80a20800000000000000
+      internalID: 3028870549198057985
       vertices: []
       indices: 
       edges: []

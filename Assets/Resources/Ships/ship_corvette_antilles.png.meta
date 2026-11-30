@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 2604d17f32da61b4abdf894895f2d1bc
+guid: 40cd92790c113e143b6ff3faac5a548e
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -6369395870572652006
-    second: ship_corvette_orthos_0
+      213: -6986521172133163683
+    second: ship_corvette_antilles_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_corvette_orthos_0
+      name: ship_corvette_antilles_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 34
-        height: 61
+        width: 40
+        height: 52
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: a1a5da4c33c5b97a0800000000000000
-      internalID: -6369395870572652006
+      spriteID: d5dc1479204ea0f90800000000000000
+      internalID: -6986521172133163683
       vertices: []
       indices: 
       edges: []

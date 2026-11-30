@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 04a7181944d79e9409ed855656e2a3b7
+guid: 6b474258d81e3984cb26c4bae45b4d29
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -8576460015704145029
-    second: ship_corvette_viceroy_0
+      213: -3332962039648486024
+    second: ship_frigate_bulwark_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_corvette_viceroy_0
+      name: ship_frigate_bulwark_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 38
-        height: 66
+        width: 39
+        height: 61
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: b730d954e0b4af880800000000000000
-      internalID: -8576460015704145029
+      spriteID: 87df3e80fa0feb1d0800000000000000
+      internalID: -3332962039648486024
       vertices: []
       indices: 
       edges: []

@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: e47a87b39c14ab94e9e719699bfbe3cf
+guid: 02c908996e961984a9a3618cd794dc37
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 5104874910853020578
-    second: ship_cutter_antilles_unicom_0
+      213: 7311731950304554480
+    second: ship_frigate_orthos_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_cutter_antilles_unicom_0
+      name: ship_frigate_orthos_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 40
-        height: 52
+        width: 34
+        height: 61
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 2abb2344fa828d640800000000000000
-      internalID: 5104874910853020578
+      spriteID: 0fde6c6387d787560800000000000000
+      internalID: 7311731950304554480
       vertices: []
       indices: 
       edges: []

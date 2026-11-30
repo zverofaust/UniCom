@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 2b4903afda799ea489ece3062c5ec6d9
+guid: 55ce4b0bacb707346be653c9bb688285
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 733756573623001722
-    second: ship_cutter_meerkat_0
+      213: 617908540968863583
+    second: ship_corvette_meerkat_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,7 +100,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_cutter_meerkat_0
+      name: ship_corvette_meerkat_0
       rect:
         serializedVersion: 2
         x: 0
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: a72286257b3de2a00800000000000000
-      internalID: 733756573623001722
+      spriteID: f5701205b80439800800000000000000
+      internalID: 617908540968863583
       vertices: []
       indices: 
       edges: []
