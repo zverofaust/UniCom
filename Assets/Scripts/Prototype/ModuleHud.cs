@@ -460,13 +460,18 @@ namespace UniCom.Prototype
                 var label=new GUIStyle(GUI.skin.label){wordWrap=true,alignment=TextAnchor.MiddleCenter,fontSize=11};
                 GUI.Label(new Rect(p.x+3,p.y+4,p.width-6,34),m.name.ToUpperInvariant(),label);
                 GUI.Label(new Rect(p.x+3,p.y+42,p.width-6,32),m.description,label);
-                int required=id=="tractor"?6:id=="probe"?2:ModulePowerRequirement(id);
+                int required=id=="probe"?2:ModulePowerRequirement(id);
                 int allocated=id=="probe"?systemPower[4]:s.power;
                 if(required>0){
                     GUI.Label(new Rect(p.x+3,p.y+75,p.width-6,16),id=="probe"?"FIRE CONTROL POWER":"POWER",label);
                     float cell=Mathf.Min(13,(p.width-12)/required-3);
                     float start=p.center.x-(required*cell+(required-1)*3)*.5f;
-                    for(int j=0;j<required;j++)DrawRadarLine(new Rect(start+j*(cell+3),p.y+93,cell,10),j<allocated?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
+                    for(int j=0;j<required;j++){
+                        Rect r=new Rect(start+j*(cell+3),p.y+93,cell,10);
+                        bool boosted=id=="tractor"&&allocated-required>j;
+                        if(boosted)DrawRadarLine(new Rect(r.x-1,r.y-1,r.width+2,r.height+2),new Color(1f,.72f,.12f,.38f+.12f*Mathf.Sin(Time.unscaledTime*4)));
+                        DrawRadarLine(r,boosted?new Color(1f,.88f,.28f):j<allocated?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
+                    }
                 }
                 if(id=="tractor"){
                     GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,18),"Strength "+Mathf.RoundToInt(TractorStrength*100)+"%",label);
