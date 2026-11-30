@@ -4,6 +4,15 @@ using UnityEngine;
 
 namespace UniCom.Prototype
 {
+    internal static class ReactorRules
+    {
+        internal const int Capacity=12;
+        private static readonly float[] Factors={0,.4f,.7f,1,1.2f,1.4f,1.6f};
+        internal static float Factor(int power)=>Factors[Mathf.Clamp(power,0,6)];
+        internal static float ShieldDamage(int power)=>Mathf.Lerp(1.25f,.75f,power/6f);
+        internal static float Spool(int power)=>power==2?1.5f:power==4?.8f:power==5?.7f:power==6?.6f:1f;
+        internal static float FireRange(int power)=>power==0?0f:Mathf.Lerp(.75f,1.25f,power/6f);
+    }
     // Logical ships are independent of their optional scene representation.
     public sealed class WorldTraffic
     {
@@ -32,9 +41,27 @@ namespace UniCom.Prototype
                 return taken;
             }
         }
+        public enum ReactorProfile { CivilianIdle,CivilianTransit,CivilianAlert,MilitaryIdle,MilitaryTransit,MilitaryPatrol,Interception,StandardCombat,OffensiveCombat,DefensiveCombat,SublightEscape,DriveEscape,Docking }
+        private static readonly int[,] Profiles={
+            {1,0,0,0},{2,1,3,0},{3,3,3,0},{1,3,0,3},{2,3,3,3},{2,3,1,4},{5,3,0,4},{4,4,0,4},{3,3,0,6},{3,6,0,3},{6,6,0,0},{3,3,6,0},{1,1,0,0}
+        };
         public sealed class Npc
         {
             public int Id;
+            public ReactorProfile Profile {get;internal set;}=ReactorProfile.CivilianTransit;
+            public int PropulsionPower=>Profiles[(int)Profile,0];
+            public int ShieldPower=>Profiles[(int)Profile,1];
+            public int DrivePower=>Profiles[(int)Profile,2];
+            public int FirePower=>Profiles[(int)Profile,3];
+            internal bool CombatAlert;
+            internal float PropulsionFactor=>ReactorRules.Factor(PropulsionPower);
+            internal float DriveFactor=>ReactorRules.Factor(DrivePower);
+            internal float FireRange=>Definition.FireControlRange*ReactorRules.FireRange(FirePower);
+            internal void SetProfile(ReactorProfile profile){
+                Profile=profile;
+                if(ShieldPower==0&&CombatShields>=0)CombatShields=0;
+                if(DrivePower<2){Relativistic=false;Spool=0;}
+            }
             public readonly CargoManifest Cargo = new CargoManifest();
             public Role Role;
             public Organization Authority;
@@ -90,13 +117,23 @@ namespace UniCom.Prototype
         private int nextId;
         private float simulationTime;
         public bool PlayerInspectable,PlayerCloaked;
+        private void UpdateReactorProfile(Npc n){
+            bool military=n.Authority!=Organization.None||n.TestEnemy;
+            if(n.CombatAlert||n.ModuleHostile||n.TestAggressive){
+                n.SetProfile(ReactorProfile.StandardCombat);return;
+            }
+            if(n.State==State.Docked||n.Undocking){n.SetProfile(ReactorProfile.Docking);return;}
+            if(n.InspectionUntil>0){n.SetProfile(ReactorProfile.MilitaryPatrol);return;}
+            if(n.State==State.Holding||n.TestEnemy){n.SetProfile(military?ReactorProfile.MilitaryIdle:ReactorProfile.CivilianIdle);return;}
+            n.SetProfile(military?(n.Duty==Assignment.Patrol||n.Duty==Assignment.Guard||n.Duty==Assignment.Orbit?ReactorProfile.MilitaryPatrol:ReactorProfile.MilitaryTransit):ReactorProfile.CivilianTransit);
+        }
         private bool AdvanceInspection(Npc n,float dt,Vector3 observer){
             if(n.ModuleTowed)return true;
             float distance=Vector3.Distance(n.Position,observer);
             if(PlayerCloaked&&distance>25){n.ModuleHostile=false;n.TestAggressive=false;}
             if(n.ModuleHostile){AdvanceTestEnemyPursuit(n,dt,observer);return true;}
             if(n.Authority!=Organization.PACE||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>80||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;return false;}
-            if(distance>50){n.InspectionUntil=0;n.Velocity=(observer-n.Position).normalized*n.Definition.maxSpeed;n.Position+=n.Velocity*dt;}
+            if(distance>50){n.SetProfile(ReactorProfile.Interception);n.InspectionUntil=0;n.Velocity=Vector3.MoveTowards(n.Velocity,(observer-n.Position).normalized*n.Definition.maxSpeed*n.PropulsionFactor,n.Definition.forwardThrust/n.Definition.CurrentMass*n.PropulsionFactor*dt);n.Position+=n.Velocity*dt;}
             else {n.Velocity=Vector3.zero;if(n.InspectionUntil<=0){n.InspectionUntil=Time.time+3;n.InspectionRepeated=false;}}
             return true;
         }
@@ -134,7 +171,7 @@ namespace UniCom.Prototype
         public int Arrivals { get; private set; }
         public int Departures { get; private set; }
         private const float Step = 0.2f;
-        private const float CruiseFraction = 0.75f;
+
         private const float MinimumDriveLeg = 1000f;
         private const float FinalApproach = 500f;
         private const float DriveExitBraking = 700f;
@@ -407,7 +444,7 @@ namespace UniCom.Prototype
             int finish=gates.Count+1, count=finish+1;
             float drive=FleetDriveSpeed(fleet);
             float spool=0f;
-            foreach(var npc in fleet.Members)spool=Mathf.Max(spool,npc.Definition.rdSpoolTime);
+            foreach(var npc in fleet.Members)spool=Mathf.Max(spool,(npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower)));
             var costs=new float[count]; var done=new bool[count]; var prev=new int[count];
             for(int i=0;i<count;i++){costs[i]=float.PositiveInfinity;prev[i]=-1;}
             costs[0]=0f;
@@ -449,7 +486,7 @@ namespace UniCom.Prototype
         private float FleetDriveSpeed(NavalFleet fleet)
         {
             float speed = float.PositiveInfinity;
-            foreach (var npc in fleet.Members) speed = Mathf.Min(speed,npc.Definition.rdInSystemSpeed);
+            foreach (var npc in fleet.Members) speed = Mathf.Min(speed,npc.Definition.rdInSystemSpeed*npc.DriveFactor);
             return Mathf.Max(1f,speed);
         }
         private float FleetMultiplier(NavalFleet fleet)
@@ -494,7 +531,7 @@ namespace UniCom.Prototype
                 fleet.Heading = delta.normalized;
                 float cruise = float.PositiveInfinity;
                 float spool = 0f;
-                foreach (var npc in fleet.Members) { cruise = Mathf.Min(cruise,npc.Definition.maxSpeed*0.75f); spool = Mathf.Max(spool,npc.Definition.rdSpoolTime); }
+                foreach (var npc in fleet.Members) { cruise = Mathf.Min(cruise,npc.Definition.maxSpeed*npc.PropulsionFactor); spool = Mathf.Max(spool,(npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower))); }
                 bool clear = !galaxy.IsInGravityWell(fleet.Position);
                 float drive = FleetDriveSpeed(fleet);
                 // Naval fleets never use interstellar RD speed; gates connect systems.
@@ -877,13 +914,13 @@ namespace UniCom.Prototype
                 npc.TestManeuver=random.Next(4);npc.TestOrbitSign=random.Next(2)==0?-1:1;
                 npc.TestManeuverUntil=simulationTime+3f+(float)random.NextDouble()*4f;
             }
-            float preferred=npc.Definition.FireControlRange*.65f;
-            Vector3 direction=distance>npc.Definition.FireControlRange*.9f?toward:distance<preferred*.65f?-toward:
+            float preferred=npc.FireRange*.65f;
+            Vector3 direction=distance>npc.FireRange*.9f?toward:distance<preferred*.65f?-toward:
                 npc.TestManeuver==0?toward:npc.TestManeuver==1?-toward:
                 npc.TestManeuver==2?tangent:(tangent+toward*.35f).normalized;
             if(distance>preferred*2.5f&&Vector3.Dot(direction,toward)<0)direction=toward;
-            float speed=npc.Definition.maxSpeed*.55f;
-            float accel=Mathf.Max(1f,npc.Definition.forwardThrust/npc.Definition.CurrentMass);
+            float speed=npc.Definition.maxSpeed*npc.PropulsionFactor;
+            float accel=Mathf.Max(1f,npc.Definition.forwardThrust/npc.Definition.CurrentMass*npc.PropulsionFactor);
             Vector3 v=Vector3.MoveTowards(npc.Velocity,direction*speed,accel*dt);
             Vector3 end=npc.Position+v*dt;
             if(!Clear(npc.Position,end,npc)){v=Vector3.zero;end=npc.Position;npc.TestManeuverUntil=0;}
@@ -898,6 +935,7 @@ namespace UniCom.Prototype
                 tickAccumulator -= Step;
                 simulationTime += Step;
                 ExpireSystems();
+                foreach(var n in ships)UpdateReactorProfile(n);
                 AdvanceFleets(Step);
                 for (int i = ships.Count - 1; i >= 0; i--)
                 {
@@ -1039,7 +1077,7 @@ namespace UniCom.Prototype
         private void AdvanceNpcUndock(Npc npc,float dt)
         {
             Vector3 delta=npc.UndockEnd-npc.Position;
-            float speed=Mathf.Max(8f,Mathf.Min(30f,npc.Definition.maxSpeed));
+            float speed=Mathf.Max(8f,Mathf.Min(30f,npc.Definition.maxSpeed*npc.PropulsionFactor));
             if(delta.magnitude<=speed*dt)
             {
                 npc.Position=npc.UndockEnd;npc.Velocity=Vector3.zero;npc.Undocking=false;
@@ -1053,7 +1091,7 @@ namespace UniCom.Prototype
             if (npc.Duty == Assignment.Guard) return;
             if (npc.Duty == Assignment.Orbit)
             {
-                float orbitalSpeed = npc.Definition.maxSpeed * 0.5f;
+                float orbitalSpeed = npc.Definition.maxSpeed * npc.PropulsionFactor;
                 npc.OrbitAngle += orbitalSpeed * dt / Mathf.Max(1f, npc.OrbitRadius);
                 npc.Position = npc.Home.Position + new Vector3(Mathf.Cos(npc.OrbitAngle), 0f, Mathf.Sin(npc.OrbitAngle)) * npc.OrbitRadius;
                 npc.Velocity = (npc.Position - npc.PreviousPosition) / dt;
@@ -1104,18 +1142,18 @@ namespace UniCom.Prototype
             Vector3 goal=npc.Path[npc.PathIndex];
             Vector3 delta = goal - npc.Position;
             float distance = delta.magnitude;
-            float brake = Mathf.Max(1f, npc.Definition.brakingThrust / npc.Definition.CurrentMass);
-            float accel = Mathf.Max(1f, npc.Definition.forwardThrust / npc.Definition.CurrentMass);
-            float cruise = Mathf.Max(1f, npc.Definition.maxSpeed * CruiseFraction);
-            float driveSpeed = Mathf.Max(cruise, npc.Definition.rdInSystemSpeed);
+            float brake = Mathf.Max(1f, npc.Definition.brakingThrust / npc.Definition.CurrentMass*npc.PropulsionFactor);
+            float accel = Mathf.Max(1f, npc.Definition.forwardThrust / npc.Definition.CurrentMass*npc.PropulsionFactor);
+            float cruise = Mathf.Max(1f, npc.Definition.maxSpeed * npc.PropulsionFactor);
+            float driveSpeed = Mathf.Max(cruise, npc.Definition.rdInSystemSpeed*npc.DriveFactor);
             float exitDistance = FinalApproach + Mathf.Max(0f,
                 (driveSpeed * driveSpeed - cruise * cruise) / (2f * DriveExitBraking)) + driveSpeed * dt;
             float clearDistance = SegmentDriveClearance(npc,goal);
             float wellExitDistance = Mathf.Max(0f,
                 (driveSpeed * driveSpeed - cruise * cruise) / (2f * DriveExitBraking)) +
                 driveSpeed * dt + 20f;
-            float spoolDistance = cruise * Mathf.Max(0f, npc.Definition.rdSpoolTime - npc.Spool);
-            bool eligible = npc.Destination != null &&
+            float spoolDistance = cruise * Mathf.Max(0f, (npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower)) - npc.Spool);
+            bool eligible = npc.DrivePower>=2 && npc.Destination != null &&
                 Vector3.Distance(npc.SegmentStart,goal) >= MinimumDriveLeg &&
                 distance > exitDistance + spoolDistance &&
                 clearDistance > wellExitDistance + spoolDistance + driveSpeed * 2f &&
@@ -1128,7 +1166,7 @@ namespace UniCom.Prototype
             if (!npc.Relativistic)
             {
                 npc.Spool = eligible ? npc.Spool + dt : 0f;
-                if (eligible && npc.Spool >= Mathf.Max(0f,npc.Definition.rdSpoolTime))
+                if (eligible && npc.Spool >= Mathf.Max(0f,(npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower))))
                 {
                     npc.Relativistic = true;
                     npc.Spool = 0f;
@@ -1299,7 +1337,7 @@ namespace UniCom.Prototype
             bool station = npc.Returning || (npc.Destination != null &&
                 npc.Destination.Kind == GalaxyChunkPrototype.BodyKind.Station);
             if (station && remaining <= 100f) return "Docking";
-            if (!npc.Relativistic && npc.Velocity.magnitude < npc.Definition.maxSpeed * 0.75f * 0.9f)
+            if (!npc.Relativistic && npc.Velocity.magnitude < npc.Definition.maxSpeed * npc.PropulsionFactor * 0.9f)
                 return "Maneuvering";
             return "Travelling";
         }

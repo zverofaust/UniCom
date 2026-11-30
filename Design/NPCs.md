@@ -1,6 +1,8 @@
 # NPCs
-**IMPLEMENTED:** civilian, merchant, hauler roles; commercial, patrol, guard, orbit, fleet assignments; PACE/ComSec/Navy organizations; transit/docked/holding/jumping states. Cruise fraction .75. Local traffic simulation and persistence reasons CargoScan, Attack, Tracking, Contract. Combat test enemies passive/hostile, distinct from normal world traffic.
+**IMPLEMENTED:** civilian, merchant, hauler roles; commercial, patrol, guard, orbit, fleet assignments; PACE/ComSec/Navy organizations; transit/docked/holding/jumping states. Routine transit propulsion power 2 (70% nominal). Local traffic simulation and persistence reasons CargoScan, Attack, Tracking, Contract. Combat test enemies passive/hostile, distinct from normal world traffic.
 
 **APPROVED:** Core densest traffic, Mids intermediate, Rim sparse. PACE customs at stations/gates, cutters and small craft; ComSec mid-tier security; UCN capital fleets and escorts, roaming via gates only. Fleet types Cruiser Squadron, Battle Group, Battle Fleet; typically 3–5 escorts. Interacted NPCs persist longer; special missions may roam long routes. Criminal traffic, pursuit, bounty hunters and full security responses pending. Avoid NPC trade consuming player economy.
 
 Sources: WorldTraffic.cs, DroneCombat.cs.
+
+**IMPLEMENTED (source):** centralized NPC reactor profiles (12-point budget, four systems, 0–6), shared player power factors, activity-based idle/transit/patrol/docking/interception/combat allocation. NPC acceleration, cruise, drive speed/spool, shield regeneration/resistance/visuals and fire capacity/range respond to allocations. Offensive/defensive/escape profiles defined but advanced threat-driven switching and escape navigation remain pending. Fleet and docking motion retain simplified kinematics.

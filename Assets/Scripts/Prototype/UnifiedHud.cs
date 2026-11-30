@@ -4,15 +4,14 @@ namespace UniCom.Prototype
  public sealed partial class SpaceMovementPrototype
  {
     private readonly int[] systemPower={3,3,3,3,3};
-    private static readonly float[] powerFactors={0,.4f,.7f,1,1.2f,1.4f,1.6f};
     private static readonly string[] powerNames={"PROPULSION","SHIELDS","SENSORS","R-DRIVE","FIRE CONTROL"};
     private static readonly int[] allocatableSystems={0,1,3,4};
-    private const int ReactorCapacity=12;
+    private const int ReactorCapacity=ReactorRules.Capacity;
     private int informationTab;
     private bool UnifiedFlight=>galaxyStarted&&!IsDocked&&!sensorExpanded&&!starmapExpanded;
-    private float PowerFactor(int i)=>powerFactors[systemPower[i]];
-    private float ShieldDamageFactor=>Mathf.Lerp(1.25f,.75f,systemPower[1]/6f);
-    private float SpoolFactor()=>systemPower[3]==2?1.5f:systemPower[3]==4?.8f:systemPower[3]==5?.7f:systemPower[3]==6?.6f:1f;
+    private float PowerFactor(int i)=>ReactorRules.Factor(systemPower[i]);
+    private float ShieldDamageFactor=>ReactorRules.ShieldDamage(systemPower[1]);
+    private float SpoolFactor()=>ReactorRules.Spool(systemPower[3]);
     private int PowerUsed=>systemPower[0]+systemPower[1]+systemPower[3]+systemPower[4]+ModulePowerUsed;
     private void SetPower(int i,int value)
     {

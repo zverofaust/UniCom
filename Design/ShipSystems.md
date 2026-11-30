@@ -51,3 +51,5 @@ Module uninstall now permanently destroys equipment without refund; removal redu
 Hangar maintenance full hull repair provisional price 5 cedi per missing HP rounded up; full consumable refill uses existing ordnance and probe prices, requires sufficient credits for entire refill.
 
 Shield power zero drains stored shield integrity and hides the field; restoring power resumes normal recharge. Idle field alpha scales with power (3 baseline, 6 twice baseline), damage flash unchanged.
+
+NPC reactor profiles share the player 12-point reactor and power factor table (ReactorRules in WorldTraffic.cs). Profiles may leave power unused. See NPCs.md for implementation scope.
