@@ -894,6 +894,50 @@ namespace UniCom.Prototype
                 if(x+1<cells&&here!=sectors[x+1,z])jurisdictionEdges.Add(new JurisdictionEdge{A=new Vector2(a+step,b),B=new Vector2(a+step,b+step),Left=here,Right=sectors[x+1,z]});
                 if(z+1<cells&&here!=sectors[x,z+1])jurisdictionEdges.Add(new JurisdictionEdge{A=new Vector2(a,b+step),B=new Vector2(a+step,b+step),Left=here,Right=sectors[x,z+1]});
             }
+            SmoothJurisdictionEdges(step);
+        }
+        // Round corners only where two edges share the same pair of jurisdictions.
+        // Keep multi-sector junctions fixed so adjacent borders cannot develop gaps.
+        private void SmoothJurisdictionEdges(float step){
+            var original=jurisdictionEdges.ToArray();
+            var nodes=new Dictionary<Vector2Int,List<int>>();
+            Vector2Int Key(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(p.x/step),Mathf.RoundToInt(p.y/step));
+            void Add(Vector2 p,int i){
+                var key=Key(p);
+                if(!nodes.TryGetValue(key,out var list)){list=new List<int>();nodes.Add(key,list);}
+                list.Add(i);
+            }
+            for(int i=0;i<original.Length;i++){Add(original[i].A,i);Add(original[i].B,i);}
+            bool Same(JurisdictionEdge a,JurisdictionEdge b)=>
+                (a.Left==b.Left&&a.Right==b.Right)||(a.Left==b.Right&&a.Right==b.Left);
+            Vector2 Trim(Vector2 p,Vector2 other,int i){
+                var list=nodes[Key(p)];
+                if(list.Count!=2)return p;
+                int j=list[0]==i?list[1]:list[0];
+                if(!Same(original[i],original[j]))return p;
+                return Vector2.Lerp(p,other,.45f);
+            }
+            jurisdictionEdges.Clear();
+            for(int i=0;i<original.Length;i++){
+                var e=original[i];
+                jurisdictionEdges.Add(new JurisdictionEdge{A=Trim(e.A,e.B,i),B=Trim(e.B,e.A,i),Left=e.Left,Right=e.Right});
+            }
+            foreach(var list in nodes.Values){
+                if(list.Count!=2)continue;
+                int i=list[0],j=list[1];var a=original[i];var b=original[j];
+                if(!Same(a,b))continue;
+                bool atA=Key(a.A)==Key(b.A)||Key(a.A)==Key(b.B);
+                Vector2 p=atA?a.A:a.B;
+                Vector2 from=Trim(p,atA?a.B:a.A,i);
+                Vector2 to=Trim(p,Key(p)==Key(b.A)?b.B:b.A,j);
+                Vector2 prev=from;
+                for(int k=1;k<=5;k++){
+                    float t=k/5f,u=1f-t;
+                    Vector2 next=u*u*from+2f*u*t*p+t*t*to;
+                    jurisdictionEdges.Add(new JurisdictionEdge{A=prev,B=next,Left=a.Left,Right=a.Right});
+                    prev=next;
+                }
+            }
         }
         private static int SectorQuadrant(int sector){
             if(sector==1)return -1;

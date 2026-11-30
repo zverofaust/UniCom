@@ -10,3 +10,5 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 **APPROVED (pending):** system sector/ring/quadrant determined by central star. Adjust solid visible boundaries around entire system envelopes including gates, with consistent logical jurisdiction in interstellar space. Preserve central Sector 001 special classification; its fleet assignment requires resolution. UCN roaming fleets bound to quadrants, not rings.
 
 **IMPLEMENTED (initial source):** jurisdiction queries anchor to the nearest containing finalized system envelope; envelopes include stations and jump gates. Starmap sector/quadrant edges use a cached 256×256 sampled classification grid (approximate visual boundary). Overlapping envelopes use nearest star; runtime verification pending.
+
+**IMPLEMENTED (source):** sampled map boundaries receive quadratic corner rounding at two-edge same-jurisdiction vertices; multi-sector junctions remain fixed. Visual-only smoothing; logical jurisdiction unchanged. Runtime verification pending.
