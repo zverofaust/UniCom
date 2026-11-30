@@ -894,10 +894,22 @@ namespace UniCom.Prototype
                 if(x+1<cells&&here!=sectors[x+1,z])jurisdictionEdges.Add(new JurisdictionEdge{A=new Vector2(a+step,b),B=new Vector2(a+step,b+step),Left=here,Right=sectors[x+1,z]});
                 if(z+1<cells&&here!=sectors[x,z+1])jurisdictionEdges.Add(new JurisdictionEdge{A=new Vector2(a,b+step),B=new Vector2(a+step,b+step),Left=here,Right=sectors[x,z+1]});
             }
+            // Snap central junctions to the exact circle, after tracing the grid.
             SmoothJurisdictionEdges(step);
+            float central=galaxy.RingBoundary(0);
+            var centralNodes=new HashSet<Vector2>();
+            foreach(var e in jurisdictionEdges)if(e.Left==1||e.Right==1){centralNodes.Add(e.A);centralNodes.Add(e.B);}
+            for(int i=0;i<jurisdictionEdges.Count;i++){
+                var e=jurisdictionEdges[i];
+                if(e.Left==1||e.Right==1)continue;
+                if(centralNodes.Contains(e.A))e.A=e.A.normalized*central;
+                if(centralNodes.Contains(e.B))e.B=e.B.normalized*central;
+                jurisdictionEdges[i]=e;
+            }
+            jurisdictionEdges.RemoveAll(e=>e.Left==1||e.Right==1);
         }
-        // Round corners only where two edges share the same pair of jurisdictions.
-        // Keep multi-sector junctions fixed so adjacent borders cannot develop gaps.
+        // Trace shared boundary chains, then remove sampling staircases with
+        // Ramer-Douglas-Peucker simplification before rounding genuine bends.
         private void SmoothJurisdictionEdges(float step){
             var original=jurisdictionEdges.ToArray();
             var nodes=new Dictionary<Vector2Int,List<int>>();
@@ -910,34 +922,64 @@ namespace UniCom.Prototype
             for(int i=0;i<original.Length;i++){Add(original[i].A,i);Add(original[i].B,i);}
             bool Same(JurisdictionEdge a,JurisdictionEdge b)=>
                 (a.Left==b.Left&&a.Right==b.Right)||(a.Left==b.Right&&a.Right==b.Left);
-            Vector2 Trim(Vector2 p,Vector2 other,int i){
+            bool Junction(Vector2 p,int i){
                 var list=nodes[Key(p)];
-                if(list.Count!=2)return p;
-                int j=list[0]==i?list[1]:list[0];
-                if(!Same(original[i],original[j]))return p;
-                return Vector2.Lerp(p,other,.45f);
+                return list.Count!=2||!Same(original[list[0]],original[list[1]]);
             }
+            var used=new bool[original.Length];
             jurisdictionEdges.Clear();
-            for(int i=0;i<original.Length;i++){
-                var e=original[i];
-                jurisdictionEdges.Add(new JurisdictionEdge{A=Trim(e.A,e.B,i),B=Trim(e.B,e.A,i),Left=e.Left,Right=e.Right});
-            }
-            foreach(var list in nodes.Values){
-                if(list.Count!=2)continue;
-                int i=list[0],j=list[1];var a=original[i];var b=original[j];
-                if(!Same(a,b))continue;
-                bool atA=Key(a.A)==Key(b.A)||Key(a.A)==Key(b.B);
-                Vector2 p=atA?a.A:a.B;
-                Vector2 from=Trim(p,atA?a.B:a.A,i);
-                Vector2 to=Trim(p,Key(p)==Key(b.A)?b.B:b.A,j);
-                Vector2 prev=from;
-                for(int k=1;k<=5;k++){
-                    float t=k/5f,u=1f-t;
-                    Vector2 next=u*u*from+2f*u*t*p+t*t*to;
-                    jurisdictionEdges.Add(new JurisdictionEdge{A=prev,B=next,Left=a.Left,Right=a.Right});
-                    prev=next;
+            void Trace(int seed,Vector2 start){
+                var e=original[seed];var points=new List<Vector2>{start};
+                int current=seed;Vector2 p=start;
+                while(!used[current]){
+                    used[current]=true;
+                    var edge=original[current];
+                    p=Key(p)==Key(edge.A)?edge.B:edge.A;points.Add(p);
+                    if(Junction(p,current))break;
+                    var adjacent=nodes[Key(p)];
+                    current=adjacent[0]==current?adjacent[1]:adjacent[0];
                 }
+                if(points.Count<2)return;
+                bool closed=Key(points[0])==Key(points[points.Count-1]);
+                var keep=new bool[points.Count];keep[0]=keep[points.Count-1]=true;
+                void Simplify(int lo,int hi){
+                    Vector2 from=points[lo],delta=points[hi]-from;
+                    float length=delta.sqrMagnitude,best=step*step*1.44f;int split=-1;
+                    for(int i=lo+1;i<hi;i++){
+                        float t=length>0?Mathf.Clamp01(Vector2.Dot(points[i]-from,delta)/length):0;
+                        float d=(points[i]-from-delta*t).sqrMagnitude;
+                        if(d>best){best=d;split=i;}
+                    }
+                    if(split>=0){keep[split]=true;Simplify(lo,split);Simplify(split,hi);}
+                }
+                Simplify(0,points.Count-1);
+                var contour=new List<Vector2>();
+                for(int i=0;i<points.Count;i++)if(keep[i])contour.Add(points[i]);
+                // Preserve small closed enclaves even if below simplification tolerance.
+                if(closed&&contour.Count<4)contour=points;
+                void Emit(Vector2 from,Vector2 to){
+                    if((from-to).sqrMagnitude>.001f)jurisdictionEdges.Add(new JurisdictionEdge{A=from,B=to,Left=e.Left,Right=e.Right});
+                }
+                Vector2 prev=contour[0];
+                for(int i=1;i<contour.Count-1;i++){
+                    Vector2 corner=contour[i];
+                    float trim=Mathf.Min(step*2f,Mathf.Min(Vector2.Distance(corner,contour[i-1]),Vector2.Distance(corner,contour[i+1]))*.35f);
+                    Vector2 from=corner+(contour[i-1]-corner).normalized*trim;
+                    Vector2 to=corner+(contour[i+1]-corner).normalized*trim;
+                    Emit(prev,from);prev=from;
+                    for(int k=1;k<=6;k++){
+                        float t=k/6f,u=1-t;Vector2 next=u*u*from+2*u*t*corner+t*t*to;
+                        Emit(prev,next);prev=next;
+                    }
+                }
+                Emit(prev,contour[contour.Count-1]);
             }
+            for(int i=0;i<original.Length;i++){
+                if(used[i])continue;
+                if(Junction(original[i].A,i))Trace(i,original[i].A);
+                else if(Junction(original[i].B,i))Trace(i,original[i].B);
+            }
+            for(int i=0;i<original.Length;i++)if(!used[i])Trace(i,original[i].A);
         }
         private static int SectorQuadrant(int sector){
             if(sector==1)return -1;
@@ -949,6 +991,13 @@ namespace UniCom.Prototype
             if(jurisdictionMapGalaxy!=galaxy)BuildJurisdictionEdges();
             Vector2 Point(Vector2 p)=>new Vector2((p.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-p.y)/bounds.height*map.height);
             Color color=quadrants?new Color(.75f,.55f,.35f,.8f):new Color(.43f,.75f,.85f,.78f);
+            if(!quadrants&&KnownSector(1)){
+                float radius=galaxy.RingBoundary(0);
+                for(int i=0;i<180;i++){
+                    float a=i*Mathf.PI*2/180,b=(i+1)*Mathf.PI*2/180;
+                    DrawStarmapConnection(Point(new Vector2(Mathf.Sin(a),Mathf.Cos(a))*radius),Point(new Vector2(Mathf.Sin(b),Mathf.Cos(b))*radius),color);
+                }
+            }
             foreach(var e in jurisdictionEdges){
                 if(quadrants){if(SectorQuadrant(e.Left)==SectorQuadrant(e.Right))continue;}
                 else if(!KnownSector(e.Left)&&!KnownSector(e.Right))continue;

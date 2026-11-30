@@ -12,3 +12,5 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 **IMPLEMENTED (initial source):** jurisdiction queries anchor to the nearest containing finalized system envelope; envelopes include stations and jump gates. Starmap sector/quadrant edges use a cached 256×256 sampled classification grid (approximate visual boundary). Overlapping envelopes use nearest star; runtime verification pending.
 
 **IMPLEMENTED (source):** sampled map boundaries receive quadratic corner rounding at two-edge same-jurisdiction vertices; multi-sector junctions remain fixed. Visual-only smoothing; logical jurisdiction unchanged. Runtime verification pending.
+
+**IMPLEMENTED (source):** supersede individual grid-corner rounding with shared contour tracing, adaptive Ramer-Douglas-Peucker simplification and bend rounding. Render Sector 001 as an exact circular contour approximation (180 segments), with adjoining borders snapped to it. Visual-only; central circle may differ from protected logical envelopes. Runtime verification pending.
