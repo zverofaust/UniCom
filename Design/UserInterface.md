@@ -36,3 +36,5 @@ Devtools consolidates Free Stuff (zero transaction costs for ships, commodities,
 Show All Stellar Objects reveals explored-style stars, wormholes, UCN fleet markers and galaxy-wide grey station-type icons adjacent to stars. No individual NPC or celestial body position overlay. Procedural small objects bypass detection range on the Sensor map only, subject to map viewport and filters.
 
 Selected Object context buttons use cached transparent 128px procedural glyphs matching the approved cyan icon concepts (Approach/Autopilot, Follow, Stop, Hail, Dock, Jump, Traverse, Scan). Scan glyph is available for future contextual scan actions; no module behavior changes.
+
+Supersession: context buttons use the approved imported PNG artwork directly from Resources/UI/ContextIcons as full button surfaces. Procedural glyph generation removed; hover/pressed tint and tooltips retained.
