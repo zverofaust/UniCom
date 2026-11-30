@@ -167,6 +167,7 @@ namespace UniCom.Prototype
         private sealed class Recoverable
         {
             public float visualSize;
+            public Transform cometTail;
             public string name,kind;
             public float mass,spin,expires,coastUntil;
             public Vector3 position,velocity;
@@ -190,6 +191,16 @@ namespace UniCom.Prototype
             var renderer=art.AddComponent<SpriteRenderer>();renderer.sprite=sprite;renderer.sortingOrder=4;
             if(kind=="wreck")renderer.color=new Color(.23f,.23f,.23f);
             var item=new Recoverable{name=name,kind=kind,mass=mass,visualSize=size,position=position,velocity=motion,spin=spin,expires=Time.time+180,visual=go.transform};
+            if(kind=="comet"){
+                var tail=new GameObject("Comet tail");tail.transform.SetParent(go.transform,false);
+                tail.transform.rotation=Quaternion.LookRotation(motion.sqrMagnitude>.01f?-motion.normalized:Vector3.back,Vector3.up);
+                var ps=tail.AddComponent<ParticleSystem>();ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main=ps.main;main.loop=true;main.startLifetime=new ParticleSystem.MinMaxCurve(1.2f,2.8f);main.startSpeed=new ParticleSystem.MinMaxCurve(size*.6f,size*1.6f);main.startSize=new ParticleSystem.MinMaxCurve(size*.035f,size*.12f);main.startColor=new ParticleSystem.MinMaxGradient(new Color(.65f,.85f,1f,.65f),new Color(.9f,.95f,1f,.35f));main.simulationSpace=ParticleSystemSimulationSpace.World;
+                var emission=ps.emission;emission.rateOverTime=45;
+                var shape=ps.shape;shape.shapeType=ParticleSystemShapeType.Cone;shape.angle=16;shape.radius=size*.12f;
+                var color=ps.colorOverLifetime;color.enabled=true;var gradient=new Gradient();gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(new Color(.55f,.75f,1f),1)},new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(0,1)});color.color=gradient;
+                item.cometTail=tail.transform;ps.Play();
+            }
             recoverables.Add(item);return item;
         }
         private void CreateShipWreck(WorldTraffic.Npc n)
@@ -207,24 +218,33 @@ namespace UniCom.Prototype
                 var emission=ps.emission;emission.rateOverTime=7;
             }
         }
+        private Sprite[] asteroidArt,cometArt;
+        private Sprite[] ResourceArt(bool comet){
+            var cached=comet?cometArt:asteroidArt;if(cached!=null)return cached;
+            var folder=comet?"Comets":"Asteroids";
+            var pool=Resources.LoadAll<Sprite>(folder).ToList();
+            if(pool.Count==0){
+                string prefix=comet?"comet_":"asteroid_";
+                pool.AddRange(Resources.LoadAll<Sprite>("Bodies").Where(x=>x.name.StartsWith(prefix)));
+                if(pool.Count==0)foreach(var texture in Resources.LoadAll<Texture2D>("Bodies").Where(x=>x.name.StartsWith(prefix)))
+                    pool.Add(Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),100f));
+            }
+            if(comet)cometArt=pool.ToArray();else asteroidArt=pool.ToArray();
+            return comet?cometArt:asteroidArt;
+        }
         private void SpawnResource(Vector3 origin,bool interstellar,bool chart=false)
         {
             bool comet=UnityEngine.Random.value<.25f;
-            int size=interstellar?UnityEngine.Random.Range(1,comet?2:3):UnityEngine.Random.Range(0,comet?2:3);
-            string tier=size==0?"small":size==1?"medium":"big";
-            int count=comet?1:size==0?7:size==1?6:2;
+            int size=interstellar?UnityEngine.Random.Range(1,3):UnityEngine.Random.Range(0,3);
+            string tier=size==0?"small":size==1?"medium":"large";
             string kind=comet?"comet":"asteroid";
-            string path="Bodies/"+kind+"_"+tier+UnityEngine.Random.Range(1,count+1);
-            var sprite=Resources.Load<Sprite>(path);
-            if(sprite==null){
-                var texture=Resources.Load<Texture2D>(path);
-                if(texture!=null)sprite=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),100f);
-                else{Debug.LogWarning("Resource spawn failed: missing asset "+path);return;}
-            }
+            var pool=ResourceArt(comet);
+            if(pool.Length==0){Debug.LogWarning("No resource sprites found for "+kind);return;}
+            var sprite=pool[UnityEngine.Random.Range(0,pool.Length)];
             Vector3 pos=origin+ResourceDirection()*UnityEngine.Random.Range(500f,3500f);
             if(galaxy.IsInGravityWell(pos))return;
             if(!interstellar&&size>0){var star=galaxy.Stars[ClosestStarIndex(pos)];if(Vector3.Distance(pos,star.Position)<galaxy.SystemRadius(star.SystemIndex)*.35f)return;}
-            var resource=CreateRecoverable(tier+" "+kind,kind,sprite,pos,ResourceDirection()*UnityEngine.Random.Range(10f,40f),size==0?6:size==1?14:32.5f,(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
+            var resource=CreateRecoverable(tier+" "+kind,kind,sprite,pos,ResourceDirection()*UnityEngine.Random.Range(10f,40f),ShipDefinition.Resolve(size==0?"shuttle_frankfurt":size==1?"merchant_pilum":"frigate_havoc").visualLength*UnityEngine.Random.Range(.85f,1.15f),(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
             if(chart&&resource!=null)chartedResources.Add(resource);
         }
         private void TickRecoverables(float dt)
@@ -240,6 +260,7 @@ namespace UniCom.Prototype
                 if(Time.time>o.expires&&Vector3.Distance(o.position,ship.position)>BaseSensorRange){Destroy(o.visual.gameObject);recoverables.RemoveAt(i);continue;}
                 if(o.kind=="wreck"){float remaining=o.coastUntil-Time.time;o.velocity=remaining>0?o.velocity*Mathf.Clamp01(1-dt/Mathf.Max(dt,remaining)):Vector3.zero;}
                 o.position+=o.velocity*dt;o.visual.position=o.position;o.visual.Rotate(Vector3.up,o.spin*dt,Space.World);
+                if(o.cometTail!=null)o.cometTail.rotation=Quaternion.LookRotation(o.velocity.sqrMagnitude>.01f?-o.velocity.normalized:-ship.forward,Vector3.up);
             }
             if(extractionTarget==null)return;
             if(!ModuleActive(extractionKind)||Vector3.Distance(ship.position,extractionTarget.position)>50){Log(ShipLog.Category.Warning,ModuleName(extractionKind)+" deactivated: insufficient power or target out of range.");if(moduleStates.TryGetValue(extractionKind,out var s))s.active=false;extractionTarget=null;return;}

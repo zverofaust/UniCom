@@ -14,3 +14,5 @@ Probe travels at 1500 SU/s (previously 1000), with 6000 SU sensor radius shown w
 Resource spawning fix: all 17 asteroid/comet assets were imported as default textures, not sprites. Runtime creates a sprite from the texture when necessary and warns if the asset is absent.
 
 Resource visuals halved (6/14/32.5 SU nominal size), mass unchanged. Recoverables display world selection corners. Tractor accepts asteroids/comets as well as wrecks with existing mass limits; mining uses a red sweeping extraction beam, salvage remains yellow.
+
+Resource art now loads arbitrary sprites from Resources/Asteroids and Resources/Comets, with legacy Bodies art fallback when empty. All three size bands use Frankfurt, Pilum and Havoc visual lengths with ±15% variation; both resource types can be large. Comets emit a pale blue-white particle tail opposite travel. Mass and extraction unchanged.
