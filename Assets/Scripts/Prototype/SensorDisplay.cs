@@ -298,15 +298,80 @@ namespace UniCom.Prototype
         {
             for(int i=count;i<6;i++)DrawReadoutInset(TargetActionRect(p,i));
         }
+        private readonly System.Collections.Generic.Dictionary<string,Texture2D> contextIcons=new System.Collections.Generic.Dictionary<string,Texture2D>();
         private void DrawTargetActionIcon(Rect r,int slot,string label)
         {
-            var c=new Color(.65f,.85f,.95f);
-            float x=r.center.x,y=r.center.y,k=r.width*.22f;
-            if(slot==1){DrawRadarLine(new Rect(x-k,y-1,k*2,2),c);DrawRadarLine(new Rect(x+k-2,y-k,2,k*2),c);}
-            else if(slot==2){DrawRadarLine(new Rect(x-k,y-k,k*2,2),c);DrawRadarLine(new Rect(x-k,y+k-2,k*2,2),c);DrawRadarLine(new Rect(x-1,y-k,2,k*2),c);}
-            else if(slot==3){DrawRadarCircle(x,y,k,c);DrawRadarCircle(x,y,k*.5f,c);}
-            else {DrawRadarLine(new Rect(x-k,y-k,k*2,2),c);DrawRadarLine(new Rect(x-k,y+k-2,k*2,2),c);DrawRadarLine(new Rect(x-k,y-k,2,k*2),c);DrawRadarLine(new Rect(x+k-2,y-k,2,k*2),c);}
-            if(label=="Stop")DrawRadarLine(new Rect(x-k*.5f,y-k*.5f,k,k),c);
+            string key=label=="Autopilot"?"Approach":label;
+            if(!contextIcons.TryGetValue(key,out var texture)){
+                texture=BuildContextIcon(key);contextIcons[key]=texture;
+            }
+            float inset=r.width*.12f;
+            GUI.DrawTexture(new Rect(r.x+inset,r.y+inset,r.width-2*inset,r.height-2*inset),texture,ScaleMode.ScaleToFit,true);
+        }
+        private static Texture2D BuildContextIcon(string key)
+        {
+            const int n=128;
+            var tex=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            var pixels=new Color32[n*n];
+            Color32 ink=new Color32(185,240,250,255);
+            void Dot(float x,float y,float radius){
+                for(int py=Mathf.Max(0,Mathf.FloorToInt(y-radius-1));py<=Mathf.Min(n-1,Mathf.CeilToInt(y+radius+1));py++)
+                for(int px=Mathf.Max(0,Mathf.FloorToInt(x-radius-1));px<=Mathf.Min(n-1,Mathf.CeilToInt(x+radius+1));px++){
+                    byte a=(byte)Mathf.RoundToInt(255*Mathf.Clamp01(radius+.5f-Vector2.Distance(new Vector2(px,py),new Vector2(x,y))));
+                    int k=(n-1-py)*n+px;if(a>pixels[k].a)pixels[k]=new Color32(ink.r,ink.g,ink.b,a);
+                }
+            }
+            void Line(float x,float y,float xx,float yy,float width=6){
+                int steps=Mathf.Max(1,Mathf.CeilToInt(Vector2.Distance(new Vector2(x,y),new Vector2(xx,yy))*2));
+                for(int k=0;k<=steps;k++){float t=(float)k/steps;Dot(Mathf.Lerp(x,xx,t),Mathf.Lerp(y,yy,t),width*.5f);}
+            }
+            void Arc(float x,float y,float radius,float from,float to,float width=6){
+                for(float a=from;a<=to;a+=.75f){float t=a*Mathf.Deg2Rad;Dot(x+radius*Mathf.Cos(t),y+radius*Mathf.Sin(t),width*.5f);}
+            }
+            void Ship(float x,float y,float scale){
+                for(float a=0;a<=1;a+=.025f){
+                    float xx=x+scale*40*a;float h=scale*15*(1-a);
+                    Line(xx,y-h,xx,y+h,scale*2);
+                }
+                Line(x-4*scale,y-5*scale,x+12*scale,y-5*scale,5*scale);
+                Line(x-4*scale,y+5*scale,x+12*scale,y+5*scale,5*scale);
+            }
+            void Arrow(float x,float y,float end){
+                Line(x,y,end,y,6);Line(end-9,y-8,end,y,6);Line(end-9,y+8,end,y,6);
+            }
+            switch(key){
+                case "Stop":
+                    Arc(64,64,43,0,360,7);Line(43,43,85,85,10);Line(43,85,85,43,10);break;
+                case "Follow":
+                    Ship(10,64,.75f);Ship(79,64,1);Dot(48,64,3);Dot(59,64,3);Dot(70,64,3);break;
+                case "Hail":
+                    Arc(40,69,25,35,215,9);Line(22,51,58,87,5);Line(40,69,66,43,5);Dot(66,43,5);
+                    Line(38,91,30,108,8);Line(18,110,48,110,7);
+                    Arc(66,43,18,-65,65,5);Arc(66,43,30,-65,65,6);Arc(66,43,42,-65,65,7);break;
+                case "Dock":
+                    Ship(8,64,.8f);Arrow(43,64,65);Line(65,39,81,24,8);Line(81,24,116,24,8);Line(116,24,116,104,8);Line(116,104,81,104,8);Line(81,104,65,89,8);
+                    for(int k=0;k<3;k++){Line(82+k*10,39,87+k*10,31,4);Line(82+k*10,97,87+k*10,89,4);}break;
+                case "Jump":
+                    Ship(7,64,.8f);Arrow(43,64,65);Arc(83,64,35,-155,155,7);Arc(83,64,26,-155,155,3);
+                    Line(83,23,83,35,12);Line(83,93,83,105,12);Line(111,64,120,64,12);break;
+                case "Traverse":
+                    Ship(7,64,.8f);Arrow(43,64,61);
+                    for(int arm=0;arm<3;arm++)for(float t=0;t<1;t+=.006f){
+                        float a=arm*2*Mathf.PI/3+t*4.5f;float rad=2+36*t;
+                        Dot(88+rad*Mathf.Cos(a),64+rad*Mathf.Sin(a),1+4*Mathf.Sin(t*Mathf.PI));
+                    }break;
+                case "Scan":
+                    Arc(64,64,49,0,360,6);Arc(64,64,34,0,360,3);Arc(64,64,17,0,360,3);
+                    Line(15,64,113,64,2);Line(64,15,64,113,2);
+                    for(float a=-65;a<=-28;a+=1)Line(64,64,64+46*Mathf.Cos(a*Mathf.Deg2Rad),64+46*Mathf.Sin(a*Mathf.Deg2Rad),2);
+                    Dot(64,64,5);Dot(39,43,4);Dot(86,82,4);break;
+                default:
+                    Ship(8,64,.8f);Arrow(43,64,68);Dot(94,64,7);
+                    foreach(int sx in new[]{-1,1})foreach(int sy in new[]{-1,1}){
+                        float x=94+sx*24,y=64+sy*24;Line(x,y,x-sx*13,y,5);Line(x,y,x,y-sy*13,5);
+                    }break;
+            }
+            tex.SetPixels32(pixels);tex.Apply();tex.filterMode=FilterMode.Bilinear;tex.wrapMode=TextureWrapMode.Clamp;return tex;
         }
         private void DrawCompactRecoverable(Rect p){
             var o=selectedRecoverable;
