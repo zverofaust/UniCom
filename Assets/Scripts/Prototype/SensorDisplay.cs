@@ -1559,7 +1559,10 @@ namespace UniCom.Prototype
             }
             if(worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0){
                 var wantedStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=15};wantedStyle.normal.textColor=new Color(1f,.35f,.25f);
-                GUI.Label(new Rect(Screen.width*.5f-150,10,300,26),worldTraffic.PlayerWantedLevel>0?"WANTED LEVEL "+worldTraffic.PlayerWantedLevel:"ALERT ACTIVE — OUTSIDE JURISDICTION",wantedStyle);
+                float top=UnifiedHudRect().y;
+                var pursuitStyle=new GUIStyle(wantedStyle){fontStyle=FontStyle.Italic,fontSize=11};
+                GUI.Label(new Rect(Screen.width*.5f-150,top-43,300,18),worldTraffic.PlayerPursuitStatus,pursuitStyle);
+                GUI.Label(new Rect(Screen.width*.5f-150,top-26,300,24),"WANTED LEVEL "+worldTraffic.PlayerAlertLevel,wantedStyle);
             }
             BeginWindowInput();
             DrawRouted(5,DrawGlobalDevtools);

@@ -129,6 +129,26 @@ namespace UniCom.Prototype
         private SecurityIncident playerIncident;
         public int PlayerWantedLevel=>playerIncident!=null&&InJurisdiction(playerIncident,trafficObserver)?playerIncident.Level:0;
         public int PlayerAlertLevel=>playerIncident==null?0:playerIncident.Level;
+        public string PlayerPursuitStatus {
+            get {
+                if(playerIncident==null)return "";
+                if(PlayerWantedLevel==0)return "Outside jurisdiction";
+                bool assigned=false,pace=false,security=false,navy=false;
+                foreach(var n in ships){
+                    if(n.Incident!=playerIncident||!ContactAvailable(n))continue;
+                    assigned=true;
+                    if(!playerIncident.Contact||!PlayerSecurityAvailable||n.Relativistic||Vector3.Distance(n.Position,trafficObserver)>n.FireRange)continue;
+                    if(n.Authority==Organization.PACE)pace=true;
+                    if(n.Authority==Organization.ComSec)security=true;
+                    if(n.Authority==Organization.Navy)navy=true;
+                }
+                if(navy)return "UCN engaged";
+                if(security)return "ComSec engaged";
+                if(pace)return "PACE engaged";
+                if(playerIncident.Contact&&PlayerSecurityAvailable)return "Pursuing";
+                return assigned&&PlayerSecurityAvailable?"Searching":"Contact lost";
+            }
+        }
         public bool PlayerSecurityAvailable=true;
         private int SystemAt(Vector3 p){
             int best=-1;float distance=float.PositiveInfinity;

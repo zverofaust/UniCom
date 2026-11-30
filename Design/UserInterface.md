@@ -52,3 +52,5 @@ Successful ordnance lock acquisition automatically initiates the standard identi
 A locked but deselected ship retains dim red world-view targeting corners; selecting it again restores bright red corners. Unlocking or losing the lock removes the persistent indicator.
 
 **IMPLEMENTED (source):** Starmap filters now include Stations, UCN Standing Fleets, Show Only Colonized Stars, Show Only Stations and Smooth Borders (default on). Raw mode draws cached original sampling edges including central sector; wormhole visibility respects filter even in reveal-all mode. Station icons show explored systems or reveal-all and respect the station toggle, including market receiver markers. Fleet markers remain debug-reveal gated. Unknown star question marks have a faint outline. Runtime verification pending.
+
+**IMPLEMENTED / runtime VERIFY:** Wanted Level centered immediately above unified HUD, with smaller italic pursuit status above it. Engagement status uses assigned authority ships within effective fire range (UCN takes precedence over ComSec and PACE); otherwise pursuing, searching, contact lost or outside jurisdiction. Alert level remains visible until expiry.
