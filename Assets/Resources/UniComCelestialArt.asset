@@ -12,6 +12,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b416271f747d8564a93b215697a0c697, type: 3}
   m_Name: UniComCelestialArt
   m_EditorClassIdentifier: Assembly-CSharp::UniCom.Prototype.CelestialArtCatalog
+  asteroids:
+  - {fileID: 21300000, guid: 9c74278601147a844b5d87799c3af045, type: 3}
+  - {fileID: 21300000, guid: 9335c139e0c814b4ca5ccf15547a4730, type: 3}
+  - {fileID: 21300000, guid: 748c280d67573ec458d61cb4a3092680, type: 3}
+  - {fileID: 21300000, guid: 9002103bd0f1f1c42afe136ee2f68f96, type: 3}
+  - {fileID: 21300000, guid: 80a52c6de65695c4c9476bae1808c434, type: 3}
+  - {fileID: 21300000, guid: 565d07247568c314c8b71191b79c1ca0, type: 3}
+  - {fileID: 21300000, guid: 75287c9a528c552468a09b4cfbc5c3fa, type: 3}
+  - {fileID: 21300000, guid: df39f055a3731854994f406ac25e9138, type: 3}
+  - {fileID: 21300000, guid: 16f3db0414b4bd843becb4881a4bf473, type: 3}
+  comets:
+  - {fileID: 21300000, guid: dd860f75f39f0314ea2e50bdf03e64e0, type: 3}
+  - {fileID: 21300000, guid: 949c026f5e6db5246a61bb6559e1948e, type: 3}
+  - {fileID: 21300000, guid: 643d3867e697b9147b34729e85603b24, type: 3}
   classD:
   - {fileID: 21300000, guid: ae6d1e8572f446a4293a2cafe4f65c8d, type: 3}
   - {fileID: 21300000, guid: 5e024b242812d034192a64bd18b0b5e4, type: 3}
@@ -157,18 +171,3 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 0334d22fd2eac0e4b8360afa4699f7d5, type: 3}
   background: {fileID: 2800000, guid: b37b728c906ce2b49a192cff52d5d7fd, type: 3}
   warpBackground: {fileID: 2800000, guid: ad7b19919ad5e134fa1d0df161865221, type: 3}
-
-  asteroids:
-  - {fileID: 21300000, guid: 9c74278601147a844b5d87799c3af045, type: 3}
-  - {fileID: 21300000, guid: 9335c139e0c814b4ca5ccf15547a4730, type: 3}
-  - {fileID: 21300000, guid: 748c280d67573ec458d61cb4a3092680, type: 3}
-  - {fileID: 21300000, guid: 9002103bd0f1f1c42afe136ee2f68f96, type: 3}
-  - {fileID: 21300000, guid: 80a52c6de65695c4c9476bae1808c434, type: 3}
-  - {fileID: 21300000, guid: 565d07247568c314c8b71191b79c1ca0, type: 3}
-  - {fileID: 21300000, guid: 75287c9a528c552468a09b4cfbc5c3fa, type: 3}
-  - {fileID: 21300000, guid: df39f055a3731854994f406ac25e9138, type: 3}
-  - {fileID: 21300000, guid: 16f3db0414b4bd843becb4881a4bf473, type: 3}
-  comets:
-  - {fileID: 21300000, guid: dd860f75f39f0314ea2e50bdf03e64e0, type: 3}
-  - {fileID: 21300000, guid: 949c026f5e6db5246a61bb6559e1948e, type: 3}
-  - {fileID: 21300000, guid: 643d3867e697b9147b34729e85603b24, type: 3}
