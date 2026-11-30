@@ -158,14 +158,14 @@ namespace UniCom.Prototype
             if(dockedStation==null || !commodityMarkets.TryGetValue(dockedStation,out var market))return null;
             market.Advance(marketTime);return market;
         }
-        private int EffectiveCommodityPrice(CommodityMarket.Order order)=>freeCommodities?0:order.Price;
+        private int EffectiveCommodityPrice(CommodityMarket.Order order)=>freeStuff?0:order.Price;
         private int MaxTransaction(CommodityMarket.Order order)
         {
             if(order==null)return 0;
             if(order.StationSells)
                 return Mathf.Max(0,Mathf.Min(order.Quantity,Mathf.Min(PlayerCargoCapacity-PlayerCargoUsed,
-                    (freeCommodities?int.MaxValue:(int)Math.Min(int.MaxValue,playerCredits/order.Price)))));
-            return Mathf.Min(order.Quantity,Mathf.Min(playerCargo.Quantity(order.Commodity),(freeCommodities?int.MaxValue:(int)Math.Min(int.MaxValue,(long.MaxValue-playerCredits)/order.Price))));
+                    (freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,playerCredits/order.Price)))));
+            return Mathf.Min(order.Quantity,Mathf.Min(playerCargo.Quantity(order.Commodity),(freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,(long.MaxValue-playerCredits)/order.Price))));
         }
         private bool ExecuteTransaction(CommodityMarket.Order order,int quantity)
         {

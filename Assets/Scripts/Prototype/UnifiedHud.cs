@@ -318,15 +318,15 @@ namespace UniCom.Prototype
         EnsureDroneShip();var d=activeShipDefinition;if(d==null||droneDurability==null)return;
         SyncModuleStates();
         float damage=Mathf.Max(0,droneDurability.MaxHull-droneDurability.Hull);
-        long repair=System.Math.Max(0L,(long)System.Math.Ceiling(damage*5f));
+        long repair=freeStuff?0:System.Math.Max(0L,(long)System.Math.Ceiling(damage*5f));
         int missing=Mathf.Max(0,d.OrdnanceCapacity-droneStock);
         moduleStates.TryGetValue("probe",out var probe);
         int probes=probe==null?0:Mathf.Max(0,5-probe.charges);
-        long replenish=(long)missing*DronePrice+probes*1000L;
+        long replenish=freeStuff?0:(long)missing*DronePrice+probes*1000L;
         float bw=(area.width-6)/2;
-        bool old=GUI.enabled;GUI.enabled=old&&repair>0&&playerCredits>=repair;
+        bool old=GUI.enabled;GUI.enabled=old&&damage>0&&playerCredits>=repair;
         if(GUI.Button(new Rect(area.x,area.y,bw,32),"Repair Hull for "+repair.ToString("N0")+" ₵")){playerCredits-=repair;droneDurability.RepairHull(damage);Log(ShipLog.Category.Commerce,"Hull repaired for "+repair.ToString("N0")+" ₵.");}
-        GUI.enabled=old&&replenish>0&&playerCredits>=replenish;
+        GUI.enabled=old&&(missing>0||probes>0)&&playerCredits>=replenish;
         if(GUI.Button(new Rect(area.x+bw+6,area.y,bw,32),"Replenish Consumables for "+replenish.ToString("N0")+" ₵")){playerCredits-=replenish;droneStock+=missing;if(probe!=null)probe.charges+=probes;Log(ShipLog.Category.Commerce,"Consumables replenished for "+replenish.ToString("N0")+" ₵.");}
         GUI.enabled=old;
         GUI.Label(new Rect(area.x,area.y+34,area.width,24),d.displayName+"-class   |   Credits: "+playerCredits.ToString("N0")+" ₵");

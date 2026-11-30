@@ -31,7 +31,7 @@ namespace UniCom.Prototype
         }
         private bool CanInstallShopModule(ModuleDefinition m,ShipDefinition d)
         {
-            if(m==null||d==null||!HasHangar(dockedStation)||!StationOffersModule(dockedStation,m)||!m.Compatible(d)||playerCredits<m.price||d.installedModules.Contains(m.id))return false;
+            if(m==null||d==null||!HasHangar(dockedStation)||!StationOffersModule(dockedStation,m)||!m.Compatible(d)||playerCredits<(freeStuff?0:m.price)||d.installedModules.Contains(m.id))return false;
             var slots=ModuleSlotContents(d);
             return selectedModuleSlot>=0&&selectedModuleSlot<d.auxiliarySlots&&slots[selectedModuleSlot]==null&&slots.Count(a=>a!=null)+m.slots<=d.auxiliarySlots;
         }
@@ -56,7 +56,7 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(4,y,w-8,23),categories[cat],new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold});y+=25;
                 foreach(var m in visible.Where(a=>ModuleCategory(a.id)==cat).OrderBy(a=>!a.Compatible(d)).ThenBy(a=>a.price).ThenBy(a=>a.slots)){
                     bool owned=d.installedModules.Contains(m.id),compatible=m.Compatible(d);
-                    string status=owned?"Installed":!compatible?"Incompatible hull":slots.Count(a=>a!=null)+m.slots>d.auxiliarySlots?"Insufficient slots":playerCredits<m.price?"Insufficient credits":"";
+                    string status=owned?"Installed":!compatible?"Incompatible hull":slots.Count(a=>a!=null)+m.slots>d.auxiliarySlots?"Insufficient slots":playerCredits<(freeStuff?0:m.price)?"Insufficient credits":"";
                     Rect row=new Rect(3,y,w-6,25);
                     bool selectable=installed==null&&compatible&&!owned;
                     if(Event.current.type==EventType.MouseDown&&Event.current.button==0&&row.Contains(Event.current.mousePosition)&&selectable){selectedShopModule=m;Event.current.Use();}
@@ -65,7 +65,7 @@ namespace UniCom.Prototype
                     Color oldColor=GUI.contentColor;if(!compatible||owned)GUI.contentColor=new Color(.48f,.53f,.58f);
                     GUI.Label(new Rect(6,y,w*.6f-6,25),new GUIContent(m.name,status));
                     GUI.Label(new Rect(w*.6f,y,w*.15f,25),m.slots.ToString(),right);
-                    GUI.Label(new Rect(w*.75f,y,w*.25f-5,25),m.price.ToString("N0"),right);
+                    GUI.Label(new Rect(w*.75f,y,w*.25f-5,25),(freeStuff?0:m.price).ToString("N0"),right);
                     GUI.contentColor=oldColor;y+=26;
                 }
             }
@@ -119,7 +119,7 @@ namespace UniCom.Prototype
             else{
                 DrawReadoutInset(new Rect(p.x+16,p.y+35,84,84));
                 GUI.Label(new Rect(p.x+112,p.y+35,p.width-128,25),m.name,new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold});
-                GUI.Label(new Rect(p.x+112,p.y+62,p.width-128,22),"Cost: "+m.price.ToString("N0")+" ₵");
+                GUI.Label(new Rect(p.x+112,p.y+62,p.width-128,22),"Cost: "+(freeStuff?0:m.price).ToString("N0")+" ₵");
                 GUI.Label(new Rect(p.x+112,p.y+84,p.width-128,22),"Slots: "+m.slots);
                 GUI.Label(new Rect(p.x+16,p.y+128,p.width-32,42),"Power: "+ModulePowerDescription(m),wrap);
                 GUI.Label(new Rect(p.x+16,p.y+172,p.width-32,72),ModuleUsage(m),wrap);
@@ -129,7 +129,7 @@ namespace UniCom.Prototype
             bool old=GUI.enabled;GUI.enabled=old&&(pendingModuleRemoval?d!=null&&d.installedModules.Contains(m.id):CanInstallShopModule(m,d));
             if(GUI.Button(new Rect(p.x+22+bw,p.yMax-42,bw,30),pendingModuleRemoval?"Confirm Removal":"Confirm Purchase")){
                 if(pendingModuleRemoval){d.installedModules=d.installedModules.Where(id=>id!=m.id).ToArray();d.moduleInvestment=Math.Max(0,d.moduleInvestment-m.price);Log(ShipLog.Category.Commerce,m.name+" permanently removed (no refund).");}
-                else{playerCredits-=m.price;d.moduleInvestment+=m.price;d.installedModules=d.installedModules.Concat(new[]{m.id}).ToArray();Log(ShipLog.Category.Commerce,m.name+" installed.");}
+                else{long cost=freeStuff?0:m.price;playerCredits-=cost;d.moduleInvestment+=cost;d.installedModules=d.installedModules.Concat(new[]{m.id}).ToArray();Log(ShipLog.Category.Commerce,m.name+" installed.");}
                 SyncModuleStates();pendingModule=null;selectedShopModule=null;
             }
             GUI.enabled=old;

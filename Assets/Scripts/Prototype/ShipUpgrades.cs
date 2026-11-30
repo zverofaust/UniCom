@@ -126,7 +126,7 @@ namespace UniCom.Prototype
             y+=22;
             GUI.Label(new Rect(rect.x,y,rect.width,24),"Purchase: +"+upgradeQuantity+(c==4?" holds":" performance increments"));y+=24;
             GUI.Label(new Rect(rect.x,y,rect.width,24),"Result: "+UpgradeReadout(f,c,current+upgradeQuantity));y+=24;
-            long cost=UpgradeCost(f,c,current,upgradeQuantity);
+            long cost=freeStuff?0:UpgradeCost(f,c,current,upgradeQuantity);
             GUI.Label(new Rect(rect.x,y,rect.width,24),"Cost: "+cost.ToString("N0")+" ₵");y+=25;
             bool old=GUI.enabled;GUI.enabled=old&&StationOffersUpgrade(dockedStation,c)&&cost<=playerCredits;
             if(GUI.Button(new Rect(rect.x,y,rect.width,30),"PURCHASE UPGRADE")&&StationOffersUpgrade(dockedStation,c)&&cost<=playerCredits&&upgradeQuantity<=remaining)

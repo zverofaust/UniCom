@@ -310,10 +310,11 @@ namespace UniCom.Prototype
         {
             EnsureDroneShip();if(activeShipDefinition==null)return;
             int missing=Mathf.Max(0,activeShipDefinition.OrdnanceCapacity-droneStock);
-            int affordable=(int)System.Math.Min(missing,System.Math.Max(0L,playerCredits/DronePrice));
-            GUI.Label(new Rect(x,y,w,24),"Ordnance: "+droneStock+" / "+activeShipDefinition.OrdnanceCapacity+"   Unit price: "+DronePrice+" ₵");
+            int unitPrice=freeStuff?0:DronePrice;
+            int affordable=freeStuff?missing:(int)System.Math.Min(missing,System.Math.Max(0L,playerCredits/DronePrice));
+            GUI.Label(new Rect(x,y,w,24),"Ordnance: "+droneStock+" / "+activeShipDefinition.OrdnanceCapacity+"   Unit price: "+unitPrice+" ₵");
             bool old=GUI.enabled;GUI.enabled=old&&affordable>0;
-            if(GUI.Button(new Rect(x,y+28,w,28),"Purchase "+affordable+" ordnance — "+(affordable*DronePrice)+" ₵")){playerCredits-=affordable*DronePrice;droneStock+=affordable;}
+            if(GUI.Button(new Rect(x,y+28,w,28),"Purchase "+affordable+" ordnance — "+(affordable*unitPrice)+" ₵")){playerCredits-=affordable*unitPrice;droneStock+=affordable;}
             GUI.enabled=old;
         }
         private int FireControlLimit=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.FireControlCapacity*PowerFactor(4)));

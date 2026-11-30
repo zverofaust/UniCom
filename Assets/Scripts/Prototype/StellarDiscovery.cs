@@ -5,16 +5,16 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private readonly HashSet<int> visitedSectors=new HashSet<int>();
-        private bool KnownSector(int sector)=>showAllStarsDev || visitedSectors.Contains(sector);
+        private bool KnownSector(int sector)=>showAllStellarObjects || visitedSectors.Contains(sector);
         private readonly HashSet<int> exploredSystems=new HashSet<int>();
         private readonly HashSet<int> knownSystems=new HashSet<int>();
         private readonly HashSet<int> scannedSystems=new HashSet<int>();
         private bool showJumpConnections=true,showChartedWormholes=true,showAuthorityColors;
         private static readonly Color UnexploredStarColor=new Color(.56f,.58f,.61f,1f);
-        private bool KnownStar(int index)=>showAllStarsDev || knownSystems.Contains(index);
-        private bool KnownJumpConnection(int a,int b)=>showAllStarsDev || exploredSystems.Contains(a)||exploredSystems.Contains(b);
+        private bool KnownStar(int index)=>showAllStellarObjects || knownSystems.Contains(index);
+        private bool KnownJumpConnection(int a,int b)=>showAllStellarObjects || exploredSystems.Contains(a)||exploredSystems.Contains(b);
         private bool IsUnexploredStar(GalaxyChunkPrototype.Body body)=>
-            body!=null && body.Kind==GalaxyChunkPrototype.BodyKind.Star && !showAllStarsDev && !exploredSystems.Contains(body.SystemIndex);
+            body!=null && body.Kind==GalaxyChunkPrototype.BodyKind.Star && !showAllStellarObjects && !exploredSystems.Contains(body.SystemIndex);
         private string ChartedObjectName(GalaxyChunkPrototype.Body body)=>
             body.Name;
         // Future cartography equipment can call this without marking a system visited.
@@ -52,7 +52,7 @@ namespace UniCom.Prototype
         }
         private void DrawChartedStar(int index,float x,float y)
         {
-            if(showAllStarsDev || exploredSystems.Contains(index))DrawRadarDisc(x,y,3f,showAuthorityColors?AuthorityColor(galaxy.Stars[index].UniComAuthority):galaxy.Stars[index].Tint);
+            if(showAllStellarObjects || exploredSystems.Contains(index))DrawRadarDisc(x,y,3f,showAuthorityColors?AuthorityColor(galaxy.Stars[index].UniComAuthority):galaxy.Stars[index].Tint);
             else if(scannedSystems.Contains(index))DrawRadarDisc(x,y,3f,galaxy.Stars[index].Tint);
             else DrawUnknownStar(x,y,true);
         }

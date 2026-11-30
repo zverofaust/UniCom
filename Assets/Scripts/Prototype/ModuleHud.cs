@@ -277,7 +277,7 @@ namespace UniCom.Prototype
         private float probeExpires;
         private const float ProbeSensorRange=6000f;
         private float nextProbeResourceSpawn;
-        private bool ResourceDetected(Recoverable o)=>Vector3.Distance(ship.position,o.position)<=BaseSensorRange||(o.kind!="wreck"&&ModuleActive("probe")&&Vector3.Distance(probePosition,o.position)<=ProbeSensorRange);
+        private bool ResourceDetected(Recoverable o)=>showAllStellarObjects||Vector3.Distance(ship.position,o.position)<=BaseSensorRange||(o.kind!="wreck"&&ModuleActive("probe")&&Vector3.Distance(probePosition,o.position)<=ProbeSensorRange);
         private bool selectedProbe;
         private bool ProbeSelected=>selectedProbe&&ModuleActive("probe")&&selectedNpc==null&&selectedNavigationBody==null&&selectedRecoverable==null;
         private void SelectProbe(bool sensors){selectedProbe=true;selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectionFromSensors=sensors;}
@@ -394,7 +394,7 @@ namespace UniCom.Prototype
             {
                 foreach(var o in recoverables)if(o.kind!="wreck"&&ResourceDetected(o))chartedResources.Add(o);
                 chartedResources.RemoveWhere(r=>!recoverables.Contains(r));
-                foreach(var resource in chartedResources){Vector2 p=Point(resource.position);if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;DrawRadarDisc(p.x,p.y,3f,new Color(.65f,.8f,.9f));if(surveyResourcePings.TryGetValue(resource,out var at))DrawMapPing(p,Time.time-at,Color.green);}
+                foreach(var resource in (showAllStellarObjects?(System.Collections.Generic.IEnumerable<Recoverable>)recoverables:chartedResources)){Vector2 p=Point(resource.position);if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;DrawRadarDisc(p.x,p.y,3f,new Color(.65f,.8f,.9f));if(surveyResourcePings.TryGetValue(resource,out var at))DrawMapPing(p,Time.time-at,Color.green);}
             }
             if(moduleMapMode=="transwarp"||starmapExpanded&&Time.time<marketPingUntil&&MarketRadius<250000f){
                 bool jump=moduleMapMode=="transwarp";Vector3 origin=jump?ship.position:marketPingOrigin;
@@ -612,10 +612,11 @@ namespace UniCom.Prototype
             SyncModuleStates();
             DrawDroneSupply(area.x,area.y,area.width);
             if(!moduleStates.TryGetValue("probe",out var s))return;
-            GUI.Label(new Rect(area.x,area.y+100,area.width,24),"Reconnaissance probes: "+s.charges+" / 5   Unit price: 1,000 ₵");
-            int count=(int)Math.Min(5-s.charges,Math.Max(0,playerCredits/1000));
+            int unitPrice=freeStuff?0:1000;
+            GUI.Label(new Rect(area.x,area.y+100,area.width,24),"Reconnaissance probes: "+s.charges+" / 5   Unit price: "+unitPrice.ToString("N0")+" ₵");
+            int count=freeStuff?Math.Max(0,5-s.charges):(int)Math.Min(5-s.charges,Math.Max(0,playerCredits/1000));
             bool old=GUI.enabled;GUI.enabled=old&&count>0;
-            if(GUI.Button(new Rect(area.x,area.y+128,area.width,28),"Purchase "+count+" probes — "+(count*1000)+" ₵")){playerCredits-=count*1000;s.charges+=count;}
+            if(GUI.Button(new Rect(area.x,area.y+128,area.width,28),"Purchase "+count+" probes — "+(count*unitPrice)+" ₵")){playerCredits-=count*unitPrice;s.charges+=count;}
             GUI.enabled=old;
         }
     }
