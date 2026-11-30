@@ -26,3 +26,5 @@ Hangar Modules uses three slot boxes (unavailable slots blank), selected-slot ca
 Station UI: narrower slot buttons with per-occupied-slot uninstall; categorized selectable table (name, slots, cost), price then slot count; Undock at bottom of sidebar; Market order Commodities, Consumables, Ships, Market Leads, unavailable Ships disabled with tooltip. Shared ship profile shows hexagonal module sockets and is reused in Maintenance with full repair and consumable refill controls.
 
 Shared hexagonal module sockets now render in Hangar Modules and ship profiles. Multi-slot equipment joins adjacent sockets with a bridge two-thirds of socket width in height, one centered name and (in Hangar) one centered Uninstall control. Clicking a connected group selects its first slot; unavailable shop sockets remain dark and inert.
+
+Market Ships uses the same inset spreadsheet-style selectable rows as Modules, with class/type left-aligned, stock/cost right-aligned, ordered by ship tier then price then class name. Station stock and purchase confirmation rules unchanged.

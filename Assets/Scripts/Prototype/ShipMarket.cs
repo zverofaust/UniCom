@@ -127,25 +127,31 @@ namespace UniCom.Prototype
             var stock=CurrentShipStock();if(stock==null)return;
             if(!stock.Offers.Contains(selectedShipOffer)||selectedShipOffer.Stock<=0)selectedShipOffer=null;
             GUI.Label(new Rect(rect.x,rect.y,rect.width,22),"Credits: "+playerCredits.ToString("N0")+" ₵");
-            float w=Mathf.Max(360,rect.width-20);
             var view=new Rect(rect.x,rect.y+24,rect.width,Mathf.Max(1,rect.height-60));
-            shipMarketScroll=GUI.BeginScrollView(view,shipMarketScroll,new Rect(0,0,w,Mathf.Max(24,stock.Offers.Count*26+24)));
-            GUI.Label(new Rect(5,0,w*.38f,22),"Ship class");
-            GUI.Label(new Rect(w*.40f,0,w*.24f,22),"Ship type");
-            GUI.Label(new Rect(w*.65f,0,w*.12f,22),"Stock");
-            GUI.Label(new Rect(w*.78f,0,w*.22f,22),"Cost (₵)");
-            for(int i=0;i<stock.Offers.Count;i++)
-            {
-                var o=stock.Offers[i];float y=24+i*26;
-                bool enabled=GUI.enabled;GUI.enabled=enabled&&o.Stock>0;
-                if(GUI.Toggle(new Rect(0,y,w,25),selectedShipOffer==o,GUIContent.none,"Button"))selectedShipOffer=o;
-                GUI.Label(new Rect(5,y,w*.38f,25),o.Definition.displayName+"-class");
-                GUI.Label(new Rect(w*.40f,y,w*.24f,25),ShipTypeLabel(o.Definition));
-                GUI.Label(new Rect(w*.65f,y,w*.12f,25),o.Stock.ToString());
-                GUI.Label(new Rect(w*.78f,y,w*.22f,25),EffectiveShipPrice(o).ToString("N0"));
-                GUI.enabled=enabled;
+            DrawReadoutInset(view);
+            float w=Mathf.Max(1,view.width-24);
+            var right=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight};
+            var offers=new List<ShipOffer>(stock.Offers);
+            offers.Sort((a,b)=>{int t=ShipTier(a.Definition).CompareTo(ShipTier(b.Definition));if(t!=0)return t;t=EffectiveShipPrice(a).CompareTo(EffectiveShipPrice(b));return t!=0?t:string.CompareOrdinal(a.Definition.displayName,b.Definition.displayName);});
+            shipMarketScroll=GUI.BeginScrollView(new Rect(view.x+4,view.y+4,view.width-8,Mathf.Max(1,view.height-8)),shipMarketScroll,new Rect(0,0,w,Mathf.Max(48,offers.Count*26+24)));
+            GUI.Label(new Rect(5,0,w*.39f,22),"Ship Class");
+            GUI.Label(new Rect(w*.40f,0,w*.25f,22),"Ship Type");
+            GUI.Label(new Rect(w*.65f,0,w*.10f,22),"Stock",right);
+            GUI.Label(new Rect(w*.76f,0,w*.24f-5,22),"Cost (₵)",right);
+            for(int i=0;i<offers.Count;i++){
+                var o=offers[i];float y=24+i*26;
+                Rect row=new Rect(3,y,w-6,25);
+                if(o.Stock>0&&GUI.enabled&&Event.current.type==EventType.MouseDown&&Event.current.button==0&&row.Contains(Event.current.mousePosition)){selectedShipOffer=o;Event.current.Use();}
+                if(selectedShipOffer==o)DrawRadarLine(row,new Color(.18f,.35f,.45f));
+                else if(i%2==0)DrawRadarLine(row,new Color(.10f,.15f,.19f));
+                Color oldColor=GUI.contentColor;if(o.Stock<=0)GUI.contentColor=new Color(.48f,.53f,.58f);
+                GUI.Label(new Rect(6,y,w*.39f-6,25),o.Definition.displayName+"-class");
+                GUI.Label(new Rect(w*.40f,y,w*.25f,25),ShipTypeLabel(o.Definition));
+                GUI.Label(new Rect(w*.65f,y,w*.10f,25),o.Stock.ToString(),right);
+                GUI.Label(new Rect(w*.76f,y,w*.24f-5,25),EffectiveShipPrice(o).ToString("N0"),right);
+                GUI.contentColor=oldColor;
             }
-            if(stock.Offers.Count==0)GUI.Label(new Rect(5,24,w-10,24),"No ships available.");
+            if(offers.Count==0)GUI.Label(new Rect(5,24,w-10,24),"No ships available.");
             GUI.EndScrollView();
             bool old=GUI.enabled;GUI.enabled=old&&selectedShipOffer!=null;
             if(GUI.Button(new Rect(rect.x,rect.yMax-30,rect.width,28),"Purchase")){shipPurchase=selectedShipOffer;purchaseProfileScroll=Vector2.zero;}
