@@ -212,7 +212,7 @@ namespace UniCom.Prototype
         }
         private void UpdateInspectionVisuals(){
             if(worldTraffic==null)return;
-            worldTraffic.PlayerInspectable=!IsDocked&&!relativisticDriveEngaged&&!playerWrecked&&!ModuleActive("cloak");
+            worldTraffic.PlayerInspectable=!IsDocked&&!relativisticDriveEngaged&&!playerWrecked&&!lifepodActive&&!ModuleActive("cloak");
             worldTraffic.PlayerCloaked=ModuleActive("cloak");
             foreach(var n in worldTraffic.Ships){
                 if(n.InspectionOpponent==null&&n.InspectionUntil>0&&Time.time>=n.InspectionUntil)ResolveInspection(n);
@@ -289,6 +289,7 @@ namespace UniCom.Prototype
         }
         private void CreateShipWreck(WorldTraffic.Npc n)
         {
+            if(n.Definition.id=="shuttle_frankfurt")return;
             var w=CreateRecoverable(n.Definition.displayName+"-class wreck","wreck",n.Sprite,n.Position,n.Velocity,n.Definition.visualLength,n.Definition.CurrentMass,0);
             if(w==null)return;
             w.definition=n.Definition;w.coastUntil=Time.time+15;

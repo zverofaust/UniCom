@@ -5,7 +5,43 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private const int DronePrice=25;
-        private bool playerWrecked;
+        private bool playerWrecked, lifepodActive, recoveryOffer;
+        private void RecoverShip(bool pod){
+            var runtime=ship.GetComponent<ShipSpriteRuntime>();
+            if(runtime==null)return;
+            if(pod){runtime.SelectLifepod();lifepodActive=true;}
+            else{if(!runtime.SelectShip("shuttle_frankfurt"))return;lifepodActive=false;}
+            systemPower[0]=systemPower[3]=pod?2:3;systemPower[1]=systemPower[4]=pod?0:3;systemPower[2]=pod?2:3;
+            ApplyShipDefinition(activeShipDefinition);
+            droneShipId=null;EnsureDroneShip();droneStock=0;
+            droneDurability.Initialize(activeShipDefinition);
+            playerWrecked=false;recoveryOffer=false;
+            runtime.SetShipVisible(!IsDocked);
+        }
+        private void RandomRecovery(){
+            var safe=new List<GalaxyChunkPrototype.Body>();var fallback=new List<GalaxyChunkPrototype.Body>();
+            int previous=ClosestStarIndex(ship.position);
+            foreach(var body in galaxy.Bodies){
+                if(body.Kind!=GalaxyChunkPrototype.BodyKind.Station||body.SystemIndex==previous)continue;
+                fallback.Add(body);
+                if(worldTraffic==null||!worldTraffic.PlayerAlertApplies(galaxy.Stars[body.SystemIndex].Position))safe.Add(body);
+            }
+            var pool=safe.Count>0?safe:fallback;
+            if(pool.Count>0){var station=pool[Random.Range(0,pool.Count)];ship.position=station.Position+Vector3.forward*80f;}
+            else{
+                var stars=new List<GalaxyChunkPrototype.Body>();
+                foreach(var star in galaxy.Stars)if(star.SystemIndex!=previous)stars.Add(star);
+                if(stars.Count>0){var star=stars[Random.Range(0,stars.Count)];ship.position=star.Position+Vector3.forward*(star.Radius*4f+100f);}
+            }
+            RecoverShip(false);
+        }
+        private void DrawDestructionChoice(){
+            var p=new Rect(Screen.width*.5f-210,Screen.height*.5f-75,420,150);
+            GUI.Box(p,"SHIP DESTROYED");
+            GUI.Label(new Rect(p.x+15,p.y+35,390,30),"Choose how to recover your pilot.");
+            if(GUI.Button(new Rect(p.x+15,p.y+85,190,42),"Escape in Lifepod"))RecoverShip(true);
+            else if(GUI.Button(new Rect(p.x+215,p.y+85,190,42),"Random Respawn"))RandomRecovery();
+        }
         private readonly List<DestructionBurst> destructionBursts=new List<DestructionBurst>();
         private sealed class DestructionBurst { public LineRenderer line; public Vector3 origin,direction; public float age,speed; }
         private void ShipExplosion(Vector3 origin,float length)
@@ -68,13 +104,20 @@ namespace UniCom.Prototype
         }
         private void CheckPlayerDestruction()
         {
-            if(playerWrecked||droneDurability==null||!droneDurability.IsDestroyed)return;
+            if(playerWrecked||lifepodActive||droneDurability==null||!droneDurability.IsDestroyed)return;
             var pending=new HashSet<CombatSalvo>();foreach(var d in flyingDrones)if(pending.Add(d.salvo)&&d.salvo.damage>0)ReportSalvo(d.salvo);
-            playerWrecked=true;StopTestFlight();ClearCombatTestState();
+            playerWrecked=true;EndShipInteractions(true);
+            if(activeShipDefinition.id!="shuttle_frankfurt"){
+                var sprite=Resources.Load<Sprite>("Ships/"+activeShipDefinition.sprite);
+                var wreck=CreateRecoverable(activeShipDefinition.displayName+"-class wreck","wreck",sprite,ship.position,velocity,activeShipDefinition.visualLength,activeShipDefinition.CurrentMass,0);
+                if(wreck!=null){wreck.definition=activeShipDefinition;wreck.coastUntil=Time.time+15;}
+            }
+            playerCargo.Clear();System.Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);droneStock=0;
+            StopTestFlight();ClearCombatTestState();
             ShipExplosion(ship.position,activeShipDefinition.visualLength);
             ship.GetComponent<ShipSpriteRuntime>()?.SetShipVisible(false);
-            sensorExpanded=false;starmapExpanded=false;devtoolsVisible=true;
-            Log(ShipLog.Category.Warning,"Ship destroyed. Use Combat Testing Reset.");
+            sensorExpanded=false;starmapExpanded=false;
+            Log(ShipLog.Category.Warning,"Ship destroyed. Choose recovery option.");
         }
         private const float PenetratingDamageMultiplier=2.5f;
         private const float DroneSpeed=160f, WaveCooldown=6f;
@@ -159,7 +202,7 @@ namespace UniCom.Prototype
         private void EnsureDroneShip()
         {
             if(activeShipDefinition==null||ship==null||droneShipId==activeShipDefinition.id)return;
-            droneShipId=activeShipDefinition.id;droneStock=activeShipDefinition.OrdnanceCapacity;defencePool=0;playerOrbitCommitment=0;playerInitialDefence=0;engagedNpcs.Clear();npcOrders.Clear();nextWave=0;droneLock=null;autoAttack=false;autoAttackTarget=null;
+            droneShipId=activeShipDefinition.id;droneStock=activeShipDefinition.id=="shuttle_frankfurt"||lifepodActive?0:activeShipDefinition.OrdnanceCapacity;defencePool=0;playerOrbitCommitment=0;playerInitialDefence=0;engagedNpcs.Clear();npcOrders.Clear();nextWave=0;droneLock=null;autoAttack=false;autoAttackTarget=null;
             droneDurability=ship.GetComponent<ShipDurability>();
             if(droneDurability!=null){droneDurability.RegenerationMultiplier=PowerFactor(1);droneDurability.ShieldDamageMultiplier=ShieldDamageFactor;}
             if(droneMaterial==null)droneMaterial=new Material(Shader.Find("Sprites/Default"));
@@ -218,7 +261,7 @@ namespace UniCom.Prototype
         }
         private void UpdateFireRanges()
         {
-            bool visible=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&!playerWrecked;
+            bool visible=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&!playerWrecked&&!lifepodActive;
             DrawFireRange(ref playerRangeRing,ship.position,visible?PlayerFireRange:0,new Color(.2f,1f,.5f,.48f));
             var stale=new List<WorldTraffic.Npc>();
             foreach(var pair in hostileRangeRings)if(!visible||!DroneTargetValid(pair.Key)||!(engagedNpcs.Contains(pair.Key)||pair.Key.TestAggressive)){Destroy(pair.Value.gameObject);stale.Add(pair.Key);}

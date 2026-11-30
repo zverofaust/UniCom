@@ -30,6 +30,14 @@ namespace UniCom.Prototype
         }
 
         public void SetShipVisible(bool visible){if(spriteRenderer!=null)spriteRenderer.enabled=visible;}
+        public void SelectLifepod(){
+            definition=ShipDefinition.Resolve("shuttle_frankfurt");
+            definition.id="lifepod";definition.displayName="Lifepod";definition.shipType="lifepod";
+            definition.visualLength=1.8f;definition.mass=10;definition.hull=1;definition.shields=0;definition.cargoCapacity=0;definition.auxiliarySlots=0;definition.ordnanceCapacity=0;definition.fireControlCapacity=0;
+            spriteRenderer.sprite=Resources.Load<Sprite>("Ships/ship_shuttle_frankfurt");
+            if(spriteRenderer.sprite!=null){float scale=definition.visualLength/Mathf.Max(.01f,spriteRenderer.sprite.bounds.size.y);spriteRenderer.transform.localScale=new Vector3(scale,scale,1);}
+            flight.ConfigureShip(definition);durability.Initialize(definition);
+        }
         public bool HasShip(string id) => Array.Exists(sprites,s=>s.name=="ship_"+id);
         public bool SelectShip(string id)
         {

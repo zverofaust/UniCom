@@ -15,6 +15,7 @@ namespace UniCom.Prototype
     private int PowerUsed=>systemPower[0]+systemPower[1]+systemPower[3]+systemPower[4]+ModulePowerUsed;
     private void SetPower(int i,int value)
     {
+        if(lifepodActive&&(value>2||i==1||i==4))return;
         if(i==2||value<0||value>6||PowerUsed-systemPower[i]+value>ReactorCapacity)return;
         systemPower[i]=value;
         if(i==0)ApplyShipDefinition(activeShipDefinition);

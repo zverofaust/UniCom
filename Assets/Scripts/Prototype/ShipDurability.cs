@@ -40,7 +40,7 @@ namespace UniCom.Prototype
         public void ApplyDamage(float amount) => ApplyDamage(amount, transform.forward);
         public void ApplyDamage(float amount, Vector3 incomingDirection)
         {
-            if (definition == null || amount <= 0f || IsDestroyed) return;
+            if (definition == null || definition.id=="lifepod" || amount <= 0f || IsDestroyed) return;
             // Any incoming hit postpones shield regeneration, even after collapse.
             lastShieldHitTime = Time.time;
             float remaining = amount;
@@ -57,7 +57,7 @@ namespace UniCom.Prototype
             if (remaining > 0f) Hull = Mathf.Max(0f, Hull - remaining);
         }
 
-        public void ApplyHullDamage(float amount){if(definition!=null&&!IsDestroyed&&amount>0)Hull=Mathf.Max(0,Hull-amount);}
+        public void ApplyHullDamage(float amount){if(definition!=null&&definition.id!="lifepod"&&!IsDestroyed&&amount>0)Hull=Mathf.Max(0,Hull-amount);}
         public void RepairHull(float amount)
         {
             if (definition == null || amount <= 0f) return;

@@ -1589,7 +1589,8 @@ namespace UniCom.Prototype
                 return;
             }
             GUI.color = Color.white;
-            if(playerWrecked){DrawGlobalDevtools();GUI.Label(new Rect(Screen.width*.5f-160,Screen.height*.5f-20,320,40),"SHIP DESTROYED — use Combat Testing Reset",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold});return;}
+            if(playerWrecked){DrawDestructionChoice();return;}
+            if(recoveryOffer&&IsDocked){var p=new Rect(Screen.width*.5f-210,Screen.height*.5f-70,420,140);GUI.Box(p,"RECOVERY SHIP");GUI.Label(new Rect(p.x+12,p.y+32,396,30),"Accept a free Frankfurt-class Shuttle?");if(GUI.Button(new Rect(p.x+12,p.y+78,190,40),"Yes"))RecoverShip(false);else if(GUI.Button(new Rect(p.x+218,p.y+78,190,40),"No"))recoveryOffer=false;return;}
             if(injectFundsOpen)
             {
                 DrawInjectFunds();

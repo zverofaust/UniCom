@@ -33,6 +33,7 @@ namespace UniCom.Prototype
         private static bool IsUnityMarket(Body b)=>b.SystemIndex==0&&b.Name=="Unity Station";
         private long BaseShipValue(ShipDefinition d)
         {
+            if(d.id=="shuttle_frankfurt"||d.id=="lifepod")return 0;
             int tier=ShipTier(d);
             double score=ShipScore(d),sum=0;int count=0;
             foreach(var h in marketHulls)if(ShipTier(h)==tier){sum+=ShipScore(h);count++;}
@@ -49,7 +50,7 @@ namespace UniCom.Prototype
             var sprites=Resources.LoadAll<Sprite>("Ships");
             foreach(var s in sprites)if(s.name.StartsWith("ship_",StringComparison.Ordinal)&&s.name.EndsWith("_unicom",StringComparison.Ordinal))
                 reservedHulls.Add(s.name.Substring(5,s.name.Length-12));
-            foreach(var s in sprites)if(s.name.StartsWith("ship_",StringComparison.Ordinal)&&!s.name.EndsWith("_unicom",StringComparison.Ordinal))
+            foreach(var s in sprites)if(s.name.StartsWith("ship_",StringComparison.Ordinal)&&!s.name.EndsWith("_unicom",StringComparison.Ordinal)&&s.name!="ship_shuttle_frankfurt")
                 marketHulls.Add(ShipDefinition.Resolve(s.name.Substring(5)));
             marketHulls.Sort((a,b)=>{int t=ShipTier(a).CompareTo(ShipTier(b));return t!=0?t:string.CompareOrdinal(a.id,b.id);});
             var rng=new System.Random(seed^0x53484950);
@@ -78,7 +79,7 @@ namespace UniCom.Prototype
             }
             return stock;
         }
-        private long TradeInValue()=>freeStuff||activeShipDefinition==null?0:BaseShipValue(ShipDefinition.Resolve(activeShipDefinition.id))/2+activeShipDefinition.upgradeInvestment/3+activeShipDefinition.moduleInvestment/3;
+        private long TradeInValue()=>freeStuff||activeShipDefinition==null||activeShipDefinition.id=="shuttle_frankfurt"||lifepodActive?0:BaseShipValue(ShipDefinition.Resolve(activeShipDefinition.id))/2+activeShipDefinition.upgradeInvestment/3+activeShipDefinition.moduleInvestment/3;
         private long EffectiveShipPrice(ShipOffer offer)=>freeStuff?0:offer.Price;
         private int[] ExcessCargo(ShipDefinition d,out long credit)
         {
@@ -113,6 +114,7 @@ namespace UniCom.Prototype
             long net=EffectiveShipPrice(offer)-TradeInValue()-credit;
             if(!CanPurchaseShip(offer,net))return false;
             if(!ship.GetComponent<ShipSpriteRuntime>().SelectShip(offer.Definition.id))return false;
+            if(lifepodActive){lifepodActive=false;recoveryOffer=false;systemPower[0]=systemPower[1]=systemPower[2]=systemPower[3]=systemPower[4]=3;ApplyShipDefinition(activeShipDefinition);droneShipId=null;EnsureDroneShip();droneDurability.Initialize(activeShipDefinition);}
             for(int i=0;i<excess.Length;i++)
             {
                 if(excess[i]>0)playerCargo.Remove((Commodity)i,excess[i]);

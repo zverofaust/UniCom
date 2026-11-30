@@ -36,6 +36,7 @@ namespace UniCom.Prototype
             if (station == null || station.Kind != GalaxyChunkPrototype.BodyKind.Station) return;
             EndShipInteractions(true);
             dockedStation = station;
+            recoveryOffer=lifepodActive;
             RaiseWindow(7);
             Log(ShipLog.Category.Navigation,"Docking complete: "+station.Name+".");
             ResetMarketSelection();
