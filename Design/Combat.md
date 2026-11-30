@@ -4,3 +4,5 @@
 **APPROVED:** economic combat risk, stockpile management, meaningful tactical orders, dedicated warships capable of defeating roughly two equivalent ships under favorable circumstances, commercial ships repel/escape rather than dominate. Frankfurt should not easily destroy another Frankfurt; current tuning needs verification against this earlier goal. Visual projectiles represent abstract ordnance, not necessarily literal unit count. NPC personalities and tactical choices beyond random test behavior remain future work.
 
 **DEPRECATED:** conventional per-mount weapon arcs, mouse-directed firing, numbered weapon systems, original reusable defensive drone reserves. Experimental branches retained. No conventional weapon implementation should be revived without approval.
+
+Target lock acquisition duration is two seconds (previous source value one second); HUD contracting red corners track acquisition progress. Existing lock eligibility/range logic unchanged.

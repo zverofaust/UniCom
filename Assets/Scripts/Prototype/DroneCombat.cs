@@ -93,6 +93,7 @@ namespace UniCom.Prototype
         private float nextWave;
         private WorldTraffic.Npc droneLock, pendingDroneLock;
         private float droneLockProgress;
+        private const float TargetLockDuration=2f;
         private Vector2? dronePanelPosition;
         private ShipDurability droneDurability;
         private Material droneMaterial;
@@ -304,7 +305,7 @@ namespace UniCom.Prototype
             }
             if(!DroneTargetValid(droneLock)||Vector3.Distance(ship.position,droneLock.Visual.position)>BaseSensorRange)droneLock=null;
             if(!DroneTargetValid(pendingDroneLock)||Vector3.Distance(ship.position,pendingDroneLock.Visual.position)>BaseSensorRange){pendingDroneLock=null;droneLockProgress=0;}
-            else {droneLockProgress+=dt;if(droneLockProgress>=1){droneLock=pendingDroneLock;pendingDroneLock=null;droneLockProgress=0;}}
+            else {droneLockProgress+=dt;if(droneLockProgress>=TargetLockDuration){droneLock=pendingDroneLock;pendingDroneLock=null;droneLockProgress=0;}}
         }
         private void DrawDroneSupply(float x,float y,float w)
         {
@@ -372,7 +373,7 @@ namespace UniCom.Prototype
             bool previous=GUI.enabled;
             GUI.enabled=previous&&(locked||pending||DroneTargetValid(target));
             Color lockColor=GUI.backgroundColor;
-            if(locked)GUI.backgroundColor=new Color(.35f,.85f,.65f);
+            if(locked)GUI.backgroundColor=new Color(1f,.25f,.25f);
             if(GUI.Button(new Rect(x,y,w,row),locked?"UNLOCK":pending?"CANCEL LOCK":"LOCK"))
             {
                 if(locked||pending){droneLock=null;pendingDroneLock=null;droneLockProgress=0;}

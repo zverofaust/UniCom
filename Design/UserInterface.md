@@ -44,3 +44,5 @@ Context hover uses the new Input System. Sensor glyphs have black outlines; stat
 Identification scans now take two seconds, with one white beam sweep across the target; information unlocks on successful completion. Scans abort on docking, destruction, R-Drive/jump transit or loss of target/range.
 
 Standard identification scan beam is thinner and more translucent than the cargo scanner beam.
+
+Identification scan range is 100 SU. World selection corners remain white until lock acquisition, during which larger red corners contract over two seconds; locked corners and Ordnance unlock button are red.

@@ -368,7 +368,7 @@ namespace UniCom.Prototype
             if(TargetAction(p,slot++,2,trackingNpc==n&&continuousFollow?"Stop":"Follow",true))
             {if(trackingNpc==n&&continuousFollow)trackingNpc=null;else StartNpcTracking(n,true);}
             if(TargetAction(p,slot++,3,"Hail",true))Log(ShipLog.Category.Communications,"No response to our hail...");
-            if(!identified&&TargetAction(p,slot++,4,"Scan",identificationTarget==null&&!relativisticDriveEngaged&&Vector3.Distance(ship.position,NpcPosition(n))<=BaseSensorRange))StartIdentificationScan(n);
+            if(!identified&&TargetAction(p,slot++,4,"Scan",identificationTarget==null&&!relativisticDriveEngaged&&Vector3.Distance(ship.position,NpcPosition(n))<=IdentificationScanRange))StartIdentificationScan(n);
             FillTargetActions(p,slot);
         }
         private string CompactBodyClassification(GalaxyChunkPrototype.Body body)
@@ -1643,7 +1643,7 @@ namespace UniCom.Prototype
                 if (p.z <= 0f) return;
                 Vector3 edgeNpc = viewCamera.WorldToScreenPoint(selectedNpc.Visual.position +
                     viewCamera.transform.right * selectedNpc.Definition.visualLength * 0.5f);
-                DrawSelectionCorners(p.x, Screen.height - p.y, Mathf.Clamp(Mathf.Abs(edgeNpc.x-p.x)+8f, 12f, 1000f));
+                DrawNpcSelectionCorners(selectedNpc,p.x, Screen.height - p.y, Mathf.Clamp(Mathf.Abs(edgeNpc.x-p.x)+8f, 12f, 1000f));
                 return;
             }
             if (selectedNavigationBody == null) return;
@@ -1680,11 +1680,18 @@ namespace UniCom.Prototype
             DrawSelectionCorners(x, y, half);
         }
 
-        private void DrawSelectionCorners(float x, float y, float half)
+        private void DrawNpcSelectionCorners(WorldTraffic.Npc target,float x,float y,float half)
+        {
+            Color red=new Color(1f,.18f,.18f,.95f);
+            if(target==droneLock){DrawSelectionCorners(x,y,half,red);return;}
+            DrawSelectionCorners(x,y,half);
+            if(target==pendingDroneLock){float t=Mathf.Clamp01(droneLockProgress/TargetLockDuration);DrawSelectionCorners(x,y,Mathf.Lerp(half*2.5f+12f,half,t),red);}
+        }
+        private void DrawSelectionCorners(float x, float y, float half, Color? tint=null)
         {
             float left = x - half, right = x + half, top = y - half, bottom = y + half;
             float arm = Mathf.Clamp(half * 0.28f, 6f, 18f);
-            Color white = new Color(1f, 1f, 1f, 0.92f);
+            Color white = tint ?? new Color(1f, 1f, 1f, 0.92f);
             DrawRadarLine(new Rect(left, top, arm, 2f), white);
             DrawRadarLine(new Rect(left, top, 2f, arm), white);
             DrawRadarLine(new Rect(right - arm, top, arm, 2f), white);

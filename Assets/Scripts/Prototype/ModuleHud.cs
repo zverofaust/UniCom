@@ -37,12 +37,12 @@ namespace UniCom.Prototype
             cargoScanTarget=null;
             if(failure!=null)Log(ShipLog.Category.Intelligence,"Cargo scan failed: "+failure+".");
         }
-        private const float IdentificationScanDuration=2f;
+        private const float IdentificationScanDuration=2f, IdentificationScanRange=100f;
         private WorldTraffic.Npc identificationTarget;
         private float identificationScanEnds;
         private LineRenderer identificationRay;
         private void StartIdentificationScan(WorldTraffic.Npc target){
-            if(identificationTarget!=null||target==null||target.Retired||IsDocked||playerWrecked||relativisticDriveEngaged)return;
+            if(identificationTarget!=null||target==null||target.Retired||IsDocked||playerWrecked||relativisticDriveEngaged||Vector3.Distance(ship.position,target.Position)>IdentificationScanRange)return;
             identificationTarget=target;identificationScanEnds=Time.time+IdentificationScanDuration;
             Log(ShipLog.Category.Intelligence,"Identification scan initiated.");
         }
@@ -55,7 +55,7 @@ namespace UniCom.Prototype
         private void UpdateIdentificationScan(){
             if(identificationTarget==null)return;
             var n=identificationTarget;
-            if(IsDocked||playerWrecked||relativisticDriveEngaged||jumpTransitActive||n.Retired||n.State==WorldTraffic.State.Docked||Vector3.Distance(ship.position,n.Position)>BaseSensorRange){FinishIdentificationScan(false);return;}
+            if(IsDocked||playerWrecked||relativisticDriveEngaged||jumpTransitActive||n.Retired||n.State==WorldTraffic.State.Docked||Vector3.Distance(ship.position,n.Position)>IdentificationScanRange){FinishIdentificationScan(false);return;}
             if(Time.time>=identificationScanEnds){FinishIdentificationScan(true);return;}
             if(identificationRay==null)identificationRay=DroneLine("Identification scanner beam");
             identificationRay.enabled=true;identificationRay.positionCount=2;
