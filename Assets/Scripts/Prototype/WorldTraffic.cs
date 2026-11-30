@@ -200,7 +200,7 @@ namespace UniCom.Prototype
         }
         private void SpawnResponder(SecurityIncident incident){
             int authority=incident.Authority;
-            string type=authority<=2?"frigate":authority<=6?"cruiser":authority<=8?"battlecruiser":"dreadnought";
+            string type=authority<=2?"frigate":authority<=6?"cruiser":authority<=8?"battlecruiser":"battleship";
             var choices=authorityCatalog.FindAll(x=>x.name.StartsWith("ship_"+type+"_",StringComparison.Ordinal));
             if(choices.Count==0)choices=authorityCatalog.FindAll(x=>x.name.StartsWith("ship_frigate_",StringComparison.Ordinal));
             if(choices.Count==0)return;
@@ -384,7 +384,7 @@ namespace UniCom.Prototype
                     reserved.Add(sprite.name.Substring(0,sprite.name.Length-7));
                 }
             foreach(var sprite in allSprites)
-                if(!reserved.Contains(sprite.name) && !sprite.name.EndsWith("_unicom",StringComparison.Ordinal) &&
+                if(sprite.name!="ship_shuttle_cherub" && !reserved.Contains(sprite.name) && !sprite.name.EndsWith("_unicom",StringComparison.Ordinal) &&
                     (sprite.name.StartsWith("ship_shuttle_") || sprite.name.StartsWith("ship_merchant_") ||
                     sprite.name.StartsWith("ship_transport_") || sprite.name.StartsWith("ship_freighter_") ||
                     sprite.name.StartsWith("ship_cutter_") || sprite.name.StartsWith("ship_corvette_") ||
@@ -452,7 +452,7 @@ namespace UniCom.Prototype
             Sprite sprite=choices[random.Next(choices.Count)];
             var def = ShipDefinition.Resolve(sprite.name.Substring(5));
             var npc = new Npc { Definition = def, Sprite = sprite,
-                Role = def.shipType == "merchant" ? Role.Merchant :
+                Role = (def.id=="corvette_swift"||def.id=="frigate_pilum"||def.id=="cruiser_odyssey"||def.id=="frigate_myrmidon") ? Role.Merchant :
                     def.shipType == "transport" || def.shipType == "freighter" ? Role.Hauler : Role.Civilian };
             int offset = random.Next(local.Count);
             bool assigned = false;
@@ -462,6 +462,7 @@ namespace UniCom.Prototype
                 if (AssignRoute(npc, local)) { assigned = true; break; }
             }
             if (!assigned) return false;
+            if(def.id=="transport_herakles"){npc.Affiliation=Npc.Allegiance.UniCom;npc.Authority=Organization.ComSec;}
             npc.Id = ++nextId;
             npc.Position = initial && Clear(npc.A,npc.B,npc) ? Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.85f) : npc.A;
             npc.PreviousPosition = npc.Position;
@@ -866,8 +867,8 @@ namespace UniCom.Prototype
         private void SpawnAuthorityShip(int system, Organization org, GalaxyChunkPrototype.Body site,
             List<GalaxyChunkPrototype.Body> local, int tier, int index, bool patrol)
         {
-            string type = org == Organization.Navy ? (tier>=2 && random.NextDouble()<.35 ? "cruiser" : "frigate") : org == Organization.PACE ? (tier >= 2 && random.NextDouble() < 0.25 ? "corvette" : "cutter") :
-                (tier >= 2 && random.NextDouble() < 0.08 ? "cruiser" : tier >= 1 && random.NextDouble() < 0.35 ? "frigate" : random.Next(2) == 0 ? "cutter" : "corvette");
+            string type = org == Organization.Navy ? (tier>=2 && random.NextDouble()<.35 ? "cruiser" : "frigate") : org == Organization.PACE ? (tier >= 2 && random.NextDouble() < 0.25 ? "corvette" : "corvette") :
+                (tier >= 2 && random.NextDouble() < 0.08 ? "cruiser" : tier >= 1 && random.NextDouble() < 0.35 ? "frigate" : random.Next(2) == 0 ? "corvette" : "corvette");
             var choices = authorityCatalog.FindAll(x => x.name.StartsWith("ship_" + type + "_", StringComparison.Ordinal));
             if (choices.Count == 0)
             {
@@ -1138,7 +1139,7 @@ namespace UniCom.Prototype
         }
         private Vector3 SteerVelocity(Npc n,Vector3 desired,float dt)
         {
-            if(flightReference==null)flightReference=ShipDefinition.Resolve("shuttle_axiom");
+            if(flightReference==null)flightReference=ShipDefinition.Resolve("shuttle_cherub");
             var d=n.Definition;
             float mass=Mathf.Max(.1f,d.CurrentMass),length=Mathf.Max(.1f,d.visualLength);
             if(n.FlightHeading.sqrMagnitude<.01f)n.FlightHeading=n.Velocity.sqrMagnitude>.01f?n.Velocity.normalized:desired.sqrMagnitude>.01f?desired.normalized:Vector3.forward;

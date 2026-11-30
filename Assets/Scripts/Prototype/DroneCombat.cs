@@ -10,7 +10,7 @@ namespace UniCom.Prototype
             var runtime=ship.GetComponent<ShipSpriteRuntime>();
             if(runtime==null)return;
             if(pod){runtime.SelectLifepod();lifepodActive=true;}
-            else{if(!runtime.SelectShip("shuttle_frankfurt"))return;lifepodActive=false;}
+            else{if(!runtime.SelectShip("shuttle_cherub"))return;lifepodActive=false;}
             systemPower[0]=systemPower[3]=pod?2:3;systemPower[1]=systemPower[4]=pod?0:3;systemPower[2]=pod?2:3;
             ApplyShipDefinition(activeShipDefinition);
             droneShipId=null;EnsureDroneShip();droneStock=0;
@@ -107,7 +107,7 @@ namespace UniCom.Prototype
             if(playerWrecked||lifepodActive||droneDurability==null||!droneDurability.IsDestroyed)return;
             var pending=new HashSet<CombatSalvo>();foreach(var d in flyingDrones)if(pending.Add(d.salvo)&&d.salvo.damage>0)ReportSalvo(d.salvo);
             playerWrecked=true;EndShipInteractions(true);
-            if(activeShipDefinition.id!="shuttle_frankfurt"){
+            if(activeShipDefinition.id!="shuttle_cherub"){
                 var sprite=Resources.Load<Sprite>("Ships/"+activeShipDefinition.sprite);
                 var wreck=CreateRecoverable(activeShipDefinition.displayName+"-class wreck","wreck",sprite,ship.position,velocity,activeShipDefinition.visualLength,activeShipDefinition.CurrentMass,0);
                 if(wreck!=null){wreck.definition=activeShipDefinition;wreck.coastUntil=Time.time+15;}
@@ -202,7 +202,7 @@ namespace UniCom.Prototype
         private void EnsureDroneShip()
         {
             if(activeShipDefinition==null||ship==null||droneShipId==activeShipDefinition.id)return;
-            droneShipId=activeShipDefinition.id;droneStock=activeShipDefinition.id=="shuttle_frankfurt"||lifepodActive?0:activeShipDefinition.OrdnanceCapacity;defencePool=0;playerOrbitCommitment=0;playerInitialDefence=0;engagedNpcs.Clear();npcOrders.Clear();nextWave=0;droneLock=null;autoAttack=false;autoAttackTarget=null;
+            droneShipId=activeShipDefinition.id;droneStock=activeShipDefinition.id=="shuttle_cherub"||lifepodActive?0:activeShipDefinition.OrdnanceCapacity;defencePool=0;playerOrbitCommitment=0;playerInitialDefence=0;engagedNpcs.Clear();npcOrders.Clear();nextWave=0;droneLock=null;autoAttack=false;autoAttackTarget=null;
             droneDurability=ship.GetComponent<ShipDurability>();
             if(droneDurability!=null){droneDurability.RegenerationMultiplier=PowerFactor(1);droneDurability.ShieldDamageMultiplier=ShieldDamageFactor;}
             if(droneMaterial==null)droneMaterial=new Material(Shader.Find("Sprites/Default"));

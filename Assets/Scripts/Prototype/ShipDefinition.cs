@@ -7,10 +7,10 @@ namespace UniCom.Prototype
     [Serializable]
     public sealed class ShipDefinition
     {
-        public string id = "shuttle_frankfurt";
+        public string id = "shuttle_cherub";
         public string shipType = "shuttle";
-        public string displayName = "Frankfurt";
-        public string sprite = "ship_shuttle_frankfurt";
+        public string displayName = "Cherub";
+        public string sprite = "ship_shuttle_cherub";
         public float mass = 50f;
         public float cargoMass = 0f;
         public float hull = 100f;
@@ -68,6 +68,9 @@ namespace UniCom.Prototype
         public static ShipDefinition Resolve(string id)
         {
             // Global -> type -> class. JsonUtility.FromJsonOverwrite leaves omitted fields untouched.
+            if(id=="cutter_osiris")id="corvette_osiris";
+            if(id=="transport_Herakles")id="transport_herakles";
+            if(id=="lifepod")return new ShipDefinition{id="lifepod",displayName="Lifepod",shipType="lifepod",sprite="ship_lifepod",mass=10,hull=1,shields=0,cargoCapacity=0,auxiliarySlots=0,ordnanceCapacity=0,fireControlCapacity=0,visualLength=1.8f};
             var def = new ShipDefinition();
             var global = Resources.Load<TextAsset>("ShipDefs/defaults");
             if (global != null) JsonUtility.FromJsonOverwrite(global.text, def);
@@ -84,7 +87,7 @@ namespace UniCom.Prototype
             // Legacy asset ID stays dreadnought_dreadnought; the role is Battleship.
             def.shipType = type == "dreadnought" ? "battleship" : type;
             if (classAsset == null) def.displayName = parts.Length > 1 ? ToTitle(baseId.Substring(type.Length + 1)) : ToTitle(id);
-            def.sprite = "ship_" + id;
+            def.sprite = id=="corvette_osiris"?"ship_cutter_osiris":id=="transport_herakles"?"ship_transport_Herakles":"ship_" + id;
             def.unicomVariant=unicom;
             if(def.cargoCapacity<=0f)
             {
@@ -105,9 +108,9 @@ namespace UniCom.Prototype
             }
             if(baseId=="transport_zeppelin")def.specializedCargo="Volatiles";
             if(baseId=="freighter_startrotter")def.specializedCargo="Passengers";
-            // Pixel dimensions are the authored relative hull scale. Frankfurt anchors the world scale.
+            // Pixel dimensions are the authored relative hull scale. Cherub anchors the world scale.
             var sprite=Resources.Load<Sprite>("Ships/"+def.sprite);
-            var reference=Resources.Load<Sprite>("Ships/ship_shuttle_frankfurt");
+            var reference=Resources.Load<Sprite>("Ships/ship_shuttle_cherub");
             if(sprite!=null && reference!=null && reference.rect.height>0f)
                 def.visualLength=5f*sprite.rect.height/reference.rect.height;
             // Provisional maximum-improvement profile until the upgrade system is implemented.

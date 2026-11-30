@@ -96,11 +96,11 @@ namespace UniCom.Prototype
     private Texture2D shipRadarTexture;
     private static float[] ShipRadarValues(ShipDefinition d)
     {
-        return new float[]{d.maxSpeed,d.hull+d.shields,d.FireControlCapacity,d.OrdnanceCapacity,d.cargoCapacity};
+        return d.id=="lifepod"?new float[5]:new float[]{d.maxSpeed,d.hull+d.shields,d.FireControlCapacity,d.OrdnanceCapacity,d.cargoCapacity};
     }
     private float[] ShipRadarMaximum(ShipDefinition d)
     {
-        if(shipRadarMaxima.TryGetValue(d.shipType,out var maximum))return maximum;
+        if(shipRadarMaxima.TryGetValue("all",out var maximum))return maximum;
         maximum=new float[]{1,1,1,1,1};
         foreach(var sprite in Resources.LoadAll<Sprite>("Ships"))
         {
@@ -108,11 +108,11 @@ namespace UniCom.Prototype
             string id=sprite.name.Substring(5);
             string type=id.Split('_')[0];
             if(type=="dreadnought")type="battleship";
-            if(type!=d.shipType)continue;
+            if(id=="lifepod")continue;
             var values=ShipRadarValues(ShipDefinition.Resolve(id));
             for(int i=0;i<5;i++)maximum[i]=Mathf.Max(maximum[i],values[i]);
         }
-        shipRadarMaxima[d.shipType]=maximum;
+        shipRadarMaxima["all"]=maximum;
         return maximum;
     }
     private static Vector2 RadarVertex(int i,float radius)
@@ -140,14 +140,14 @@ namespace UniCom.Prototype
         var values=ShipRadarValues(d);var maximum=(float[])ShipRadarMaximum(d).Clone();
         var comparison=other==null?null:ShipRadarValues(other);
         var otherMax=other==null?null:ShipRadarMaximum(other);
-        for(int i=0;i<5;i++)maximum[i]=Mathf.Max(maximum[i],values[i],comparison==null?0:comparison[i],otherMax==null?0:otherMax[i]);
+        // Fixed global factory reference; upgraded values saturate at the outer ring.
         string key=d.id+"|"+(other==null?"":other.id);
         for(int i=0;i<5;i++)key+="|"+values[i].ToString("R")+"|"+maximum[i].ToString("R")+"|"+(comparison==null?"":comparison[i].ToString("R"));
         if(shipRadarId==key&&shipRadarTexture!=null)return;
         shipRadarId=key;
         const int size=256;const float radius=116;
         var profile=new Vector2[5];
-        for(int i=0;i<5;i++)profile[i]=RadarVertex(i,radius*Mathf.Clamp01(values[i]/Mathf.Max(values[i],maximum[i])));
+        for(int i=0;i<5;i++)profile[i]=RadarVertex(i,radius*Mathf.Clamp01(values[i]/maximum[i]));
         var current=new Vector2[5];
         if(comparison!=null)for(int i=0;i<5;i++)current[i]=RadarVertex(i,radius*Mathf.Clamp01(comparison[i]/maximum[i]));
         var grid=new Vector2[4,5];
@@ -187,7 +187,7 @@ namespace UniCom.Prototype
             float x=Mathf.Clamp(center.x+v.x-43,p.x,p.xMax-86);
             GUI.Label(new Rect(x,center.y+v.y-8,86,16),labels[i],style);
         }
-        if(other==null)GUI.Label(new Rect(p.x,p.yMax-19,p.width,17),"Relative to ship type | nominal stats",style);
+        if(other==null)GUI.Label(new Rect(p.x,p.yMax-19,p.width,17),"All ship classes | nominal stats",style);
         else
         {
             GUI.Label(new Rect(p.x,p.yMax-19,p.width*.5f,17),"Current ship",new GUIStyle(style){normal={textColor=new Color(.3f,.85f,1f)}});

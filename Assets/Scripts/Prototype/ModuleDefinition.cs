@@ -21,7 +21,10 @@ namespace UniCom.Prototype
         public bool Compatible(ShipDefinition d)
         {
             string key=d.id.EndsWith("_unicom",StringComparison.Ordinal)?d.id.Substring(0,d.id.Length-7):d.id;
-            if(id=="tractor"&&(d.shipType=="shuttle"||d.shipType=="cutter"||d.shipType=="freighter"))return false;
+            if(id=="tractor"&&(d.shipType=="shuttle"||d.shipType=="freighter"||key=="corvette_meerkat"||key=="corvette_osiris"||key=="corvette_antilles"))return false;
+            if(id=="transwarp"&&d.shipType=="freighter")return key=="freighter_hanuman"&&d.auxiliarySlots>=slots;
+            if(id=="transwarp"&&(d.shipType=="shuttle"||d.shipType=="corvette"||d.shipType=="transport"))return false;
+            if(key=="frigate_orthos"&&(id=="cloak"||id=="emp"||id=="transwarp"))return d.auxiliarySlots>=slots;
             return d.auxiliarySlots>=slots&&(compatibleClasses==null||compatibleClasses.Length==0||Array.IndexOf(compatibleClasses,key)>=0);
         }
     }

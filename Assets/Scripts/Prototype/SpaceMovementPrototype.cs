@@ -29,7 +29,7 @@ namespace UniCom.Prototype
             // Shared linear handling: use the Axiom's baseline acceleration and braking
             // for every class. Keep each ship's own mass, rotation, speed and other stats.
             // The Axiom is resolved through ShipDefs so later Axiom tuning applies to all.
-            ShipDefinition axiom = ShipDefinition.Resolve("shuttle_axiom");
+            ShipDefinition axiom = ShipDefinition.Resolve("shuttle_cherub");
             float referenceMass = axiom.CurrentMass;
             forwardAcceleration = axiom.forwardThrust / referenceMass;
             reverseAcceleration = axiom.reverseThrust / referenceMass;

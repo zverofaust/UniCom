@@ -35,8 +35,8 @@ namespace UniCom.Prototype
             if(!HasHangar(b))return false;
             if(IsUnityMarket(b))return true;
             int l=Colony(b);
-            if(b.StationType.ToString()=="Shipyard")return tier<= (l>=4?9:l==3?7:l==2?5:2);
-            if(b.StationType.ToString()=="CommercialHub")return tier==0||l>=2&&(tier==2||tier==3)||l>=3&&tier==5;
+            if(b.StationType.ToString()=="Shipyard")return tier<= (l>=4?7:l==3?5:l==2?3:1);
+            if(b.StationType.ToString()=="CommercialHub")return tier==0||l>=2&&(tier==1||tier==2)||l>=3&&tier==3;
             return tier==0&&l>=2;
         }
         private static bool StationOffersModule(Body b,ModuleDefinition m)

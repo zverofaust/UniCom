@@ -25,15 +25,15 @@ namespace UniCom.Prototype
         private readonly HashSet<string> reservedHulls=new HashSet<string>();
         private ShipOffer selectedShipOffer,shipPurchase;
         private Vector2 shipMarketScroll;
-        private static readonly string[] ShipTypes={"shuttle","cutter","merchant","transport","corvette","freighter","frigate","cruiser","battlecruiser","battleship"};
-        private static readonly double[] ShipBase={1750,4500,9000,18500,22500,45000,60000,150000,375000,1125000};
-        private static readonly double[] YardChance={.95,.75,.55,.40,.30,.20,.15,.05,.01,.002};
-        private static readonly double[] OtherChance={.85,.15,.05,.02,.01,0,0,0,0,0};
+        private static readonly string[] ShipTypes={"shuttle","corvette","transport","freighter","frigate","cruiser","battlecruiser","battleship"};
+        private static readonly double[] ShipBase={1750,22500,18500,45000,60000,150000,375000,1125000};
+        private static readonly double[] YardChance={.95,.55,.40,.20,.15,.05,.01,.002};
+        private static readonly double[] OtherChance={.85,.15,.05,.02,0,0,0,0};
         private static int ShipTier(ShipDefinition d)=>Math.Max(0,Array.IndexOf(ShipTypes,d.shipType));
         private static bool IsUnityMarket(Body b)=>b.SystemIndex==0&&b.Name=="Unity Station";
         private long BaseShipValue(ShipDefinition d)
         {
-            if(d.id=="shuttle_frankfurt"||d.id=="lifepod")return 0;
+            if(d.id=="shuttle_cherub"||d.id=="lifepod")return 0;
             int tier=ShipTier(d);
             double score=ShipScore(d),sum=0;int count=0;
             foreach(var h in marketHulls)if(ShipTier(h)==tier){sum+=ShipScore(h);count++;}
@@ -50,7 +50,7 @@ namespace UniCom.Prototype
             var sprites=Resources.LoadAll<Sprite>("Ships");
             foreach(var s in sprites)if(s.name.StartsWith("ship_",StringComparison.Ordinal)&&s.name.EndsWith("_unicom",StringComparison.Ordinal))
                 reservedHulls.Add(s.name.Substring(5,s.name.Length-12));
-            foreach(var s in sprites)if(s.name.StartsWith("ship_",StringComparison.Ordinal)&&!s.name.EndsWith("_unicom",StringComparison.Ordinal)&&s.name!="ship_shuttle_frankfurt")
+            foreach(var s in sprites)if(s.name.StartsWith("ship_",StringComparison.Ordinal)&&!s.name.EndsWith("_unicom",StringComparison.Ordinal)&&s.name!="ship_shuttle_cherub"&&s.name!="ship_lifepod"&&s.name!="ship_transport_Herakles")
                 marketHulls.Add(ShipDefinition.Resolve(s.name.Substring(5)));
             marketHulls.Sort((a,b)=>{int t=ShipTier(a).CompareTo(ShipTier(b));return t!=0?t:string.CompareOrdinal(a.id,b.id);});
             var rng=new System.Random(seed^0x53484950);
@@ -71,7 +71,7 @@ namespace UniCom.Prototype
                 if(!unity)
                 {
                     if(reservedHulls.Contains(d.id)||!StationSellsHull(dockedStation,tier))continue;
-                    if(!yard&&tier==3&&d.cargoCapacity>250)continue;
+                    if(!yard&&tier==2&&d.cargoCapacity>250)continue;
                     if(rng.NextDouble()>=(yard?YardChance:OtherChance)[tier])continue;
                 }
                 stock.Offers.Add(new ShipOffer{Definition=d,Price=Math.Max(1,(long)Math.Round(BaseShipValue(d)*(.75+rng.NextDouble()*.5))),
@@ -79,7 +79,7 @@ namespace UniCom.Prototype
             }
             return stock;
         }
-        private long TradeInValue()=>freeStuff||activeShipDefinition==null||activeShipDefinition.id=="shuttle_frankfurt"||lifepodActive?0:BaseShipValue(ShipDefinition.Resolve(activeShipDefinition.id))/2+activeShipDefinition.upgradeInvestment/3+activeShipDefinition.moduleInvestment/3;
+        private long TradeInValue()=>freeStuff||activeShipDefinition==null||activeShipDefinition.id=="shuttle_cherub"||lifepodActive?0:BaseShipValue(ShipDefinition.Resolve(activeShipDefinition.id))/2+activeShipDefinition.upgradeInvestment/3+activeShipDefinition.moduleInvestment/3;
         private long EffectiveShipPrice(ShipOffer offer)=>freeStuff?0:offer.Price;
         private int[] ExcessCargo(ShipDefinition d,out long credit)
         {

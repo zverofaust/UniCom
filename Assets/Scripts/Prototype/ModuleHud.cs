@@ -289,7 +289,7 @@ namespace UniCom.Prototype
         }
         private void CreateShipWreck(WorldTraffic.Npc n)
         {
-            if(n.Definition.id=="shuttle_frankfurt")return;
+            if(n.Definition.id=="shuttle_cherub")return;
             var w=CreateRecoverable(n.Definition.displayName+"-class wreck","wreck",n.Sprite,n.Position,n.Velocity,n.Definition.visualLength,n.Definition.CurrentMass,0);
             if(w==null)return;
             w.definition=n.Definition;w.coastUntil=Time.time+15;
@@ -330,7 +330,7 @@ namespace UniCom.Prototype
             if(UnityEngine.Random.value<.05f){SpawnDerelict(pos,interstellar,chart);return;}
             if(interstellar&&size==0){size=1;tier="medium";}
             if(!interstellar&&size>0){var star=galaxy.Stars[ClosestStarIndex(pos)];if(Vector3.Distance(pos,star.Position)<galaxy.SystemRadius(star.SystemIndex)*.35f)return;}
-            var resource=CreateRecoverable(tier+" "+kind,kind,sprite,pos,ResourceDirection()*UnityEngine.Random.Range(10f,40f),ShipDefinition.Resolve(size==0?"shuttle_frankfurt":size==1?"merchant_pilum":"frigate_havoc").visualLength*UnityEngine.Random.Range(.85f,1.15f),(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
+            var resource=CreateRecoverable(tier+" "+kind,kind,sprite,pos,ResourceDirection()*UnityEngine.Random.Range(10f,40f),ShipDefinition.Resolve(size==0?"shuttle_cherub":size==1?"frigate_pilum":"frigate_havoc").visualLength*UnityEngine.Random.Range(.85f,1.15f),(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
             if(resource!=null){resource.procedural=true;}
         }
         private void SpawnDerelict(Vector3 pos,bool interstellar,bool chart){
