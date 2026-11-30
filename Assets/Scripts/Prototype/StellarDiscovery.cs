@@ -46,6 +46,9 @@ namespace UniCom.Prototype
             if(question)
             {
                 var style=new GUIStyle(GUI.skin.label){fontSize=10,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter};
+                style.normal.textColor=new Color(.05f,.06f,.08f,.55f);
+                foreach(var offset in new[]{Vector2.left,Vector2.right,Vector2.up,Vector2.down})
+                    GUI.Label(new Rect(x-6f+offset.x,y-6f+offset.y,12f,12f),"?",style);
                 style.normal.textColor=new Color(.86f,.88f,.9f);
                 GUI.Label(new Rect(x-6f,y-6f,12f,12f),"?",style);
             }
@@ -63,27 +66,40 @@ namespace UniCom.Prototype
                 Color.Lerp(new Color(1f,.85f,.15f),new Color(.2f,.95f,.3f),(t-.5f)*2f);
         }
         private bool showQuadrants=true;
-        private bool showColonizedSystems=true,showUncolonizedSystems=true,stationsOnly;
+        private Vector2 starmapFilterScroll;
+        private bool colonizedOnly,stationsOnly;
+        private bool showStarmapStations=true,showStandingFleets=true,smoothBorders=true;
         private bool StarmapSystemVisible(GalaxyChunkPrototype.Body star)
         {
             // Do not reveal undiscovered colony or station counts through filters.
-            if(IsUnexploredStar(star))return !stationsOnly&&showColonizedSystems&&showUncolonizedSystems;
-            return (star.ColonyCount>0?showColonizedSystems:showUncolonizedSystems)&&(!stationsOnly||star.StationCount>0);
+            if(IsUnexploredStar(star))return !stationsOnly&&!colonizedOnly;
+            return (!colonizedOnly||star.ColonyCount>0)&&(!stationsOnly||star.StationCount>0);
         }
         private void DrawStarmapLegend(Rect panel,Rect map)
         {
             var rect=new Rect(panel.x+12f,panel.y+39f,map.x-panel.x-24f,panel.height-101f);
             GUI.Box(rect,GUIContent.none);
+            var viewport=new Rect(rect.x+2,rect.y+2,Mathf.Max(1,rect.width-4),Mathf.Max(1,rect.height-4));
+            float contentHeight=showAuthorityColors?490f:456f;
+            starmapFilterScroll=GUI.BeginScrollView(viewport,starmapFilterScroll,new Rect(0,0,Mathf.Max(1,viewport.width-18),contentHeight));
+            rect=new Rect(0,0,Mathf.Max(1,viewport.width-18),contentHeight);
             var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,fontSize=12};
             float y=rect.y+8f;
             GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,22f),"FILTERS",heading);y+=24f;
-            showJumpConnections=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showJumpConnections,"Jump Connections");y+=24f;
-            showQuadrants=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showQuadrants,"Quadrants");y+=24f;
-            showSectorGrid=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showSectorGrid,"Sector Lines");y+=24f;
-            showChartedWormholes=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showChartedWormholes,"Wormholes");y+=32f;
-            showColonizedSystems=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showColonizedSystems,"Colonized");y+=24;
-            showUncolonizedSystems=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showUncolonizedSystems,"Uncolonized");y+=24;
-            stationsOnly=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),stationsOnly,"Systems with Stations");y+=28;
+            float row=20f;
+            bool Filter(bool value,string label){
+                bool result=GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,20f),value,label);y+=row;return result;
+            }
+            showJumpConnections=Filter(showJumpConnections,"Jump Connections");
+            showQuadrants=Filter(showQuadrants,"Quadrants");
+            showSectorGrid=Filter(showSectorGrid,"Sectors");
+            showChartedWormholes=Filter(showChartedWormholes,"Wormholes");
+            showStarmapStations=Filter(showStarmapStations,"Stations");
+            showStandingFleets=Filter(showStandingFleets,"UCN Standing Fleets");
+            y+=6f;
+            colonizedOnly=Filter(colonizedOnly,"Show Only Colonized Stars");
+            stationsOnly=Filter(stationsOnly,"Show Only Stations");
+            smoothBorders=Filter(smoothBorders,"Smooth Borders");y+=8f;
             GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,22f),"COLOUR MODE",heading);y+=24f;
             if(GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),!showAuthorityColors,"Star Type Colour"))showAuthorityColors=false;y+=24f;
             if(GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),showAuthorityColors,"UniCom Authority"))showAuthorityColors=true;y+=24f;
@@ -102,7 +118,8 @@ namespace UniCom.Prototype
             DrawUnknownStar(rect.x+17f,y+13f,true);
             GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Unexplored");y+=30f;
             if(GUI.Button(new Rect(rect.x+8f,y,rect.width-16f,24f),"Reset Filters"))
-            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;showAuthorityColors=false;showColonizedSystems=showUncolonizedSystems=true;stationsOnly=false;}
+            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;showAuthorityColors=false;showStarmapStations=showStandingFleets=smoothBorders=true;colonizedOnly=stationsOnly=false;}
+            GUI.EndScrollView();
         }
     }
 }

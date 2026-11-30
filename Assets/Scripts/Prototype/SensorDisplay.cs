@@ -879,6 +879,7 @@ namespace UniCom.Prototype
         }
         private struct JurisdictionEdge { public Vector2 A,B; public int Left,Right; }
         private readonly List<JurisdictionEdge> jurisdictionEdges=new List<JurisdictionEdge>();
+        private JurisdictionEdge[] rawJurisdictionEdges=new JurisdictionEdge[0];
         private GalaxyChunkPrototype jurisdictionMapGalaxy;
         private void BuildJurisdictionEdges(){
             jurisdictionEdges.Clear();jurisdictionMapGalaxy=galaxy;
@@ -895,6 +896,7 @@ namespace UniCom.Prototype
                 if(z+1<cells&&here!=sectors[x,z+1])jurisdictionEdges.Add(new JurisdictionEdge{A=new Vector2(a,b+step),B=new Vector2(a+step,b+step),Left=here,Right=sectors[x,z+1]});
             }
             // Snap central junctions to the exact circle, after tracing the grid.
+            rawJurisdictionEdges=jurisdictionEdges.ToArray();
             SmoothJurisdictionEdges(step);
             float central=galaxy.RingBoundary(0);
             var centralNodes=new HashSet<Vector2>();
@@ -991,14 +993,15 @@ namespace UniCom.Prototype
             if(jurisdictionMapGalaxy!=galaxy)BuildJurisdictionEdges();
             Vector2 Point(Vector2 p)=>new Vector2((p.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-p.y)/bounds.height*map.height);
             Color color=quadrants?new Color(.75f,.55f,.35f,.8f):new Color(.43f,.75f,.85f,.78f);
-            if(!quadrants&&KnownSector(1)){
+            if(smoothBorders&&!quadrants&&KnownSector(1)){
                 float radius=galaxy.RingBoundary(0);
                 for(int i=0;i<180;i++){
                     float a=i*Mathf.PI*2/180,b=(i+1)*Mathf.PI*2/180;
                     DrawStarmapConnection(Point(new Vector2(Mathf.Sin(a),Mathf.Cos(a))*radius),Point(new Vector2(Mathf.Sin(b),Mathf.Cos(b))*radius),color);
                 }
             }
-            foreach(var e in jurisdictionEdges){
+            IEnumerable<JurisdictionEdge> edges=smoothBorders?(IEnumerable<JurisdictionEdge>)jurisdictionEdges:rawJurisdictionEdges;
+            foreach(var e in edges){
                 if(quadrants){if(SectorQuadrant(e.Left)==SectorQuadrant(e.Right))continue;}
                 else if(!KnownSector(e.Left)&&!KnownSector(e.Right))continue;
                 DrawStarmapConnection(Point(e.A),Point(e.B),color);
@@ -1639,7 +1642,7 @@ namespace UniCom.Prototype
             injectFundsOpen || draggingPanel==5 || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && (GlobalDevtoolsPanel.Contains(point)||((combatTestDropdown||playerShipDropdown)&&CombatShipDropdownRect(GlobalDevtoolsPanel).Contains(point))));
         private void DrawFleetDebugOverlay(Rect map, Rect bounds)
         {
-            if (!showAllStellarObjects || worldTraffic == null) return;
+            if (!showStandingFleets || !showAllStellarObjects || worldTraffic == null) return;
 
             foreach (var fleet in worldTraffic.RoamingFleetPositions())
             {
