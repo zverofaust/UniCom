@@ -235,10 +235,12 @@ namespace UniCom.Prototype
         private void StartNpcCycle(WorldTraffic.Npc n)
         {
             if(Time.time<n.ModuleStunnedUntil||ModuleActive("cloak")&&Vector3.Distance(ship.position,n.Position)>25f)return;
-            n.CombatAlert=true;n.SetProfile(WorldTraffic.ReactorProfile.StandardCombat);
+            n.CombatAlert=true;
+            if(n.Intent==WorldTraffic.CombatIntent.Escape||n.Relativistic)return;
             InitDroneNpc(n);
             if(Time.time<n.CombatNextAttack||n.CombatDrones<=0||Vector3.Distance(ship.position,n.Visual.position)>n.FireRange)return;
-            CombatOrder order=(CombatOrder)Random.Range(0,3);
+            CombatOrder order=n.Intent==WorldTraffic.CombatIntent.Withdraw||n.Intent==WorldTraffic.CombatIntent.Defend?CombatOrder.Defend:n.Intent==WorldTraffic.CombatIntent.Engage?CombatOrder.Attack:CombatOrder.Balanced;
+            if(activeOrder==CombatOrder.Attack&&n.Intent!=WorldTraffic.CombatIntent.Engage)order=CombatOrder.Defend;
             if(announcedAttackers.Add(n))Log(ShipLog.Category.Warning,EnemyName(n)+" is attacking you!");
             Log(ShipLog.Category.Warning,EnemyName(n)+" engages "+(order==CombatOrder.Attack?"Offensive":order==CombatOrder.Defend?"Defensive":"Balanced")+" Ordnance.");
             int wave=Mathf.Min(Mathf.FloorToInt(n.Definition.FireControlCapacity*ReactorRules.Factor(n.FirePower)),n.CombatDrones);if(wave<=0)return;
@@ -264,8 +266,13 @@ namespace UniCom.Prototype
             if(IsDocked||jumpTransitActive||relativisticDriveEngaged||droneDurability==null||droneDurability.IsDestroyed){engagedNpcs.Clear();defencePool=0;}
             engagedNpcs.RemoveWhere(n=>!DroneTargetValid(n)||ModuleActive("cloak")&&Vector3.Distance(ship.position,n.Position)>25f||Vector3.Distance(ship.position,n.Visual.position)>Mathf.Max(PlayerFireRange,n.Definition.FireControlRange*1.25f));
             if(worldTraffic!=null&&!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed)
-                foreach(var n in worldTraffic.Ships)if((n.TestEnemy&&n.TestAggressive||n.ModuleHostile)&&DroneTargetValid(n)&&(!ModuleActive("cloak")||Vector3.Distance(ship.position,n.Position)<=25f)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.FireRange))engagedNpcs.Add(n);
-            if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)n.CombatAlert=engagedNpcs.Contains(n);
+                foreach(var n in worldTraffic.Ships)if((n.TestEnemy&&n.TestAggressive||n.ModuleHostile||n.Intent!=WorldTraffic.CombatIntent.Routine&&n.Intent!=WorldTraffic.CombatIntent.Escape)&&DroneTargetValid(n)&&(!ModuleActive("cloak")||Vector3.Distance(ship.position,n.Position)<=25f)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.FireRange))engagedNpcs.Add(n);
+            if(worldTraffic!=null){
+                worldTraffic.CombatTargetAvailable=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed;
+                worldTraffic.CombatTargetVelocity=velocity;
+                worldTraffic.ObservedEnemyStrength=(activeShipDefinition.hull+activeShipDefinition.shields)*Mathf.Max(1,activeShipDefinition.FireControlCapacity);
+                foreach(var n in worldTraffic.Ships)n.CombatAlert=engagedNpcs.Contains(n);
+            }
             foreach(var n in engagedNpcs)StartNpcCycle(n);
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
                 if(n.ShieldPower==0){InitDroneNpc(n);n.CombatShields=0;}

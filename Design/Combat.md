@@ -6,3 +6,5 @@
 **DEPRECATED:** conventional per-mount weapon arcs, mouse-directed firing, numbered weapon systems, original reusable defensive drone reserves. Experimental branches retained. No conventional weapon implementation should be revived without approval.
 
 Target lock acquisition duration is two seconds (previous source value one second); HUD contracting red corners track acquisition progress. Existing lock eligibility/range logic unchanged.
+
+NPC combat orders now derive from tactical intent instead of random selection. Player-facing combat uses class-based opponent strength, own hull/shield/ordnance and nearby authority support; escape disables fire control. Naval members assist and withdraw together. NPC-versus-NPC resolution remains pending.
