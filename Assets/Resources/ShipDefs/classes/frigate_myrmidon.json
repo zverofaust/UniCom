@@ -1,0 +1,19 @@
+{
+  "displayName": "Myrmidon",
+  "hull": 440,
+  "shields": 210,
+  "cargoCapacity": 105,
+  "maxSpeed": 45,
+  "maxTurnRate": 125,
+  "angularAcceleration": 241,
+  "angularBraking": 333,
+  "forwardThrust": 1051,
+  "reverseThrust": 526,
+  "lateralThrust": 509,
+  "assistedBrakingThrust": 478,
+  "brakingThrust": 1672,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 26.16,
+  "ordnanceCapacity": 1700,
+  "fireControlCapacity": 100
+}

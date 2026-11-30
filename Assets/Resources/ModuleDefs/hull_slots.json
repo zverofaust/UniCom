@@ -1,7 +1,7 @@
 {
   "entries": [
     {
-      "id": "shuttle_frankfurt",
+      "id": "shuttle_cherub",
       "slots": 0
     },
     {
@@ -21,27 +21,27 @@
       "slots": 1
     },
     {
-      "id": "cutter_meerkat",
+      "id": "corvette_meerkat",
       "slots": 1
     },
     {
-      "id": "cutter_osiris",
+      "id": "corvette_osiris",
       "slots": 2
     },
     {
-      "id": "cutter_antilles",
+      "id": "corvette_antilles",
       "slots": 1
     },
     {
-      "id": "merchant_swift",
+      "id": "corvette_swift",
       "slots": 1
     },
     {
-      "id": "merchant_pilum",
+      "id": "frigate_pilum",
       "slots": 2
     },
     {
-      "id": "merchant_odyssey",
+      "id": "cruiser_odyssey",
       "slots": 3
     },
     {
@@ -69,11 +69,11 @@
       "slots": 1
     },
     {
-      "id": "corvette_bulwark",
+      "id": "frigate_bulwark",
       "slots": 1
     },
     {
-      "id": "corvette_viceroy",
+      "id": "frigate_viceroy",
       "slots": 2
     },
     {
@@ -122,6 +122,26 @@
     },
     {
       "id": "dreadnought_dreadnought",
+      "slots": 3
+    },
+    {
+      "id": "frigate_myrmidon",
+      "slots": 2
+    },
+    {
+      "id": "frigate_orthos",
+      "slots": 3
+    },
+    {
+      "id": "freighter_hanuman",
+      "slots": 3
+    },
+    {
+      "id": "transport_herakles",
+      "slots": 1
+    },
+    {
+      "id": "battleship_dreadnought",
       "slots": 3
     }
   ]

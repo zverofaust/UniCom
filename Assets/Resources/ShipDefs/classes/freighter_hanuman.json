@@ -1,0 +1,11 @@
+{
+  "displayName": "Hanuman",
+  "hull": 540,
+  "shields": 180,
+  "cargoCapacity": 310,
+  "maxSpeed": 44,
+  "rdInSystemSpeed": 420,
+  "rdSpoolTime": 4,
+  "ordnanceCapacity": 1500,
+  "fireControlCapacity": 65
+}

@@ -1,0 +1,13 @@
+{
+  "displayName": "Orthos",
+  "hull": 390,
+  "shields": 230,
+  "cargoCapacity": 55,
+  "maxSpeed": 62,
+  "maxTurnRate": 165,
+  "rdInSystemSpeed": 480,
+  "rdInterstellarMultiplier": 30,
+  "rdSpoolTime": 3.5,
+  "ordnanceCapacity": 1400,
+  "fireControlCapacity": 90
+}
