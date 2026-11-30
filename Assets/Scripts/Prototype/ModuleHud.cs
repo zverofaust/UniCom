@@ -333,6 +333,26 @@ namespace UniCom.Prototype
             }
             moduleMapMode=null;if(id!="cartography")starmapExpanded=false;return true;
         }
+        private readonly Dictionary<int,Texture2D> specialStationIcons=new Dictionary<int,Texture2D>();
+        private void DrawSpecialStationIcon(Rect rect,int type){
+            if(!specialStationIcons.TryGetValue(type,out var texture)){
+                const int size=64;
+                texture=new Texture2D(size,size,TextureFormat.RGBA32,false);texture.filterMode=FilterMode.Bilinear;texture.wrapMode=TextureWrapMode.Clamp;
+                Vector2[] hull={new Vector2(32,5),new Vector2(42,21),new Vector2(42,30),new Vector2(55,44),new Vector2(55,51),new Vector2(39,47),new Vector2(37,56),new Vector2(27,56),new Vector2(25,47),new Vector2(9,51),new Vector2(9,44),new Vector2(22,30),new Vector2(22,21)};
+                Vector2[] flask={new Vector2(27,8),new Vector2(37,8),new Vector2(37,27),new Vector2(53,49),new Vector2(55,54),new Vector2(47,57),new Vector2(17,57),new Vector2(9,54),new Vector2(11,49),new Vector2(27,27)};
+                bool Inside(Vector2 q,Vector2[] poly){bool hit=false;for(int i=0,j=poly.Length-1;i<poly.Length;j=i++){var a=poly[i];var b=poly[j];if((a.y>q.y)!=(b.y>q.y)&&q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x)hit=!hit;}return hit;}
+                float Segment(Vector2 q,Vector2 a,Vector2 b){Vector2 d=b-a;return Vector2.Distance(q,a+d*Mathf.Clamp01(Vector2.Dot(q-a,d)/Mathf.Max(.001f,d.sqrMagnitude)));}
+                for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+                    Vector2 q=new Vector2(x+.5f,63.5f-y);bool ink=false;
+                    if(type==6){ink=Inside(q,hull)&&!Inside(q,new[]{new Vector2(32,15),new Vector2(36,28),new Vector2(28,28)});ink|=Segment(q,new Vector2(27,59),new Vector2(37,59))<1.5f;}
+                    else if(type==7){for(int i=0;i<flask.Length;i++)ink|=Segment(q,flask[i],flask[(i+1)%flask.Length])<2f;ink|=Segment(q,new Vector2(23,7),new Vector2(41,7))<2f;ink|=Inside(q,new[]{new Vector2(23,37),new Vector2(41,37),new Vector2(50,54),new Vector2(14,54)})&&Vector2.Distance(q,new Vector2(35,45))>3f;ink|=Vector2.Distance(q,new Vector2(30,29))<2.5f;}
+                    else{float radius=Vector2.Distance(q,new Vector2(32,32));float c=Vector2.Distance(q,new Vector2(32,32));ink=Mathf.Abs(radius-26)<1.8f||(Mathf.Abs(c-15)<2.8f&&q.x<42)||Segment(q,new Vector2(32,9),new Vector2(32,55))<2.5f;}
+                    texture.SetPixel(x,y,ink?Color.white:Color.clear);
+                }
+                texture.Apply();specialStationIcons[type]=texture;
+            }
+            GUI.DrawTexture(rect,texture,ScaleMode.ScaleToFit,true);
+        }
         private void DrawModuleMapOverlay(Rect map,Rect bounds)
         {
             Vector2 Point(Vector3 p)=>new Vector2((p.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-p.z)/bounds.height*map.height);
@@ -377,7 +397,7 @@ namespace UniCom.Prototype
                     float age=Time.time-reached;GUI.color=new Color(.45f,1f,.55f,age<.35f?.45f+.55f*Mathf.Abs(Mathf.Sin(age*30f)):1f);
                     int[] commodityByStation={0,1,2,5,4,3};
                     if(signal.stationType<commodityByStation.Length)DrawCommodityIcon(new Rect(x,y,11,11),commodityByStation[signal.stationType]);
-                    else GUI.Label(new Rect(x,y-3,15,17),signal.stationType==6?"S":signal.stationType==7?"R":"C",new GUIStyle(GUI.skin.label){fontSize=10,normal={textColor=new Color(.45f,1f,.55f)}});DrawMapPing(new Vector2(x+5.5f,y+5.5f),age,new Color(.45f,1f,.55f));index++;
+                    else DrawSpecialStationIcon(new Rect(x,y,11,11),signal.stationType);DrawMapPing(new Vector2(x+5.5f,y+5.5f),age,new Color(.45f,1f,.55f));index++;
                 }
                 GUI.color=old;
             }
