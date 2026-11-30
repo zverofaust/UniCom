@@ -38,3 +38,5 @@ Dates approximate where prior discussions were summarized.
 - Cargo Scanner range limited to 120 SU; distance-dependent success and +5 percentage points per extra power, single-cell overcharge indication.
 
 - Polished module panels, timed cargo scanning and expanded-map survey/market overlays.
+
+- Market and cartography discovery synchronized with animated sweeps; cartography range doubled.
