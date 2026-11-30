@@ -14,3 +14,5 @@ NPC conventional steering uses independent heading and velocity with directional
 NPC traffic avoidance predicts three seconds ahead; conventional corner speed is reduced according to heading change. Fleet formation reference follows shared gravity-aware routes with individual conventional station keeping.
 
 **IMPLEMENTED (source):** shared R-Drive charging visuals use actual player, individual NPC and fleet spool progress. Blue-white converging particles and hull underglow intensify during charging and disappear at cancellation or ignition. Fleet charging now requires aligned, nearly stationary members and respects cooldown; existing ignition flash retained. Runtime verification pending.
+
+**IMPLEMENTED (source):** player automatic R-Drive initiation requires route clearance before charging, including spool travel and braking reserve. Continuation and ignition revalidate the route; unsafe or misaligned ignition cancels. Automatic retries have a three-second minimum delay and require renewed clearance. Final approach remains sublight. Swept celestial well checks prevent skipping across a well in one physics step. Runtime verification pending.

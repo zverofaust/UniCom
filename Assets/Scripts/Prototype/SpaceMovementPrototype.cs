@@ -371,7 +371,7 @@ namespace UniCom.Prototype
             {
                 // Spool runs while sublight flight remains fully controllable.
                 // Gravity wells still prevent RD engagement.
-                if (galaxy.IsInGravityWell(ship.position))
+                if (galaxy.IsInGravityWell(ship.position)||systemPower[3]<2||(autoDriveSpool&&autopilotActive&&!AutopilotDriveLegSafe()))
                     DisengageRelativisticDrive();
                 else
                 {
@@ -380,16 +380,16 @@ namespace UniCom.Prototype
                     {
                         // A manual spool is unrestricted. Autopilot-initiated
                         // spools must still be aligned when the countdown ends.
-                        if (autopilotActive && !AutopilotAlignedForFtl() && AutopilotDriveLegSafe())
+                        if (autopilotActive && (!AutopilotAlignedForFtl() || !AutopilotDriveLegSafe()))
                         {
-                            relativisticDriveCharging = false;
-                            Log(ShipLog.Category.Systems,"RDrive spool cancelled: course alignment required.");
+                            DisengageRelativisticDrive();
                             autoSpeedDeparturePending = DestinationOutsideInnerRing();
                         }
                         else
                         {
                             relativisticDriveCharging = false;
                             relativisticDriveEngaged = true;
+                            autoDriveSpool=false;
                             Log(ShipLog.Category.Systems,"Relativistic Drive engaged.");
                             relativisticSpeed = velocity.magnitude;
                         }
@@ -478,10 +478,11 @@ namespace UniCom.Prototype
             if (autopilotActive && DestinationOutsideInnerRing() && autoSpeedDeparturePending &&
                 navigationRoute.Count > 0 && !relativisticDriveEngaged &&
                 !relativisticDriveCharging && !galaxy.IsInGravityWell(ship.position) &&
-                AutopilotAlignedForFtl())
+                AutopilotAlignedForFtl() && Time.time>=autoDriveRetryAfter && AutopilotDriveLegSafe(true))
             {
                 autopilotFtlRealignment = false;
                 ToggleRelativisticDrive();
+                autoDriveSpool=relativisticDriveCharging;
             }
             if (relativisticDriveEngaged) autoSpeedDeparturePending = false;
             if (relativisticDriveEngaged && galaxy.IsInGravityWell(ship.position))
@@ -498,7 +499,7 @@ namespace UniCom.Prototype
                 Vector3 driveVelocity = ship.forward * relativisticSpeed;
                 Vector3 next = galaxy.ResolveMovement(ship.position,
                     ship.position + driveVelocity * dt, 1.8f, ref driveVelocity);
-                if (galaxy.IsInGravityWell(next) ||
+                if (galaxy.IsInGravityWell(next) || FlightRoute.WellClearance(galaxy,ship.position,next)<Vector3.Distance(ship.position,next)-.01f ||
                     (next - ship.position).sqrMagnitude < Mathf.Pow(relativisticSpeed * dt * 0.5f, 2f))
                     DisengageRelativisticDrive();
                 else
@@ -568,7 +569,7 @@ namespace UniCom.Prototype
                 DisengageRelativisticDrive();
                 return;
             }
-            if (systemPower[3]<2 || galaxy.IsInGravityWell(ship.position) || relativisticDecelerating) return;
+            if (systemPower[3]<2 || galaxy.IsInGravityWell(ship.position) || relativisticDecelerating || (autopilotActive&&!AutopilotDriveLegSafe(true))) return;
             // Spool immediately without requiring a stop; normal flight continues.
             relativisticDriveCharging = true;
             Log(ShipLog.Category.Systems,"RDrive spool initiated.");
@@ -578,6 +579,8 @@ namespace UniCom.Prototype
         private void DisengageRelativisticDrive()
         {
             bool wasEngaged = relativisticDriveEngaged;
+            if(wasEngaged||relativisticDriveCharging)autoDriveRetryAfter=Time.time+3f;
+            autoDriveSpool=false;
             if(wasEngaged)Log(ShipLog.Category.Systems,"Relativistic Drive disengaged.");
             else if(relativisticDriveCharging)Log(ShipLog.Category.Systems,"RDrive spool cancelled.");
             relativisticDriveCharging = false;
@@ -585,7 +588,7 @@ namespace UniCom.Prototype
             relativisticSpeed = 0f;
             // A cancelled spool never creates momentum. An active drive hands
             // off its existing velocity to a controlled sublight deceleration.
-            relativisticDecelerating = wasEngaged && velocity.magnitude > maxSpeed;
+            relativisticDecelerating = (wasEngaged||relativisticDecelerating) && velocity.magnitude > maxSpeed;
             // Cancelling a spool retains the current conventional-flight velocity.
         }
 

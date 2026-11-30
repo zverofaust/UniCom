@@ -92,6 +92,8 @@ namespace UniCom.Prototype
         private const float FtlCourseCorrectionAngle = 12f;
         private const float FtlEngageAngle = 3f;
         private bool autopilotFtlRealignment;
+        private float autoDriveRetryAfter;
+        private bool autoDriveSpool;
 
         private void RetargetAutopilot()
         {
@@ -99,6 +101,7 @@ namespace UniCom.Prototype
             autopilotActive = true;
             autopilotFinalApproach = false;
             autoSpeedDeparturePending = DestinationOutsideInnerRing();
+            autoDriveRetryAfter=0f;
             navigationRoute.Clear();
             routeWaypointIndex = 0;
             routeRefreshTimer = 0f;
@@ -244,7 +247,10 @@ namespace UniCom.Prototype
                 : 0f;
             rotationInput = Mathf.Abs(angle) < 1f && Mathf.Abs(angularVelocity) < 2f ? 0f : desiredTurn;
 
-            if((relativisticDriveEngaged||relativisticDriveCharging)&&!AutopilotDriveLegSafe()){DisengageRelativisticDrive();autoSpeedDeparturePending=DestinationOutsideInnerRing();}
+            if((relativisticDriveEngaged||relativisticDriveCharging)&&!AutopilotDriveLegSafe()){
+                DisengageRelativisticDrive();
+                autoSpeedDeparturePending=DestinationOutsideInnerRing();
+            }
             // In relativistic flight the drive sets translation; navigation only steers.
             if (relativisticDriveEngaged)
             {
@@ -324,12 +330,18 @@ namespace UniCom.Prototype
             return true;
         }
 
-        private bool AutopilotDriveLegSafe(){
-            if(navigationRoute.Count==0)return false;
+        private bool AutopilotDriveLegSafe(bool starting=false){
+            if(!DestinationOutsideInnerRing()||navigationRoute.Count==0||galaxy.IsInGravityWell(ship.position)||systemPower[3]<2)return false;
             Vector3 goal=navigationRoute[Mathf.Min(routeWaypointIndex,navigationRoute.Count-1)];
             float speed=Mathf.Max(maxSpeed,velocity.magnitude);
             float clearance=FlightRoute.WellClearance(galaxy,ship.position,goal);
-            return clearance>Mathf.Max(500f,speed*speed/440f+speed*2f);
+            float reserve=Mathf.Max(500f,speed*speed/(2f*RelativisticExitDeceleration)+speed*Time.fixedDeltaTime+40f);
+            if(starting){
+                float spool=Mathf.Max(0f,(activeShipDefinition!=null?activeShipDefinition.rdSpoolTime:5f)*SpoolFactor());
+                float targetSpeed=(galaxy.IsInsideSolarSystem(ship.position)?(activeShipDefinition!=null?activeShipDefinition.rdInSystemSpeed:350f):(activeShipDefinition!=null?activeShipDefinition.maxSpeed:45f)*(activeShipDefinition!=null?activeShipDefinition.rdInterstellarMultiplier:25f))*PowerFactor(3)*TowSpeedFactor;
+                reserve=Mathf.Max(reserve,500f+maxSpeed*spool+targetSpeed*targetSpeed/(2f*RelativisticExitDeceleration)+100f);
+            }
+            return clearance>reserve;
         }
         private void RebuildNavigationRoute(){
             if(!autopilotActive||!HasNavigationTarget)return;
