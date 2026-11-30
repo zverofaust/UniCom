@@ -134,7 +134,7 @@ namespace UniCom.Prototype
             if(PlayerCloaked&&distance>25){n.ModuleHostile=false;n.TestAggressive=false;}
             if(n.ModuleHostile){AdvanceTestEnemyPursuit(n,dt,observer);return true;}
             if(n.Authority!=Organization.PACE||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>80||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;return false;}
-            if(distance>50){n.SetProfile(ReactorProfile.Interception);n.InspectionUntil=0;n.Velocity=Vector3.MoveTowards(n.Velocity,(observer-n.Position).normalized*n.Definition.maxSpeed*n.PropulsionFactor,n.Definition.forwardThrust/n.Definition.CurrentMass*n.PropulsionFactor*dt);n.Position+=n.Velocity*dt;}
+            if(distance>50){n.SetProfile(ReactorProfile.Interception);n.InspectionUntil=0;n.Velocity=SteerVelocity(n,(observer-n.Position).normalized*Mathf.Min(n.Definition.maxSpeed*n.PropulsionFactor,Mathf.Sqrt(20f*(distance-50f))),dt);if(Clear(n.Position,n.Position+n.Velocity*dt,n))n.Position+=n.Velocity*dt;else n.Velocity=Vector3.zero;}
             else {n.Velocity=Vector3.zero;if(n.InspectionUntil<=0){n.InspectionUntil=Time.time+3;n.InspectionRepeated=false;}}
             return true;
         }
@@ -743,52 +743,9 @@ namespace UniCom.Prototype
         // Direct legs are cheap; graph search is only needed for blocked routes.
         private List<Vector3> FindNpcPath(Vector3 start, Vector3 goal, Npc npc)
         {
-            if(Clear(start,goal,npc))return new List<Vector3>{goal};
-            var nodes=new List<Vector3>{start,goal};
             float padding=Mathf.Max(5f,npc.Definition.visualLength*.5f);
-            float extent=Vector3.Distance(start,goal);
-            foreach(var body in galaxy.Bodies)
-            {
-                if(body.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind==GalaxyChunkPrototype.BodyKind.Wormhole)continue;
-                if(Vector3.Distance(start,body.Position)>extent+body.Radius+5000f &&
-                   Vector3.Distance(goal,body.Position)>extent+body.Radius+5000f)continue;
-                float radius=(body.Radius+padding)/Mathf.Cos(Mathf.PI/16f)+12f;
-                for(int k=0;k<16;k++)
-                {
-                    float angle=k*2f*Mathf.PI/16f;
-                    Vector3 p=body.Position+new Vector3(Mathf.Cos(angle),0f,Mathf.Sin(angle))*radius;
-                    if(Clear(p,p,npc))nodes.Add(p);
-                }
-            }
-            int n=nodes.Count;
-            var cost=new float[n];var prev=new int[n];var done=new bool[n];
-            for(int k=0;k<n;k++){cost[k]=float.PositiveInfinity;prev[k]=-1;}
-            cost[0]=0f;
-            for(int k=0;k<n;k++)
-            {
-                int current=-1;float best=float.PositiveInfinity;
-                for(int j=0;j<n;j++)
-                {
-                    float score=cost[j]+Vector3.Distance(nodes[j],goal);
-                    if(!done[j] && score<best){best=score;current=j;}
-                }
-                if(current<0)return null;
-                if(current==1)
-                {
-                    var route=new List<Vector3>();
-                    for(int at=1;at!=0;at=prev[at])route.Add(nodes[at]);
-                    route.Reverse();return route;
-                }
-                done[current]=true;
-                for(int j=1;j<n;j++)
-                {
-                    if(done[j] || j==current)continue;
-                    float next=cost[current]+Vector3.Distance(nodes[current],nodes[j]);
-                    if(next>=cost[j] || !Clear(nodes[current],nodes[j],npc))continue;
-                    cost[j]=next;prev[j]=current;
-                }
-            }
-            return null;
+            bool drive=npc.DrivePower>=2&&Vector3.Distance(start,goal)>MinimumDriveLeg;
+            return FlightRoute.Plan(galaxy,start,goal,padding,drive)??(drive?FlightRoute.Plan(galaxy,start,goal,padding,false):null);
         }
         private void SetNpcPath(Npc npc,List<Vector3> path,Vector3 start,Vector3 goal)
         {
@@ -822,8 +779,9 @@ namespace UniCom.Prototype
             foreach (var body in galaxy.Bodies)
             {
                 if (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole) continue;
-                float t = Mathf.Clamp01(Vector3.Dot(body.Position-a, ab) / Mathf.Max(1f, ab.sqrMagnitude));
+                float t = Mathf.Clamp01(Vector3.Dot(body.Position-a, ab) / Mathf.Max(.001f, ab.sqrMagnitude));
                 float radius = body.Radius + Mathf.Max(5f, npc.Definition.visualLength * 0.5f);
+                if((a-body.Position).sqrMagnitude<radius*radius&&Vector3.Dot(ab,a-body.Position)>=0&&ab.sqrMagnitude>.001f)continue;
                 if ((body.Position - (a + ab*t)).sqrMagnitude < radius*radius) return false;
             }
             return true;
@@ -921,6 +879,25 @@ namespace UniCom.Prototype
             if(Mathf.Abs(angle)<Mathf.Abs(turn)&&Mathf.Sign(angle)==Mathf.Sign(turn)){turn=angle;n.AngularVelocity=0;}
             n.FlightHeading=Quaternion.AngleAxis(turn,Vector3.up)*n.FlightHeading;
             Vector3 right=Vector3.Cross(Vector3.up,n.FlightHeading);
+            // Predict nearby traffic conflicts; keep formation members out of local avoidance.
+            if(n.Duty!=Assignment.Fleet&&desired.sqrMagnitude>1f){
+                Vector3 avoidance=Vector3.zero;
+                foreach(var other in ships){
+                    if(other==n||other.Retired||other.State==State.Docked||other.State==State.Jumping)continue;
+                    Vector3 separation=other.Position-n.Position;
+                    float safe=Mathf.Max(12f,(d.visualLength+other.Definition.visualLength)*.65f);
+                    if(separation.sqrMagnitude>Mathf.Pow(safe+desired.magnitude*2f,2f))continue;
+                    Vector3 relative=desired-other.Velocity;
+                    float t=Mathf.Clamp(Vector3.Dot(separation,relative)/Mathf.Max(.01f,relative.sqrMagnitude),0f,2f);
+                    Vector3 closest=separation-relative*t;
+                    if(closest.sqrMagnitude<safe*safe){
+                        Vector3 side=Vector3.Cross(Vector3.up,desired.normalized);
+                        avoidance+=side*desired.magnitude*.65f;
+                    }
+                }
+                desired=Vector3.ClampMagnitude(desired+avoidance,desired.magnitude);
+                if(!Clear(n.Position,n.Position+desired*dt,n))desired=Vector3.zero;
+            }
             Vector3 error=desired-n.Velocity;
             float power=n.PropulsionFactor*d.sublightUpgradeFactor;
             float referenceMass=Mathf.Max(.1f,flightReference.CurrentMass);
@@ -1114,7 +1091,7 @@ namespace UniCom.Prototype
                 npc.Position=npc.UndockEnd;npc.Velocity=Vector3.zero;npc.Undocking=false;
                 return;
             }
-            npc.Velocity=delta.normalized*speed;
+            npc.Velocity=SteerVelocity(npc,delta.normalized*Mathf.Min(speed,Mathf.Sqrt(10f*delta.magnitude)),dt);
             npc.Position+=npc.Velocity*dt;
         }
         private void Advance(Npc npc, float dt)
@@ -1208,7 +1185,7 @@ namespace UniCom.Prototype
             float current = npc.Velocity.magnitude;
             float speed = npc.Relativistic ? driveSpeed : Mathf.MoveTowards(current, desired,
                 (current > cruise ? DriveExitBraking : desired < current ? brake : accel) * dt);
-            if (distance <= Mathf.Max(0.5f, speed * dt))
+            if (distance <= Mathf.Max(2f, speed * dt) && (npc.Relativistic || npc.Velocity.magnitude<Mathf.Max(5f,brake*dt*2f)))
             {
                 npc.Position = goal;
                 npc.Velocity = Vector3.zero;

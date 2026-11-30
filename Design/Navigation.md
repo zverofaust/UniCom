@@ -6,3 +6,5 @@ Relativistic Drive (R-Drive): nominal 5-second spool, gravity-well restrictions,
 **IMPLEMENTED:** ship-relative sensor pan offset; Center on Ship control intended; selected navigation and galactic route systems. Verify UI and runtime. Sources: SensorDisplay.cs, NavigationWindow.cs, ShipDefinition.cs, UnifiedHud.cs.
 
 NPC conventional steering uses independent heading and velocity with directional thrust and angular acceleration/braking; see NPCs.md for remaining simplified cases.
+
+**IMPLEMENTED (source):** shared FlightRoute bounded visibility graph for NPC routes and player autopilot; intervening gravity wells expanded to avoidance discs on drive routes, endpoint wells permit local approach/departure. Physical-only fallback, persistent player detours, predictive drive-leg clearance and lateral drift correction. Galactic gate selection and ETA remain approximate. Runtime verification pending.

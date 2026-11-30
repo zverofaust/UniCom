@@ -3,6 +3,69 @@ using System.Collections.Generic;
 
 namespace UniCom.Prototype
 {
+    // Shared bounded visibility graph. Endpoint wells permit local departure/arrival;
+    // intervening wells are treated as obstacles when planning a drive route.
+    internal static class FlightRoute
+    {
+        private static bool Solid(GalaxyChunkPrototype.Body b)=>b.Kind!=GalaxyChunkPrototype.BodyKind.JumpBridge&&b.Kind!=GalaxyChunkPrototype.BodyKind.Wormhole;
+        private static bool Well(GalaxyChunkPrototype.Body b)=>Solid(b)&&b.Kind!=GalaxyChunkPrototype.BodyKind.Station;
+        private static float DistanceToSegment(Vector3 p,Vector3 a,Vector3 b){
+            Vector3 d=b-a;return Vector3.Distance(p,a+d*Mathf.Clamp01(Vector3.Dot(p-a,d)/Mathf.Max(.001f,d.sqrMagnitude)));
+        }
+        internal static float WellClearance(GalaxyChunkPrototype galaxy,Vector3 a,Vector3 b){
+            Vector3 d=b-a;float length=d.magnitude;if(length<.001f)return 0;
+            Vector3 dir=d/length;float result=length;
+            foreach(var body in galaxy.Bodies){
+                if(!Well(body))continue;
+                Vector3 r=body.Position-a;float p=Vector3.Dot(r,dir),radius=body.Radius*3f+10f;
+                float q=(r-dir*p).sqrMagnitude;if(q>=radius*radius)continue;
+                float h=Mathf.Sqrt(radius*radius-q);if(p+h<0||p-h>length)continue;
+                result=Mathf.Min(result,Mathf.Max(0,p-h));
+            }
+            return result;
+        }
+        internal static List<Vector3> Plan(GalaxyChunkPrototype galaxy,Vector3 start,Vector3 goal,float padding,bool drive){
+            var bodies=new List<GalaxyChunkPrototype.Body>();var radii=new List<float>();
+            foreach(var body in galaxy.Bodies){
+                if(!Solid(body))continue;
+                float radius=body.Radius+padding;
+                if(drive&&Well(body)){
+                    float well=body.Radius*3f+padding+30f;
+                    if(Vector3.Distance(start,body.Position)>well&&Vector3.Distance(goal,body.Position)>well)radius=well;
+                }
+                bodies.Add(body);radii.Add(radius);
+            }
+            bool Clear(Vector3 a,Vector3 b){
+                for(int i=0;i<bodies.Count;i++){
+                    Vector3 c=bodies[i].Position;float r=radii[i];
+                    if((a-c).sqrMagnitude<r*r&&Vector3.Dot(b-a,a-c)>=0&&(b-c).sqrMagnitude>(a-c).sqrMagnitude)continue;
+                    if(DistanceToSegment(c,a,b)<r)return false;
+                }return true;
+            }
+            if(Clear(start,goal))return new List<Vector3>{goal};
+            var indices=new List<int>();
+            for(int i=0;i<bodies.Count;i++)if(DistanceToSegment(bodies[i].Position,start,goal)<radii[i]+2000f)indices.Add(i);
+            indices.Sort((i,j)=>(DistanceToSegment(bodies[i].Position,start,goal)-radii[i]).CompareTo(DistanceToSegment(bodies[j].Position,start,goal)-radii[j]));
+            var nodes=new List<Vector3>{start,goal};
+            for(int k=0;k<Mathf.Min(24,indices.Count);k++){
+                int i=indices[k];float radius=radii[i]/Mathf.Cos(Mathf.PI/16f)+Mathf.Max(30f,padding);
+                for(int j=0;j<16;j++){
+                    float t=j*Mathf.PI/8f;Vector3 p=bodies[i].Position+new Vector3(Mathf.Cos(t),0,Mathf.Sin(t))*radius;
+                    if(Clear(p,p))nodes.Add(p);
+                }
+            }
+            int n=nodes.Count;var cost=new float[n];var prev=new int[n];var done=new bool[n];
+            for(int i=0;i<n;i++){cost[i]=float.PositiveInfinity;prev[i]=-1;}cost[0]=0;
+            for(int k=0;k<n;k++){
+                int at=-1;float best=float.PositiveInfinity;
+                for(int i=0;i<n;i++){float score=cost[i]+Vector3.Distance(nodes[i],goal);if(!done[i]&&score<best){at=i;best=score;}}
+                if(at<0)break;if(at==1){var result=new List<Vector3>();for(int i=1;i>0;i=prev[i])result.Add(nodes[i]);result.Reverse();return result;}
+                done[at]=true;
+                for(int i=1;i<n;i++){if(done[i])continue;float c=cost[at]+Vector3.Distance(nodes[at],nodes[i]);if(c<cost[i]&&Clear(nodes[at],nodes[i])){cost[i]=c;prev[i]=at;}}
+            }
+            return null;
+        }
+    }
     public sealed partial class SpaceMovementPrototype
     {
         private GalaxyChunkPrototype.Body selectedNavigationBody;
@@ -144,7 +207,7 @@ namespace UniCom.Prototype
                 return;
             }
             while (routeWaypointIndex < navigationRoute.Count - 1 &&
-                Vector3.Distance(ship.position, navigationRoute[routeWaypointIndex]) < 100f)
+                Vector3.Distance(ship.position, navigationRoute[routeWaypointIndex]) < 12f)
                 routeWaypointIndex++;
             Vector3 waypoint = navigationRoute.Count > 0
                 ? navigationRoute[Mathf.Min(routeWaypointIndex, navigationRoute.Count - 1)]
@@ -181,6 +244,7 @@ namespace UniCom.Prototype
                 : 0f;
             rotationInput = Mathf.Abs(angle) < 1f && Mathf.Abs(angularVelocity) < 2f ? 0f : desiredTurn;
 
+            if((relativisticDriveEngaged||relativisticDriveCharging)&&!AutopilotDriveLegSafe()){DisengageRelativisticDrive();autoSpeedDeparturePending=DestinationOutsideInnerRing();}
             // In relativistic flight the drive sets translation; navigation only steers.
             if (relativisticDriveEngaged)
             {
@@ -200,13 +264,13 @@ namespace UniCom.Prototype
                 // remains responsible for acceleration and deceleration.
                 float localForwardSpeed = Vector3.Dot(velocity, ship.forward);
                 forwardInput = localForwardSpeed > 1f ? -1f : 0f;
-                lateralInput = 0f;
+                lateralInput = Mathf.Clamp(-Vector3.Dot(velocity,ship.right)/Mathf.Max(1f,lateralAcceleration),-1f,1f);
                 brakeInput = remaining < 6f;
             }
             else
             {
                 forwardInput = facingTarget ? 1f : 0f;
-                lateralInput = 0f;
+                lateralInput = Mathf.Clamp(-Vector3.Dot(velocity,ship.right)/Mathf.Max(1f,lateralAcceleration),-1f,1f);
                 brakeInput = remaining < 4f;
                 if (brakeInput) forwardInput = 0f;
             }
@@ -260,135 +324,25 @@ namespace UniCom.Prototype
             return true;
         }
 
-        private void RebuildNavigationRoute()
-        {
-            // Keep the previous valid route until a replacement has been found.
-            // Clearing it up front could strand the ship at a gravity-well boundary.
-            var previousRoute = new List<Vector3>(navigationRoute);
-            int previousWaypoint = routeWaypointIndex;
-            navigationRoute.Clear();
-            routeWaypointIndex = 0;
-            if (!autopilotActive || !HasNavigationTarget) return;
-            Vector3 start = ship.position;
-            Vector3 goal = NavigationGoal;
-            if (RouteSegmentClear(start, goal, autopilotDestination))
-            {
-                navigationRoute.Add(goal);
-                return;
-            }
-            var nodes = new List<Vector3> { start, goal };
-            // Visibility graph with candidate tangential points around obstacle discs.
-            // Eight directions per object offer coarse but reliable detours.
-            foreach (var obstacle in galaxy.Bodies)
-            {
-                if ((obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || obstacle.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)) continue;
-                Vector2 center = XZ(obstacle.Position);
-                Vector2 line = XZ(goal - start);
-                float length2 = line.sqrMagnitude;
-                if (length2 < 1f) continue;
-                float projection = Mathf.Clamp01(Vector2.Dot(center - XZ(start), line) / length2);
-                float distance = Vector2.Distance(center, XZ(start) + line * projection);
-                float clearance = NavigationClearance(obstacle);
-                if (distance > clearance + 1500f) continue;
-                for (int j = 0; j < 12; j++)
-                {
-                    float theta = j * Mathf.PI * 2f / 12f;
-                    Vector3 point = obstacle.Position +
-                        new Vector3(Mathf.Cos(theta), 0f, Mathf.Sin(theta)) * (clearance + 90f);
-                    nodes.Add(point);
-                }
-            }
-            int n = nodes.Count;
-            var costs = new float[n];
-            var previous = new int[n];
-            var visited = new bool[n];
-            for (int i = 0; i < n; i++) { costs[i] = float.PositiveInfinity; previous[i] = -1; }
-            costs[0] = 0f;
-            for (int step = 0; step < n; step++)
-            {
-                int current = -1;
-                for (int i = 0; i < n; i++)
-                    if (!visited[i] && (current < 0 || costs[i] < costs[current])) current = i;
-                if (current < 0 || float.IsPositiveInfinity(costs[current]) || current == 1) break;
-                visited[current] = true;
-                for (int next = 1; next < n; next++)
-                {
-                    if (visited[next] || !RouteSegmentClear(nodes[current], nodes[next], autopilotDestination)) continue;
-                    float candidate = costs[current] + Vector3.Distance(nodes[current], nodes[next]);
-                    if (candidate >= costs[next]) continue;
-                    costs[next] = candidate;
-                    previous[next] = current;
-                }
-            }
-            if (previous[1] >= 0)
-            {
-                var reversed = new List<Vector3>();
-                for (int node = 1; node > 0; node = previous[node])
-                {
-                    reversed.Add(nodes[node]);
-                    if (previous[node] < 0) break;
-                }
-                for (int i = reversed.Count - 1; i >= 0; i--) navigationRoute.Add(reversed[i]);
-            }
-            else
-            {
-                // A periodic replan must not erase a route that was already valid.
-                // This is particularly important when the drive drops out at a
-                // gravity-well boundary and sublight navigation takes over.
-                if (previousRoute.Count > 0 && previousWaypoint < previousRoute.Count &&
-                    RouteSegmentClear(start, previousRoute[previousWaypoint], autopilotDestination))
-                {
-                    navigationRoute.AddRange(previousRoute);
-                    routeWaypointIndex = Mathf.Clamp(previousWaypoint, 0, navigationRoute.Count - 1);
-                }
-                else
-                {
-                    // Initial route failed: attempt a short, collision-free
-                    // local leg toward the goal, without crossing a celestial disc.
-                    // Never treat a short emergency leg as the final destination.
-                    // Find a reachable tangent around the nearest physical obstacle.
-                    Vector3 direction = goal - start;
-                    direction.y = 0f;
-                    if (direction.sqrMagnitude < 1f) return;
-                    direction.Normalize();
-                    float bestScore = float.PositiveInfinity;
-                    Vector3 best = Vector3.zero;
-                    bool found = false;
-                    foreach (var obstacle in galaxy.Bodies)
-                    {
-                        if ((obstacle.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || obstacle.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)) continue;
-                        float safe = NavigationClearance(obstacle) + 45f;
-                        Vector3 radial = start - obstacle.Position;
-                        radial.y = 0f;
-                        if (radial.sqrMagnitude < 0.01f) radial = Vector3.right;
-                        for (int j = 0; j < 16; j++)
-                        {
-                            float angle = j * Mathf.PI * 2f / 16f;
-                            Vector3 candidate = obstacle.Position +
-                                new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * safe;
-                            if (!RouteSegmentClear(start, candidate, autopilotDestination)) continue;
-                            if (!RouteSegmentClear(candidate, goal, autopilotDestination)) continue;
-                            float score = Vector3.Distance(start, candidate) +
-                                Vector3.Distance(candidate, goal);
-                            if (score >= bestScore) continue;
-                            bestScore = score;
-                            best = candidate;
-                            found = true;
-                        }
-                    }
-                    if (found)
-                    {
-                        navigationRoute.Add(best);
-                        navigationRoute.Add(goal);
-                    }
-                    else
-                    {
-                        // A temporary obstruction must not silently complete AP.
-                        // Maintain the target and replan on the next interval.
-                        routeRefreshTimer = 0.25f;
-                    }
-                }
-            }
+        private bool AutopilotDriveLegSafe(){
+            if(navigationRoute.Count==0)return false;
+            Vector3 goal=navigationRoute[Mathf.Min(routeWaypointIndex,navigationRoute.Count-1)];
+            float speed=Mathf.Max(maxSpeed,velocity.magnitude);
+            float clearance=FlightRoute.WellClearance(galaxy,ship.position,goal);
+            return clearance>Mathf.Max(500f,speed*speed/440f+speed*2f);
+        }
+        private void RebuildNavigationRoute(){
+            if(!autopilotActive||!HasNavigationTarget)return;
+            Vector3 start=ship.position,goal=NavigationGoal;
+            // Preserve the current detour until reached; avoid oscillating between sides.
+            if(navigationRoute.Count>0&&routeWaypointIndex<navigationRoute.Count&&
+                Vector3.Distance(navigationRoute[navigationRoute.Count-1],goal)<5f&&
+                RouteSegmentClear(start,navigationRoute[routeWaypointIndex],autopilotDestination))return;
+            bool drive=systemPower[3]>=2&&Vector3.Distance(start,goal)>500f;
+            var route=FlightRoute.Plan(galaxy,start,goal,5f,drive);
+            if(route==null&&drive)route=FlightRoute.Plan(galaxy,start,goal,5f,false);
+            navigationRoute.Clear();routeWaypointIndex=0;
+            if(route!=null)navigationRoute.AddRange(route);
         }
     }
 }

@@ -380,7 +380,7 @@ namespace UniCom.Prototype
                     {
                         // A manual spool is unrestricted. Autopilot-initiated
                         // spools must still be aligned when the countdown ends.
-                        if (autopilotActive && !AutopilotAlignedForFtl())
+                        if (autopilotActive && !AutopilotAlignedForFtl() && AutopilotDriveLegSafe())
                         {
                             relativisticDriveCharging = false;
                             Log(ShipLog.Category.Systems,"RDrive spool cancelled: course alignment required.");
