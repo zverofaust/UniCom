@@ -56,6 +56,7 @@ namespace UniCom.Prototype
         private void BeginPortalTransit(GalaxyChunkPrototype.Body source,GalaxyChunkPrototype.Body destination,
             Vector3 entry,Vector3 exit,bool wormhole)
         {
+            EndShipInteractions(true);
             StopForManeuver();
             Log(ShipLog.Category.Navigation,(wormhole?"Wormhole traversal initiated.":"Jump initiated: "+ChartedObjectName(source)+"."));
             portalSource=source;portalIsWormhole=wormhole;

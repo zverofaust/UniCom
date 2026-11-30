@@ -20,3 +20,5 @@ NPC traffic avoidance predicts three seconds ahead; conventional corner speed is
 Player navigation logs report gravity-well-delayed automatic departure once per retarget, and premature active R-Drive cancellation on actual or swept gravity-well entry. Ordinary planned exits retain the standard disengagement message.
 
 **IMPLEMENTED (source; supersedes stationary NPC spool):** routine NPCs, fleeing ships and naval fleets continue conventional forward travel while charging the R-Drive. Alignment, full power-adjusted spool duration, cooldown and gravity clearance remain required; predictive clearance includes remaining spool travel. Runtime verification pending.
+
+**IMPLEMENTED (initial source):** player Follow uses randomized trailing cone slot, lead heading and velocity, synchronized drive countdown and lead speed tracking; gravity and power restrictions remain. Docking and portal transit clear active ship interactions. Runtime verification pending.

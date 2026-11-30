@@ -216,7 +216,7 @@ namespace UniCom.Prototype
             worldTraffic.PlayerCloaked=ModuleActive("cloak");
             foreach(var n in worldTraffic.Ships){
                 if(n.InspectionUntil>0&&Time.time>=n.InspectionUntil)ResolveInspection(n);
-                if(n.InspectionUntil<=0||!worldTraffic.PlayerInspectable){if(inspectionRays.TryGetValue(n,out var old))old.enabled=false;continue;}
+                if(n.InspectionOpponent!=null||n.InspectionUntil<=0||!worldTraffic.PlayerInspectable){if(inspectionRays.TryGetValue(n,out var old))old.enabled=false;continue;}
                 if(!inspectionRays.TryGetValue(n,out var ray)){ray=DroneLine("PACE inspection beam");inspectionRays[n]=ray;}
                 ray.enabled=true;ray.positionCount=2;ray.startWidth=.2f;ray.endWidth=.5f;ray.startColor=ray.endColor=new Color(.15f,.65f,1,.85f);
                 Vector3 side=Vector3.Cross(Vector3.up,(ship.position-n.Position).normalized);

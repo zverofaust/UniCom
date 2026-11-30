@@ -239,27 +239,65 @@ namespace UniCom.Prototype
 
         private WorldTraffic.Npc trackingNpc;
         private bool continuousFollow;
+        private float followAngle,followDistance;
+        private bool followDrive;
+        private static bool ShipContactAvailable(WorldTraffic.Npc n)=>n!=null&&!n.Retired&&n.State!=WorldTraffic.State.Docked&&n.State!=WorldTraffic.State.Jumping;
         private void StartNpcTracking(WorldTraffic.Npc n,bool follow)
         {
             if(!DroneTargetValid(n))return;
-            trackingNpc=n;continuousFollow=follow;
+            trackingNpc=n;continuousFollow=follow;followDrive=false;
+            followAngle=Random.Range(-35f,35f);followDistance=Mathf.Max(50f,n.Definition.visualLength+activeShipDefinition.visualLength)+Random.Range(0f,30f);
             if(relativisticDriveEngaged||relativisticDriveCharging)DisengageRelativisticDrive();
             autopilotActive=false;galacticAutopilot=false;autoSpeedDeparturePending=false;
         }
         private void UpdateNpcTracking()
         {
             if(trackingNpc==null)return;
-            if(!DroneTargetValid(trackingNpc)||autopilotActive||IsDocked||jumpTransitActive){trackingNpc=null;return;}
-            Vector3 delta=NpcPosition(trackingNpc)-ship.position;delta.y=0;
+            if(!ShipContactAvailable(trackingNpc)||autopilotActive||IsDocked||jumpTransitActive){StopShipTracking();return;}
+            Vector3 heading=trackingNpc.FlightHeading.sqrMagnitude>.01f?trackingNpc.FlightHeading.normalized:trackingNpc.Velocity.sqrMagnitude>.01f?trackingNpc.Velocity.normalized:ship.forward;
+            Vector3 goal=trackingNpc.Position;
+            if(continuousFollow)goal-=Quaternion.AngleAxis(followAngle,Vector3.up)*heading*followDistance;
+            Vector3 delta=goal-ship.position;delta.y=0;
+            if(continuousFollow){
+                bool leadCharging=trackingNpc.ChargeProgress>0;
+                if((leadCharging||trackingNpc.Relativistic)&&!followDrive&&!relativisticDriveEngaged&&!relativisticDriveCharging&&Time.time>=autoDriveRetryAfter){
+                    ToggleRelativisticDrive();followDrive=relativisticDriveCharging;
+                }
+                if(followDrive&&relativisticDriveCharging){
+                    // Wait for the leader's actual engagement, rather than finishing early.
+                    relativisticCountdown=trackingNpc.Relativistic?.05f:Mathf.Max(.15f,trackingNpc.Definition.rdSpoolTime*ReactorRules.Spool(trackingNpc.DrivePower)*(1f-trackingNpc.ChargeProgress));
+                }
+                if(followDrive&&!leadCharging&&!trackingNpc.Relativistic){DisengageRelativisticDrive();followDrive=false;}
+                if(relativisticDriveEngaged){
+                    rotationInput=Mathf.Clamp(Vector3.SignedAngle(ship.forward,heading,Vector3.up)/15f,-1,1);
+                    return;
+                }
+            }
             float distance=delta.magnitude;
             if(!continuousFollow&&distance<=50){trackingNpc=null;brakeInput=true;return;}
-            Vector3 desired=(continuousFollow?trackingNpc.Velocity:Vector3.zero)+delta.normalized*Mathf.Clamp((distance-50)*.6f,-maxSpeed,maxSpeed);
+            Vector3 desired=(continuousFollow?trackingNpc.Velocity:Vector3.zero)+delta.normalized*Mathf.Clamp((distance-(continuousFollow?0f:50f))*.6f,-maxSpeed,maxSpeed);
             desired=Vector3.ClampMagnitude(desired,maxSpeed);
             Vector3 error=ship.InverseTransformDirection(desired-velocity);
             forwardInput=Mathf.Clamp(error.z/Mathf.Max(1,forwardAcceleration),-1,1);
             lateralInput=Mathf.Clamp(error.x/Mathf.Max(1,lateralAcceleration),-1,1);
-            rotationInput=distance>1?Mathf.Clamp(Vector3.SignedAngle(ship.forward,delta,Vector3.up)/30,-1,1):0;
+            rotationInput=continuousFollow?Mathf.Clamp(Vector3.SignedAngle(ship.forward,heading,Vector3.up)/30,-1,1):distance>1?Mathf.Clamp(Vector3.SignedAngle(ship.forward,delta,Vector3.up)/30,-1,1):0;
             brakeInput=false;
+        }
+        private void StopShipTracking(){
+            trackingNpc=null;
+            if(followDrive&&(relativisticDriveEngaged||relativisticDriveCharging))DisengageRelativisticDrive();
+            followDrive=false;
+        }
+        private void EndShipInteractions(bool all=false){
+            if(all||!ShipContactAvailable(trackingNpc))StopShipTracking();
+            if(all||!ShipContactAvailable(selectedNpc))selectedNpc=null;
+            if(all||!ShipContactAvailable(droneLock))droneLock=null;
+            if(all||!ShipContactAvailable(pendingDroneLock)){pendingDroneLock=null;droneLockProgress=0;}
+            if(all||!ShipContactAvailable(autoAttackTarget)){autoAttack=false;autoAttackTarget=null;}
+            if(identificationTarget!=null&&(all||!ShipContactAvailable(identificationTarget)))FinishIdentificationScan(false);
+            if(cargoScanTarget!=null&&(all||!ShipContactAvailable(cargoScanTarget)))FinishCargoScan("target unavailable");
+            if(towedNpc!=null&&(all||!ShipContactAvailable(towedNpc)))ReleaseTow("target unavailable");
+            engagedNpcs.RemoveWhere(n=>all||!ShipContactAvailable(n));
         }
         private void DrawObjectPortrait(Rect p,Sprite sprite)
         {
@@ -371,7 +409,7 @@ namespace UniCom.Prototype
             if(Vector3.Distance(ship.position,NpcPosition(n))<=500)
                 if(TargetAction(p,slot++,1,"Approach",true))StartNpcTracking(n,false);
             if(TargetAction(p,slot++,2,trackingNpc==n&&continuousFollow?"Stop":"Follow",true))
-            {if(trackingNpc==n&&continuousFollow)trackingNpc=null;else StartNpcTracking(n,true);}
+            {if(trackingNpc==n&&continuousFollow)StopShipTracking();else StartNpcTracking(n,true);}
             if(TargetAction(p,slot++,3,"Hail",true))Log(ShipLog.Category.Communications,"No response to our hail...");
             if(!identified&&TargetAction(p,slot++,4,"Scan",identificationTarget==null&&!relativisticDriveEngaged&&Vector3.Distance(ship.position,NpcPosition(n))<=IdentificationScanRange))StartIdentificationScan(n);
             FillTargetActions(p,slot);

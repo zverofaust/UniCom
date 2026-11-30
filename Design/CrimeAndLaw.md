@@ -8,3 +8,5 @@ PACE (Port Authority & Customs Enforcement), ComSec (Commonwealth Security), UCN
 Sources for existing foundations: WorldTraffic.cs, GalaxyChunkPrototype.cs. See [NPCs](NPCs.md).
 
 **APPROVED refinement:** distinguish standing UniCom traffic (ambient patrols, guards and fleets) from incident-spawned responders. Standing forces are opportunistic wildcards, joining under applicable local recruitment and sensor detection rules; APBs alone do not dispatch distant standing forces. Dedicated responders form the predictable escalating response, spawn for incidents and despawn after response duties conclude. Shared sensor reports guide engaged responders without globally mobilizing ambient traffic.
+
+**IMPLEMENTED (initial source):** NPC customs scan and reciprocal NPC combat foundation. Security incident escalation and Wanted/APB mechanics remain pending.

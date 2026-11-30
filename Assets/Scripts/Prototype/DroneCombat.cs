@@ -252,6 +252,33 @@ namespace UniCom.Prototype
             if(!npcDefenceVisuals.ContainsKey(n))npcDefenceVisuals[n]=new List<LineRenderer>();
             LaunchDrones(n,Mathf.RoundToInt(attack*n.Definition.offensiveEfficiency),true,order);
         }
+        private void UpdateAutonomousCombat(){
+            if(worldTraffic==null)return;
+            foreach(var n in worldTraffic.Ships){
+                var target=n.CombatOpponent;
+                if(!WorldTraffic.ContactAvailable(n)||!WorldTraffic.ContactAvailable(target)||n.Relativistic||target.Relativistic||n.Intent==WorldTraffic.CombatIntent.Escape||Time.time<n.ModuleStunnedUntil||Vector3.Distance(n.Position,target.Position)>n.FireRange)continue;
+                InitDroneNpc(n);InitDroneNpc(target);
+                if(Time.time<n.CombatNextAttack||n.CombatDrones<=0)continue;
+                var order=n.Intent==WorldTraffic.CombatIntent.Engage?CombatOrder.Attack:n.Intent==WorldTraffic.CombatIntent.Defend||n.Intent==WorldTraffic.CombatIntent.Withdraw?CombatOrder.Defend:CombatOrder.Balanced;
+                int wave=Mathf.Min(n.CombatDrones,Mathf.FloorToInt(n.Definition.FireControlCapacity*ReactorRules.Factor(n.FirePower)));
+                if(wave<=0)continue;
+                int attack=Mathf.RoundToInt(wave*OffensiveFraction(order));
+                n.CombatDrones-=wave;n.CombatNextAttack=Time.time+WaveCooldown;
+                n.CombatDefencePool=(wave-attack)*n.Definition.defensiveEfficiency;npcOrders[n]=order;
+                if(Time.time>=target.CombatNextAttack)target.CombatDefencePool=0;
+                var defence=npcOrders.TryGetValue(target,out var existing)?existing:CombatOrder.Attack;
+                float damage=ResolveFire(attack*n.Definition.offensiveEfficiency,ref target.CombatDefencePool,defence,order)*PenetratingDamageMultiplier;
+                if(damage<=0)continue;
+                if(target.Visual!=null)HitDroneNpc(target,damage,n.Position-target.Position);
+                else{
+                    float factor=ReactorRules.ShieldDamage(target.ShieldPower);
+                    float shield=Mathf.Min(target.CombatShields,damage*factor);
+                    target.CombatShields-=shield;target.CombatLastHit=Time.time;
+                    target.CombatHull=Mathf.Max(0,target.CombatHull-damage+shield/factor);
+                    if(target.CombatHull<=0)target.Retired=true;
+                }
+            }
+        }
         private void UpdateDroneCombat()
         {
             EnsureDroneShip();if(droneMaterial==null)return;
@@ -266,7 +293,7 @@ namespace UniCom.Prototype
             if(IsDocked||jumpTransitActive||relativisticDriveEngaged||droneDurability==null||droneDurability.IsDestroyed){engagedNpcs.Clear();defencePool=0;}
             engagedNpcs.RemoveWhere(n=>!DroneTargetValid(n)||ModuleActive("cloak")&&Vector3.Distance(ship.position,n.Position)>25f||Vector3.Distance(ship.position,n.Visual.position)>Mathf.Max(PlayerFireRange,n.Definition.FireControlRange*1.25f));
             if(worldTraffic!=null&&!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed)
-                foreach(var n in worldTraffic.Ships)if((n.TestEnemy&&n.TestAggressive||n.ModuleHostile||n.Intent!=WorldTraffic.CombatIntent.Routine&&n.Intent!=WorldTraffic.CombatIntent.Escape)&&DroneTargetValid(n)&&(!ModuleActive("cloak")||Vector3.Distance(ship.position,n.Position)<=25f)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.FireRange))engagedNpcs.Add(n);
+                foreach(var n in worldTraffic.Ships)if((n.TestEnemy&&n.TestAggressive||n.ModuleHostile||n.CombatOpponent==null&&n.Intent!=WorldTraffic.CombatIntent.Routine&&n.Intent!=WorldTraffic.CombatIntent.Escape)&&DroneTargetValid(n)&&(!ModuleActive("cloak")||Vector3.Distance(ship.position,n.Position)<=25f)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.FireRange))engagedNpcs.Add(n);
             if(worldTraffic!=null){
                 worldTraffic.CombatTargetAvailable=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed;
                 worldTraffic.CombatTargetVelocity=velocity;
@@ -274,6 +301,7 @@ namespace UniCom.Prototype
                 foreach(var n in worldTraffic.Ships)n.CombatAlert=engagedNpcs.Contains(n);
             }
             foreach(var n in engagedNpcs)StartNpcCycle(n);
+            UpdateAutonomousCombat();
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
                 if(n.ShieldPower==0){InitDroneNpc(n);n.CombatShields=0;}
                 else if(n.CombatShields>=0&&!n.ModuleTowed&&!n.Retired&&n.CombatHull>0&&Time.time-n.CombatLastHit>=n.Definition.shieldRegenDelay)

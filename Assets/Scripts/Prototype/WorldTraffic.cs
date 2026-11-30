@@ -55,6 +55,8 @@ namespace UniCom.Prototype
             public int DrivePower=>Profiles[(int)Profile,2];
             public int FirePower=>Profiles[(int)Profile,3];
             internal bool CombatAlert;
+            internal Npc CombatOpponent,InspectionOpponent;
+            internal float NextCivilianInspection;
             public CombatIntent Intent {get;internal set;}
             internal float ThreatUntil, DecisionAt, EscapeUntil;
             internal Vector3 EscapeGoal;
@@ -149,6 +151,34 @@ namespace UniCom.Prototype
             if(n.Authority!=Organization.PACE||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>80||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;return false;}
             if(distance>50){n.SetProfile(ReactorProfile.Interception);n.InspectionUntil=0;n.Velocity=SteerVelocity(n,(observer-n.Position).normalized*Mathf.Min(n.Definition.maxSpeed*n.PropulsionFactor,Mathf.Sqrt(20f*(distance-50f))),dt);if(Clear(n.Position,n.Position+n.Velocity*dt,n))n.Position+=n.Velocity*dt;else n.Velocity=Vector3.zero;}
             else {n.Velocity=Vector3.zero;if(n.InspectionUntil<=0){n.InspectionUntil=Time.time+3;n.InspectionRepeated=false;}}
+            return true;
+        }
+        private bool AdvanceCivilianInspection(Npc n,float dt){
+            if(n.Authority!=Organization.PACE||!ContactAvailable(n)||n.Relativistic||n.ModuleTowed||Time.time<n.ModuleStunnedUntil||n.ModuleHostile||n.CombatOpponent!=null)return false;
+            var target=n.InspectionOpponent;
+            if(!ContactAvailable(target)||target.Relativistic||target.CombatOpponent!=null||Vector3.Distance(n.Position,target.Position)>80f){
+                n.InspectionOpponent=null;n.InspectionUntil=0;
+                if(simulationTime<n.NextCivilianInspection||Time.time<n.InspectionReady)return false;
+                n.NextCivilianInspection=simulationTime+10f;
+                float best=80f;
+                foreach(var candidate in ships){
+                    if(candidate==n||!ContactAvailable(candidate)||candidate.Relativistic||candidate.Authority!=Organization.None||candidate.TestEnemy||candidate.CombatOpponent!=null)continue;
+                    float d=Vector3.Distance(n.Position,candidate.Position);
+                    if(d<best){best=d;target=candidate;}
+                }
+                if(best>=80f)return false;
+                n.InspectionOpponent=target;
+            }
+            float distance=Vector3.Distance(n.Position,target.Position);
+            n.SetProfile(ReactorProfile.Interception);
+            Vector3 delta=target.Position-n.Position;
+            CombatMove(n,target.Velocity+delta.normalized*Mathf.Clamp((distance-40f)*.8f,-20f,40f),dt);
+            if(distance>50f){n.InspectionUntil=0;return true;}
+            if(n.InspectionUntil<=0)n.InspectionUntil=Time.time+3f;
+            if(Time.time>=n.InspectionUntil){
+                n.InspectionUntil=0;n.InspectionOpponent=null;n.InspectionReady=Time.time+300f;
+                if(target.Cargo.Quantity(Commodity.BlackMarketGoods)>0){n.CombatOpponent=target;target.CombatOpponent=n;n.DecisionAt=target.DecisionAt=0;}
+            }
             return true;
         }
         private void AdvanceTestEnemyPursuit(Npc n,float dt,Vector3 observer){bool old=n.TestAggressive;n.TestAggressive=true;AdvanceTestEnemy(n,dt,observer);n.TestAggressive=old;}
@@ -999,12 +1029,16 @@ namespace UniCom.Prototype
         public float ObservedEnemyStrength=1f;
         public bool CombatTargetAvailable;
         public Vector3 CombatTargetVelocity;
+        internal static bool ContactAvailable(Npc n)=>n!=null&&!n.Retired&&n.State!=State.Docked&&n.State!=State.Jumping;
         private void AssessCombat(Npc n,Vector3 observer)
         {
-            if(n.Retired||n.State==State.Docked||n.State==State.Jumping)return;
+            if(!ContactAvailable(n)){n.CombatOpponent=null;n.InspectionOpponent=null;return;}
+            if(!ContactAvailable(n.CombatOpponent))n.CombatOpponent=null;
+            var opponent=n.CombatOpponent;
+            if(opponent!=null)observer=opponent.Position;
             float distance=Vector3.Distance(n.Position,observer);
             bool visible=CombatTargetAvailable&&(!PlayerCloaked||distance<=25f);
-            bool threatened=visible&&(n.CombatAlert||n.ModuleHostile||n.TestAggressive||simulationTime<n.ThreatUntil);
+            bool threatened=opponent!=null||visible&&(n.CombatAlert||n.ModuleHostile||n.TestAggressive||simulationTime<n.ThreatUntil);
             if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted)return;
             if(!threatened){if(n.Intent!=CombatIntent.Routine){StopNpcDrive(n);n.Path=null;}n.Intent=CombatIntent.Routine;n.EscapeDriving=false;n.EscapeRoute=null;return;}
             if(simulationTime<n.DecisionAt)return;
@@ -1015,10 +1049,10 @@ namespace UniCom.Prototype
             float strength=(n.Definition.hull+n.Definition.shields)*Mathf.Max(1,n.Definition.FireControlCapacity);
             float support=0;
             foreach(var ally in ships)if(ally!=n&&!ally.Retired&&ally.Authority==n.Authority&&n.Authority!=Organization.None&&Vector3.Distance(ally.Position,n.Position)<250f)support+=.2f;
-            float ratio=strength/Mathf.Max(1,ObservedEnemyStrength)*(hull*.65f+shield*.35f)*(1f+Mathf.Min(1,support));
+            float ratio=strength/Mathf.Max(1,opponent!=null?(opponent.Definition.hull+opponent.Definition.shields)*Mathf.Max(1,opponent.Definition.FireControlCapacity):ObservedEnemyStrength)*(hull*.65f+shield*.35f)*(1f+Mathf.Min(1,support));
             bool civilian=n.Authority==Organization.None&&n.Affiliation!=Npc.Allegiance.Pirate&&!n.TestEnemy;
             float courage=n.Authority==Organization.Navy?.22f:n.Authority==Organization.ComSec?.35f:.5f;
-            if(civilian||hull<courage||ammo<.08f||ratio<.18f){
+            if((civilian&&n.Id%2==0)||hull<courage||ammo<.08f||ratio<.18f){
                 StopNpcDrive(n);n.Intent=CombatIntent.Escape;n.EscapeUntil=simulationTime+18f;n.EscapeRoute=null;n.EscapeDriving=false;n.EscapeCompleted=false;n.Path=null;return;
             }
             n.Intent=hull<.65f||shield<.2f?CombatIntent.Withdraw:ratio<.65f?CombatIntent.Defend:distance>n.Definition.FireControlRange*.8f?CombatIntent.Pursue:CombatIntent.Engage;
@@ -1075,6 +1109,7 @@ namespace UniCom.Prototype
         }
         private void AdvanceTestEnemy(Npc npc,float dt,Vector3 observer)
         {
+            if(ContactAvailable(npc.CombatOpponent))observer=npc.CombatOpponent.Position;
             if(npc.Intent==CombatIntent.Escape){AdvanceEscape(npc,dt,observer);return;}
             if(npc.Relativistic)StopNpcDrive(npc);
             if(npc.Intent==CombatIntent.Routine){CombatMove(npc,Vector3.zero,dt);return;}
@@ -1085,7 +1120,7 @@ namespace UniCom.Prototype
             float radial=Mathf.Clamp((distance-preferred)*.8f,-speed,speed);
             if(npc.Intent==CombatIntent.Withdraw)radial=Mathf.Min(radial,-speed*.5f);
             Vector3 tangent=Vector3.Cross(Vector3.up,toward)*(npc.Id%2==0?1:-1);
-            Vector3 desired=toward*radial+tangent*speed*.2f+CombatTargetVelocity*.6f;
+            Vector3 desired=toward*radial+tangent*speed*.2f+ (ContactAvailable(npc.CombatOpponent)?npc.CombatOpponent.Velocity:CombatTargetVelocity)*.6f;
             CombatMove(npc,Vector3.ClampMagnitude(desired,speed),dt);
         }
         public void Tick(float dt, Vector3 observer)
@@ -1117,6 +1152,7 @@ namespace UniCom.Prototype
                     if (npc.Duty == Assignment.Fleet) continue;
                     npc.PreviousPosition = npc.Position;
                     if(!npc.Retired&&!npc.ModuleTowed&&Time.time>=npc.ModuleStunnedUntil&&npc.Intent!=CombatIntent.Routine){AdvanceTestEnemy(npc,Step,observer);continue;}
+                    if(AdvanceCivilianInspection(npc,Step))continue;
                     if(AdvanceInspection(npc,Step,observer))continue;
                     if(Time.time<npc.ModuleStunnedUntil&&!npc.Retired){npc.Relativistic=false;npc.Spool=0;npc.Position+=npc.Velocity*Step;}
                     else if(npc.TestEnemy){if(!npc.Retired)AdvanceTestEnemy(npc,Step,observer);}

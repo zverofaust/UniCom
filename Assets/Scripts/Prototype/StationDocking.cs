@@ -34,6 +34,7 @@ namespace UniCom.Prototype
         private void EnterStationDock(GalaxyChunkPrototype.Body station)
         {
             if (station == null || station.Kind != GalaxyChunkPrototype.BodyKind.Station) return;
+            EndShipInteractions(true);
             dockedStation = station;
             RaiseWindow(7);
             Log(ShipLog.Category.Navigation,"Docking complete: "+station.Name+".");
