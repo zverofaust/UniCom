@@ -305,7 +305,7 @@ namespace UniCom.Prototype
             }
             if(!DroneTargetValid(droneLock)||Vector3.Distance(ship.position,droneLock.Visual.position)>BaseSensorRange)droneLock=null;
             if(!DroneTargetValid(pendingDroneLock)||Vector3.Distance(ship.position,pendingDroneLock.Visual.position)>BaseSensorRange){pendingDroneLock=null;droneLockProgress=0;}
-            else {droneLockProgress+=dt;if(droneLockProgress>=TargetLockDuration){droneLock=pendingDroneLock;pendingDroneLock=null;droneLockProgress=0;}}
+            else {droneLockProgress+=dt;if(droneLockProgress>=TargetLockDuration){droneLock=pendingDroneLock;pendingDroneLock=null;droneLockProgress=0;if(!identifiedShips.Contains(droneLock))StartIdentificationScan(droneLock);}}
         }
         private void DrawDroneSupply(float x,float y,float w)
         {
