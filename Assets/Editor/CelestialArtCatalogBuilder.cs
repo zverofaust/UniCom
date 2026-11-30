@@ -31,6 +31,8 @@ public static class CelestialArtCatalogBuilder
                 catalog = ScriptableObject.CreateInstance<CelestialArtCatalog>();
                 AssetDatabase.CreateAsset(catalog, CatalogPath);
             }
+            catalog.asteroids = FolderPool(Root + "Asteroids");
+            catalog.comets = FolderPool(Root + "Comets");
             catalog.classD = Pool('D');
             catalog.classH = Pool('H');
             catalog.classJ = Pool('J');
@@ -73,9 +75,10 @@ public static class CelestialArtCatalogBuilder
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
-    private static Sprite[] Pool(char type)
+    private static Sprite[] Pool(char type) => FolderPool(Root + "Planets/Class " + type);
+
+    private static Sprite[] FolderPool(string folder)
     {
-        string folder = Root + "Planets/Class " + type;
         string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { folder });
         var paths = new List<string>();
         foreach (string guid in guids)

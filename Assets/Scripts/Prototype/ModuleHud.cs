@@ -221,16 +221,11 @@ namespace UniCom.Prototype
         private Sprite[] asteroidArt,cometArt;
         private Sprite[] ResourceArt(bool comet){
             var cached=comet?cometArt:asteroidArt;if(cached!=null)return cached;
-            var folder=comet?"Comets":"Asteroids";
-            var pool=Resources.LoadAll<Sprite>(folder).ToList();
-            if(pool.Count==0){
-                string prefix=comet?"comet_":"asteroid_";
-                pool.AddRange(Resources.LoadAll<Sprite>("Bodies").Where(x=>x.name.StartsWith(prefix)));
-                if(pool.Count==0)foreach(var texture in Resources.LoadAll<Texture2D>("Bodies").Where(x=>x.name.StartsWith(prefix)))
-                    pool.Add(Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),100f));
-            }
-            if(comet)cometArt=pool.ToArray();else asteroidArt=pool.ToArray();
-            return comet?cometArt:asteroidArt;
+            var catalog=Resources.Load<CelestialArtCatalog>("UniComCelestialArt");
+            var pool=catalog==null?null:comet?catalog.comets:catalog.asteroids;
+            var sprites=pool==null?new Sprite[0]:pool.Where(x=>x!=null).ToArray();
+            if(comet)cometArt=sprites;else asteroidArt=sprites;
+            return sprites;
         }
         private void SpawnResource(Vector3 origin,bool interstellar,bool chart=false)
         {

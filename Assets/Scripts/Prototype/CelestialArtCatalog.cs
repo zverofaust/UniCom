@@ -5,6 +5,7 @@ namespace UniCom.Prototype
     // Editor-generated references; the original PNGs remain in Assets/Art.
     public sealed class CelestialArtCatalog : ScriptableObject
     {
+        public Sprite[] asteroids, comets;
         public Sprite[] classD, classH, classJ, classK, classL, classM, classO, classY;
         public Sprite yellowDwarf, orangeDwarf, redDwarf, redGiant;
         public Sprite whiteDwarf, neutron, protostar, blueGiant;
