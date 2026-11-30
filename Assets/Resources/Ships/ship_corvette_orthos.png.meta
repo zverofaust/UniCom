@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 9546b7deed62f1147abae57644b58344
+guid: 2604d17f32da61b4abdf894895f2d1bc
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -5719721549960719338
-    second: ship_merchant_odyssey_0
+      213: -6369395870572652006
+    second: ship_corvette_orthos_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_merchant_odyssey_0
+      name: ship_corvette_orthos_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 46
-        height: 88
+        width: 34
+        height: 61
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 614d1700e877f90b0800000000000000
-      internalID: -5719721549960719338
+      spriteID: a1a5da4c33c5b97a0800000000000000
+      internalID: -6369395870572652006
       vertices: []
       indices: 
       edges: []

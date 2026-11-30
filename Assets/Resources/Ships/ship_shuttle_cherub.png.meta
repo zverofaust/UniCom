@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 52cfb65f1dbdb1a41ae66b70c8a299fb
+guid: 31f77fc07e5a0034db2ce147673d32dc
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 2583495668406959494
-    second: ship_shuttle_frankfurt_0
+      213: -5004278766104059191
+    second: ship_shuttle_cherub_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_shuttle_frankfurt_0
+      name: ship_shuttle_cherub_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 40
-        height: 37
+        width: 25
+        height: 29
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 68d382a5f9b6ad320800000000000000
-      internalID: 2583495668406959494
+      spriteID: 9c2665dd9fa3d8ab0800000000000000
+      internalID: -5004278766104059191
       vertices: []
       indices: 
       edges: []
