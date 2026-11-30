@@ -40,40 +40,50 @@ namespace UniCom.Prototype
             var d=activeShipDefinition;if(d==null||!HasHangar(dockedStation))return;
             if(!ReferenceEquals(moduleShopOwner,d)||moduleShopStation!=dockedStation){moduleShopOwner=d;moduleShopStation=dockedStation;selectedModuleSlot=-1;selectedShopModule=null;pendingModule=null;moduleScroll=Vector2.zero;}
             var slots=ModuleSlotContents(d);
-            float sw=(rect.width-12)/3f;
+            float cell=(rect.width-12)/3f,sw=cell*.75f;
             var slotStyle=new GUIStyle(GUI.skin.button){wordWrap=true,alignment=TextAnchor.MiddleCenter};
             for(int i=0;i<3;i++){
-                Rect box=new Rect(rect.x+i*(sw+6),rect.y,sw,58);
+                Rect box=new Rect(rect.x+i*(cell+6)+(cell-sw)*.5f,rect.y,sw,58);
                 bool usable=i<d.auxiliarySlots;
                 if(!usable){DrawReadoutInset(box);continue;}
                 string label="SLOT "+(i+1)+"\n"+(slots[i]?.name??"Empty");
                 if(GUI.Toggle(box,selectedModuleSlot==i,label,slotStyle)&&selectedModuleSlot!=i){selectedModuleSlot=i;selectedShopModule=null;moduleScroll=Vector2.zero;}
+                if(slots[i]!=null&&GUI.Button(new Rect(box.x,box.yMax+2,box.width,20),"Uninstall")){pendingModule=slots[i];pendingModuleRemoval=true;}
             }
-            GUI.Label(new Rect(rect.x,rect.y+60,rect.width,20),"Module Slots: "+slots.Count(a=>a!=null)+" / "+d.auxiliarySlots+"    Credits: "+playerCredits.ToString("N0")+" ₵");
+            GUI.Label(new Rect(rect.x,rect.y+82,rect.width,20),"Module Slots: "+slots.Count(a=>a!=null)+" / "+d.auxiliarySlots+"    Credits: "+playerCredits.ToString("N0")+" ₵");
             if(selectedModuleSlot<0||selectedModuleSlot>=d.auxiliarySlots)return;
             var installed=slots[selectedModuleSlot];
-            var list=new Rect(rect.x,rect.y+84,rect.width,Mathf.Max(24,rect.height-126));
+            var list=new Rect(rect.x,rect.y+106,rect.width,Mathf.Max(24,rect.height-148));
             DrawReadoutInset(list);
             var visible=ModuleDefinition.Catalogue.Where(m=>StationOffersModule(dockedStation,m)||d.installedModules.Contains(m.id)).ToArray();
-            float w=Mathf.Max(1,list.width-24),y=0;
-            moduleScroll=GUI.BeginScrollView(new Rect(list.x+4,list.y+4,list.width-8,list.height-8),moduleScroll,new Rect(0,0,w,Mathf.Max(30,3*25+visible.Length*30)));
+            float w=Mathf.Max(1,list.width-24),y=24;
+            var right=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight};
+            moduleScroll=GUI.BeginScrollView(new Rect(list.x+4,list.y+4,list.width-8,list.height-8),moduleScroll,new Rect(0,0,w,Mathf.Max(30,24+3*25+visible.Length*26)));
+            GUI.Label(new Rect(5,0,w*.6f,22),"Module Type");GUI.Label(new Rect(w*.6f,0,w*.15f,22),"Slots",right);GUI.Label(new Rect(w*.75f,0,w*.25f-5,22),"Cost (₵)",right);
             string[] categories={"EXPLORATION","UTILITY","SECURITY"};
             for(int cat=0;cat<3;cat++){
                 GUI.Label(new Rect(4,y,w-8,23),categories[cat],new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold});y+=25;
-                foreach(var m in visible.Where(a=>ModuleCategory(a.id)==cat).OrderBy(a=>!a.Compatible(d)).ThenBy(a=>a.price)){
+                foreach(var m in visible.Where(a=>ModuleCategory(a.id)==cat).OrderBy(a=>!a.Compatible(d)).ThenBy(a=>a.price).ThenBy(a=>a.slots)){
                     bool owned=d.installedModules.Contains(m.id),compatible=m.Compatible(d);
                     string status=owned?"Installed":!compatible?"Incompatible hull":slots.Count(a=>a!=null)+m.slots>d.auxiliarySlots?"Insufficient slots":playerCredits<m.price?"Insufficient credits":"";
-                    bool old=GUI.enabled;GUI.enabled=old&&installed==null&&compatible&&!owned;
-                    if(GUI.Toggle(new Rect(3,y,w-6,27),selectedShopModule==m,m.name+"  |  "+m.slots+" slot"+(m.slots==1?"":"s")+"  |  "+m.price.ToString("N0")+" ₵"+(status==""?"":"  |  "+status),"Button"))selectedShopModule=m;
-                    GUI.enabled=old;y+=30;
+                    Rect row=new Rect(3,y,w-6,25);
+                    bool selectable=installed==null&&compatible&&!owned;
+                    if(Event.current.type==EventType.MouseDown&&Event.current.button==0&&row.Contains(Event.current.mousePosition)&&selectable){selectedShopModule=m;Event.current.Use();}
+                    if(selectedShopModule==m)DrawRadarLine(row,new Color(.18f,.35f,.45f));
+                    else if(((int)y/26)%2==0)DrawRadarLine(row,new Color(.10f,.15f,.19f));
+                    Color oldColor=GUI.contentColor;if(!compatible||owned)GUI.contentColor=new Color(.48f,.53f,.58f);
+                    GUI.Label(new Rect(6,y,w*.6f-6,25),new GUIContent(m.name,status));
+                    GUI.Label(new Rect(w*.6f,y,w*.15f,25),m.slots.ToString(),right);
+                    GUI.Label(new Rect(w*.75f,y,w*.25f-5,25),m.price.ToString("N0"),right);
+                    GUI.contentColor=oldColor;y+=26;
                 }
             }
             GUI.EndScrollView();
             Rect action=new Rect(rect.x,rect.yMax-34,rect.width,32);
             bool previous=GUI.enabled;
-            GUI.enabled=previous&&(installed!=null||CanInstallShopModule(selectedShopModule,d));
-            if(GUI.Button(action,installed!=null?"Uninstall":selectedShopModule==null?"Select a Module":"Purchase & Install")){
-                pendingModule=installed??selectedShopModule;pendingModuleRemoval=installed!=null;
+            GUI.enabled=previous&&installed==null&&CanInstallShopModule(selectedShopModule,d);
+            if(GUI.Button(action,selectedShopModule==null?"Select a Module":"Purchase & Install")){
+                pendingModule=selectedShopModule;pendingModuleRemoval=false;
             }
             GUI.enabled=previous;
         }

@@ -218,7 +218,7 @@ namespace UniCom.Prototype
         reference=reference??d;
         if(shipInfoSpriteId!=d.sprite){shipInfoSpriteId=d.sprite;shipInfoSprite=Resources.Load<Sprite>("Ships/"+d.sprite);}
         float width=viewport.width-20,half=(width-10)*.5f;
-        scroll=GUI.BeginScrollView(viewport,scroll,new Rect(0,0,width,Mathf.Max(viewport.height,520)));
+        scroll=GUI.BeginScrollView(viewport,scroll,new Rect(0,0,width,Mathf.Max(viewport.height,610)));
         DrawShipRadar(new Rect(0,0,half,230),d,purchase?reference:null);
         float y=0,x=half+10;
         InfoHeading(x,ref y,half,ShipTypeLabel(d).ToUpperInvariant()+(d.unicomVariant?" | UNICOM":""));
@@ -227,7 +227,8 @@ namespace UniCom.Prototype
         InfoProfileMeter(x,ref y,half,"Hull",!purchase&&droneDurability!=null?droneDurability.Hull:d.hull,d.hull,reference.hull,new Color(.25f,.85f,.4f),purchase);
         InfoProfileMeter(x,ref y,half,"Shields",!purchase&&droneDurability!=null?droneDurability.Shields:d.shields,d.shields,reference.shields,new Color(.2f,.6f,1f),purchase);
         InfoProfileMeter(x,ref y,half,"Ordnance",purchase?d.OrdnanceCapacity:droneStock,d.OrdnanceCapacity,reference.OrdnanceCapacity,new Color(.9f,.65f,.25f),purchase);
-        y=240;x=0;
+        DrawProfileModuleSlots(new Rect(x,y,half,94),d);
+        y=Mathf.Max(240,y+100);float statsY=y;x=0;
         InfoHeading(x,ref y,half,"FLIGHT");
         ComparedStat(x,ref y,half,"Speed",d.maxSpeed,reference.maxSpeed," SU/s");
         ComparedStat(x,ref y,half,"Acceleration",d.forwardThrust/Mathf.Max(.1f,d.mass),reference.forwardThrust/Mathf.Max(.1f,reference.mass)," SU/s");
@@ -237,7 +238,7 @@ namespace UniCom.Prototype
         ComparedStat(x,ref y,half,"Interstellar Speed",d.maxSpeed*d.rdInterstellarMultiplier,reference.maxSpeed*reference.rdInterstellarMultiplier," SU/s");
         ComparedStat(x,ref y,half,"Spool-Up Time",d.rdSpoolTime,reference.rdSpoolTime," s",true);
         ComparedStat(x,ref y,half,"Cooldown",d.rdCooldown,reference.rdCooldown," s",true);
-        x=half+10;y=240;
+        x=half+10;y=statsY;
         InfoHeading(x,ref y,half,"COMBAT");
         ComparedStat(x,ref y,half,"Fire Control",d.FireControlCapacity,reference.FireControlCapacity);
         ComparedStat(x,ref y,half,"Range",d.FireControlRange,reference.FireControlRange," SU");
@@ -247,9 +248,58 @@ namespace UniCom.Prototype
         InfoHeading(x,ref y,half,"HULL & SYSTEMS");
         InfoStat(x,ref y,half,"Mass",InfoNumber(d.mass),purchase?null:InfoComparison(d.mass,reference.mass,true));
         ComparedStat(x,ref y,half,"Cargo Capacity",d.cargoCapacity,reference.cargoCapacity);
-        ComparedStat(x,ref y,half,"Upgrade Slots",d.auxiliarySlots,reference.auxiliarySlots);
+        ComparedStat(x,ref y,half,"Module Slots",d.auxiliarySlots,reference.auxiliarySlots);
         InfoStat(x,ref y,half,"Reactor Capacity",ReactorCapacity.ToString());
         GUI.EndScrollView();
+    }
+    private Texture2D moduleHexTexture;
+    private Vector2 maintenanceProfileScroll;
+    private void DrawProfileModuleSlots(Rect rect,ShipDefinition d)
+    {
+        DrawReadoutInset(rect);
+        int count=Mathf.Clamp(d.auxiliarySlots,0,3);
+        if(count==0){GUI.Label(rect,"No module slots",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter});return;}
+        if(moduleHexTexture==null){
+            moduleHexTexture=new Texture2D(64,64,TextureFormat.RGBA32,false);moduleHexTexture.filterMode=FilterMode.Bilinear;
+            for(int yy=0;yy<64;yy++)for(int xx=0;xx<64;xx++){
+                float a=Mathf.Abs((xx+.5f)/32f-1f),b=Mathf.Abs((yy+.5f)/32f-1f);
+                moduleHexTexture.SetPixel(xx,yy,b<=.87f&&a+b*.57735f<=1f?Color.white:Color.clear);
+            }moduleHexTexture.Apply();
+        }
+        var slots=ModuleSlotContents(d);float cell=(rect.width-8)/count;
+        var label=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter,wordWrap=true};
+        Color old=GUI.color;
+        for(int i=0;i<count;i++){
+            float cx=rect.x+4+cell*(i+.5f),side=Mathf.Min(cell-4,70);
+            GUI.Label(new Rect(cx-cell/2,rect.y+2,cell,18),"Module Slot "+(i+1),label);
+            Rect hex=new Rect(cx-side/2,rect.y+20+(70-side)/2,side,side);
+            GUI.color=new Color(.32f,.44f,.52f);GUI.DrawTexture(hex,moduleHexTexture);
+            GUI.color=slots[i]==null?new Color(.045f,.075f,.10f):new Color(.20f,.43f,.53f);
+            GUI.DrawTexture(new Rect(hex.x+3,hex.y+3,hex.width-6,hex.height-6),moduleHexTexture);
+            GUI.color=old;
+            if(slots[i]!=null)GUI.Label(new Rect(cx-cell/2+2,hex.y,cell-4,hex.height),slots[i].name,label);
+        }
+        GUI.color=old;
+    }
+    private void DrawHangarMaintenance(Rect area)
+    {
+        EnsureDroneShip();var d=activeShipDefinition;if(d==null||droneDurability==null)return;
+        SyncModuleStates();
+        float damage=Mathf.Max(0,droneDurability.MaxHull-droneDurability.Hull);
+        long repair=System.Math.Max(0L,(long)System.Math.Ceiling(damage*5f));
+        int missing=Mathf.Max(0,d.OrdnanceCapacity-droneStock);
+        moduleStates.TryGetValue("probe",out var probe);
+        int probes=probe==null?0:Mathf.Max(0,5-probe.charges);
+        long replenish=(long)missing*DronePrice+probes*1000L;
+        float bw=(area.width-6)/2;
+        bool old=GUI.enabled;GUI.enabled=old&&repair>0&&playerCredits>=repair;
+        if(GUI.Button(new Rect(area.x,area.y,bw,32),"Repair Hull for "+repair.ToString("N0")+" ₵")){playerCredits-=repair;droneDurability.RepairHull(damage);Log(ShipLog.Category.Commerce,"Hull repaired for "+repair.ToString("N0")+" ₵.");}
+        GUI.enabled=old&&replenish>0&&playerCredits>=replenish;
+        if(GUI.Button(new Rect(area.x+bw+6,area.y,bw,32),"Replenish Consumables for "+replenish.ToString("N0")+" ₵")){playerCredits-=replenish;droneStock+=missing;if(probe!=null)probe.charges+=probes;Log(ShipLog.Category.Commerce,"Consumables replenished for "+replenish.ToString("N0")+" ₵.");}
+        GUI.enabled=old;
+        GUI.Label(new Rect(area.x,area.y+34,area.width,24),d.displayName+"-class   |   Credits: "+playerCredits.ToString("N0")+" ₵");
+        if(infoBaseId!=d.id||infoBase==null){infoBaseId=d.id;infoBase=ShipDefinition.Resolve(d.id);}
+        DrawShipProfile(new Rect(area.x,area.y+60,area.width,Mathf.Max(1,area.height-60)),ref maintenanceProfileScroll,d,infoBase,false);
     }
     private string hudTipText;
     private Rect hudTipAnchor;

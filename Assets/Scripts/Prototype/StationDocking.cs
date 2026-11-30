@@ -7,7 +7,7 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private enum DockPage { Overview, Market, Hangar, Contacts, SystemTelemetry, CriminalActivity }
-        private enum DockMarketTab { Commodities, Ships, MarketLeads, Consumables }
+        private enum DockMarketTab { Commodities, Consumables, Ships, MarketLeads }
         private int hangarTab;
         private DockPage dockPage = DockPage.Overview;
         private DockMarketTab dockMarketTab = DockMarketTab.Commodities;
@@ -193,7 +193,7 @@ namespace UniCom.Prototype
 
             dockingWindowMinimized=false;
             float contentY = outer.y + 110f;
-            float contentHeight = height - 180f;
+            float contentHeight = height - 122f;
             float menuWidth = 170f;
             var menu = new Rect(outer.x + 8f, contentY, menuWidth, contentHeight);
             var body = new Rect(menu.xMax + 8f, contentY,
@@ -236,10 +236,16 @@ namespace UniCom.Prototype
             }
             else if (dockPage == DockPage.Market)
             {
-                string[] tabs={"Commodities","Ships","Market Leads","Consumables"};
+                string[] tabs={"Commodities","Consumables","Ships","Market Leads"};
                 float tw=w/4f;
-                for(int i=0;i<4;i++)
-                    if(GUI.Toggle(new Rect(x+i*tw,y,tw-2,32),dockMarketTab==(DockMarketTab)i,tabs[i],"Button"))dockMarketTab=(DockMarketTab)i;
+                if(dockMarketTab==DockMarketTab.Ships&&!HasHangar(dockedStation))dockMarketTab=DockMarketTab.Commodities;
+                for(int i=0;i<4;i++){
+                    Rect tab=new Rect(x+i*tw,y,tw-2,32);
+                    bool available=(DockMarketTab)i!=DockMarketTab.Ships||HasHangar(dockedStation);
+                    bool old=GUI.enabled;GUI.enabled=old&&available;
+                    if(GUI.Toggle(tab,dockMarketTab==(DockMarketTab)i,tabs[i],"Button")&&available)dockMarketTab=(DockMarketTab)i;
+                    GUI.enabled=old;if(!available)QueueHudTooltip(tab,"Service Unavailable");
+                }
                 var area=new Rect(x,y+40,w,body.yMax-y-46);
                 if(dockMarketTab==DockMarketTab.Commodities)DrawCommodityMarket(area);
                 else if(dockMarketTab==DockMarketTab.Ships)
@@ -257,7 +263,7 @@ namespace UniCom.Prototype
                 for(int i=0;i<3;i++)
                     if(GUI.Toggle(new Rect(x+i*tw,y,tw-2,32),hangarTab==i,tabs[i],"Button"))hangarTab=i;
                 var area=new Rect(x,y+40,w,body.yMax-y-46);
-                if(hangarTab==0)DrawDroneSupply(x,y+40,w);
+                if(hangarTab==0)DrawHangarMaintenance(area);
                 else if(hangarTab==1)DrawShipUpgrades(area);
                 else DrawModules(area);
             }
@@ -276,8 +282,8 @@ namespace UniCom.Prototype
                     "Credit robbery, commodity theft, black market access and illegal " +
                     "missions will be available here once the criminal systems exist.", paragraph);
             }
-            if (GUI.Button(new Rect(outer.x + 16f, outer.yMax - 61f,
-                width - 32f, 45f), "UNDOCK"))
+            if (GUI.Button(new Rect(menu.x + 8f, menu.yMax - 49f,
+                menu.width - 16f, 41f), "UNDOCK"))
                 UndockFromStation();
         }
         private Vector2 telemetryPan;

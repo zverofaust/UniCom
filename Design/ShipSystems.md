@@ -47,3 +47,5 @@ Approved Shipyard spaceship, Research Outpost laboratory flask and Commercial Hu
 Probe Launcher now has independent reactor allocation (2 power), replacing Fire Control dependency. Market Receiver expanding ring disappears at maximum radius.
 
 Module uninstall now permanently destroys equipment without refund; removal reduces module investment. Station purchase/removal requires explicit confirmation. Existing trade-in rules otherwise unchanged.
+
+Hangar maintenance full hull repair provisional price 5 cedi per missing HP rounded up; full consumable refill uses existing ordnance and probe prices, requires sufficient credits for entire refill.
