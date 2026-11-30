@@ -42,3 +42,5 @@ Supersession: context buttons use the approved imported PNG artwork directly fro
 Context hover uses the new Input System. Sensor glyphs have black outlines; stations render and hit-test ahead of overlapping contacts. Compact ship identification scan is a provisional instant standard-sensor action within sensor range, distinct from cargo scanning; scanned ships reveal live operational details until retired.
 
 Identification scans now take two seconds, with one white beam sweep across the target; information unlocks on successful completion. Scans abort on docking, destruction, R-Drive/jump transit or loss of target/range.
+
+Standard identification scan beam is thinner and more translucent than the cargo scanner beam.

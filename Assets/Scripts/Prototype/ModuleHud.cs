@@ -59,8 +59,8 @@ namespace UniCom.Prototype
             if(Time.time>=identificationScanEnds){FinishIdentificationScan(true);return;}
             if(identificationRay==null)identificationRay=DroneLine("Identification scanner beam");
             identificationRay.enabled=true;identificationRay.positionCount=2;
-            identificationRay.startWidth=.15f;identificationRay.endWidth=.35f;
-            identificationRay.startColor=identificationRay.endColor=new Color(1,1,1,.9f);
+            identificationRay.startWidth=.065f;identificationRay.endWidth=.12f;
+            identificationRay.startColor=identificationRay.endColor=new Color(1,1,1,.32f);
             float sweep=Mathf.Clamp01(1f-(identificationScanEnds-Time.time)/IdentificationScanDuration);
             Vector3 side=Vector3.Cross(Vector3.up,(n.Position-ship.position).normalized);
             identificationRay.SetPosition(0,ship.position+Vector3.up);
@@ -79,17 +79,48 @@ namespace UniCom.Prototype
             cargoScanRay.SetPosition(0,ship.position+Vector3.up);cargoScanRay.SetPosition(1,n.Position+side*Mathf.Lerp(-n.Definition.visualLength*.35f,n.Definition.visualLength*.35f,sweep)+Vector3.up);
         }
         private string ModuleName(string id)=>ModuleDefinition.Catalogue.FirstOrDefault(m=>m.id==id)?.name??id;
+        private ParticleSystem extractionSparks;
         private void DrawSalvageRay(){
-            if(extractionTarget==null||!ModuleActive(extractionKind)||IsDocked||playerWrecked){
-                if(salvageRay!=null)salvageRay.enabled=false;return;
+            if(extractionTarget==null||!ModuleActive(extractionKind)||IsDocked||playerWrecked||relativisticDriveEngaged){
+                if(salvageRay!=null)salvageRay.enabled=false;
+                if(extractionSparks!=null&&extractionSparks.isEmitting)extractionSparks.Stop(true,ParticleSystemStopBehavior.StopEmitting);
+                return;
             }
             if(salvageRay==null)salvageRay=DroneLine("Salvage beam");
             salvageRay.enabled=true;salvageRay.positionCount=2;salvageRay.startWidth=.12f;salvageRay.endWidth=.18f;
             salvageRay.startColor=salvageRay.endColor=extractionKind=="mining"?new Color(1,.12f,.08f,.95f):new Color(1,.86f,.15f,.9f);
             Vector3 side=Vector3.Cross(Vector3.up,(extractionTarget.position-ship.position).normalized);
             float width=extractionTarget.visualSize;
+            Vector3 impact=extractionTarget.position+side*Mathf.Sin(Time.time*3)*width*.35f+Vector3.up;
             salvageRay.SetPosition(0,ship.position+Vector3.up);
-            salvageRay.SetPosition(1,extractionTarget.position+side*Mathf.Sin(Time.time*3)*width*.35f+Vector3.up);
+            salvageRay.SetPosition(1,impact);
+            if(extractionSparks==null){
+                var go=new GameObject("Extraction impact sparks");
+                go.transform.SetParent(ship,false);
+                extractionSparks=go.AddComponent<ParticleSystem>();
+                extractionSparks.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main=extractionSparks.main;
+                main.loop=true;main.playOnAwake=false;main.simulationSpace=ParticleSystemSimulationSpace.World;
+                main.startLifetime=new ParticleSystem.MinMaxCurve(.12f,.35f);
+                main.startSpeed=new ParticleSystem.MinMaxCurve(2f,7f);
+                main.startSize=new ParticleSystem.MinMaxCurve(.07f,.22f);
+                main.maxParticles=48;
+                var emission=extractionSparks.emission;emission.rateOverTime=24f;
+                var shape=extractionSparks.shape;shape.shapeType=ParticleSystemShapeType.Cone;shape.angle=55f;shape.radius=.06f;
+                var fade=extractionSparks.colorOverLifetime;fade.enabled=true;
+                var gradient=new Gradient();
+                gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(new Color(1,.48f,.12f),1)},new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(.8f,.25f),new GradientAlphaKey(0,1)});
+                fade.color=new ParticleSystem.MinMaxGradient(gradient);
+                ConfigureRecoverableParticles(extractionSparks);
+                var renderer=extractionSparks.GetComponent<ParticleSystemRenderer>();
+                renderer.renderMode=ParticleSystemRenderMode.Stretch;renderer.lengthScale=2f;renderer.velocityScale=.15f;renderer.sortingOrder=26;
+            }
+            extractionSparks.transform.position=impact;
+            Vector3 outward=ship.position-extractionTarget.position;
+            if(outward.sqrMagnitude>.001f)extractionSparks.transform.rotation=Quaternion.LookRotation(outward.normalized,Vector3.up);
+            var sparkMain=extractionSparks.main;
+            sparkMain.startColor=extractionKind=="mining"?new ParticleSystem.MinMaxGradient(new Color(1,.65f,.3f),new Color(1,.95f,.8f)):new ParticleSystem.MinMaxGradient(new Color(1,.85f,.35f),Color.white);
+            if(!extractionSparks.isEmitting)extractionSparks.Play();
         }
         private void ApproachRecoverable(){
             if(selectedRecoverable==null)return;

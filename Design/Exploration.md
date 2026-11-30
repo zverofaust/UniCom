@@ -26,3 +26,5 @@ Procedural resources: 80-second spawn attempts, 25,000 SU player radius (area-un
 Supersession: probes neither spawn nor detect asteroids, comets or derelicts and do not extend their lifetime. Procedural encounter spawning and retention are player-centered only; stellar cartography remains unchanged.
 
 Supersession: procedural small objects are sensor-only; neither probes nor Stellar Cartography detect them and they never appear on the Starmap.
+
+Mining and salvage beams emit short-lived, warm impact sparks at the moving beam endpoint; these are cosmetic and do not affect extraction yield.
