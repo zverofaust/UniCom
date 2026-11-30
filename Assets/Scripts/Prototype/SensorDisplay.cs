@@ -617,7 +617,7 @@ namespace UniCom.Prototype
             if (RadarOn(RadarFilter.Range)) DrawRadarCircle(localCx+playerX, localCy+playerY, sensorRadiusPixels,
                 new Color(0.32f, 0.95f, 0.72f, 0.72f));
             DrawRecoverableContacts(center,scale,localCx,localCy);
-            if(ModuleActive("probe")&&Vector3.Distance(ship.position,probePosition)<=BaseSensorRange){Vector3 pd=SensorDelta(probePosition-center);DrawProbeMarker(new Vector2(localCx+pd.x*scale,localCy-pd.z*scale));}
+            if(ModuleActive("probe")&&Vector3.Distance(ship.position,probePosition)<=BaseSensorRange){Vector3 pd=SensorDelta(probePosition-center);Vector2 pp=new Vector2(localCx+pd.x*scale,localCy-pd.z*scale);if(ProbeSelected)DrawRadarCircle(pp.x,pp.y,ProbeSensorRange*scale,new Color(.25f,.85f,1f,.65f));DrawProbeMarker(pp);}
             int npcContacts = DrawWorldTrafficContacts(scale, localCx+playerX, localCy+playerY, radar.width, radar.height);
             if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(center, scale, localCx, localCy);
             DrawMapGlyph(MapGlyph.Player,localCx+playerX,localCy+playerY,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg-SensorHeading);

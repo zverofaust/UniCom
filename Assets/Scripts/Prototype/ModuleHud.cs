@@ -206,7 +206,7 @@ namespace UniCom.Prototype
                 var emission=ps.emission;emission.rateOverTime=7;
             }
         }
-        private void SpawnResource(Vector3 origin,bool interstellar)
+        private void SpawnResource(Vector3 origin,bool interstellar,bool chart=false)
         {
             bool comet=UnityEngine.Random.value<.25f;
             int size=interstellar?UnityEngine.Random.Range(1,comet?2:3):UnityEngine.Random.Range(0,comet?2:3);
@@ -217,7 +217,8 @@ namespace UniCom.Prototype
             Vector3 pos=origin+ResourceDirection()*UnityEngine.Random.Range(500f,3500f);
             if(galaxy.IsInGravityWell(pos))return;
             if(!interstellar&&size>0){var star=galaxy.Stars[ClosestStarIndex(pos)];if(Vector3.Distance(pos,star.Position)<galaxy.SystemRadius(star.SystemIndex)*.35f)return;}
-            CreateRecoverable(tier+" "+kind,kind,sprite,pos,ResourceDirection()*UnityEngine.Random.Range(10f,40f),size==0?12:size==1?28:65,(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
+            var resource=CreateRecoverable(tier+" "+kind,kind,sprite,pos,ResourceDirection()*UnityEngine.Random.Range(10f,40f),size==0?12:size==1?28:65,(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
+            if(chart&&resource!=null)chartedResources.Add(resource);
         }
         private void TickRecoverables(float dt)
         {
@@ -252,7 +253,7 @@ namespace UniCom.Prototype
         private void DrawRecoverableContacts(Vector3 center,float scale,float cx,float cy)
         {
             foreach(var o in recoverables){
-                if(Vector3.Distance(ship.position,o.position)>BaseSensorRange)continue;
+                if(!ResourceDetected(o))continue;
                 Vector3 d=SensorDelta(o.position-center);float x=cx+d.x*scale,y=cy-d.z*scale;
                 DrawRadarDisc(x,y,3,o.kind=="wreck"?Color.gray:new Color(.75f,.65f,.45f));
                 if(o==selectedRecoverable){DrawSelectionCorners(x,y,7);GUI.Label(new Rect(x+8,y-10,150,20),o.name);}
@@ -262,7 +263,7 @@ namespace UniCom.Prototype
         {
             selectedRecoverable=null;float best=8;
             foreach(var o in recoverables){
-                if(Vector3.Distance(ship.position,o.position)>BaseSensorRange)continue;
+                if(!ResourceDetected(o))continue;
                 Vector3 d=SensorDelta(o.position-center);
                 float dist=Vector2.Distance(local,new Vector2(radar.width*.5f+d.x*scale,radar.height*.5f-d.z*scale));
                 if(dist<best){best=dist;selectedRecoverable=o;}
@@ -274,6 +275,9 @@ namespace UniCom.Prototype
         private float nextRadiationBurst, marketPingUntil;
         private Vector3 marketPingOrigin, probePosition, probeDestination;
         private float probeExpires;
+        private const float ProbeSensorRange=6000f;
+        private float nextProbeResourceSpawn;
+        private bool ResourceDetected(Recoverable o)=>Vector3.Distance(ship.position,o.position)<=BaseSensorRange||(o.kind!="wreck"&&ModuleActive("probe")&&Vector3.Distance(probePosition,o.position)<=ProbeSensorRange);
         private bool selectedProbe;
         private bool ProbeSelected=>selectedProbe&&ModuleActive("probe")&&selectedNpc==null&&selectedNavigationBody==null&&selectedRecoverable==null;
         private void SelectProbe(bool sensors){selectedProbe=true;selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectionFromSensors=sensors;}
@@ -386,6 +390,9 @@ namespace UniCom.Prototype
             }
             if(starmapExpanded){
                 foreach(var ping in surveyPings)DrawMapPing(Point(galaxy.Stars[ping.Key].Position),Time.time-ping.Value,Color.green);
+            }
+            {
+                foreach(var o in recoverables)if(o.kind!="wreck"&&ResourceDetected(o))chartedResources.Add(o);
                 chartedResources.RemoveWhere(r=>!recoverables.Contains(r));
                 foreach(var resource in chartedResources){Vector2 p=Point(resource.position);if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;DrawRadarDisc(p.x,p.y,3f,new Color(.65f,.8f,.9f));if(surveyResourcePings.TryGetValue(resource,out var at))DrawMapPing(p,Time.time-at,Color.green);}
             }
@@ -411,7 +418,9 @@ namespace UniCom.Prototype
                 }
                 GUI.color=old;
             }
-            if(ModuleActive("probe")){Vector2 p=Point(probePosition);DrawProbeMarker(p); }
+            if(ModuleActive("probe")){Vector2 p=Point(probePosition);
+                if(ProbeSelected){Vector2 prev=Point(probePosition+Vector3.right*ProbeSensorRange);for(int i=1;i<=64;i++){float angle=i*Mathf.PI*2/64;Vector2 next=Point(probePosition+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*ProbeSensorRange);DrawStarmapConnection(prev,next,new Color(.25f,.85f,1f,.65f));prev=next;}}
+                DrawProbeMarker(p); }
             if(!string.IsNullOrEmpty(moduleMapMode))GUI.Label(new Rect(8,8,map.width-16,24),moduleMapMode=="transwarp"?"CLICK TO ENGAGE TRANSWARP JUMP":"CLICK ANYWHERE ON STARMAP");
         }
         private void UpdateModuleWorld()
@@ -427,10 +436,16 @@ namespace UniCom.Prototype
             if(moduleStates.TryGetValue("probe",out var p)&&p.active){
                 if(Time.time>=probeExpires){p.active=false;p.readyAt=Time.time+600f;}
                 else{
-                    probePosition=Vector3.MoveTowards(probePosition,probeDestination,1000f*Time.deltaTime);
+                    probePosition=Vector3.MoveTowards(probePosition,probeDestination,1500f*Time.deltaTime);
+                    if(Time.time>=nextProbeResourceSpawn){
+                        nextProbeResourceSpawn=Time.time+8f;
+                        int local=0;foreach(var o in recoverables)if(o.kind!="wreck"&&Vector3.Distance(o.position,probePosition)<ProbeSensorRange)local++;
+                        if(local<8)SpawnResource(probePosition,!galaxy.IsInsideSolarSystem(probePosition),true);
+                    }
+                    foreach(var o in recoverables)if(o.kind!="wreck"&&Vector3.Distance(o.position,probePosition)<=ProbeSensorRange){chartedResources.Add(o);o.expires=Time.time+180f;}
                     foreach(var star in galaxy.Stars){
                         float distance=Vector3.Distance(star.Position,probePosition);
-                        if(distance<=6000f)RecordStellarScan(star.SystemIndex);
+                        if(distance<=ProbeSensorRange)RecordStellarScan(star.SystemIndex);
                         if(distance<=galaxy.SystemRadius(star.SystemIndex))RecordModuleVisit(star.SystemIndex);
                     }
                 }
