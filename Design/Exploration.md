@@ -12,3 +12,5 @@ Selected known systems always show sector, ring and quadrant; scanned systems re
 Probe travels at 1500 SU/s (previously 1000), with 6000 SU sensor radius shown when selected on both maps. Probe generates local resource contacts on the same eight-second cadence/cap as player and charts detected resources; player-detected and surveyed resources appear on both starmap sizes while extant. Cartography detects existing resources in its sweep, not a global pre-generated resource population.
 
 Resource spawning fix: all 17 asteroid/comet assets were imported as default textures, not sprites. Runtime creates a sprite from the texture when necessary and warns if the asset is absent.
+
+Resource visuals halved (6/14/32.5 SU nominal size), mass unchanged. Recoverables display world selection corners. Tractor accepts asteroids/comets as well as wrecks with existing mass limits; mining uses a red sweeping extraction beam, salvage remains yellow.

@@ -51,14 +51,14 @@ namespace UniCom.Prototype
         }
         private string ModuleName(string id)=>ModuleDefinition.Catalogue.FirstOrDefault(m=>m.id==id)?.name??id;
         private void DrawSalvageRay(){
-            if(extractionTarget==null||extractionKind!="salvage"||!ModuleActive("salvage")){
+            if(extractionTarget==null||!ModuleActive(extractionKind)||IsDocked||playerWrecked){
                 if(salvageRay!=null)salvageRay.enabled=false;return;
             }
             if(salvageRay==null)salvageRay=DroneLine("Salvage beam");
             salvageRay.enabled=true;salvageRay.positionCount=2;salvageRay.startWidth=.12f;salvageRay.endWidth=.18f;
-            salvageRay.startColor=salvageRay.endColor=new Color(1,.86f,.15f,.9f);
+            salvageRay.startColor=salvageRay.endColor=extractionKind=="mining"?new Color(1,.12f,.08f,.95f):new Color(1,.86f,.15f,.9f);
             Vector3 side=Vector3.Cross(Vector3.up,(extractionTarget.position-ship.position).normalized);
-            float width=extractionTarget.definition!=null?extractionTarget.definition.visualLength:10;
+            float width=extractionTarget.visualSize;
             salvageRay.SetPosition(0,ship.position+Vector3.up);
             salvageRay.SetPosition(1,extractionTarget.position+side*Mathf.Sin(Time.time*3)*width*.35f+Vector3.up);
         }
@@ -92,13 +92,13 @@ namespace UniCom.Prototype
         }
         private void StartTow(ModuleState s){
             if(s.active){ReleaseTow();return;}
-            if(selectedRecoverable!=null&&selectedRecoverable.kind=="wreck"&&Vector3.Distance(ship.position,selectedRecoverable.position)<=80)towedWreck=selectedRecoverable;
+            if(selectedRecoverable!=null&&Vector3.Distance(ship.position,selectedRecoverable.position)<=80)towedWreck=selectedRecoverable;
             else if(selectedNpc!=null&&!TractorShielded&&!selectedNpc.Retired&&selectedNpc.State!=WorldTraffic.State.Docked&&!selectedNpc.Relativistic&&Vector3.Distance(ship.position,selectedNpc.Position)<=80){towedNpc=selectedNpc;towedNpc.ModuleTowed=true;}
             else return;
-            s.active=true;towIntegrity=100;towFailureAt=Time.time+5;Log(ShipLog.Category.Systems,towedNpc!=null?"Tractor lock acquired; target shield regeneration suppressed.":"Tractor Beam activated on wreck.");
+            s.active=true;towIntegrity=100;towFailureAt=Time.time+5;Log(ShipLog.Category.Systems,towedNpc!=null?"Tractor lock acquired; target shield regeneration suppressed.":"Tractor Beam activated on "+towedWreck.name+".");
         }
         private void UpdateTow(float dt){
-            if(!TowActive||towedNpc!=null&&towedNpc.Retired){if(towedNpc!=null||towedWreck!=null)ReleaseTow();return;}
+            if(!TowActive||towedNpc!=null&&towedNpc.Retired||towedWreck!=null&&!recoverables.Contains(towedWreck)){if(towedNpc!=null||towedWreck!=null)ReleaseTow();return;}
             if(Vector3.Distance(ship.position,towedWreck!=null?towedWreck.position:towedNpc.Position)>80f){ReleaseTow("target out of range");return;}
             if(TowSpeedFactor<=0){if(Time.time>=towFailureAt)ReleaseTow("target mass exceeds towing capacity");return;}
             float resistance=TractorResistance;
@@ -115,7 +115,7 @@ namespace UniCom.Prototype
         private void DrawTractorRays(){
             if(!TowActive){foreach(var ray in tractorRays)ray.enabled=false;return;}
             Vector3 target=towedWreck!=null?towedWreck.position:towedNpc.Position;
-            float width=towedWreck!=null?towedWreck.definition.visualLength:towedNpc.Definition.visualLength;
+            float width=towedWreck!=null?towedWreck.visualSize:towedNpc.Definition.visualLength;
             Vector3 side=Vector3.Cross(Vector3.up,(target-ship.position).normalized);
             while(tractorRays.Count<9)tractorRays.Add(DroneLine("Tractor ray"));
             for(int i=0;i<tractorRays.Count;i++){
@@ -166,6 +166,7 @@ namespace UniCom.Prototype
         }
         private sealed class Recoverable
         {
+            public float visualSize;
             public string name,kind;
             public float mass,spin,expires,coastUntil;
             public Vector3 position,velocity;
@@ -188,7 +189,7 @@ namespace UniCom.Prototype
             art.transform.localScale=new Vector3(scale,scale,1);
             var renderer=art.AddComponent<SpriteRenderer>();renderer.sprite=sprite;renderer.sortingOrder=4;
             if(kind=="wreck")renderer.color=new Color(.23f,.23f,.23f);
-            var item=new Recoverable{name=name,kind=kind,mass=mass,position=position,velocity=motion,spin=spin,expires=Time.time+180,visual=go.transform};
+            var item=new Recoverable{name=name,kind=kind,mass=mass,visualSize=size,position=position,velocity=motion,spin=spin,expires=Time.time+180,visual=go.transform};
             recoverables.Add(item);return item;
         }
         private void CreateShipWreck(WorldTraffic.Npc n)
@@ -223,7 +224,7 @@ namespace UniCom.Prototype
             Vector3 pos=origin+ResourceDirection()*UnityEngine.Random.Range(500f,3500f);
             if(galaxy.IsInGravityWell(pos))return;
             if(!interstellar&&size>0){var star=galaxy.Stars[ClosestStarIndex(pos)];if(Vector3.Distance(pos,star.Position)<galaxy.SystemRadius(star.SystemIndex)*.35f)return;}
-            var resource=CreateRecoverable(tier+" "+kind,kind,sprite,pos,ResourceDirection()*UnityEngine.Random.Range(10f,40f),size==0?12:size==1?28:65,(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
+            var resource=CreateRecoverable(tier+" "+kind,kind,sprite,pos,ResourceDirection()*UnityEngine.Random.Range(10f,40f),size==0?6:size==1?14:32.5f,(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
             if(chart&&resource!=null)chartedResources.Add(resource);
         }
         private void TickRecoverables(float dt)
@@ -254,6 +255,7 @@ namespace UniCom.Prototype
             Log(ShipLog.Category.Systems,ModuleName(extractionKind)+" deactivated: extraction complete.");
             moduleStates[extractionKind].active=false;extractionTarget=null;
             if(selectedRecoverable==target)selectedRecoverable=null;
+            if(towedWreck==target)ReleaseTow("target extracted");
             recoverables.Remove(target);Destroy(target.visual.gameObject);
         }
         private void DrawRecoverableContacts(Vector3 center,float scale,float cx,float cy)
@@ -544,7 +546,7 @@ namespace UniCom.Prototype
             if(id=="tractor"){
                 if(towedWreck!=null)return Vector3.Distance(ship.position,towedWreck.position)<=80;
                 if(towedNpc!=null)return Vector3.Distance(ship.position,towedNpc.Position)<=80;
-                if(selectedRecoverable!=null&&selectedRecoverable.kind=="wreck")return Vector3.Distance(ship.position,selectedRecoverable.position)<=80;
+                if(selectedRecoverable!=null)return Vector3.Distance(ship.position,selectedRecoverable.position)<=80;
                 if(selectedNpc!=null)return Vector3.Distance(ship.position,selectedNpc.Position)<=80;
                 return false;
             }
