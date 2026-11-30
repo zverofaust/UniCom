@@ -18,3 +18,5 @@ Sources: UnifiedHud.cs, SensorDisplay.cs, StellarDiscovery.cs, ShipLog.cs, ShipM
 Module HUD power requirements use blue filled / dark unfilled cells; targeted modules prioritize out-of-range status over insufficient power. Recoverable contacts support world and sensor selection and a selected-object distance/mass readout. Market receiver icons are grouped immediately beside visible star markers.
 
 Module HUD descriptions removed; power cells moved up. Cargo Scanner displays scan countdown. Cartography and market receiver retain expanded map after activation.
+
+Active probe is selectable on Starmap and within sensor range on Sensors, with placeholder portrait, distance, status and lifetime. Starmap selection offers Redirect; Sensors has blank action slots. Module buttons LAUNCH/REDIRECT.

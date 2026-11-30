@@ -164,9 +164,9 @@ namespace UniCom.Prototype
             (UnifiedFlight ? HudSection(2) : FloatingRect(sensorPosition, new Rect(Screen.width - 234f, Screen.height - 272f, 220f, 258f)));
         private Rect StarmapPanelRect() => starmapExpanded ? ExpandedNavigationRect() :
             (UnifiedFlight ? HudSection(0) : FloatingRect(starmapPosition, new Rect(14f, Screen.height - 272f, 220f, 258f)));
-        private bool HasSelectedObject => selectedRecoverable != null || selectedNpc != null || selectedNavigationBody != null;
+        private bool HasSelectedObject => ProbeSelected || selectedRecoverable != null || selectedNpc != null || selectedNavigationBody != null;
         private bool selectedObjectMinimized;
-        private string SelectedObjectName => selectedNpc != null ? selectedNpc.Definition.displayName + "-class" :
+        private string SelectedObjectName => ProbeSelected?"Reconnaissance Probe":selectedNpc != null ? selectedNpc.Definition.displayName + "-class" :
             selectedNavigationBody != null ? ChartedObjectName(selectedNavigationBody) : "No object selected";
         private Rect SelectedObjectPanelRect()
         {
@@ -212,6 +212,7 @@ namespace UniCom.Prototype
             Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
+            if(ProbeSelected){DrawProbeInfo(panel,!selectionFromSensors);return;}
             if(selectedRecoverable!=null){DrawCompactRecoverable(panel);return;}
             if(UnifiedFlight&&selectedNpc!=null){DrawCompactNpc(panel);return;}
             if(UnifiedFlight&&selectedNavigationBody!=null){DrawCompactBody(panel);return;}
@@ -616,6 +617,7 @@ namespace UniCom.Prototype
             if (RadarOn(RadarFilter.Range)) DrawRadarCircle(localCx+playerX, localCy+playerY, sensorRadiusPixels,
                 new Color(0.32f, 0.95f, 0.72f, 0.72f));
             DrawRecoverableContacts(center,scale,localCx,localCy);
+            if(ModuleActive("probe")&&Vector3.Distance(ship.position,probePosition)<=BaseSensorRange){Vector3 pd=SensorDelta(probePosition-center);DrawProbeMarker(new Vector2(localCx+pd.x*scale,localCy-pd.z*scale));}
             int npcContacts = DrawWorldTrafficContacts(scale, localCx+playerX, localCy+playerY, radar.width, radar.height);
             if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(center, scale, localCx, localCy);
             DrawMapGlyph(MapGlyph.Player,localCx+playerX,localCy+playerY,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg-SensorHeading);
@@ -989,6 +991,8 @@ namespace UniCom.Prototype
                 
                 false) return;
             Vector2 local = e.mousePosition - radar.position;
+            selectedProbe=false;
+            if(ModuleActive("probe")&&Vector3.Distance(ship.position,probePosition)<=BaseSensorRange){Vector3 pd=SensorDelta(probePosition-center);if(Vector2.Distance(local,new Vector2(radar.width*.5f+pd.x*scale,radar.height*.5f-pd.z*scale))<=7f){SelectProbe(true);e.Use();return;}}
             GalaxyChunkPrototype.Body nearest = null;
             float best = float.MaxValue;
             foreach (var body in galaxy.Bodies)
@@ -1046,6 +1050,8 @@ namespace UniCom.Prototype
             if (e.type != (starmapExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
                 !map.Contains(e.mousePosition) || (!starmapExpanded&&e.mousePosition.x>map.xMax-22) || OverGlobalDevtools(e.mousePosition)) return;
             if(HandleModuleMapClick(map,bounds))return;
+            selectedProbe=false;
+            if(ModuleActive("probe")){Vector2 pp=new Vector2(map.x+(probePosition.x-bounds.xMin)/bounds.width*map.width,map.y+(bounds.yMax-probePosition.z)/bounds.height*map.height);if(Vector2.Distance(e.mousePosition,pp)<=7f){SelectProbe(false);e.Use();return;}}
             GalaxyChunkPrototype.Body nearest = null;
             float best = 7f;
             foreach (var star in galaxy.Stars)
@@ -1280,7 +1286,8 @@ namespace UniCom.Prototype
                     }
             }
             y+=8;GUI.Label(new Rect(6,y,w,22),"SELECTED OBJECT",heading);y+=24;
-            if(selectedNpc!=null)DrawCompactNpc(new Rect(6,y,w,220));
+            if(ProbeSelected)DrawProbeInfo(new Rect(6,y,w,220),!sensors);
+            else if(selectedNpc!=null)DrawCompactNpc(new Rect(6,y,w,220));
             else if(selectedNavigationBody!=null)
             {
                 float height=SelectedInfoHeight(selectedNavigationBody,sensors);

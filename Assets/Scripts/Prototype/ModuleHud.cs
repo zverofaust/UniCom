@@ -274,6 +274,19 @@ namespace UniCom.Prototype
         private float nextRadiationBurst, marketPingUntil;
         private Vector3 marketPingOrigin, probePosition, probeDestination;
         private float probeExpires;
+        private bool selectedProbe;
+        private bool ProbeSelected=>selectedProbe&&ModuleActive("probe")&&selectedNpc==null&&selectedNavigationBody==null&&selectedRecoverable==null;
+        private void SelectProbe(bool sensors){selectedProbe=true;selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectionFromSensors=sensors;}
+        private void DrawProbeMarker(Vector2 p){DrawRadarDisc(p.x,p.y,4f,Color.cyan);if(ProbeSelected)DrawSelectionCorners(p.x,p.y,7f);}
+        private void DrawProbeInfo(Rect p,bool redirect){
+            DrawTargetHeading(p,"Reconnaissance Probe","Probe","",false);
+            Rect art=TargetPortraitRect(p);DrawReadoutInset(art);DrawRadarDisc(art.center.x,art.center.y,Mathf.Min(art.width,art.height)*.2f,Color.cyan);
+            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);var style=new GUIStyle(GUI.skin.label){fontSize=10};
+            GUI.Label(new Rect(x,y,w,r),Vector3.Distance(probePosition,probeDestination)>1f?"Travelling":"Surveying",style);y+=r;
+            GUI.Label(new Rect(x,y,w,r),"Distance: "+Vector3.Distance(ship.position,probePosition).ToString("0")+" SU",style);y+=r;
+            GUI.Label(new Rect(x,y,w,r),"Lifetime: "+Mathf.CeilToInt(Mathf.Max(0,probeExpires-Time.time))+"s",style);
+            if(redirect){if(GUI.Button(new Rect(p.x+5,p.yMax-30,p.width-10,25),"Redirect")&&moduleStates.TryGetValue("probe",out var state))ActivateModule("probe",state);}else FillTargetActions(p,0);
+        }
         private readonly List<(int system,int stationType)> marketSignals=new List<(int,int)>();
         private bool ModuleActive(string id)=>moduleStates.TryGetValue(id,out var s)&&s.active&&ModuleConditions(id,s);
         private static bool ModuleImplemented(string id)=>id=="cargo_scanner"||id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer";
@@ -376,7 +389,7 @@ namespace UniCom.Prototype
                 chartedResources.RemoveWhere(r=>!recoverables.Contains(r));
                 foreach(var resource in chartedResources){Vector2 p=Point(resource.position);if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;DrawRadarDisc(p.x,p.y,3f,new Color(.65f,.8f,.9f));if(surveyResourcePings.TryGetValue(resource,out var at))DrawMapPing(p,Time.time-at,Color.green);}
             }
-            if(moduleMapMode=="transwarp"||starmapExpanded&&Time.time<marketPingUntil){
+            if(moduleMapMode=="transwarp"||starmapExpanded&&Time.time<marketPingUntil&&MarketRadius<250000f){
                 bool jump=moduleMapMode=="transwarp";Vector3 origin=jump?ship.position:marketPingOrigin;
                 float radius=jump?150000f:MarketRadius;
                 Vector2 previous=Point(origin+Vector3.right*radius);
@@ -398,7 +411,7 @@ namespace UniCom.Prototype
                 }
                 GUI.color=old;
             }
-            if(ModuleActive("probe")){Vector2 p=Point(probePosition);DrawRadarDisc(p.x,p.y,4f,Color.cyan);}
+            if(ModuleActive("probe")){Vector2 p=Point(probePosition);DrawProbeMarker(p); }
             if(!string.IsNullOrEmpty(moduleMapMode))GUI.Label(new Rect(8,8,map.width-16,24),moduleMapMode=="transwarp"?"CLICK TO ENGAGE TRANSWARP JUMP":"CLICK ANYWHERE ON STARMAP");
         }
         private void UpdateModuleWorld()
@@ -441,7 +454,7 @@ namespace UniCom.Prototype
             switch(id){
                 case "cargo_scanner":return 1;
                 case "tractor":case "repair":case "jammer":return 3;
-                case "salvage":case "mining":case "market_receiver":case "cartography":case "iff":return 2;
+                case "probe":case "salvage":case "mining":case "market_receiver":case "cartography":case "iff":return 2;
                 case "cloak":case "emp":return 4;
                 case "radiation":case "interdictor":case "transwarp":return 6;
                 default:return 0;
@@ -451,7 +464,7 @@ namespace UniCom.Prototype
         private bool ModuleConditions(string id,ModuleState s)
         {
             if(s.power<ModulePowerRequirement(id))return false;
-            if(id=="probe"&&systemPower[4]<2)return false;
+
             if((id=="radiation"||id=="emp")&&systemPower[1]!=0||id=="transwarp"&&systemPower[3]!=0)return false;
             if(id=="repair"&&PowerUsed!=s.power)return false;
             return true;
@@ -548,10 +561,10 @@ namespace UniCom.Prototype
                 var label=new GUIStyle(GUI.skin.label){wordWrap=true,alignment=TextAnchor.MiddleCenter,fontSize=11};
                 GUI.Label(new Rect(p.x+3,p.y+4,p.width-6,34),m.name.ToUpperInvariant(),label);
 
-                int required=id=="probe"?2:ModulePowerRequirement(id);
-                int allocated=id=="probe"?systemPower[4]:s.power;
+                int required=ModulePowerRequirement(id);
+                int allocated=s.power;
                 if(required>0){
-                    GUI.Label(new Rect(p.x+3,p.y+42,p.width-6,16),id=="probe"?"FIRE CONTROL POWER":"POWER",label);
+                    GUI.Label(new Rect(p.x+3,p.y+42,p.width-6,16),"POWER",label);
                     float cell=Mathf.Min(13,(p.width-12)/required-3);
                     float start=p.center.x-(required*cell+(required-1)*3)*.5f;
                     for(int j=0;j<required;j++){
@@ -575,7 +588,7 @@ namespace UniCom.Prototype
                 string status=!implemented?"Effect pending":s.active?(id=="cargo_scanner"?"SCANNING "+Mathf.CeilToInt(Mathf.Max(0,cargoScanEnds-Time.time))+"s":"ACTIVE"):Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);
                 bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleTargetInRange(id)&&(id!="tractor"||!TractorShielded)&&ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
-                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"REDIRECT PROBE":"LAUNCH PROBE"):s.active?"STOP":id=="cargo_scanner"?"SCAN":"USE"))ActivateModule(id,s);
+                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"REDIRECT":"LAUNCH"):s.active?"STOP":id=="cargo_scanner"?"SCAN":"USE"))ActivateModule(id,s);
                 GUI.enabled=old;
             }
         }
