@@ -83,7 +83,8 @@ namespace UniCom.Prototype
             public enum Allegiance { Civilian, UniCom, Pirate }
             public Allegiance Affiliation = Allegiance.Civilian;
             public Vector3 Position, PreviousPosition, Velocity, A, B;
-            internal Vector3 MapHeading;
+            internal Vector3 MapHeading, FlightHeading;
+            internal float AngularVelocity;
             public bool Relativistic;
             internal float Spool, Cooldown;
             internal bool Undocking;
@@ -902,9 +903,38 @@ namespace UniCom.Prototype
             npc.Id=++nextId;npc.A=npc.Position;npc.B=observer;
             ships.Add(npc);RefreshVisuals(observer);return npc;
         }
+        private ShipDefinition flightReference;
+        private Vector3 SteerVelocity(Npc n,Vector3 desired,float dt)
+        {
+            if(flightReference==null)flightReference=ShipDefinition.Resolve("shuttle_axiom");
+            var d=n.Definition;
+            float mass=Mathf.Max(.1f,d.CurrentMass),length=Mathf.Max(.1f,d.visualLength);
+            if(n.FlightHeading.sqrMagnitude<.01f)n.FlightHeading=n.Velocity.sqrMagnitude>.01f?n.Velocity.normalized:desired.sqrMagnitude>.01f?desired.normalized:Vector3.forward;
+            float turnFactor=Mathf.Sqrt(50f/mass)*5f/length;
+            float turnAccel=Mathf.Max(.1f,d.angularAcceleration*turnFactor);
+            float turnBrake=Mathf.Max(.1f,d.angularBraking*Mathf.Max(.85f,turnFactor)*1.8f);
+            float maxTurn=d.maxTurnRate*Mathf.Sqrt(5f/length);
+            float angle=desired.sqrMagnitude>.01f?Vector3.SignedAngle(n.FlightHeading,desired,Vector3.up):0f;
+            float targetTurn=Mathf.Sign(angle)*Mathf.Min(maxTurn,Mathf.Sqrt(2f*turnBrake*Mathf.Abs(angle)));
+            n.AngularVelocity=Mathf.MoveTowards(n.AngularVelocity,targetTurn,(Mathf.Abs(targetTurn)<Mathf.Abs(n.AngularVelocity)?turnBrake:turnAccel)*dt);
+            float turn=n.AngularVelocity*dt;
+            if(Mathf.Abs(angle)<Mathf.Abs(turn)&&Mathf.Sign(angle)==Mathf.Sign(turn)){turn=angle;n.AngularVelocity=0;}
+            n.FlightHeading=Quaternion.AngleAxis(turn,Vector3.up)*n.FlightHeading;
+            Vector3 right=Vector3.Cross(Vector3.up,n.FlightHeading);
+            Vector3 error=desired-n.Velocity;
+            float power=n.PropulsionFactor*d.sublightUpgradeFactor;
+            float referenceMass=Mathf.Max(.1f,flightReference.CurrentMass);
+            float forward=flightReference.forwardThrust/referenceMass*power;
+            float reverse=flightReference.reverseThrust/referenceMass*power;
+            float lateral=flightReference.lateralThrust/referenceMass*power;
+            float z=Vector3.Dot(error,n.FlightHeading),x=Vector3.Dot(error,right);
+            Vector3 v=n.Velocity+n.FlightHeading*Mathf.Clamp(z,-reverse*dt,forward*dt)+right*Mathf.Clamp(x,-lateral*dt,lateral*dt);
+            v.y=0;
+            return v;
+        }
         private void AdvanceTestEnemy(Npc npc,float dt,Vector3 observer)
         {
-            if(!npc.TestAggressive){npc.Velocity=Vector3.zero;return;}
+            if(!npc.TestAggressive){npc.Velocity=SteerVelocity(npc,Vector3.zero,dt);npc.Position+=npc.Velocity*dt;return;}
             Vector3 delta=observer-npc.Position;delta.y=0;
             float distance=delta.magnitude;
             Vector3 toward=distance>.01f?delta/distance:Vector3.forward;
@@ -921,7 +951,7 @@ namespace UniCom.Prototype
             if(distance>preferred*2.5f&&Vector3.Dot(direction,toward)<0)direction=toward;
             float speed=npc.Definition.maxSpeed*npc.PropulsionFactor;
             float accel=Mathf.Max(1f,npc.Definition.forwardThrust/npc.Definition.CurrentMass*npc.PropulsionFactor);
-            Vector3 v=Vector3.MoveTowards(npc.Velocity,direction*speed,accel*dt);
+            Vector3 v=SteerVelocity(npc,direction*speed,dt);
             Vector3 end=npc.Position+v*dt;
             if(!Clear(npc.Position,end,npc)){v=Vector3.zero;end=npc.Position;npc.TestManeuverUntil=0;}
             npc.Velocity=v;npc.Position=end;
@@ -971,9 +1001,10 @@ namespace UniCom.Prototype
             {
                 if (npc.Visual == null) continue;
                 npc.Visual.position = RenderPosition(npc, frameOffset);
-                if (npc.Velocity.sqrMagnitude > 0.01f)
+                Vector3 heading=npc.Duty!=Assignment.Fleet&&!npc.Undocking&&npc.Duty!=Assignment.Orbit&&npc.FlightHeading.sqrMagnitude>.01f?npc.FlightHeading:npc.Velocity;
+                if (heading.sqrMagnitude > 0.01f)
                     npc.Visual.rotation = Quaternion.RotateTowards(npc.Visual.rotation,
-                        Quaternion.LookRotation(npc.Velocity, Vector3.up),
+                        Quaternion.LookRotation(heading, Vector3.up),
                         Mathf.Max(1f,npc.Definition.maxTurnRate) * dt);
                 npc.WarpEffects?.Render(npc.Relativistic && npc.State == State.Transit, dt);
             }
@@ -1212,8 +1243,17 @@ namespace UniCom.Prototype
                 npc.Wait = 5f + (float)random.NextDouble() * 15f;
                 return;
             }
-            npc.Velocity = delta.normalized * speed;
-            npc.Position += npc.Velocity * dt;
+            if(npc.Relativistic){
+                npc.FlightHeading=delta.normalized;
+                npc.Velocity=delta.normalized*speed;
+            }else if(current>cruise){
+                npc.Velocity=Vector3.MoveTowards(npc.Velocity,delta.normalized*desired,DriveExitBraking*dt);
+            }else{
+                npc.Velocity=SteerVelocity(npc,delta.normalized*desired,dt);
+            }
+            Vector3 next=npc.Position+npc.Velocity*dt;
+            if(Clear(npc.Position,next,npc))npc.Position=next;
+            else{npc.Velocity=Vector3.zero;npc.Relativistic=false;npc.Spool=0;npc.Path=null;}
         }
 
         private void CompleteNpcJump(Npc npc)
@@ -1268,6 +1308,7 @@ namespace UniCom.Prototype
                 npc.Visual.position = RenderPosition(npc);
                 Vector3 heading = npc.Undocking ? npc.UndockEnd-npc.Position : npc.Returning ? npc.A-npc.B : npc.B-npc.A;
                 if(heading.sqrMagnitude<.001f)heading=Vector3.forward;
+                if(npc.FlightHeading.sqrMagnitude>.01f)heading=npc.FlightHeading;
                 npc.Visual.rotation = Quaternion.LookRotation(heading, Vector3.up);
                 var visual = new GameObject("Ship Sprite");
                 visual.transform.SetParent(npc.Visual, false);
@@ -1365,7 +1406,7 @@ namespace UniCom.Prototype
 
         private float NpcMapAngle(WorldTraffic.Npc npc)
         {
-            Vector3 heading=npc.Visual!=null ? npc.Visual.forward : npc.Velocity;
+            Vector3 heading=npc.Visual!=null ? npc.Visual.forward : npc.FlightHeading.sqrMagnitude>.01f?npc.FlightHeading:npc.Velocity;
             if(heading.sqrMagnitude>.01f)npc.MapHeading=heading;
             if(npc.MapHeading.sqrMagnitude<.01f)
                 npc.MapHeading=npc.Returning ? npc.A-npc.B : npc.B-npc.A;

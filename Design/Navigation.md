@@ -4,3 +4,5 @@
 Relativistic Drive (R-Drive): nominal 5-second spool, gravity-well restrictions, automatic speed transitions between in-system and interstellar travel; actual speed, cooldown and spool depend on ship definition and reactor allocation. Do not assume historical fixed 3x/10x or 5x/25x values are universal. Gate and wormhole traversal have approach and activation effects. Players may travel freely between systems; UCN fleets gate-only.
 
 **IMPLEMENTED:** ship-relative sensor pan offset; Center on Ship control intended; selected navigation and galactic route systems. Verify UI and runtime. Sources: SensorDisplay.cs, NavigationWindow.cs, ShipDefinition.cs, UnifiedHud.cs.
+
+NPC conventional steering uses independent heading and velocity with directional thrust and angular acceleration/braking; see NPCs.md for remaining simplified cases.

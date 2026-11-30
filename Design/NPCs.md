@@ -6,3 +6,5 @@
 Sources: WorldTraffic.cs, DroneCombat.cs.
 
 **IMPLEMENTED (source):** centralized NPC reactor profiles (12-point budget, four systems, 0–6), shared player power factors, activity-based idle/transit/patrol/docking/interception/combat allocation. NPC acceleration, cruise, drive speed/spool, shield regeneration/resistance/visuals and fire capacity/range respond to allocations. Offensive/defensive/escape profiles defined but advanced threat-driven switching and escape navigation remain pending. Fleet and docking motion retain simplified kinematics.
+
+**IMPLEMENTED (source):** NPC conventional route and combat steering now maintain logical heading/angular velocity independent of rendered orientation, with player-derived angular inertia and Axiom-reference directional thrust scaled by propulsion power. Route movement checks swept body clearance and replans on blockage. Fleet, orbit, docking, inspection, RD and final waypoint capture retain simplified motion; full parity and avoidance remain pending.
