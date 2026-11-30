@@ -1584,6 +1584,14 @@ namespace UniCom.Prototype
         private void DrawWorldSelectionIndicator()
         {
             if (viewCamera == null) return;
+            if(selectedRecoverable!=null&&selectedRecoverable.visual!=null){
+                Vector3 p=viewCamera.WorldToScreenPoint(selectedRecoverable.position);
+                if(p.z<=0)return;
+                var renderer=selectedRecoverable.visual.GetComponentInChildren<SpriteRenderer>();
+                float half=12f;
+                if(renderer!=null){var bounds=renderer.bounds;for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2){Vector3 corner=viewCamera.WorldToScreenPoint(bounds.center+new Vector3(bounds.extents.x*x,0,bounds.extents.z*z));half=Mathf.Max(half,Mathf.Abs(corner.x-p.x)+8f,Mathf.Abs(corner.y-p.y)+8f);}}
+                DrawSelectionCorners(p.x,Screen.height-p.y,half);return;
+            }
             if (selectedNpc != null)
             {
                 if (selectedNpc.Visual == null) return;
