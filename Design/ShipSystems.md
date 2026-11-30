@@ -45,3 +45,5 @@ Approved Shipyard spaceship, Research Outpost laboratory flask and Commercial Hu
 **Market Receiver detection supersession:** detects all station archetypes present in systems within 250,000 SU, regardless of commodity prices, orders, stock or market availability. One icon per archetype per system; reveal when ring reaches system center.
 
 Probe Launcher now has independent reactor allocation (2 power), replacing Fire Control dependency. Market Receiver expanding ring disappears at maximum radius.
+
+Module uninstall now permanently destroys equipment without refund; removal reduces module investment. Station purchase/removal requires explicit confirmation. Existing trade-in rules otherwise unchanged.

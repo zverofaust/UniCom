@@ -42,3 +42,5 @@ Dates approximate where prior discussions were summarized.
 - Market and cartography discovery synchronized with animated sweeps; cartography range doubled.
 
 - Galactic Market Receiver no longer filters by favourable commodity offers; station presence alone determines detection.
+
+- Module station UI redesigned around slot selection and confirmation; uninstall refund superseded by permanent destruction without refund.

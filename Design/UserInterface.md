@@ -20,3 +20,5 @@ Module HUD power requirements use blue filled / dark unfilled cells; targeted mo
 Module HUD descriptions removed; power cells moved up. Cargo Scanner displays scan countdown. Cartography and market receiver retain expanded map after activation.
 
 Active probe is selectable on Starmap and within sensor range on Sensors, with placeholder portrait, distance, status and lifetime. Starmap selection offers Redirect; Sensors has blank action slots. Module buttons LAUNCH/REDIRECT.
+
+Hangar Modules uses three slot boxes (unavailable slots blank), selected-slot catalogue grouped Exploration/Utility/Security, compatible hulls first then ascending price, station availability retained. Multi-slot modules occupy multiple boxes in installation order; confirmation dialogs show cost, power, usage and blank preview, or irreversible removal warning.

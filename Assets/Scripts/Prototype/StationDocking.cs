@@ -165,6 +165,7 @@ namespace UniCom.Prototype
             GUI.Box(outer, GUIContent.none);
             if(transactionOrder!=null){DrawCommodityTransaction(outer);return;}
             if(shipPurchase!=null){DrawShipPurchase(outer);return;}
+            if(pendingModule!=null){DrawModuleConfirmation(outer);return;}
             
             float headerHeight = 94f;
             GUI.Box(new Rect(outer.x + 8f, outer.y + 8f, width - 16f, headerHeight), GUIContent.none);
