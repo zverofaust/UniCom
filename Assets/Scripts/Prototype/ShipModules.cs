@@ -31,7 +31,7 @@ namespace UniCom.Prototype
         }
         private bool CanInstallShopModule(ModuleDefinition m,ShipDefinition d)
         {
-            if(m==null||d==null||!HasHangar(dockedStation)||!StationOffersModule(dockedStation,m)||!m.Compatible(d)||playerCredits<(freeStuff?0:m.price)||d.installedModules.Contains(m.id))return false;
+            if(m==null||d==null||!HasHangar(dockedStation)||!StationOffersModule(dockedStation,m)||!m.Compatible(d)||AvailablePurchaseCredits<(freeStuff?0:m.price)||d.installedModules.Contains(m.id))return false;
             var slots=ModuleSlotContents(d);
             return selectedModuleSlot>=0&&selectedModuleSlot<d.auxiliarySlots&&slots[selectedModuleSlot]==null&&slots.Count(a=>a!=null)+m.slots<=d.auxiliarySlots;
         }
@@ -41,7 +41,7 @@ namespace UniCom.Prototype
             if(!ReferenceEquals(moduleShopOwner,d)||moduleShopStation!=dockedStation){moduleShopOwner=d;moduleShopStation=dockedStation;selectedModuleSlot=-1;selectedShopModule=null;pendingModule=null;moduleScroll=Vector2.zero;}
             var slots=ModuleSlotContents(d);
             DrawModuleSockets(new Rect(rect.x,rect.y,rect.width,112),d,true);
-            GUI.Label(new Rect(rect.x,rect.y+114,rect.width,20),"Module Slots: "+slots.Count(a=>a!=null)+" / "+d.auxiliarySlots+"    Credits: "+playerCredits.ToString("N0")+" ₵");
+            GUI.Label(new Rect(rect.x,rect.y+114,rect.width,20),"Module Slots: "+slots.Count(a=>a!=null)+" / "+d.auxiliarySlots+"    Available: "+AvailablePurchaseCredits.ToString("N0")+" ₵");
             if(selectedModuleSlot<0||selectedModuleSlot>=d.auxiliarySlots)return;
             var installed=slots[selectedModuleSlot];
             var list=new Rect(rect.x,rect.y+138,rect.width,Mathf.Max(24,rect.height-180));
@@ -56,7 +56,7 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(4,y,w-8,23),categories[cat],new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold});y+=25;
                 foreach(var m in visible.Where(a=>ModuleCategory(a.id)==cat).OrderBy(a=>!a.Compatible(d)).ThenBy(a=>a.price).ThenBy(a=>a.slots)){
                     bool owned=d.installedModules.Contains(m.id),compatible=m.Compatible(d);
-                    string status=owned?"Installed":!compatible?"Incompatible hull":slots.Count(a=>a!=null)+m.slots>d.auxiliarySlots?"Insufficient slots":playerCredits<(freeStuff?0:m.price)?"Insufficient credits":"";
+                    string status=owned?"Installed":!compatible?"Incompatible hull":slots.Count(a=>a!=null)+m.slots>d.auxiliarySlots?"Insufficient slots":AvailablePurchaseCredits<(freeStuff?0:m.price)?"Insufficient credits":"";
                     Rect row=new Rect(3,y,w-6,25);
                     bool selectable=installed==null&&compatible&&!owned;
                     if(Event.current.type==EventType.MouseDown&&Event.current.button==0&&row.Contains(Event.current.mousePosition)&&selectable){selectedShopModule=m;Event.current.Use();}
@@ -129,7 +129,7 @@ namespace UniCom.Prototype
             bool old=GUI.enabled;GUI.enabled=old&&(pendingModuleRemoval?d!=null&&d.installedModules.Contains(m.id):CanInstallShopModule(m,d));
             if(GUI.Button(new Rect(p.x+22+bw,p.yMax-42,bw,30),pendingModuleRemoval?"Confirm Removal":"Confirm Purchase")){
                 if(pendingModuleRemoval){d.installedModules=d.installedModules.Where(id=>id!=m.id).ToArray();d.moduleInvestment=Math.Max(0,d.moduleInvestment-m.price);Log(ShipLog.Category.Commerce,m.name+" permanently removed (no refund).");}
-                else{long cost=freeStuff?0:m.price;playerCredits-=cost;d.moduleInvestment+=cost;d.installedModules=d.installedModules.Concat(new[]{m.id}).ToArray();Log(ShipLog.Category.Commerce,m.name+" installed.");}
+                else{long cost=freeStuff?0:m.price;if(!TrySpendCredits(cost)){GUI.enabled=old;return;}d.moduleInvestment+=cost;d.installedModules=d.installedModules.Concat(new[]{m.id}).ToArray();Log(ShipLog.Category.Commerce,m.name+" installed.");}
                 SyncModuleStates();pendingModule=null;selectedShopModule=null;
             }
             GUI.enabled=old;

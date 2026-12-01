@@ -483,12 +483,12 @@ namespace UniCom.Prototype
         int probes=probe==null?0:Mathf.Max(0,5-probe.charges);
         long replenish=freeStuff?0:(long)missing*DronePrice+probes*1000L;
         float bw=(area.width-6)/2;
-        bool old=GUI.enabled;GUI.enabled=old&&damage>0&&playerCredits>=repair;
-        if(GUI.Button(new Rect(area.x,area.y,bw,32),"Repair Hull for "+repair.ToString("N0")+" ₵")){playerCredits-=repair;droneDurability.RepairHull(damage);Log(ShipLog.Category.Commerce,"Hull repaired for "+repair.ToString("N0")+" ₵.");}
-        GUI.enabled=old&&(missing>0||probes>0)&&playerCredits>=replenish;
-        if(GUI.Button(new Rect(area.x+bw+6,area.y,bw,32),"Replenish Consumables for "+replenish.ToString("N0")+" ₵")){playerCredits-=replenish;droneStock+=missing;if(probe!=null)probe.charges+=probes;Log(ShipLog.Category.Commerce,"Consumables replenished for "+replenish.ToString("N0")+" ₵.");}
+        bool old=GUI.enabled;GUI.enabled=old&&damage>0&&AvailablePurchaseCredits>=repair;
+        if(GUI.Button(new Rect(area.x,area.y,bw,32),"Repair Hull for "+repair.ToString("N0")+" ₵")&&TrySpendCredits(repair)){droneDurability.RepairHull(damage);Log(ShipLog.Category.Commerce,"Hull repaired for "+repair.ToString("N0")+" ₵.");}
+        GUI.enabled=old&&(missing>0||probes>0)&&AvailablePurchaseCredits>=replenish;
+        if(GUI.Button(new Rect(area.x+bw+6,area.y,bw,32),"Replenish Consumables for "+replenish.ToString("N0")+" ₵")&&TrySpendCredits(replenish)){droneStock+=missing;if(probe!=null)probe.charges+=probes;Log(ShipLog.Category.Commerce,"Consumables replenished for "+replenish.ToString("N0")+" ₵.");}
         GUI.enabled=old;
-        GUI.Label(new Rect(area.x,area.y+34,area.width,24),d.displayName+"-class   |   Credits: "+playerCredits.ToString("N0")+" ₵");
+        GUI.Label(new Rect(area.x,area.y+34,area.width,24),d.displayName+"-class   |   Available Credits: "+AvailablePurchaseCredits.ToString("N0")+" ₵");
         if(infoBaseId!=d.id||infoBase==null){infoBaseId=d.id;infoBase=ShipDefinition.Resolve(d.id);}
         DrawShipProfile(new Rect(area.x,area.y+60,area.width,Mathf.Max(1,area.height-60)),ref maintenanceProfileScroll,d,infoBase,false);
     }

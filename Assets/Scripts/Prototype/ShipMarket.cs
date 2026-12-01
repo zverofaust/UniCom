@@ -103,7 +103,7 @@ namespace UniCom.Prototype
         }
         private bool CanPurchaseShip(ShipOffer offer,long net)
         {
-            if(offer==null||offer.Stock<=0||ship==null||net>playerCredits||net<0&&playerCredits>long.MaxValue+net)return false;
+            if(offer==null||offer.Stock<=0||ship==null||net>AvailablePurchaseCredits||net<0&&playerCredits>long.MaxValue+net)return false;
             var runtime=ship.GetComponent<ShipSpriteRuntime>();
             return runtime!=null&&runtime.HasShip(offer.Definition.id);
         }
@@ -122,14 +122,15 @@ namespace UniCom.Prototype
                 if(playerCargo.Quantity((Commodity)i)==0)playerAverageCosts[i]=0;
             }
             Log(ShipLog.Category.Commerce,"Acquired "+offer.Definition.displayName+"-class. "+(net<0?"Net reimbursement: "+(-net).ToString("N0"):"Net cost: "+net.ToString("N0"))+" ₵.");
-            playerCredits-=net;offer.Stock--;selectedShipOffer=null;shipPurchase=null;
+            if(net<0)playerCredits-=net;else if(!TrySpendCredits(net))return false;
+            offer.Stock--;selectedShipOffer=null;shipPurchase=null;
             return true;
         }
         private void DrawShipMarket(Rect rect)
         {
             var stock=CurrentShipStock();if(stock==null)return;
             if(!stock.Offers.Contains(selectedShipOffer)||selectedShipOffer.Stock<=0)selectedShipOffer=null;
-            GUI.Label(new Rect(rect.x,rect.y,rect.width,22),"Credits: "+playerCredits.ToString("N0")+" ₵");
+            GUI.Label(new Rect(rect.x,rect.y,rect.width,22),"Available Credits: "+AvailablePurchaseCredits.ToString("N0")+" ₵");
             var view=new Rect(rect.x,rect.y+24,rect.width,Mathf.Max(1,rect.height-60));
             DrawReadoutInset(view);
             float w=Mathf.Max(1,view.width-24);
@@ -179,7 +180,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x,y,inner,22),"Purchase price: "+EffectiveShipPrice(o).ToString("N0")+" ₵");
             GUI.Label(new Rect(x,y+22,inner,22),"Current ship trade-in: "+TradeInValue().ToString("N0")+" ₵");
             GUI.Label(new Rect(x,y+44,inner,22),"Excess cargo credit: "+cargoCredit.ToString("N0")+" ₵");
-            GUI.Label(new Rect(x,y+68,inner,24),(net<0?"Net reimbursement: "+(-net).ToString("N0"):"Final cost: "+net.ToString("N0"))+" ₵    Wallet: "+playerCredits.ToString("N0")+" ₵",heading);
+            GUI.Label(new Rect(x,y+68,inner,24),(net<0?"Net reimbursement: "+(-net).ToString("N0"):"Final cost: "+net.ToString("N0"))+" ₵    Available: "+AvailablePurchaseCredits.ToString("N0")+" ₵",heading);
             var wrap=new GUIStyle(GUI.skin.label){wordWrap=true};
             GUI.Label(new Rect(x,y+94,inner,65),freeStuff?"Free Stuff enabled: current ship surrendered without reimbursement. Highest-value cargo transfers first; excess cargo is removed without credit.":"Your current ship will be surrendered at 50% of its factory value plus one third of paid upgrade costs. Cargo transfers highest acquisition value first; excess cargo is liquidated at 50% of its weighted acquisition cost and credited toward the purchase.",wrap);
             bool old=GUI.enabled;GUI.enabled=old&&CanPurchaseShip(o,net);

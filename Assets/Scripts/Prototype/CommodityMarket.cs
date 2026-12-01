@@ -127,8 +127,8 @@ namespace UniCom.Prototype
         {
             return playerCargo.Quantity(commodity)>0 ? playerAverageCosts[(int)commodity].ToString("0.00") : "—";
         }
-        private long playerCredits=500;
-        private long playerBankCredits;
+        private long playerCredits;
+        private long playerBankCredits=500;
         private double marketTime;
         private CommodityMarket.Order selectedSale,selectedOffer,transactionOrder;
         private int transactionQuantity=1;
@@ -136,12 +136,22 @@ namespace UniCom.Prototype
         private Vector2 salesScroll,offersScroll;
         public long PlayerCredits=>playerCredits;
         public long PlayerBankCredits=>playerBankCredits;
+        // Saturating total for affordability checks; neither account may go negative.
+        public long AvailablePurchaseCredits=>playerCredits>long.MaxValue-playerBankCredits?long.MaxValue:playerCredits+playerBankCredits;
+        private bool TrySpendCredits(long amount)
+        {
+            if(amount<0||amount>AvailablePurchaseCredits)return false;
+            long fromShip=System.Math.Min(playerCredits,amount);
+            playerCredits-=fromShip;
+            playerBankCredits-=amount-fromShip;
+            return true;
+        }
         public int PlayerCargoQuantity(Commodity commodity)=>playerCargo.Quantity(commodity);
         public int PlayerCargoUsed=>playerCargo.Total;
         public int PlayerCargoCapacity=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.cargoCapacity));
         private void InitializeCommodityMarkets(int seed)
         {
-            commodityMarkets.Clear();stationContactRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=500;playerBankCredits=0;marketTime=0;ResetShipLog();
+            commodityMarkets.Clear();stationContactRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=0;playerBankCredits=500;marketTime=0;ResetShipLog();
             var rng=new System.Random(unchecked(seed^0x4D41524B));
             foreach(var body in galaxy.Bodies)
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station)
@@ -166,7 +176,7 @@ namespace UniCom.Prototype
             if(order==null)return 0;
             if(order.StationSells)
                 return Mathf.Max(0,Mathf.Min(order.Quantity,Mathf.Min(PlayerCargoCapacity-PlayerCargoUsed,
-                    (freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,playerCredits/order.Price)))));
+                    (freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,AvailablePurchaseCredits/order.Price)))));
             return Mathf.Min(order.Quantity,Mathf.Min(playerCargo.Quantity(order.Commodity),(freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,(long.MaxValue-playerCredits)/order.Price))));
         }
         private bool ExecuteTransaction(CommodityMarket.Order order,int quantity)
@@ -179,7 +189,7 @@ namespace UniCom.Prototype
             {
                 int held=playerCargo.Quantity(order.Commodity);
                 playerAverageCosts[index]=(playerAverageCosts[index]*held+total)/(held+quantity);
-                playerCredits-=total;
+                if(!TrySpendCredits(total))return false;
                 playerCargo.Add(order.Commodity,quantity);
             }
             else
@@ -200,7 +210,7 @@ namespace UniCom.Prototype
             if(market==null){GUI.Label(rect,"No commodity market available.");return;}
             if(!market.Orders.Contains(selectedSale))selectedSale=null;
             if(!market.Orders.Contains(selectedOffer))selectedOffer=null;
-            GUI.Label(new Rect(rect.x,rect.y,rect.width,22),"Credits: "+playerCredits+" ₵     Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
+            GUI.Label(new Rect(rect.x,rect.y,rect.width,22),"Available Credits: "+AvailablePurchaseCredits+" ₵     Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
             float width=(rect.width-8)/2;
             DrawOrderSheet(new Rect(rect.x,rect.y+26,width,rect.height-50),market,true,ref selectedSale,ref salesScroll);
             DrawOrderSheet(new Rect(rect.x+width+8,rect.y+26,width,rect.height-50),market,false,ref selectedOffer,ref offersScroll);
@@ -258,7 +268,7 @@ namespace UniCom.Prototype
             DrawCommodityIcon(new Rect(x,y+3,18,18),(int)order.Commodity);
             GUI.Label(new Rect(x+22,y,inner-22,24),CommodityMarket.Names[(int)order.Commodity]+" — "+EffectiveCommodityPrice(order)+" ₵/unit (avg: "+AverageCostLabel(order.Commodity)+" ₵/unit)");
             GUI.Label(new Rect(x,y+28,inner,24),"Units Available: "+order.Quantity+"    In cargo: "+playerCargo.Quantity(order.Commodity));
-            GUI.Label(new Rect(x,y+54,inner,24),"Credits: "+playerCredits+"    Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
+            GUI.Label(new Rect(x,y+54,inner,24),"Available Credits: "+AvailablePurchaseCredits+"    Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
             GUI.Label(new Rect(x,y+80,inner-90,22),"Units:");
             GUI.Label(new Rect(x+inner-80,y+80,80,22),"Total Units");
             int slider=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(x,y+110,inner-90,22),Mathf.Clamp(transactionQuantity,0,max),0,Mathf.Max(1,max)));
