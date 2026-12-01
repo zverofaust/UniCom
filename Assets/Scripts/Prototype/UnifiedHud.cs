@@ -147,9 +147,9 @@ namespace UniCom.Prototype
         shipRadarId=key;
         const int size=256;const float radius=116;
         var profile=new Vector2[5];
-        for(int i=0;i<5;i++)profile[i]=RadarVertex(i,radius*Mathf.Clamp01(values[i]/maximum[i]));
+        for(int i=0;i<5;i++)profile[i]=RadarVertex(i,radius*Mathf.Sqrt(Mathf.Clamp01(values[i]/maximum[i])));
         var current=new Vector2[5];
-        if(comparison!=null)for(int i=0;i<5;i++)current[i]=RadarVertex(i,radius*Mathf.Clamp01(comparison[i]/maximum[i]));
+        if(comparison!=null)for(int i=0;i<5;i++)current[i]=RadarVertex(i,radius*Mathf.Sqrt(Mathf.Clamp01(comparison[i]/maximum[i])));
         var grid=new Vector2[4,5];
         for(int ring=0;ring<4;ring++)for(int i=0;i<5;i++)grid[ring,i]=RadarVertex(i,radius*(ring+1)/4);
         var pixels=new Color32[size*size];
@@ -187,7 +187,7 @@ namespace UniCom.Prototype
             float x=Mathf.Clamp(center.x+v.x-43,p.x,p.xMax-86);
             GUI.Label(new Rect(x,center.y+v.y-8,86,16),labels[i],style);
         }
-        if(other==null)GUI.Label(new Rect(p.x,p.yMax-19,p.width,17),"All ship classes | nominal stats",style);
+        if(other==null)GUI.Label(new Rect(p.x,p.yMax-19,p.width,17),"All ship classes | compressed scale",style);
         else
         {
             GUI.Label(new Rect(p.x,p.yMax-19,p.width*.5f,17),"Current ship",new GUIStyle(style){normal={textColor=new Color(.3f,.85f,1f)}});
