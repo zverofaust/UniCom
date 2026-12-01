@@ -9,12 +9,13 @@ namespace UniCom.Prototype
         public WeaponKind weapon=WeaponKind.Flak;
         public Vector3 pivot;
         public Vector3[] flares={Vector3.zero};
-        public float bearing, arc=90f, manualArc=60f, traverse=360f, salvoInterval=.1f;
+        public float bearing, arc=90f, traverse=360f, salvoInterval=.1f;
         public bool usePivot=true, alternating;
+        public float manualArc => WeaponMount.ManualArcFor(arc);
         public WeaponMount ToMount()
         {
             Vector3 p=usePivot?pivot:(flares!=null&&flares.Length>0?flares[0]:pivot);
-            return new WeaponMount {kind=weapon,group=group,localPosition=new Vector2(p.x,p.z),bearing=bearing,autonomousArc=arc,manualArc=Mathf.Min(arc,manualArc),salvoSize=weapon==WeaponKind.Missile?Mathf.Max(1,salvo):1};
+            return new WeaponMount {kind=weapon,group=group,localPosition=new Vector2(p.x,p.z),bearing=bearing,autonomousArc=arc,salvoSize=weapon==WeaponKind.Missile?Mathf.Max(1,salvo):1};
         }
     }
     [Serializable] public sealed class ShipArmament
