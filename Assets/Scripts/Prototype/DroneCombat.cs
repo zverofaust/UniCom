@@ -249,7 +249,7 @@ namespace UniCom.Prototype
             n.CombatHull=Mathf.Max(0,n.CombatHull-remaining);
             if(n.CombatHull<=0){Log(ShipLog.Category.Warning,EnemyName(n)+" destroyed.");CreateShipWreck(n);ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);}
         }
-        private float PlayerFireRange=>activeShipDefinition==null||systemPower[4]==0?0f:activeShipDefinition.FireControlRange*Mathf.Lerp(.75f,1.25f,systemPower[4]/6f);
+        private float PlayerFireRange=>systemPower[4]==0?0f:DirectionalRange;
         private readonly Dictionary<WorldTraffic.Npc,LineRenderer> hostileRangeRings=new Dictionary<WorldTraffic.Npc,LineRenderer>();
         private LineRenderer playerRangeRing;
         private void DrawFireRange(ref LineRenderer ring,Vector3 center,float radius,Color color)
@@ -345,8 +345,7 @@ namespace UniCom.Prototype
                 worldTraffic.ObservedEnemyStrength=(activeShipDefinition.hull+activeShipDefinition.shields)*Mathf.Max(1,activeShipDefinition.FireControlCapacity);
                 foreach(var n in worldTraffic.Ships)n.CombatAlert=engagedNpcs.Contains(n);
             }
-            foreach(var n in engagedNpcs)StartNpcCycle(n);
-            UpdateAutonomousCombat();
+            UpdateDirectionalCombat(dt);
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
                 if(n.ShieldPower==0){InitDroneNpc(n);n.CombatShields=0;}
                 else if(n.CombatShields>=0&&!n.ModuleTowed&&!n.Retired&&n.CombatHull>0&&Time.time-n.CombatLastHit>=n.Definition.shieldRegenDelay)
@@ -378,7 +377,6 @@ namespace UniCom.Prototype
             CheckPlayerDestruction();
             UpdateDestructionBursts(dt);
             UpdateDefenceOrbits();
-            UpdateFireRanges();
             for(int i=dronePoofs.Count-1;i>=0;i--)
             {
                 var p=dronePoofs[i];p.life-=dt;if(p.life<=0){Destroy(p.visual.gameObject);dronePoofs.RemoveAt(i);continue;}
@@ -445,47 +443,6 @@ namespace UniCom.Prototype
             QueueHudTooltip(toggle,tooltip+(automatic?" (ON)":" (OFF)"));
             return pressed;
         }
-        private void DrawDroneCombat()
-        {
-            EnsureDroneShip();if(activeShipDefinition==null)return;
-            Rect p=DroneCombatRect();DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
-            float x=p.x+4,y=p.y+2,w=p.width-8,row=Mathf.Min(28,(p.height-4)/8f);
-            var compact=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
-            var large=new GUIStyle(compact){fontSize=11,fontStyle=FontStyle.Bold};
-            var target=selectedNpc;
-            bool locked=DroneTargetValid(droneLock),pending=pendingDroneLock!=null;
-            bool previous=GUI.enabled;
-            GUI.enabled=previous&&(locked||pending||DroneTargetValid(target));
-            Color lockColor=GUI.backgroundColor;
-            if(locked)GUI.backgroundColor=new Color(1f,.25f,.25f);
-            if(GUI.Button(new Rect(x,y,w,row),locked?"UNLOCK":pending?"CANCEL LOCK":"LOCK"))
-            {
-                if(locked||pending){droneLock=null;pendingDroneLock=null;droneLockProgress=0;}
-                else {pendingDroneLock=target;droneLockProgress=0;}
-            }
-            GUI.backgroundColor=lockColor;GUI.enabled=previous;
-            QueueHudTooltip(new Rect(x,y,w,row),locked?"Locked: "+EnemyName(droneLock):pending?"Acquiring target":"Lock selected ship");
-            y+=row;
-            int max=AvailableAttackWave;
-            GUI.Label(new Rect(x,y,w,row),"Ordnance: "+droneStock+" / "+activeShipDefinition.OrdnanceCapacity,large);y+=row;
-            for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(x+i*w/3,y,w/3-2,row),(int)nextOrder==i,((CombatOrder)i).ToString(),new GUIStyle(GUI.skin.button){fontSize=9,padding=new RectOffset(0,0,0,0)}))nextOrder=(CombatOrder)i;
-            y+=row;
-            int limit=FireControlLimit;
-            int shown=Mathf.Clamp(waveSize,1,Mathf.Max(1,limit));
-            GUI.Label(new Rect(x,y,w,row),"Commitment: "+Mathf.Min(shown,max)+" / "+max+(limit==0?" (Offline)":droneStock==0?" (Empty)":""),compact);y+=row;
-            bool oldEnabled=GUI.enabled;GUI.enabled=oldEnabled&&limit>1;
-            int chosen=DroneSlider(new Rect(x,y,w,row),shown,1,Mathf.Max(1,limit));
-            GUI.enabled=oldEnabled;
-            if(limit>1&&chosen!=shown)waveSize=Mathf.Clamp(chosen,1,limit);
-            y+=row;
-            int attack=Mathf.RoundToInt(Mathf.Min(waveSize,max)*OffensiveFraction(nextOrder));
-            GUI.Label(new Rect(x,y,w,row),"Offence "+attack+" | Defence "+(Mathf.Min(waveSize,max)-attack),compact);y+=row;
-            bool wasAuto=autoAttack;
-            if(DroneLaunchRow(new Rect(x,y,w,row),Time.time<nextWave?"Cycle "+(nextWave-Time.time).ToString("0.0")+"s":"Execute Order",CanLaunchAttackWave(),ref autoAttack,"Repeat combat orders",DroneTargetValid(droneLock)||autoAttack))TryLaunchAttackWave();
-            if(autoAttack&&!wasAuto){autoAttackTarget=droneLock;TryLaunchAttackWave();}
-            if(!autoAttack)autoAttackTarget=null;
-            y+=row;
-            GUI.Label(new Rect(x,y,w,row),Time.time<nextWave?activeOrder+" active | Defence "+defencePool.ToString("0.0"):"Ready",compact);
-        }
+        private void DrawDroneCombat() => DrawDirectionalCombat();
     }
 }
