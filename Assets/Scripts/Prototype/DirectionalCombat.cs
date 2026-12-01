@@ -21,7 +21,7 @@ namespace UniCom.Prototype
             public DirectionalBattery(string id)
             {
                 var profile=ShipArmament.Load(id);
-                magazine=new WeaponMagazine(profile==null?0:profile.magazineCapacity);
+                magazine=new WeaponMagazine(profile==null?0:profile.magazineCapacity>0?profile.magazineCapacity:Mathf.Max(5f,ShipDefinition.Resolve(id).cargoCapacity*.2f));
                 if(profile==null)return;
                 var ammo=new HashSet<WeaponAmmo>();
                 foreach(var m in profile.mounts){
@@ -88,7 +88,7 @@ namespace UniCom.Prototype
         private void TickDirectionalMount(DirectionalBattery battery,DirectionalMount m,Transform root,WorldTraffic.Npc owner,float power,float dt,bool manual,bool enabled,bool trigger,Vector3 aim,WorldTraffic.Npc target)
         {
             var d=m.state.Definition;
-            Vector3 origin=root.TransformPoint(m.authored.usePivot?m.authored.pivot:m.authored.flares[0]);
+            Vector3 origin=root.TransformPoint(m.authored.usePivot||m.authored.flares.Length==0?m.authored.pivot:m.authored.flares[0]);
             Vector3 delta=aim-origin;delta.y=0;
             float bearing=DirectionalBearing(root,delta);
             bool eligible=enabled&&power>0&&delta.sqrMagnitude>.001f&&m.state.Mount.ContainsBearing(bearing,manual);
@@ -120,6 +120,32 @@ namespace UniCom.Prototype
                 directionalShots.Add(new DirectionalShot{position=p,direction=dir,remaining=d.Range,delay=i*m.authored.salvoInterval,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,line=line,beamTime=d.BeamDuration});
             }
         }
+        private readonly List<LineRenderer> directionalAimLines=new List<LineRenderer>();
+        private void DrawDirectionalAim(bool visible,Vector3 point)
+        {
+            int used=0;
+            if(visible)foreach(var m in directionalPlayer.mounts){
+                if(!directionalGroups.AllowsManual(m.authored.group))continue;
+                if(used==directionalAimLines.Count)directionalAimLines.Add(DroneLine("Manual weapon arc"));
+                var line=directionalAimLines[used++];line.enabled=true;line.loop=true;line.positionCount=35;line.startWidth=line.endWidth=.16f;
+                var origin=ship.TransformPoint(m.authored.pivot);origin.y=1.1f;
+                float arc=m.state.Mount.manualArc,range=m.state.Definition.Range;
+                var left=origin;var right=origin;
+                if(m.authored.flares.Length>0){left=right=ship.TransformPoint(m.authored.flares[0]);foreach(var f in m.authored.flares){var p=ship.TransformPoint(f);if(Vector3.Dot(p-left,ship.right)<0)left=p;if(Vector3.Dot(p-right,ship.right)>0)right=p;}}
+                left.y=right.y=origin.y;
+                line.SetPosition(0,left);line.SetPosition(34,right);
+                for(int j=0;j<=32;j++){float t=j/32f;var dir=ship.rotation*Quaternion.Euler(0,m.authored.bearing-arc*.5f+arc*t,0)*Vector3.forward;line.SetPosition(j+1,Vector3.Lerp(left,right,t)+dir*range);}
+                bool eligible=m.state.Mount.ContainsBearing(DirectionalBearing(ship,point-origin),true);
+                line.startColor=line.endColor=eligible?new Color(.3f,1f,.6f,.8f):new Color(.5f,.7f,.8f,.5f);
+            }
+            if(visible){
+                if(used==directionalAimLines.Count)directionalAimLines.Add(DroneLine("Manual aim reticle"));
+                var line=directionalAimLines[used++];line.enabled=true;line.loop=true;line.positionCount=48;line.startWidth=line.endWidth=.13f;line.startColor=line.endColor=Color.white;
+                float radius=1f;foreach(var m in directionalPlayer.mounts)if(directionalGroups.AllowsManual(m.authored.group)&&m.state.Mount.ContainsBearing(DirectionalBearing(ship,point-ship.position),true))radius=Mathf.Max(radius,Vector3.Distance(point,ship.position)*Mathf.Tan(m.state.CurrentDispersion*Mathf.Deg2Rad));
+                point.y=1.1f;for(int j=0;j<48;j++){float a=j*Mathf.PI*2/48;line.SetPosition(j,point+new Vector3(Mathf.Cos(a)*radius,0,Mathf.Sin(a)*radius));}
+            }
+            for(int i=used;i<directionalAimLines.Count;i++)directionalAimLines[i].enabled=false;
+        }
         private void UpdateDirectionalCombat(float dt)
         {
             EnsureDirectionalPlayer();
@@ -127,7 +153,7 @@ namespace UniCom.Prototype
             bool available=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!playerWrecked&&!lifepodActive&&droneDurability!=null&&!droneDurability.IsDestroyed;
             bool manual=DirectionalManual;
             bool hasPoint=DirectionalMousePoint(out var point);
-            bool trigger=Mouse.current!=null&&Mouse.current.leftButton.wasPressedThisFrame;
+            bool trigger=Mouse.current!=null&&Mouse.current.leftButton.isPressed;
             foreach(var m in directionalPlayer.mounts){
                 var mode=directionalGroups.Get(m.authored.group);
                 bool isManual=mode==WeaponMode.ManualFire;
@@ -135,6 +161,7 @@ namespace UniCom.Prototype
                 bool enabled=available&&(isManual?manual&&hasPoint:mode==WeaponMode.AutonomousFire&&target!=null);
                 TickDirectionalMount(directionalPlayer,m,ship,null,PowerFactor(4),dt,isManual,enabled,isManual?trigger:true,isManual?point:target!=null?target.Visual.position:ship.position,target);
             }
+            DrawDirectionalAim(available&&manual&&hasPoint,point);
             foreach(var n in engagedNpcs){
                 if(!available||!DroneTargetValid(n)||Time.time<n.ModuleStunnedUntil||n.Intent==WorldTraffic.CombatIntent.Escape)continue;
                 if(!directionalNpcBatteries.TryGetValue(n,out var battery)){battery=new DirectionalBattery(n.Definition.id);directionalNpcBatteries[n]=battery;}
