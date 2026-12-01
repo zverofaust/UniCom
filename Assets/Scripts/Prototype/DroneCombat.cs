@@ -327,12 +327,6 @@ namespace UniCom.Prototype
         {
             EnsureDroneShip();if(droneMaterial==null)return;
             float dt=Time.deltaTime;
-            if(autoAttack)
-            {
-                if(droneLock!=autoAttackTarget||!DroneTargetValid(autoAttackTarget)||IsDocked||jumpTransitActive||relativisticDriveEngaged||relativisticDriveCharging||droneDurability==null||droneDurability.IsDestroyed)
-                {autoAttack=false;autoAttackTarget=null;}
-                else TryLaunchAttackWave();
-            }
             if(Time.time>=nextWave)defencePool=0;
             if(IsDocked||jumpTransitActive||relativisticDriveEngaged||droneDurability==null||droneDurability.IsDestroyed){engagedNpcs.Clear();defencePool=0;}
             engagedNpcs.RemoveWhere(n=>!DroneTargetValid(n)||ModuleActive("cloak")&&Vector3.Distance(ship.position,n.Position)>25f||Vector3.Distance(ship.position,n.Visual.position)>Mathf.Max(PlayerFireRange,n.Definition.FireControlRange*1.25f));
@@ -388,17 +382,7 @@ namespace UniCom.Prototype
             if(!DroneTargetValid(pendingDroneLock)||Vector3.Distance(ship.position,pendingDroneLock.Visual.position)>BaseSensorRange){pendingDroneLock=null;droneLockProgress=0;}
             else {droneLockProgress+=dt;if(droneLockProgress>=TargetLockDuration){droneLock=pendingDroneLock;pendingDroneLock=null;droneLockProgress=0;if(!identifiedShips.Contains(droneLock))StartIdentificationScan(droneLock);}}
         }
-        private void DrawDroneSupply(float x,float y,float w)
-        {
-            EnsureDroneShip();if(activeShipDefinition==null)return;
-            int missing=Mathf.Max(0,activeShipDefinition.OrdnanceCapacity-droneStock);
-            int unitPrice=freeStuff?0:DronePrice;
-            int affordable=freeStuff?missing:(int)System.Math.Min(missing,System.Math.Max(0L,playerCredits/DronePrice));
-            GUI.Label(new Rect(x,y,w,24),"Ordnance: "+droneStock+" / "+activeShipDefinition.OrdnanceCapacity+"   Unit price: "+unitPrice+" ₵");
-            bool old=GUI.enabled;GUI.enabled=old&&affordable>0;
-            if(GUI.Button(new Rect(x,y+28,w,28),"Purchase "+affordable+" ordnance — "+(affordable*unitPrice)+" ₵")){playerCredits-=affordable*unitPrice;droneStock+=affordable;}
-            GUI.enabled=old;
-        }
+        private void DrawDroneSupply(float x,float y,float w) => DrawDirectionalSupply(x,y,w);
         private int FireControlLimit=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.FireControlCapacity*PowerFactor(4)));
         private int AvailableAttackWave=>Mathf.Min(FireControlLimit,Mathf.Max(0,droneStock));
         private bool CanLaunchAttackWave()
