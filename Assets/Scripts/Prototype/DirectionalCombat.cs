@@ -257,13 +257,25 @@ namespace UniCom.Prototype
                 EnvelopeEnds(m,out var left,out var right);
                 float arc=m.state.Mount.manualArc,range=m.state.Definition.Range;
                 bool eligible=EnvelopeContains(ship,m,point,true,false);
-                Color color=eligible?new Color(.3f,1f,.6f,.055f):new Color(.5f,.7f,.8f,.025f);
-                var vertices=new Vector3[49*3];var colors=new Color[vertices.Length];var triangles=new int[48*12];
+                Color color=eligible?new Color(.3f,1f,.6f,.032f):new Color(.35f,.35f,.35f,.018f);
+                const int rings=9;
+                var vertices=new Vector3[49*rings];var colors=new Color[vertices.Length];var triangles=new int[48*(rings-1)*6];
                 for(int j=0;j<=48;j++){
                     float t=j/48f;Vector3 origin=Vector3.Lerp(left,right,t);
                     Vector3 dir=Quaternion.Euler(0,m.authored.bearing-arc*.5f+arc*t,0)*Vector3.forward;
-                    for(int k=0;k<3;k++){int index=j*3+k;Vector3 p=ship.TransformPoint(origin+dir*range*(k==0?0:k==1?.75f:1f));p.y=1.1f;vertices[index]=filter.transform.InverseTransformPoint(p);colors[index]=k==2?new Color(color.r,color.g,color.b,0):color;}
-                    if(j<48)for(int k=0;k<2;k++){int i=j*12+k*6,v=j*3+k;triangles[i]=v;triangles[i+1]=v+1;triangles[i+2]=v+3;triangles[i+3]=v+1;triangles[i+4]=v+4;triangles[i+5]=v+3;}
+                    for(int k=0;k<rings;k++){
+                        float fraction=k/(float)(rings-1);
+                        int index=j*rings+k;
+                        Vector3 p=ship.TransformPoint(origin+dir*range*fraction);p.y=1.1f;
+                        vertices[index]=filter.transform.InverseTransformPoint(p);
+                        float fade=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.35f,1f,fraction));
+                        colors[index]=new Color(color.r,color.g,color.b,color.a*fade);
+                    }
+                    if(j<48)for(int k=0;k<rings-1;k++){
+                        int i=(j*(rings-1)+k)*6,v=j*rings+k;
+                        triangles[i]=v;triangles[i+1]=v+1;triangles[i+2]=v+rings;
+                        triangles[i+3]=v+1;triangles[i+4]=v+rings+1;triangles[i+5]=v+rings;
+                    }
                 }
                 var mesh=filter.mesh;mesh.Clear();mesh.vertices=vertices;mesh.colors=colors;mesh.triangles=triangles;mesh.RecalculateBounds();
             }
