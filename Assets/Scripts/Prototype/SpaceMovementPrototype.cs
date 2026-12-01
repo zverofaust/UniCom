@@ -323,10 +323,12 @@ namespace UniCom.Prototype
 
         private bool freecamActive;
         private Vector3 freecamPosition;
+        private float freecamOriginalOrthoSize,freecamOriginalFov;
         private void BeginFreecam()
         {
             if(viewCamera==null||ship==null)return;
             freecamPosition=viewCamera.transform.position;
+            freecamOriginalOrthoSize=viewCamera.orthographicSize;freecamOriginalFov=viewCamera.fieldOfView;
             freecamActive=true;
             forwardInput=lateralInput=rotationInput=0f;brakeInput=false;
         }
@@ -338,14 +340,21 @@ namespace UniCom.Prototype
             Vector3 up=Vector3.ProjectOnPlane(viewCamera.transform.up,Vector3.up).normalized;
             float x=(keyboard.dKey.isPressed?1f:0f)-(keyboard.aKey.isPressed?1f:0f);
             float z=(keyboard.wKey.isPressed?1f:0f)-(keyboard.sKey.isPressed?1f:0f);
-            float speed=Mathf.Max(100f,Mathf.Abs(freecamPosition.y)*2f);
+            float scroll=Mouse.current!=null?Mouse.current.scroll.ReadValue().y:0f;
+            if(Mathf.Abs(scroll)>.01f){
+                float factor=Mathf.Pow(.85f,Mathf.Clamp(scroll/120f,-4f,4f));
+                if(viewCamera.orthographic)viewCamera.orthographicSize=Mathf.Clamp(viewCamera.orthographicSize*factor,2f,5000f);
+                else viewCamera.fieldOfView=Mathf.Clamp(viewCamera.fieldOfView*factor,5f,100f);
+            }
+            float span=viewCamera.orthographic?viewCamera.orthographicSize:Mathf.Abs(freecamPosition.y)*Mathf.Tan(viewCamera.fieldOfView*.5f*Mathf.Deg2Rad);
+            float speed=Mathf.Max(5f,span*.35f);
             freecamPosition+=Vector3.ClampMagnitude(right*x+up*z,1f)*speed*Time.unscaledDeltaTime;
         }
         private void Update()
         {
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
-                if(freecamActive){freecamActive=false;PositionCamera(true);return;}
+                if(freecamActive){freecamActive=false;if(viewCamera!=null){viewCamera.orthographicSize=freecamOriginalOrthoSize;viewCamera.fieldOfView=freecamOriginalFov;}PositionCamera(true);return;}
                 sensorExpanded = false;
                 starmapExpanded = false;
             }
