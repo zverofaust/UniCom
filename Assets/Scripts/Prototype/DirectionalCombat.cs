@@ -204,7 +204,7 @@ namespace UniCom.Prototype
                 var line=DroneLine(d.Kind.ToString());line.positionCount=2;line.enabled=false;
                 ConfigureDirectionalVisual(line,d.Kind,out float tracerLength);
 
-                directionalShots.Add(new DirectionalShot{position=p,direction=dir,launchTime=guided?.08f:0f,launchSpread=guided?Random.Range(d.Kind==WeaponKind.Missile?-42f:-24f,d.Kind==WeaponKind.Missile?42f:24f):0f,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=d.Range,delay=i*m.authored.salvoInterval,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,line=line,beamTime=d.BeamDuration});
+                directionalShots.Add(new DirectionalShot{position=p,direction=dir,launchTime=guided?.08f:0f,launchSpread=guided?Random.Range(d.Kind==WeaponKind.Missile?-42f:-24f,d.Kind==WeaponKind.Missile?42f:24f):0f,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=d.Range,delay=i*m.authored.salvoInterval*.5f,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,line=line,beamTime=d.BeamDuration});
             }
         }
         private void ConfigureDirectionalVisual(LineRenderer line,WeaponKind kind,out float length)
@@ -248,7 +248,7 @@ namespace UniCom.Prototype
                 EnvelopeEnds(m,out var left,out var right);
                 float arc=m.state.Mount.manualArc,range=m.state.Definition.Range;
                 bool eligible=EnvelopeContains(ship,m,point,true,false);
-                Color color=eligible?new Color(.3f,1f,.6f,.24f):new Color(.5f,.7f,.8f,.14f);
+                Color color=eligible?new Color(.3f,1f,.6f,.055f):new Color(.5f,.7f,.8f,.025f);
                 var vertices=new Vector3[49*3];var colors=new Color[vertices.Length];var triangles=new int[48*12];
                 for(int j=0;j<=48;j++){
                     float t=j/48f;Vector3 origin=Vector3.Lerp(left,right,t);
