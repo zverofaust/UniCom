@@ -129,7 +129,7 @@ namespace UniCom.Prototype
         DrawSensorWindow();
         DrawDroneCombat();
         DrawModuleHud();
-        if(HasSelectedObject)DrawFloatingSelectedObject();else GUI.Box(CompactSelectedRect(),GUIContent.none);
+        DrawFloatingSelectedObject();
         Rect nav=HudSection(2);
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),"SPD "+velocity.magnitude.ToString("0.0")+" U/s");
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),autopilotActive||trackingNpc!=null?"AUTO: ON":"AUTO: OFF",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight});

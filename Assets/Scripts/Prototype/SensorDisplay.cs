@@ -211,10 +211,11 @@ namespace UniCom.Prototype
         private Vector2 hudSelectedScroll,hudCargoScroll;
         private void DrawFloatingSelectedObject()
         {
-            if (!HasSelectedObject) return;
+            if (!HasSelectedObject && !UnifiedFlight) return;
             Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
+            if(!HasSelectedObject){DrawEmptySelection(panel);return;}
             if(ProbeSelected){DrawProbeInfo(panel,!selectionFromSensors);return;}
             if(selectedRecoverable!=null){DrawCompactRecoverable(panel);return;}
             if(UnifiedFlight&&selectedNpc!=null){DrawCompactNpc(panel);return;}
@@ -323,8 +324,8 @@ namespace UniCom.Prototype
         private float TargetInfoRow(Rect p)=>Mathf.Min(17,Mathf.Max(7,(p.height-25-2*TargetActionHeight(p)-14)/6));
         private Rect TargetActionRect(Rect p,int slot)
         {
-            float side=TargetActionHeight(p),gap=3;
-            return new Rect(p.x+5+(slot%3)*(side+gap),p.yMax-2*side-gap-5+(slot/3)*(side+gap),side,side);
+            float h=TargetActionHeight(p),gap=3,w=Mathf.Max(1,(p.width-10-2*gap)/3f);
+            return new Rect(p.x+5+(slot%3)*(w+gap),p.yMax-2*h-gap-5+(slot/3)*(h+gap),w,h);
         }
         private readonly System.Collections.Generic.Dictionary<string,Texture2D> contextIcons=new System.Collections.Generic.Dictionary<string,Texture2D>();
         private static string ContextIconName(string key){
@@ -350,6 +351,7 @@ namespace UniCom.Prototype
                 texture=Resources.Load<Texture2D>("UI/ContextIcons/"+ContextIconName(key));
                 contextIcons[key]=texture;
             }
+            DrawReadoutInset(r);
             bool pressed=GUI.Button(r,GUIContent.none,GUIStyle.none);
             if(texture!=null){
                 var old=GUI.color;
@@ -361,6 +363,17 @@ namespace UniCom.Prototype
             }else{DrawReadoutInset(r);GUI.Label(r,label);}
             QueueHudTooltip(r,label);
             return pressed;
+        }
+        private void DrawEmptySelection(Rect p)
+        {
+            float bottom=TargetActionRect(p,0).y;
+            float available=Mathf.Max(1,bottom-p.y-12);
+            float side=Mathf.Max(1,Mathf.Min(p.width-12,available*.55f));
+            Rect art=new Rect(p.center.x-side*.5f,p.y+6,side,side);
+            DrawObjectPortrait(art,null);
+            var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Italic,wordWrap=true,fontSize=12};
+            GUI.Label(new Rect(p.x+5,art.yMax+3,p.width-10,Mathf.Max(1,bottom-art.yMax-6)),"No Object Selected",style);
+            FillTargetActions(p,0);
         }
         private void FillTargetActions(Rect p,int count)
         {
