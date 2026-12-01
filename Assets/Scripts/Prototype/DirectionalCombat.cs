@@ -173,7 +173,7 @@ namespace UniCom.Prototype
         {
             var d=m.state.Definition;
             Vector3 origin=root.TransformPoint(m.authored.usePivot||m.authored.flares.Length==0?m.authored.pivot:m.authored.flares[0]);
-            if(!manual&&owner==null&&target!=null&&d.Kind!=WeaponKind.Missile&&d.Kind!=WeaponKind.Torpedo)aim=LeadDirectionalTarget(origin,aim,target.Velocity,d.Speed);
+            if(!manual&&d.Kind!=WeaponKind.Missile&&d.Kind!=WeaponKind.Torpedo){if(target!=null)aim=LeadDirectionalTarget(origin,aim,target.Velocity,d.Speed);else if(owner!=null&&(aim-ship.position).sqrMagnitude<.01f)aim=LeadDirectionalTarget(origin,aim,velocity,d.Speed);}
             Vector3 delta=aim-origin;delta.y=0;
             float bearing=DirectionalBearing(root,delta);
             bool eligible=enabled&&power>0&&delta.sqrMagnitude>.001f&&EnvelopeContains(root,m,aim,manual,!manual);
@@ -305,10 +305,32 @@ namespace UniCom.Prototype
                 TickDirectionalMount(directionalPlayer,m,ship,null,PowerFactor(4),dt,isManual,enabled,isManual?trigger:true,aim,intercept?null:target);
             }
             DrawDirectionalAim(available&&manual&&hasPoint,point);
-            foreach(var n in engagedNpcs){
-                if(!available||!DroneTargetValid(n)||Time.time<n.ModuleStunnedUntil||n.Intent==WorldTraffic.CombatIntent.Escape)continue;
+            var stale=new List<WorldTraffic.Npc>();
+            foreach(var pair in directionalNpcBatteries)if(pair.Key.Retired)stale.Add(pair.Key);
+            foreach(var n in stale)directionalNpcBatteries.Remove(n);
+            foreach(var n in worldTraffic.Ships){
+                if(!DroneTargetValid(n)||Time.time<n.ModuleStunnedUntil||n.ModuleTowed)continue;
+                var opponent=n.CombatOpponent;
+                bool npcTarget=WorldTraffic.ContactAvailable(opponent);
+                bool playerTarget=!npcTarget&&available&&(engagedNpcs.Contains(n)||n.TestAggressive||n.ModuleHostile)&&(!ModuleActive("cloak")||Vector3.Distance(n.Position,ship.position)<=25f);
+                bool attack=(npcTarget&&DroneTargetValid(opponent)||playerTarget)&&n.Intent!=WorldTraffic.CombatIntent.Escape&&(n.Incident==null||n.Incident.Contact);
+                if(!attack&&!directionalNpcBatteries.ContainsKey(n))continue;
                 if(!directionalNpcBatteries.TryGetValue(n,out var battery)){battery=new DirectionalBattery(n.Definition.id);directionalNpcBatteries[n]=battery;}
-                foreach(var m in battery.mounts)TickDirectionalMount(battery,m,n.Visual,n,1f,dt,false,true,true,ship.position,null);
+                Vector3 targetPoint=npcTarget&&opponent.Visual!=null?opponent.Visual.position:ship.position;
+                foreach(var m in battery.mounts){
+                    Vector3 aim=targetPoint;var target=npcTarget?opponent:null;bool enabled=attack;
+                    if(m.authored.weapon==WeaponKind.Flak&&n.Intent!=WorldTraffic.CombatIntent.Escape){
+                        float best=m.state.Definition.Range;
+                        foreach(var incoming in directionalShots){
+                            if(incoming.owner==n||incoming.turn<=0||incoming.delay>0||incoming.remaining<=0)continue;
+                            if(incoming.target!=n)continue;
+                            float dist=Vector3.Distance(n.Position,incoming.position);
+                            if(dist>=best||!EnvelopeContains(n.Visual,m,incoming.position,false))continue;
+                            best=dist;aim=LeadDirectionalTarget(n.Position,incoming.position,incoming.direction*incoming.speed,m.state.Definition.Speed);target=null;enabled=true;
+                        }
+                    }
+                    TickDirectionalMount(battery,m,n.Visual,n,ReactorRules.Factor(n.FirePower),dt,false,enabled,true,aim,target);
+                }
             }
             for(int i=directionalShots.Count-1;i>=0;i--){
                 var shot=directionalShots[i];if(shot.remaining<=0){FinishShotFx(shot);directionalShots.RemoveAt(i);continue;}shot.delay-=dt;if(shot.delay>0)continue;
@@ -316,7 +338,7 @@ namespace UniCom.Prototype
                 if(shot.turn>0&&shot.launchTime>0){shot.launchTime-=dt;if(shot.launchTime<=0){shot.direction=Quaternion.Euler(0,shot.launchSpread,0)*shot.direction;shot.launchTime=-.10f;}}
                 else if(shot.turn>0&&shot.launchTime<0){shot.launchTime=Mathf.Min(0,shot.launchTime+dt);}
                 else if(shot.turn>0){
-                    Vector3 dest=shot.owner!=null?ship.position:DroneTargetValid(shot.target)?shot.target.Visual.position:shot.position+shot.direction;
+                    Vector3 dest=DroneTargetValid(shot.target)?shot.target.Visual.position:shot.owner!=null&&shot.target==null&&available?ship.position:shot.position+shot.direction;
                     Vector3 delta=dest-shot.position;delta.y=0;
                     shot.direction=Vector3.RotateTowards(shot.direction,delta.normalized,shot.turn*Mathf.Deg2Rad*dt,0);
                 }
@@ -327,6 +349,7 @@ namespace UniCom.Prototype
                     float desired=shot.localBearing;
                     if(shot.owner==null&&shot.manualBeam&&manual&&hasPoint&&EnvelopeContains(shot.root,m,point,true,false))desired=DirectionalBearing(shot.root,point-pivot);
                     else if(!shot.manualBeam&&DroneTargetValid(shot.target)&&EnvelopeContains(shot.root,m,shot.target.Visual.position,false))desired=DirectionalBearing(shot.root,shot.target.Visual.position-pivot);
+                    else if(shot.owner!=null&&shot.target==null&&available&&EnvelopeContains(shot.root,m,ship.position,false))desired=DirectionalBearing(shot.root,ship.position-pivot);
                     shot.localBearing=Mathf.MoveTowardsAngle(shot.localBearing,desired,Mathf.Min(m.authored.traverse,m.state.Definition.Tracking)*dt*(shot.owner==null?PowerFactor(4):1f));
                     Vector3 local=shot.muzzleLocal;if(m.authored.usePivot)local=m.authored.pivot+Quaternion.Euler(0,Mathf.DeltaAngle(m.authored.bearing,shot.localBearing),0)*(local-m.authored.pivot);
                     shot.position=shot.root.TransformPoint(local);shot.position.y=.8f;shot.direction=shot.root.rotation*Quaternion.Euler(0,shot.localBearing,0)*Vector3.forward;
@@ -334,12 +357,11 @@ namespace UniCom.Prototype
                 float distance=beam?shot.remaining:Mathf.Min(shot.remaining,shot.speed*dt);
                 Vector3 step=shot.direction*distance;
                 WorldTraffic.Npc hit=null;float nearest=2f;
-                if(shot.owner==null){
-                    foreach(var n in worldTraffic.Ships){
-                        if(!DroneTargetValid(n))continue;
-                        if(DirectionalIntersection(shot.position,step,n.Visual.position,n.Definition.visualLength,out float t)&&t<nearest){nearest=t;hit=n;}
-                    }
-                }else if(available&&DirectionalIntersection(shot.position,step,ship.position,activeShipDefinition.visualLength,out float t))nearest=t;
+                foreach(var n in worldTraffic.Ships){
+                    if(n==shot.owner||!DroneTargetValid(n))continue;
+                    if(DirectionalIntersection(shot.position,step,n.Visual.position,n.Definition.visualLength,out float t)&&t<nearest){nearest=t;hit=n;}
+                }
+                if(shot.owner!=null&&available&&DirectionalIntersection(shot.position,step,ship.position,activeShipDefinition.visualLength,out float playerT)&&playerT<nearest){nearest=playerT;hit=null;}
                 bool interceptedShot=false;
                 if(shot.kind==WeaponKind.Flak){
                     DirectionalShot intercepted=null;
@@ -353,7 +375,8 @@ namespace UniCom.Prototype
                 if(impact){
                     if(!beam||Time.time>=shot.impactFxAt){WeaponImpactFx(shot.kind,end,-shot.direction,shot.line.startColor);shot.impactFxAt=Time.time+.10f;}
                     if(hit!=null){
-                        if(engagedNpcs.Add(hit)){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.TestEnemy)hit.TestAggressive=true;if(hit.Authority!=WorldTraffic.Organization.None)worldTraffic.ReportPlayerCrime(hit,ship.position,2);}
+                        if(shot.owner==null){if(engagedNpcs.Add(hit)){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.TestEnemy)hit.TestAggressive=true;if(hit.Authority!=WorldTraffic.Organization.None)worldTraffic.ReportPlayerCrime(hit,ship.position,2);}}
+                        else if(!shot.owner.Retired&&hit.CombatOpponent!=shot.owner){hit.CombatOpponent=shot.owner;hit.DecisionAt=0;worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.Authority!=WorldTraffic.Organization.None&&shot.owner.Authority==WorldTraffic.Organization.None)worldTraffic.ReportNpcCrime(shot.owner,hit);}
                         HitDroneNpc(hit,damage,-shot.direction);
                     }else if(!interceptedShot&&shot.owner!=null&&available)droneDurability.ApplyDamage(damage,-shot.direction);
                 }
