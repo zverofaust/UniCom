@@ -236,7 +236,7 @@ namespace UniCom.EditorTools
             for(int i=0;i<FxCount;i++){
                 Vector2 p=Point(Get(i));
                 if(i<fx.contrails.Length){Handles.color=new Color(.65f,.8f,.9f,.7f);Handles.DrawAAPolyLine(3,p,p+Vector2.down*45);}
-                else {var ex=fx.exhausts[i-fx.contrails.Length];float w=ex.width*scale*.52f,l=ex.length*scale;Handles.color=ex.color;Handles.DrawAAConvexPolygon(p+Vector2.left*w*.55f,p+Vector2.right*w*.55f,p+new Vector2(w,l*.3f),p+Vector2.down*l,p+new Vector2(-w,l*.3f));}
+                else {var ex=fx.exhausts[i-fx.contrails.Length];float w=ex.width*scale*.52f,l=ex.length*scale;Handles.color=ex.color;Handles.DrawAAConvexPolygon(p+Vector2.left*w*.55f,p+Vector2.right*w*.55f,p+new Vector2(w,-l*.3f),p+Vector2.up*l,p+new Vector2(-w,-l*.3f));}
                 Handles.color=i==fxSelected?Color.white:Color.cyan;Handles.DrawSolidDisc(p,Vector3.forward,4);Handles.Label(p+new Vector2(7,5),i<fx.contrails.Length?"C"+(i+1):"E"+(i-fx.contrails.Length+1));
             }
             Handles.EndGUI();
