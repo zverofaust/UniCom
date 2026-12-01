@@ -428,7 +428,10 @@ namespace UniCom.Prototype
             if (!galaxyStarted) return;
             marketTime+=Time.fixedDeltaTime;
             UpdateStellarDiscovery();
-            if(worldTraffic!=null)worldTraffic.PlayerSecurityAvailable=!IsDocked&&!jumpTransitActive&&!playerWrecked&&!lifepodActive;
+            if(worldTraffic!=null){
+                worldTraffic.PlayerStanding=FederationStanding;
+                worldTraffic.PlayerSecurityAvailable=!IsDocked&&!jumpTransitActive&&!playerWrecked&&!lifepodActive;
+            }
             worldTraffic?.Tick(Time.fixedDeltaTime, ship.position);
             TickRecoverables(Time.fixedDeltaTime);
             UpdateTow(Time.fixedDeltaTime);
