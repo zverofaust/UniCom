@@ -748,9 +748,9 @@ namespace UniCom.Prototype
             if(!moduleStates.TryGetValue("probe",out var s))return;
             int unitPrice=freeStuff?0:1000;
             GUI.Label(new Rect(area.x,area.y+100,area.width,24),"Reconnaissance probes: "+s.charges+" / 5   Unit price: "+unitPrice.ToString("N0")+" ₵");
-            int count=freeStuff?Math.Max(0,5-s.charges):(int)Math.Min(5-s.charges,Math.Max(0,playerCredits/1000));
+            int count=freeStuff?Math.Max(0,5-s.charges):(int)Math.Min(5-s.charges,Math.Max(0,AvailablePurchaseCredits/1000));
             bool old=GUI.enabled;GUI.enabled=old&&count>0;
-            if(GUI.Button(new Rect(area.x,area.y+128,area.width,28),"Purchase "+count+" probes — "+(count*unitPrice)+" ₵")){playerCredits-=count*unitPrice;s.charges+=count;}
+            if(GUI.Button(new Rect(area.x,area.y+128,area.width,28),"Purchase "+count+" probes — "+(count*unitPrice)+" ₵")&&TrySpendCredits(count*unitPrice)){s.charges+=count;}
             GUI.enabled=old;
         }
     }
