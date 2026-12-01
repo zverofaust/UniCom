@@ -136,6 +136,7 @@ namespace UniCom.Prototype
                 if(wreck!=null){wreck.definition=activeShipDefinition;wreck.coastUntil=Time.time+15;wreck.visual.rotation=ship.rotation;wreck.spin=InitialWreckSpin(activeShipDefinition.visualLength);}
             }
             playerCargo.Clear();System.Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);droneStock=0;
+            if(playerCredits>0){Log(ShipLog.Category.Warning,"Shipboard credits lost: "+playerCredits.ToString("N0")+" ₵.");playerCredits=0;}
             StopTestFlight();ClearCombatTestState();
             ShipExplosion(ship.position,activeShipDefinition.visualLength);
             ship.GetComponent<ShipSpriteRuntime>()?.SetShipVisible(false);

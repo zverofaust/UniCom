@@ -6,7 +6,7 @@ namespace UniCom.Prototype
     // the navigation window and from the future station economy implementation.
     public sealed partial class SpaceMovementPrototype
     {
-        private enum DockPage { Overview, Market, Hangar, Contacts, SystemTelemetry, CriminalActivity }
+        private enum DockPage { Overview, Market, Hangar, Contacts, SystemTelemetry, CriminalActivity, Bank }
         private enum DockMarketTab { Commodities, Consumables, Ships, MarketLeads }
         private int hangarTab;
         private DockPage dockPage = DockPage.Overview;
@@ -43,6 +43,7 @@ namespace UniCom.Prototype
             Log(ShipLog.Category.Navigation,"Docking complete: "+station.Name+".");
             ResetMarketSelection();
             dockPage = DockPage.Overview;
+            bankAmountText="";
             hangarTab=0;
             dockingWindowMinimized = false;
             dockMarketTab = DockMarketTab.Commodities;
@@ -204,15 +205,18 @@ namespace UniCom.Prototype
                 width - menuWidth - 32f, contentHeight);
             GUI.Box(menu, GUIContent.none);
             GUI.Box(body, GUIContent.none);
-            string[] menuNames = { "Overview", "Market", "Hangar", "Contacts", "System Telemetry", "Criminal Activity" };
-            int shown = federationStandingTenths <= -250 ? 6 : 5;
-            for (int i = 0; i < shown; i++)
+            string[] menuNames = { "Overview", "Market", "Hangar", "Contacts", "System Telemetry", "Criminal Activity", "Bank" };
+            bool hasBank=HasBank(dockedStation);
+            int shown=4+(HasHangar(dockedStation)?1:0)+(federationStandingTenths<=-250?1:0)+(hasBank?1:0);
+            int menuRow=0;
+            float menuPitch=Mathf.Min(40f,Mathf.Max(1f,(menu.height-65f)/shown));
+            for (int i = 0; i < menuNames.Length; i++)
             {
                 var item = (DockPage)i;
-                if(item==DockPage.Hangar&&!HasHangar(dockedStation))continue;
-                if (GUI.Toggle(new Rect(menu.x + 8f, menu.y + 12f + i * Mathf.Min(40f, (menu.height - 24f) / shown),
-                    menu.width - 16f, Mathf.Min(34f, (menu.height - 24f) / shown - 4f)), dockPage == item, menuNames[i], "Button"))
-                    dockPage = item;
+                if(item==DockPage.Hangar&&!HasHangar(dockedStation)||item==DockPage.CriminalActivity&&federationStandingTenths>-250||item==DockPage.Bank&&!hasBank)continue;
+                if (GUI.Toggle(new Rect(menu.x+8f,menu.y+12f+menuRow*menuPitch,menu.width-16f,Mathf.Min(34f,Mathf.Max(1f,menuPitch-4f))),dockPage==item,menuNames[i],"Button"))
+                    dockPage=item;
+                menuRow++;
             }
 
             float x = body.x + 16f, y = body.y + 14f, w = body.width - 32f;
@@ -236,7 +240,7 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(x, y + 119f, w, 22f), "ECONOMY: " + economy);
                 GUI.Label(new Rect(x, y + 165f, w, 26f), "Services", heading);
                 GUI.Label(new Rect(x, y + 199f, w, 65f),
-                    HasHangar(dockedStation) ? "Market, Hangar and Contacts." : "Market and Contacts. No Hangar.", paragraph);
+                    (HasHangar(dockedStation) ? "Market, Hangar and Contacts." : "Market and Contacts. No Hangar.")+(hasBank?" Commonwealth Galactic Bank.":""), paragraph);
             }
             else if (dockPage == DockPage.Market)
             {
@@ -279,6 +283,10 @@ namespace UniCom.Prototype
             {
                 DrawSystemTelemetry(body, heading);
             }
+            else if(dockPage==DockPage.Bank&&hasBank)
+            {
+                DrawBankPage(new Rect(x,y,w,body.yMax-y-8f),heading,paragraph);
+            }
             else
             {
                 GUI.Label(new Rect(x, y, w, 26f), "Criminal Activity", heading);
@@ -289,6 +297,33 @@ namespace UniCom.Prototype
             if (GUI.Button(new Rect(menu.x + 8f, menu.yMax - 49f,
                 menu.width - 16f, 41f), "UNDOCK"))
                 UndockFromStation();
+        }
+        private string bankAmountText="";
+        private static bool HasBank(GalaxyChunkPrototype.Body station)=>station!=null&&station.Kind==GalaxyChunkPrototype.BodyKind.Station&&station.StationType==GalaxyChunkPrototype.StationArchetype.CommercialHub;
+        private void DrawBankPage(Rect area,GUIStyle heading,GUIStyle paragraph)
+        {
+            float x=area.x,y=area.y,w=area.width;
+            GUI.Label(new Rect(x,y,w,26f),"Commonwealth Galactic Bank (CGB)",heading);
+            DrawReadoutInset(new Rect(x,y+38f,w,60f));
+            GUI.Label(new Rect(x+10f,y+42f,w-20f,22f),"Credits (Bank): "+playerBankCredits.ToString("N0")+" ₵");
+            GUI.Label(new Rect(x+10f,y+68f,w-20f,22f),"Credits (Ship): "+playerCredits.ToString("N0")+" ₵");
+            GUI.Label(new Rect(x,y+110f,w,22f),"Transfer amount:");
+            bankAmountText=GUI.TextField(new Rect(x,y+135f,w,28f),bankAmountText,19);
+            bool valid=long.TryParse(bankAmountText,out long amount)&&amount>0;
+            bool old=GUI.enabled;
+            float bw=(w-8f)*.5f;
+            GUI.enabled=old&&valid&&amount<=playerCredits&&amount<=long.MaxValue-playerBankCredits;
+            if(GUI.Button(new Rect(x,y+174f,bw,32f),"Deposit")){
+                playerCredits-=amount;playerBankCredits+=amount;bankAmountText="";
+                Log(ShipLog.Category.Commerce,"CGB deposit: "+amount.ToString("N0")+" ₵.");
+            }
+            GUI.enabled=old&&valid&&amount<=playerBankCredits&&amount<=long.MaxValue-playerCredits;
+            if(GUI.Button(new Rect(x+bw+8f,y+174f,bw,32f),"Withdraw")){
+                playerBankCredits-=amount;playerCredits+=amount;bankAmountText="";
+                Log(ShipLog.Category.Commerce,"CGB withdrawal: "+amount.ToString("N0")+" ₵.");
+            }
+            GUI.enabled=old;
+            GUI.Label(new Rect(x,y+224f,w,54f),"Credits deposited with CGB remain safe if your ship is destroyed. Shipboard credits are lost on destruction.",paragraph);
         }
         private Vector2 telemetryPan;
         private float telemetryZoom=1f;

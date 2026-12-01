@@ -183,7 +183,7 @@ namespace UniCom.Prototype
 
         private Rect DragPanel(Rect panel, int id, ref Vector2? position, float reservedRight)
         {
-            if(UnifiedFlight&&id!=5&&id!=12)return panel;
+            if(UnifiedFlight&&id!=5&&id!=12&&id!=13)return panel;
             Event e = Event.current;
             Rect header = new Rect(panel.x, panel.y, panel.width - reservedRight, 32f);
             if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition) &&
@@ -1621,7 +1621,7 @@ namespace UniCom.Prototype
             GUI.Box(panel,GUIContent.none);
             
             float x=panel.x+5f,y=panel.y+2f,w=panel.width-10f;
-            GUI.Label(new Rect(x,y,w,20f),"Credits: "+PlayerCredits.ToString("N0")+" ₵");
+            GUI.Label(new Rect(x,y,w,20f),"Credits (Ship): "+PlayerCredits.ToString("N0")+" ₵");
             var right=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight};
             if(true)
             {
@@ -1680,7 +1680,6 @@ namespace UniCom.Prototype
                 var timerStyle=new GUIStyle(pursuitStyle){fontStyle=FontStyle.Normal,alignment=TextAnchor.MiddleLeft};
                 GUI.Label(new Rect(Screen.width*.5f+labelWidth*.5f+8,top-26,80,24),WantedCountdown(),timerStyle);
             }
-            DrawPlayerStatusCard();
             BeginWindowInput();
             DrawRouted(5,DrawGlobalDevtools);
             if(injectFundsOpen){EndWindowInput();return;}
@@ -1731,28 +1730,44 @@ namespace UniCom.Prototype
             if(texture!=null)GUI.DrawTexture(rect,texture,ScaleMode.ScaleToFit,true);
             else GUI.Label(rect,"PILOT",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=11});
         }
-        private Rect PlayerStatusCardRect()=>new Rect(Screen.width-284f,44f,270f,166f);
-        private bool PlayerStatusCardVisible=>galaxyStarted&&ship!=null&&!playerWrecked&&!freecamActive&&!injectFundsOpen&&(!devtoolsVisible||!GlobalDevtoolsPanel.Overlaps(PlayerStatusCardRect()));
+        private Vector2? playerStatusPosition;
+        private Rect PlayerStatusCardRect()=>FloatingRect(playerStatusPosition,new Rect(14f,14f,356f,166f));
+        private bool PlayerStatusCardVisible=>galaxyStarted&&ship!=null&&!playerWrecked&&!freecamActive&&!injectFundsOpen;
+        private string PlayerAgeLabel()
+        {
+            long minutes=(long)System.Math.Max(0,marketTime/60d);
+            return string.Format("{0:00}:{1:00}:{2:00}",minutes/1440,(minutes/60)%24,minutes%60);
+        }
         private void DrawPlayerStatusCard()
         {
             if(!PlayerStatusCardVisible)return;
-            Rect p=PlayerStatusCardRect();
+            Rect p=DragPanel(PlayerStatusCardRect(),13,ref playerStatusPosition,0f);
             DrawOpaqueDockingBackground(p);GUI.Box(p,"PLAYER STATUS");
             DrawPlayerPortrait(new Rect(p.x+9,p.y+24,64,64));
             int system=CurrentMapSystem();
             var info=new GUIStyle(GUI.skin.label){fontSize=11,clipping=TextClipping.Clip};
-            float x=p.x+80,w=p.xMax-x-7;
-            GUI.Label(new Rect(x,p.y+23,w,19),activeShipDefinition!=null?activeShipDefinition.displayName:"No ship",new GUIStyle(info){fontStyle=FontStyle.Bold,fontSize=13});
-            GUI.Label(new Rect(x,p.y+44,w,19),"Standing: "+FederationStanding.ToString("+0.0;-0.0;0.0"),info);
-            GUI.Label(new Rect(x,p.y+63,w,19),playerCredits.ToString("N0")+" ₵",info);
+            var right=new GUIStyle(info){alignment=TextAnchor.MiddleRight};
+            var nameStyle=new GUIStyle(info){fontStyle=FontStyle.Bold,fontSize=13};
+            float x=p.x+80,w=p.xMax-x-9;
+            GUI.Label(new Rect(x,p.y+22,w-104,20),"[Player Name]",nameStyle);
+            GUI.Label(new Rect(x+w-104,p.y+22,104,20),"Age: "+PlayerAgeLabel(),new GUIStyle(right){fontSize=10});
+            GUI.Label(new Rect(x,p.y+42,w,18),"Standing: "+FederationStanding.ToString("+0.0;-0.0;0.0"),info);
+            GUI.Label(new Rect(x,p.y+60,w,18),"Credits (Bank): "+playerBankCredits.ToString("N0"),info);
             int wanted=worldTraffic==null?0:worldTraffic.PlayerWantedLevel;
             int alert=worldTraffic==null?0:worldTraffic.PlayerAlertLevel;
             var status=new GUIStyle(info){fontStyle=FontStyle.Bold};
             if(wanted>0)status.normal.textColor=new Color(1f,.35f,.25f);
-            GUI.Label(new Rect(p.x+9,p.y+91,p.width-18,19),wanted>0?"Wanted Level "+wanted+" • "+WantedCountdown():alert>0?"Wanted Level "+alert+" • Outside jurisdiction":"Wanted: None",status);
-            GUI.Label(new Rect(p.x+9,p.y+110,p.width-18,19),"System: "+(system>=0?galaxy.Stars[system].Name:"Interstellar space"),info);
-            GUI.Label(new Rect(p.x+9,p.y+129,p.width-18,17),"Sector "+galaxy.GetSector(ship.position).ToString("000")+"  •  "+GalaxyChunkPrototype.RegionName(galaxy.GetRegion(ship.position)),info);
-            GUI.Label(new Rect(p.x+9,p.y+146,p.width-18,17),"Quadrant: "+galaxy.QuadrantName(ship.position),info);
+            GUI.Label(new Rect(x,p.y+78,w,18),wanted>0?"Wanted Level "+wanted+" • "+WantedCountdown():alert>0?"Wanted Level "+alert+" • Outside jurisdiction":"Wanted: None",status);
+            Rect location=new Rect(p.x+8,p.y+101,p.width-16,57);
+            DrawReadoutInset(location);
+            float lx=location.x+6,lw=location.width-12;
+            GUI.Label(new Rect(lx,location.y+1,lw,17),"Location:",new GUIStyle(info){fontStyle=FontStyle.Bold});
+            GUI.Label(new Rect(lx,location.y+18,lw-101,19),system>=0?galaxy.Stars[system].Name:"Interstellar space",nameStyle);
+            GUI.Label(new Rect(lx+lw-101,location.y+18,101,19),system>=0?"Authority: "+galaxy.Stars[system].UniComAuthority+"/10":"Authority: —",right);
+            string rim=galaxy.GetRegion(ship.position)==GalaxyChunkPrototype.GalacticRegion.FirstSector?"First Sector":galaxy.GetRegion(ship.position)==GalaxyChunkPrototype.GalacticRegion.Core?"The Core":galaxy.GetRegion(ship.position)==GalaxyChunkPrototype.GalacticRegion.Mids?"The Mids":"The Rim";
+            GUI.Label(new Rect(lx,location.y+37,90,18),"Sector: "+galaxy.GetSector(ship.position).ToString("000"),info);
+            GUI.Label(new Rect(lx+90,location.y+37,lw-184,18),"Rim: "+rim,new GUIStyle(info){alignment=TextAnchor.MiddleCenter});
+            GUI.Label(new Rect(lx+lw-94,location.y+37,94,18),"Quadrant: "+galaxy.QuadrantName(ship.position),right);
         }
         private void DrawFlightHud()
         {

@@ -128,18 +128,20 @@ namespace UniCom.Prototype
             return playerCargo.Quantity(commodity)>0 ? playerAverageCosts[(int)commodity].ToString("0.00") : "—";
         }
         private long playerCredits=500;
+        private long playerBankCredits;
         private double marketTime;
         private CommodityMarket.Order selectedSale,selectedOffer,transactionOrder;
         private int transactionQuantity=1;
         private string transactionText="1",marketMessage="";
         private Vector2 salesScroll,offersScroll;
         public long PlayerCredits=>playerCredits;
+        public long PlayerBankCredits=>playerBankCredits;
         public int PlayerCargoQuantity(Commodity commodity)=>playerCargo.Quantity(commodity);
         public int PlayerCargoUsed=>playerCargo.Total;
         public int PlayerCargoCapacity=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.cargoCapacity));
         private void InitializeCommodityMarkets(int seed)
         {
-            commodityMarkets.Clear();stationContactRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=500;marketTime=0;ResetShipLog();
+            commodityMarkets.Clear();stationContactRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=500;playerBankCredits=0;marketTime=0;ResetShipLog();
             var rng=new System.Random(unchecked(seed^0x4D41524B));
             foreach(var body in galaxy.Bodies)
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station)
