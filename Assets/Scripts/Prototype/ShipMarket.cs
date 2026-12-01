@@ -38,6 +38,7 @@ namespace UniCom.Prototype
             double score=ShipScore(d),sum=0;int count=0;
             foreach(var h in marketHulls)if(ShipTier(h)==tier){sum+=ShipScore(h);count++;}
             double relative=count>0?score/Math.Max(1,sum/count):1;
+            if(d.id=="cruiser_odyssey")relative=.825; // Merchant cruiser: below nominal tier price.
             return Math.Max(1,(long)Math.Round(ShipBase[tier]*Math.Max(.65,Math.Min(1.45,relative))));
         }
         private static double ShipScore(ShipDefinition d)=>Math.Max(1,
