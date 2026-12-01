@@ -97,8 +97,8 @@ namespace UniCom.EditorTools
             m.group = (WeaponGroup)EditorGUILayout.EnumPopup("Weapon group", m.group);
             
             m.bearing = EditorGUILayout.Slider("Neutral bearing", m.bearing, -180, 180);
-            m.arc = EditorGUILayout.Slider("Autonomous arc", m.arc, 0, 360);
-            m.manualArc = EditorGUILayout.Slider("Manual arc", Mathf.Min(m.manualArc,m.arc), 0, m.arc);
+            m.arc = EditorGUILayout.Slider("Arc", m.arc, 0, 360);
+            EditorGUILayout.LabelField("Manual arc", m.manualArc.ToString("0.#") + "°");
             m.traverse = Mathf.Max(0, EditorGUILayout.FloatField("Traverse (deg/s)", m.traverse));
             m.usePivot = EditorGUILayout.Toggle("Aiming pivot", m.usePivot);
             if (m.usePivot) m.pivot = EditorGUILayout.Vector3Field("Pivot (local)", m.pivot);
