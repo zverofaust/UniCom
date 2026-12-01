@@ -321,13 +321,35 @@ namespace UniCom.Prototype
 
 
 
+        private bool freecamActive;
+        private Vector3 freecamPosition;
+        private void BeginFreecam()
+        {
+            if(viewCamera==null||ship==null)return;
+            freecamPosition=viewCamera.transform.position;
+            freecamActive=true;
+            forwardInput=lateralInput=rotationInput=0f;brakeInput=false;
+        }
+        private void UpdateFreecam()
+        {
+            var keyboard=Keyboard.current;
+            if(keyboard==null||viewCamera==null)return;
+            Vector3 right=Vector3.ProjectOnPlane(viewCamera.transform.right,Vector3.up).normalized;
+            Vector3 up=Vector3.ProjectOnPlane(viewCamera.transform.up,Vector3.up).normalized;
+            float x=(keyboard.dKey.isPressed?1f:0f)-(keyboard.aKey.isPressed?1f:0f);
+            float z=(keyboard.wKey.isPressed?1f:0f)-(keyboard.sKey.isPressed?1f:0f);
+            float speed=Mathf.Max(100f,Mathf.Abs(freecamPosition.y)*2f);
+            freecamPosition+=Vector3.ClampMagnitude(right*x+up*z,1f)*speed*Time.unscaledDeltaTime;
+        }
         private void Update()
         {
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
+                if(freecamActive){freecamActive=false;PositionCamera(true);return;}
                 sensorExpanded = false;
                 starmapExpanded = false;
             }
+            if(freecamActive){UpdateFreecam();if(galaxyStarted&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive)UpdateModuleEffects();return;}
             if (!galaxyStarted || playerWrecked) return;
             if (jumpTransitActive || stationManeuverActive) return;
             if (IsDocked)
@@ -383,7 +405,7 @@ namespace UniCom.Prototype
             UpdateGateAnimations();
             worldTraffic?.Render(Time.deltaTime, Mathf.Max(0f, Time.time - Time.fixedTime));
             // Follow after the physics step and all frame movement updates.
-            PositionCamera(true);
+            if(freecamActive&&viewCamera!=null)viewCamera.transform.position=freecamPosition;else PositionCamera(true);
             UpdateStellarCoronae();
             UpdateScrollingBackground();
             // Read thrust outputs after FixedUpdate: autopilot writes these inputs in
@@ -491,7 +513,7 @@ namespace UniCom.Prototype
             appliedLateralThrust = lateralInput;
             appliedConventionalThrust = !brakeInput;
             // Mouse alignment uses camera-relative translation while retaining hull-specific thrust limits.
-            bool screenFlight=!autopilotActive&&Mouse.current!=null&&Mouse.current.rightButton.isPressed&&DirectionalMousePoint(out _);
+            bool screenFlight=!freecamActive&&!autopilotActive&&Mouse.current!=null&&Mouse.current.rightButton.isPressed&&DirectionalMousePoint(out _);
             Vector3 moveRight=ship.right,moveForward=ship.forward;
             if(screenFlight&&Camera.main!=null){
                 var cam=Camera.main.transform;
