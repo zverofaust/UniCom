@@ -184,6 +184,13 @@ namespace UniCom.Prototype
             int system=SystemAt(position);
             if(system<0||galaxy.Stars[system].UniComAuthority==0)return;
             var incident=suspect==null?playerIncident:incidents.Find(x=>x.Suspect==suspect);
+            // A new offence outside the previous pursuit's jurisdiction starts a local incident.
+            if(incident!=null&&!InJurisdiction(incident,position)){
+                foreach(var n in ships)if(n.Incident==incident)ReleaseIncident(n);
+                incidents.Remove(incident);
+                if(incident==playerIncident)playerIncident=null;
+                incident=null;
+            }
             if(incident==null){
                 incident=new SecurityIncident{Suspect=suspect,System=system,Sector=galaxy.GetSector(position),Quadrant=galaxy.QuadrantName(position),Authority=galaxy.Stars[system].UniComAuthority,Started=simulationTime,NextResponse=simulationTime+10};
                 incidents.Add(incident);if(suspect==null)playerIncident=incident;
@@ -1229,10 +1236,17 @@ namespace UniCom.Prototype
         public bool CombatTargetAvailable;
         public Vector3 CombatTargetVelocity;
         internal static bool ContactAvailable(Npc n)=>n!=null&&!n.Retired&&n.State!=State.Docked&&n.State!=State.Jumping;
+        internal static bool CombatAllies(Npc a,Npc b)
+        {
+            if(a==null||b==null)return false;
+            if(a.TestBattleSide!=0&&b.TestBattleSide!=0)return a.TestBattleSide==b.TestBattleSide;
+            return (a.Authority!=Organization.None||a.Affiliation==Npc.Allegiance.UniCom)
+                &&(b.Authority!=Organization.None||b.Affiliation==Npc.Allegiance.UniCom);
+        }
         private void AssessCombat(Npc n,Vector3 observer)
         {
             if(!ContactAvailable(n)){n.CombatOpponent=null;n.InspectionOpponent=null;return;}
-            if(!ContactAvailable(n.CombatOpponent))n.CombatOpponent=null;
+            if(!ContactAvailable(n.CombatOpponent)||CombatAllies(n,n.CombatOpponent))n.CombatOpponent=null;
             AssignBattleOpponent(n);
             var opponent=n.CombatOpponent;
             if(n.Incident!=null)observer=n.Incident.LastPosition;else if(opponent!=null)observer=opponent.Position;
