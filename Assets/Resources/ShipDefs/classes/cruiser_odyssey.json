@@ -1,8 +1,8 @@
 {
   "displayName": "Odyssey",
-  "hull": 285,
-  "shields": 125,
-  "cargoCapacity": 115,
+  "hull": 850,
+  "shields": 500,
+  "cargoCapacity": 145,
   "maxSpeed": 46,
   "maxTurnRate": 135,
   "angularAcceleration": 260,
