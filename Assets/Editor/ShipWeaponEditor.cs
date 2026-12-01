@@ -24,7 +24,7 @@ namespace UniCom.EditorTools
         public static void Open() => GetWindow<ShipWeaponEditor>("Ship Sprite FX Editor");
         private void OnEnable()
         {
-            minSize = new Vector2(720, 480);
+            minSize = new Vector2(850, 760);
             sprites = Resources.LoadAll<Sprite>("Ships").Where(s => s.name.StartsWith("ship_")).OrderBy(s => s.name).ToArray();
             if (sprites.Length > 0) LoadShip(0);
         }
@@ -83,6 +83,68 @@ namespace UniCom.EditorTools
             EditorGUILayout.EndVertical();
             EditorGUILayout.EndHorizontal();
             EditorGUILayout.LabelField("Drag green pivot / yellow muzzle. Scroll to zoom; middle drag to pan. Bow is up.", EditorStyles.miniLabel);
+            DrawPerformance();
+        }
+        private static float MountDps(AuthoredWeaponMount m)
+        {
+            var d=WeaponDefinition.Get(m.weapon);
+            return d.Damage*(m.weapon==WeaponKind.Missile?Mathf.Max(1,m.salvo):1)/Mathf.Max(.001f,d.Reload+d.BeamDuration);
+        }
+        private float BearingDps(float bearing,float range)
+        {
+            return config.mounts.Where(m=>WeaponDefinition.Get(m.weapon).Range>=range &&
+                Mathf.Abs(Mathf.DeltaAngle(m.bearing,bearing))<=Mathf.Clamp(m.arc,0,360)*.5f).Sum(MountDps);
+        }
+        private static void Stat(string name,float value,string suffix="")
+        {
+            EditorGUILayout.LabelField(name,value.ToString("0.##")+suffix);
+        }
+        private void DrawPerformance()
+        {
+            var d=ShipDefinition.Resolve(config.shipId);
+            EditorGUILayout.Space(4);
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.LabelField("Ship performance — factory specifications",EditorStyles.boldLabel);
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.BeginVertical(GUILayout.Width(245));
+            Stat("Sublight speed",d.maxSpeed," SU/s");
+            Stat("R-Drive (in-system)",d.rdInSystemSpeed," SU/s");
+            Stat("R-Drive (interstellar)",d.rdInterstellarMultiplier,"x");
+            Stat("Cargo hold",d.cargoCapacity);
+            Stat("Module slots",d.auxiliarySlots);
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.BeginVertical(GUILayout.Width(225));
+            Stat("Shield integrity",d.shields);
+            Stat("Hull integrity",d.hull);
+            Stat("Combined durability",d.hull+d.shields);
+            Stat("Total installed DPS",config.mounts.Sum(MountDps));
+            Stat("Omnidirectional DPS",config.mounts.Where(m=>m.arc>=360f).Sum(MountDps));
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.BeginVertical();
+            Stat("Forward DPS",BearingDps(0,0));
+            Stat("Port DPS",BearingDps(-90,0));
+            Stat("Starboard DPS",BearingDps(90,0));
+            Stat("Rear DPS",BearingDps(180,0));
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.Space(3);
+            EditorGUILayout.LabelField("Directional DPS by target distance (SU)",EditorStyles.boldLabel);
+            EditorGUILayout.BeginHorizontal();
+            GUILayout.Label("Distance",EditorStyles.miniBoldLabel,GUILayout.Width(85));
+            foreach(string heading in new[]{"Forward","Port","Starboard","Rear","360° only"})
+                GUILayout.Label(heading,EditorStyles.miniBoldLabel,GUILayout.ExpandWidth(true));
+            EditorGUILayout.EndHorizontal();
+            foreach(float range in new float[]{50,80,100,120,150,220,260,320,400})
+            {
+                EditorGUILayout.BeginHorizontal();
+                GUILayout.Label(range.ToString("0"),GUILayout.Width(85));
+                foreach(float bearing in new float[]{0,-90,90,180})
+                    GUILayout.Label(BearingDps(bearing,range).ToString("0.0"),GUILayout.ExpandWidth(true));
+                GUILayout.Label(config.mounts.Where(m=>m.arc>=360f&&WeaponDefinition.Get(m.weapon).Range>=range).Sum(MountDps).ToString("0.0"),GUILayout.ExpandWidth(true));
+                EditorGUILayout.EndHorizontal();
+            }
+            EditorGUILayout.LabelField("Nominal autonomous DPS at 1x power; cardinal bearings, ideal hits, beam time included. Mount offsets and interception excluded.",EditorStyles.miniLabel);
+            EditorGUILayout.EndVertical();
         }
         private bool ConfirmSwitch() => !(dirty||fxDirty) || EditorUtility.DisplayDialog("Unsaved ship configuration", "Discard unsaved changes?", "Discard", "Cancel");
         private int NextId() => config.mounts.Length == 0 ? 1 : config.mounts.Max(m => m.id) + 1;
