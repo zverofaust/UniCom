@@ -580,7 +580,7 @@ namespace UniCom.Prototype
                     int glyphIndex = label == "Transports" ? 22 : label == "Freighters" ? 23 : index++;
                     uint bit = 1u << glyphIndex;
                     bool available = label != "Outposts" &&
-                        label != "Hostile" && label != "Unidentified" &&
+                        label != "Unidentified" &&
                         label != "Unknown Signals";
                     bool enabled = GUI.enabled;
                     GUI.enabled = enabled && available;
@@ -619,7 +619,7 @@ namespace UniCom.Prototype
             RadarFilter size = type == "transport" ? RadarFilter.Transport : type == "freighter" ? RadarFilter.Freighter : type == "shuttle" || type == "cutter" ? RadarFilter.Light :
                 type == "cruiser" || type == "battlecruiser" || type == "battleship" ||
                 type == "dreadnought" || type == "freighter" ? RadarFilter.Large : RadarFilter.Medium;
-            RadarFilter affiliation = npc.Affiliation == WorldTraffic.Npc.Allegiance.UniCom ?
+            RadarFilter affiliation = SensorHostile(npc)?RadarFilter.Hostile:npc.Affiliation == WorldTraffic.Npc.Allegiance.UniCom ?
                 RadarFilter.UniCom : RadarFilter.Civilian;
             return RadarOn(size) && RadarOn(affiliation);
         }
@@ -1262,7 +1262,7 @@ namespace UniCom.Prototype
             if (nearest == null)
             {
                 selectedNavigationBody = null;
-                if ((sensorExpanded ? sensorClickCount : e.clickCount) >= 2)
+                if (!DirectionalManual && (sensorExpanded ? sensorClickCount : e.clickCount) >= 2)
                 {
                     Vector3 point = center + Quaternion.Euler(0,SensorHeading,0)*new Vector3(
                         (local.x - radar.width * 0.5f) / scale, 0f,
@@ -1280,7 +1280,7 @@ namespace UniCom.Prototype
                 selectedNavigationBody = nearest;
                 TeleportTo(ArrivalPoint(nearest));
             }
-            else SelectNavigationBody(nearest, (sensorExpanded ? sensorClickCount : e.clickCount) >= 2);
+            else SelectNavigationBody(nearest, !DirectionalManual && (sensorExpanded ? sensorClickCount : e.clickCount) >= 2);
             e.Use();
         }
 
@@ -1956,6 +1956,18 @@ namespace UniCom.Prototype
 
         // Process clicks in Update, not IMGUI: IMGUI clickCount and event consumption
         // can differ between layouts and can silently discard clicks.
+        private bool SensorHostile(WorldTraffic.Npc npc)=>engagedNpcs.Contains(npc)||npc.TestAggressive||npc.ModuleHostile;
+        private bool WeaponPointerOverHud(Vector2 gui)
+        {
+            if(WindowBarRect().Contains(gui)||OverGlobalDevtools(gui))return true;
+            if(UnifiedFlight){
+                if(HudEditTab().Contains(gui)||hudEditing&&HudInputRect().Contains(gui))return true;
+                for(int i=0;i<9;i++)if(HudSection(i).Contains(gui))return true;
+            }
+            if(SensorPanelRect().Contains(gui)||DroneCombatRect().Contains(gui))return true;
+            foreach(int id in windowOrder)if(WindowVisible(id)&&WindowRect(id).Contains(gui))return true;
+            return devtoolsVisible&&selectedNavigationBody!=null&&new Rect(14,174,230,311).Contains(gui);
+        }
         private void HandleWorldNavigationInput()
         {
             var mouse = Mouse.current;
@@ -1979,9 +1991,9 @@ namespace UniCom.Prototype
                 return;
             }
             float now = Time.unscaledTime;
-            bool doubleClick = now - lastWorldClickTime <= WorldDoubleClickWindow &&
+            bool doubleClick = !DirectionalManual && now - lastWorldClickTime <= WorldDoubleClickWindow &&
                 Vector2.Distance(position, lastWorldClickPosition) <= WorldDoubleClickTolerance;
-            lastWorldClickTime = now;
+            lastWorldClickTime = DirectionalManual?-10f:now;
             lastWorldClickPosition = position;
             if(SelectWorldRecoverable(position)){lastWorldClickTime=-10f;return;}
             if (worldTraffic != null)
