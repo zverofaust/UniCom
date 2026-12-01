@@ -1645,7 +1645,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width - 114f, 12f, 100f, 26f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,44f,270f,438f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,44f,270f,466f));
         private void DrawGlobalDevtools()
         {
             GUI.depth = -100;
@@ -1664,8 +1664,8 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(panel.x+10f,panel.y+165f,250f,24f),
                     string.Format("GAME TIME: {0:00}:{1:00}:{2:00}",seconds/3600,(seconds/60)%60,seconds%60));
                 DrawCombatTesting(panel);
-                GUI.Label(new Rect(panel.x+10,panel.y+387,250,20),"Weapon muffling: "+Mathf.RoundToInt(weaponMuffling*100)+"%");
-                weaponMuffling=GUI.HorizontalSlider(new Rect(panel.x+12,panel.y+412,246,18),weaponMuffling,0f,1f);
+                GUI.Label(new Rect(panel.x+10,panel.y+415,250,20),"Weapon muffling: "+Mathf.RoundToInt(weaponMuffling*100)+"%");
+                weaponMuffling=GUI.HorizontalSlider(new Rect(panel.x+12,panel.y+440,246,18),weaponMuffling,0f,1f);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }
             else {teleportEnabled=false;combatTestDropdown=playerShipDropdown=false;if(draggingPanel==5)draggingPanel=0;}
@@ -1697,13 +1697,14 @@ namespace UniCom.Prototype
             GUI.enabled=alive&&activeShipDefinition!=null&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive;
             if(GUI.Button(new Rect(panel.x+10,panel.y+193,250,25),"Ship: "+(activeShipDefinition!=null?activeShipDefinition.displayName:"None")+"  ▼")){playerShipDropdown=!playerShipDropdown;combatTestDropdown=false;}
             GUI.enabled=true;
-            GUI.Box(new Rect(panel.x+5,panel.y+223,260,158),"COMBAT TESTING");
+            GUI.Box(new Rect(panel.x+5,panel.y+223,260,186),"COMBAT TESTING");
             if(GUI.Button(new Rect(panel.x+10,panel.y+247,250,25),combatTestLabels[combatTestIndex]+"  ▼")){combatTestDropdown=!combatTestDropdown;playerShipDropdown=false;}
             bool old=GUI.enabled;GUI.enabled=old&&!playerWrecked&&ship!=null&&worldTraffic!=null&&activeShipDefinition!=null&&!IsDocked&&!relativisticDriveEngaged&&!jumpTransitActive;
             if(GUI.Button(new Rect(panel.x+10,panel.y+275,250,25),"Spawn Passive Enemy"))SpawnCombatTestEnemy(false);
             if(GUI.Button(new Rect(panel.x+10,panel.y+303,250,25),"Spawn Hostile Enemy"))SpawnCombatTestEnemy(true);
+            if(GUI.Button(new Rect(panel.x+10,panel.y+331,250,25),"Spawn a Battle")){worldTraffic.SpawnTestBattle(ship.position,out string result);Log(ShipLog.Category.Warning,result);}
             GUI.enabled=old;
-            if(GUI.Button(new Rect(panel.x+10,panel.y+331,250,28),"Reset"))ResetCombatTesting();
+            if(GUI.Button(new Rect(panel.x+10,panel.y+359,250,28),"Reset"))ResetCombatTesting();
             if(combatTestDropdown||playerShipDropdown)
             {
                 Rect list=CombatShipDropdownRect(panel);
