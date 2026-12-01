@@ -125,6 +125,7 @@ namespace UniCom.Prototype
 
         internal sealed class SecurityIncident {
             internal Npc Suspect;
+            internal readonly HashSet<Npc> AssaultVictims=new HashSet<Npc>();
             internal int Level=1,System,Sector,Authority,Offences;
             internal string Quadrant;
             internal float Started,LastContact,NextResponse,LastOffence;
@@ -201,6 +202,36 @@ namespace UniCom.Prototype
             if(witness!=null)AssignIncident(witness,incident);
         }
         public void ReportPlayerCrime(Npc witness,Vector3 position,int severity)=>ReportIncident(null,witness,position,severity);
+        // Direct witnesses can identify the attacker immediately; unwitnessed
+        // civilian assaults will use the separate delayed-report system later.
+        internal bool ReportPlayerAssault(Npc victim,Vector3 attackerPosition)
+        {
+            if(victim==null||victim.Retired||victim.TestEnemy||victim.TestBattleSide!=0||victim.Affiliation==Npc.Allegiance.Pirate)return false;
+            int system=SystemAt(attackerPosition);
+            if(system<0||galaxy.Stars[system].UniComAuthority<=0)return false;
+            if(playerIncident!=null&&InJurisdiction(playerIncident,attackerPosition)&&playerIncident.AssaultVictims.Contains(victim))return false;
+            Npc witness=null;
+            if(victim.Authority!=Organization.None)witness=victim;
+            else
+            {
+                float closest=float.PositiveInfinity;
+                foreach(var n in ships)
+                {
+                    if(n.Authority==Organization.None||n.TestEnemy||n.TestBattleSide!=0||!ContactAvailable(n)||n.Relativistic||SystemAt(n.Position)!=system)continue;
+                    float range=n.Definition.sensorRange;
+                    float attackerDistance=(n.Position-attackerPosition).sqrMagnitude;
+                    if(attackerDistance>range*range||(n.Position-victim.Position).sqrMagnitude>range*range)continue;
+                    if(attackerDistance<closest){closest=attackerDistance;witness=n;}
+                }
+            }
+            if(witness==null)return false;
+            // Do not pull a witness off an unrelated active incident.
+            var availableWitness=witness.Incident==null||witness.Incident==playerIncident?witness:null;
+            ReportIncident(null,availableWitness,attackerPosition,2);
+            if(playerIncident==null)return false;
+            playerIncident.AssaultVictims.Add(victim);
+            return true;
+        }
         internal void ReportNpcCrime(Npc suspect,Npc witness)=>ReportIncident(suspect,witness,suspect.Position,2);
         private void AssignIncident(Npc n,SecurityIncident incident){
             if(n.TestBattleSide!=0||n.Authority==Organization.None||!ContactAvailable(n)||n.Incident==incident)return;

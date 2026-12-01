@@ -423,7 +423,7 @@ namespace UniCom.Prototype
             defencePool=(n-attack)*activeShipDefinition.defensiveEfficiency;
             playerOrbitCommitment=activeOrder==CombatOrder.Defend?n:n-attack;playerInitialDefence=defencePool;
             if(droneLock.TestEnemy)droneLock.TestAggressive=true;
-            if(droneLock.Authority!=WorldTraffic.Organization.None)worldTraffic.ReportPlayerCrime(droneLock,ship.position,2);
+            if(attack>0&&worldTraffic.ReportPlayerAssault(droneLock,ship.position))Log(ShipLog.Category.Warning,"UniCom detected an unlawful attack. Wanted status applied.");
             engagedNpcs.Add(droneLock);StartNpcCycle(droneLock);
             LaunchDrones(droneLock,Mathf.RoundToInt(attack*activeShipDefinition.offensiveEfficiency),false,activeOrder);
         }

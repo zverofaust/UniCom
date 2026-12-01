@@ -399,7 +399,7 @@ namespace UniCom.Prototype
                         if(shot.owner==null){
                             bool newlyEngaged=engagedNpcs.Add(hit);
                             if(newlyEngaged){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.TestEnemy)hit.TestAggressive=true;}
-                            if(hit.Authority!=WorldTraffic.Organization.None&&(newlyEngaged||!worldTraffic.PlayerAlertApplies(ship.position)))worldTraffic.ReportPlayerCrime(hit,ship.position,2);
+                            if(damage>0&&worldTraffic.ReportPlayerAssault(hit,ship.position))Log(ShipLog.Category.Warning,"UniCom detected an unlawful attack. Wanted status applied.");
                         }
                         else if(!shot.owner.Retired&&hit.CombatOpponent!=shot.owner&&!WorldTraffic.CombatAllies(hit,shot.owner)){hit.CombatOpponent=shot.owner;hit.DecisionAt=0;worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.Authority!=WorldTraffic.Organization.None&&shot.owner.Authority==WorldTraffic.Organization.None&&!(hit.TestBattleSide!=0&&shot.owner.TestBattleSide!=0))worldTraffic.ReportNpcCrime(shot.owner,hit);}
                         HitDroneNpc(hit,damage,-shot.direction);
