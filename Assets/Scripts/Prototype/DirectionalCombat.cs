@@ -12,6 +12,7 @@ namespace UniCom.Prototype
             public WeaponMountState state;
             public float bearing, lockTime;
             public int muzzle;
+            public float beamRemaining;
             public WorldTraffic.Npc locked;
         }
         private sealed class DirectionalBattery
@@ -34,7 +35,10 @@ namespace UniCom.Prototype
         }
         private sealed class DirectionalShot
         {
-            public Vector3 position,direction;
+            public Vector3 position,direction,localOrigin;
+            public WeaponKind kind;
+            public float visualLength,beamDuration;
+            public Transform root;
             public float remaining,delay,damage,speed,turn,beamTime;
             public WorldTraffic.Npc target,owner;
             public LineRenderer line;
@@ -85,10 +89,21 @@ namespace UniCom.Prototype
             }
             return best;
         }
+        private static Vector3 LeadDirectionalTarget(Vector3 origin,Vector3 target,Vector3 targetVelocity,float speed)
+        {
+            if(speed<=0)return target;
+            Vector3 r=target-origin;r.y=0;targetVelocity.y=0;
+            float a=targetVelocity.sqrMagnitude-speed*speed,b=2*Vector3.Dot(r,targetVelocity),c=r.sqrMagnitude;
+            float t=0,disc=b*b-4*a*c;
+            if(Mathf.Abs(a)<.001f){if(Mathf.Abs(b)>.001f)t=-c/b;}
+            else if(disc>=0){float x=(-b-Mathf.Sqrt(disc))/(2*a),y=(-b+Mathf.Sqrt(disc))/(2*a);t=x>0&&y>0?Mathf.Min(x,y):Mathf.Max(x,y);}
+            return target+targetVelocity*Mathf.Clamp(t,0,10);
+        }
         private void TickDirectionalMount(DirectionalBattery battery,DirectionalMount m,Transform root,WorldTraffic.Npc owner,float power,float dt,bool manual,bool enabled,bool trigger,Vector3 aim,WorldTraffic.Npc target)
         {
             var d=m.state.Definition;
             Vector3 origin=root.TransformPoint(m.authored.usePivot||m.authored.flares.Length==0?m.authored.pivot:m.authored.flares[0]);
+            if(!manual&&owner==null&&target!=null&&d.Kind!=WeaponKind.Missile&&d.Kind!=WeaponKind.Torpedo)aim=LeadDirectionalTarget(origin,aim,target.Velocity,d.Speed);
             Vector3 delta=aim-origin;delta.y=0;
             float bearing=DirectionalBearing(root,delta);
             bool eligible=enabled&&power>0&&delta.sqrMagnitude>.001f&&m.state.Mount.ContainsBearing(bearing,manual);
@@ -115,10 +130,31 @@ namespace UniCom.Prototype
                 float spread=manual?m.state.CurrentDispersion:d.Dispersion;
                 Vector3 dir=root.rotation*Quaternion.Euler(0,m.bearing+Random.Range(-spread,spread),0)*Vector3.forward;
                 var line=DroneLine(d.Kind.ToString());line.positionCount=2;line.enabled=false;
-                Color color=d.Ammo==WeaponAmmo.Plasma?new Color(.35f,1f,.5f):d.Ammo==WeaponAmmo.None?Color.cyan:d.Ammo==WeaponAmmo.Kinetic?new Color(1f,.85f,.5f):Color.white;
-                line.startColor=line.endColor=color;
-                directionalShots.Add(new DirectionalShot{position=p,direction=dir,remaining=d.Range,delay=i*m.authored.salvoInterval,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,line=line,beamTime=d.BeamDuration});
+                ConfigureDirectionalVisual(line,d.Kind,out float tracerLength);
+                DirectionalFlash(p,dir,line.startColor,Mathf.Max(.15f,line.startWidth));
+                directionalShots.Add(new DirectionalShot{position=p,direction=dir,kind=d.Kind,root=root,localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=d.Range,delay=i*m.authored.salvoInterval,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,line=line,beamTime=d.BeamDuration});
             }
+        }
+        private void ConfigureDirectionalVisual(LineRenderer line,WeaponKind kind,out float length)
+        {
+            Color color;float width;
+            switch(kind){
+                case WeaponKind.Flak:color=new Color(1,.85f,.35f);width=.12f;length=.7f;break;
+                case WeaponKind.Gauss:color=new Color(1,.95f,.7f);width=.18f;length=2.4f;break;
+                case WeaponKind.PlasmaBlaster:color=new Color(.25f,1,.5f);width=.45f;length=1.1f;break;
+                case WeaponKind.Laser:color=new Color(1,.2f,.15f);width=.22f;length=0;break;
+                case WeaponKind.PlasmaCannon:color=new Color(.3f,.8f,1);width=.85f;length=2;break;
+                case WeaponKind.Railgun:color=new Color(.65f,.85f,1);width=.24f;length=9;break;
+                case WeaponKind.Missile:color=new Color(1,.65f,.25f);width=.25f;length=3;break;
+                case WeaponKind.Torpedo:color=new Color(1,.3f,.15f);width=.55f;length=5;break;
+                case WeaponKind.MassDriver:color=new Color(1,.95f,.75f);width=.6f;length=15;break;
+                default:color=new Color(.55f,.35f,1);width=1.1f;length=0;break;
+            }
+            line.startWidth=width;line.endWidth=kind==WeaponKind.Laser||kind==WeaponKind.ParticleLance?width:width*.15f;line.startColor=color;line.endColor=new Color(color.r,color.g,color.b,kind==WeaponKind.Laser||kind==WeaponKind.ParticleLance?1:.15f);
+        }
+        private void DirectionalFlash(Vector3 p,Vector3 direction,Color color,float width)
+        {
+            var l=DroneLine("Weapon flash");l.positionCount=2;l.startWidth=width*2;l.endWidth=0;l.startColor=color;l.endColor=new Color(color.r,color.g,color.b,0);l.SetPosition(0,p);l.SetPosition(1,p+direction*Mathf.Max(.6f,width*4));Destroy(l.gameObject,.07f);
         }
         private readonly List<LineRenderer> directionalAimLines=new List<LineRenderer>();
         private void DrawDirectionalAim(bool visible,Vector3 point)
@@ -168,13 +204,15 @@ namespace UniCom.Prototype
                 foreach(var m in battery.mounts)TickDirectionalMount(battery,m,n.Visual,n,1f,dt,false,true,true,ship.position,null);
             }
             for(int i=directionalShots.Count-1;i>=0;i--){
-                var shot=directionalShots[i];shot.delay-=dt;if(shot.delay>0)continue;
+                var shot=directionalShots[i];if(shot.remaining<=0){Destroy(shot.line.gameObject);directionalShots.RemoveAt(i);continue;}shot.delay-=dt;if(shot.delay>0)continue;
                 if(shot.turn>0){
                     Vector3 dest=shot.owner!=null?ship.position:DroneTargetValid(shot.target)?shot.target.Visual.position:shot.position+shot.direction;
                     Vector3 delta=dest-shot.position;delta.y=0;
                     shot.direction=Vector3.RotateTowards(shot.direction,delta.normalized,shot.turn*Mathf.Deg2Rad*dt,0);
                 }
-                float distance=shot.speed<=0?shot.remaining:Mathf.Min(shot.remaining,shot.speed*dt);
+                bool beam=shot.beamDuration>0;
+                if(beam){if(shot.root==null){Destroy(shot.line.gameObject);directionalShots.RemoveAt(i);continue;}shot.position=shot.root.TransformPoint(shot.localOrigin);}
+                float distance=beam?shot.remaining:Mathf.Min(shot.remaining,shot.speed*dt);
                 Vector3 step=shot.direction*distance;
                 WorldTraffic.Npc hit=null;float nearest=2f;
                 if(shot.owner==null){
@@ -183,17 +221,24 @@ namespace UniCom.Prototype
                         if(DirectionalIntersection(shot.position,step,n.Visual.position,n.Definition.visualLength,out float t)&&t<nearest){nearest=t;hit=n;}
                     }
                 }else if(available&&DirectionalIntersection(shot.position,step,ship.position,activeShipDefinition.visualLength,out float t))nearest=t;
+                if(shot.kind==WeaponKind.Flak){
+                    DirectionalShot intercepted=null;
+                    foreach(var incoming in directionalShots){if(incoming==shot||incoming.delay>0||incoming.remaining<=0||incoming.owner==shot.owner||incoming.turn<=0)continue;if(DirectionalIntersection(shot.position,step,incoming.position,2f,out float t)&&t<nearest){nearest=t;intercepted=incoming;}}
+                    if(intercepted!=null){intercepted.remaining=0;hit=null;DirectionalFlash(intercepted.position,-shot.direction,Color.yellow,.6f);}
+                }
                 bool impact=nearest<=1f;
                 Vector3 end=shot.position+step*(impact?nearest:1f);
-                shot.line.enabled=true;shot.line.SetPosition(0,shot.speed<=0?shot.position:end-shot.direction*Mathf.Min(2f,distance));shot.line.SetPosition(1,end);
+                shot.line.enabled=true;shot.line.SetPosition(0,shot.speed<=0?shot.position:end-shot.direction*Mathf.Min(shot.visualLength,distance));shot.line.SetPosition(1,end);
+                float damage=beam?shot.damage*Mathf.Min(dt,shot.beamTime)/shot.beamDuration:shot.damage;
                 if(impact){
+                    if(!beam)DirectionalFlash(end,-shot.direction,shot.line.startColor,shot.line.startWidth);
                     if(hit!=null){
                         if(engagedNpcs.Add(hit)){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.TestEnemy)hit.TestAggressive=true;if(hit.Authority!=WorldTraffic.Organization.None)worldTraffic.ReportPlayerCrime(hit,ship.position,2);}
-                        HitDroneNpc(hit,shot.damage,-shot.direction);
-                    }else if(shot.owner!=null)droneDurability.ApplyDamage(shot.damage,-shot.direction);
+                        HitDroneNpc(hit,damage,-shot.direction);
+                    }else if(shot.owner!=null&&available)droneDurability.ApplyDamage(damage,-shot.direction);
                 }
-                shot.position=end;shot.remaining-=distance;
-                if(impact||shot.remaining<=0){Destroy(shot.line.gameObject,.08f);directionalShots.RemoveAt(i);}
+                if(beam){shot.beamTime-=dt;}else{shot.position=end;shot.remaining-=distance;}
+                if(beam?shot.beamTime<=0:impact||shot.remaining<=0){Destroy(shot.line.gameObject,.08f);directionalShots.RemoveAt(i);}
             }
         }
         private static bool DirectionalIntersection(Vector3 start,Vector3 step,Vector3 center,float length,out float t)
