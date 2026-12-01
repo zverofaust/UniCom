@@ -440,8 +440,11 @@ namespace UniCom.Prototype
             EnsureDirectionalPlayer();if(directionalPlayer==null)return;
             Rect p=DroneCombatRect();DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
             float x=p.x+4,y=p.y+3,w=p.width-8;
-            float header=Mathf.Min(19,(p.height-12)/6f);
-            float row=Mathf.Min(16,Mathf.Max(8,(p.height-12-header*3)/Mathf.Max(1,directionalPlayer.mounts.Count)));
+            int groupCount=0;
+            for(int i=0;i<3;i++)if(directionalPlayer.mounts.Exists(m=>m.authored.group==(WeaponGroup)i))groupCount++;
+            if(groupCount==0)return;
+            float header=Mathf.Min(19,(p.height-6-2*groupCount)/(2f*groupCount));
+            float row=Mathf.Min(16,Mathf.Max(8,(p.height-6-2*groupCount-header*groupCount)/Mathf.Max(1,directionalPlayer.mounts.Count)));
             var style=new GUIStyle(GUI.skin.button){fontSize=10,padding=new RectOffset(0,0,0,0)};
             var label=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(3,0,0,0),clipping=TextClipping.Clip};
             var cell=new GUIStyle(label){fontSize=Mathf.Clamp(Mathf.FloorToInt(row-2),7,10)};
@@ -449,6 +452,7 @@ namespace UniCom.Prototype
             x=4;y=3;
             for(int i=0;i<3;i++){
                 var group=(WeaponGroup)i;bool populated=directionalPlayer.mounts.Exists(m=>m.authored.group==group);
+                if(!populated)continue;
                 GUI.Label(new Rect(x,y,w-60,header),(i+1)+" "+group,label);
                 bool old=GUI.enabled;GUI.enabled=old&&populated;
                 float bw=Mathf.Min(18,w*.15f);
