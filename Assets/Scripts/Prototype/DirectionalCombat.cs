@@ -51,7 +51,7 @@ namespace UniCom.Prototype
             public LineRenderer line,core;
             public SpriteRenderer glow,hitGlow;
             public TrailRenderer smoke;
-            public float launchTime,launchSpread,impactFxAt;
+            public float launchTime,launchSpread,spreadDuration,impactFxAt;
         }
         private readonly List<DirectionalShot> directionalShots=new List<DirectionalShot>();
         private readonly Dictionary<WorldTraffic.Npc,DirectionalBattery> directionalNpcBatteries=new Dictionary<WorldTraffic.Npc,DirectionalBattery>();
@@ -189,6 +189,12 @@ namespace UniCom.Prototype
             }
             if(!trigger||m.state.ReloadRemaining>0||(!guided&&Mathf.Abs(Mathf.DeltaAngle(m.bearing,bearing))>2f))return;
             int count=d.Kind==WeaponKind.Missile?Mathf.Max(1,m.authored.salvo):1;
+            // Range dominates salvo spread; tube count contributes a smaller correction.
+            float rangeFraction=Mathf.Clamp01(delta.magnitude/d.Range);
+            float tubeFraction=Mathf.Clamp01((count-1)/19f);
+            float missileSpread=Mathf.Lerp(5f,42f,Mathf.Pow(rangeFraction,.85f)*Mathf.Lerp(.75f,1f,tubeFraction));
+            float missileLaunchTime=Mathf.Lerp(.015f,.08f,rangeFraction);
+            float missileSpreadTime=Mathf.Lerp(.015f,.10f,rangeFraction);
             // Unlimited ammunition during combat development.
             m.state.ReloadRemaining=d.Reload;
             m.beamRemaining=d.BeamDuration;
@@ -204,7 +210,7 @@ namespace UniCom.Prototype
                 var line=DroneLine(d.Kind.ToString());line.positionCount=2;line.enabled=false;
                 ConfigureDirectionalVisual(line,d.Kind,out float tracerLength);
 
-                directionalShots.Add(new DirectionalShot{position=p,direction=dir,launchTime=guided?.08f:0f,launchSpread=guided?Random.Range(d.Kind==WeaponKind.Missile?-42f:-24f,d.Kind==WeaponKind.Missile?42f:24f):0f,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=d.Range,delay=i*m.authored.salvoInterval*.5f,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,line=line,beamTime=d.BeamDuration});
+                directionalShots.Add(new DirectionalShot{position=p,direction=dir,launchTime=d.Kind==WeaponKind.Missile?missileLaunchTime:guided?.08f:0f,spreadDuration=d.Kind==WeaponKind.Missile?missileSpreadTime:.10f,launchSpread=d.Kind==WeaponKind.Missile?((i+j)%2==0?1f:-1f)*Random.Range(missileSpread*.25f,missileSpread):guided?Random.Range(-24f,24f):0f,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=d.Range,delay=i*m.authored.salvoInterval*.5f,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,line=line,beamTime=d.BeamDuration});
             }
         }
         private void ConfigureDirectionalVisual(LineRenderer line,WeaponKind kind,out float length)
@@ -335,7 +341,7 @@ namespace UniCom.Prototype
             for(int i=directionalShots.Count-1;i>=0;i--){
                 var shot=directionalShots[i];if(shot.remaining<=0){FinishShotFx(shot);directionalShots.RemoveAt(i);continue;}shot.delay-=dt;if(shot.delay>0)continue;
                 if(!shot.audioStarted){shot.audioStarted=true;if(shot.root!=null){shot.position=shot.root.TransformPoint(shot.localOrigin);if(GuidedKind(shot.kind))shot.direction=shot.root.rotation*Quaternion.Euler(0,shot.mount.authored.bearing,0)*Vector3.forward;}InitializeShotFx(shot);if(shot.beamDuration<=0)DirectionalFlash(shot.position,shot.direction,shot.line.startColor,Mathf.Max(.15f,shot.line.startWidth)*(PlasmaKind(shot.kind)?.55f:1f));if(shot.playAudio){var voice=PlayWeaponAudio(shot.kind,shot.position,shot.root,shot.beamDuration);if(shot.beamDuration>0)shot.beamAudio=voice;}}
-                if(shot.turn>0&&shot.launchTime>0){shot.launchTime-=dt;if(shot.launchTime<=0){shot.direction=Quaternion.Euler(0,shot.launchSpread,0)*shot.direction;shot.launchTime=-.10f;}}
+                if(shot.turn>0&&shot.launchTime>0){shot.launchTime-=dt;if(shot.launchTime<=0){shot.direction=Quaternion.Euler(0,shot.launchSpread,0)*shot.direction;shot.launchTime=-shot.spreadDuration;}}
                 else if(shot.turn>0&&shot.launchTime<0){shot.launchTime=Mathf.Min(0,shot.launchTime+dt);}
                 else if(shot.turn>0){
                     Vector3 dest=DroneTargetValid(shot.target)?shot.target.Visual.position:shot.owner!=null&&shot.target==null&&available?ship.position:shot.position+shot.direction;
