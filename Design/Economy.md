@@ -6,3 +6,5 @@
 Sources: CommodityMarket.cs, ShipMarket.cs, StationContacts.cs, WorldTraffic.cs. See [CrimeAndLaw](CrimeAndLaw.md).
 
 **APPROVED / IMPLEMENTED framework:** universal Dock, conditional Hangar (Shipyards and Unity guaranteed); Market commodities, ships and Market Leads; Hangar maintenance, upgrades and modules. Contacts Rumours, Job Board and Commissions (contract tabs remain placeholders). Ship sales still require a Hangar. Colony development and archetype gate services; no colony upgrade ceiling. Service discovery and inventory tuning remain future work.
+
+**APPROVED 2026-12-01:** Civilian bounties accumulate monetary liabilities for illicit commerce and piracy; Commercial Hubs provide full settlement without changing Standing or Wanted. Coercion preserves cargo and ammunition; destruction yields less recoverable cargo. Ammunition resupply via Consumables planned. See CrimeAndLaw.md.
