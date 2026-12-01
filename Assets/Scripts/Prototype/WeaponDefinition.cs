@@ -16,8 +16,8 @@ namespace UniCom.Prototype
         public readonly float Damage, Range, Reload, Speed, Tracking, Dispersion, Precision, AimTime, AmmoVolume, BeamDuration;
         public WeaponDefinition(WeaponKind kind, WeaponAmmo ammo, float damage, float range, float reload, float speed, float tracking, float dispersion, float precision, float aimTime, float ammoVolume, float beamDuration = 0)
         {
-            Kind=kind; Ammo=ammo; Damage=damage; Range=range; Reload=reload; Speed=speed; Tracking=tracking;
-            Dispersion=dispersion; Precision=precision; AimTime=aimTime; AmmoVolume=ammoVolume; BeamDuration=beamDuration;
+            Kind=kind; Ammo=ammo; Damage=damage; Range=range; Reload=reload*(kind==WeaponKind.Flak||kind==WeaponKind.Gauss?.25f:.5f); Speed=speed; Tracking=tracking;
+            Dispersion=dispersion; Precision=precision; AimTime=aimTime; AmmoVolume=ammoVolume; BeamDuration=beamDuration*.5f;
         }
         public static WeaponDefinition Get(WeaponKind kind)
         {
