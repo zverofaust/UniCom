@@ -280,7 +280,7 @@ namespace UniCom.Prototype
         public GalaxyChunkPrototype(Transform parent, int? seed = null, int starCount = 21)
         {
             this.parent = parent;
-            RequestedStarCount = Mathf.Clamp(starCount, 1, 999);
+            RequestedStarCount = Mathf.Clamp(starCount, 1, 1000);
             // Preserve the original square's placement area as a circular disc,
             // scaling with star count while maintaining comparable system density.
             SectorOuterRadius = 202500f * Mathf.Sqrt(4f / Mathf.PI) *

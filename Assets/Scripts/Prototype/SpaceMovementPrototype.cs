@@ -81,27 +81,18 @@ namespace UniCom.Prototype
         private readonly System.Collections.Generic.List<GalaxyChunkPrototype.Body> nearbyContacts = new System.Collections.Generic.List<GalaxyChunkPrototype.Body>();
         private GalaxyChunkPrototype galaxy;
         private JumpNetworkPrototype jumpNetwork;
-        private float jumpConnectionDensity = 90f;
+        private const int JumpConnectionDensity = 90;
         private bool galaxyStarted;
         private bool randomSystemSpawn;
         private string galaxySeedText;
-        private string galaxyStarCountText = "25";
-        private static readonly int[] GalaxyStarPresets = { 25, 50, 100, 250, 500, 999 };
+        private int galaxyStarCount = 500;
+        private static readonly int[] GalaxyStarPresets = { 100, 500, 1000 };
         private string galaxySeedError = "";
         private void RandomizeGalaxySeed()
         {
             galaxySeedText = System.Security.Cryptography.RandomNumberGenerator.GetInt32(
                 int.MinValue, int.MaxValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
             galaxySeedError = "";
-        }
-        private void RandomizeGalaxySetup()
-        {
-            RandomizeGalaxySeed();
-            galaxyStarCountText = GalaxyStarPresets[
-                System.Security.Cryptography.RandomNumberGenerator.GetInt32(GalaxyStarPresets.Length)]
-                .ToString(System.Globalization.CultureInfo.InvariantCulture);
-            jumpConnectionDensity =
-                System.Security.Cryptography.RandomNumberGenerator.GetInt32(101);
         }
         private void StartGalaxy()
         {
@@ -112,20 +103,12 @@ namespace UniCom.Prototype
                 galaxySeedError = "Enter a whole-number seed between -2147483648 and 2147483647.";
                 return;
             }
-            if (!int.TryParse(galaxyStarCountText,
-                System.Globalization.NumberStyles.Integer,
-                System.Globalization.CultureInfo.InvariantCulture, out int starCount) ||
-                starCount < 1 || starCount > 999)
-            {
-                galaxySeedError = "Star systems must be a whole number from 1 to 999.";
-                return;
-            }
             galaxySeedError = "";
-            galaxy = new GalaxyChunkPrototype(transform, seed, starCount);
+            galaxy = new GalaxyChunkPrototype(transform, seed, galaxyStarCount);
             CreateArena();
             galaxy.Generate();
             jumpNetwork = new JumpNetworkPrototype(galaxy, seed,
-                Mathf.RoundToInt(jumpConnectionDensity));
+                JumpConnectionDensity);
             galaxy.GenerateColoniesAndStations(jumpNetwork);
             InitializeCommodityMarkets(seed);
             galaxy.FinalizeSystemBoundaries();
@@ -186,7 +169,7 @@ namespace UniCom.Prototype
         private void DrawGalaxySetup()
         {
             float width = Mathf.Min(480f, Screen.width - 24f);
-            float height = 423f;
+            float height = 330f;
             var panel = new Rect((Screen.width - width) * 0.5f,
                 (Screen.height - height) * 0.5f, width, height);
             GUI.Box(panel, "UNICOM | GALAXY SETUP");
@@ -195,45 +178,34 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(panel.x + 18f, panel.y + 65f, 100f, 22f), "Seed");
             GUI.SetNextControlName("GalaxySeed");
             galaxySeedText = GUI.TextField(new Rect(panel.x + 125f, panel.y + 63f,
-                width - 143f, 26f), galaxySeedText ?? "");
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 104f, 105f, 22f), "Star systems");
-            GUI.SetNextControlName("GalaxyStarCount");
-            galaxyStarCountText = GUI.TextField(new Rect(panel.x + 125f, panel.y + 101f,
-                110f, 26f), galaxyStarCountText ?? "");
-            GUI.Label(new Rect(panel.x + 245f, panel.y + 104f, width - 263f, 22f),
-                "1-999 (includes Capital)");
-            float presetWidth = (width - 36f - 5f * 5f) / 6f;
+                width - 245f, 26f), galaxySeedText ?? "");
+            if (GUI.Button(new Rect(panel.x + width - 114f, panel.y + 63f, 96f, 26f), "Random Seed"))
+            {
+                GUI.FocusControl(null);
+                RandomizeGalaxySeed();
+            }
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 101f, width - 36f, 22f), "Star systems");
+            float presetWidth = (width - 48f) / 3f;
+            string[] labels = { "100\nSmall", "500\nNormal", "1000\nLarge" };
+            var presetStyle = new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleCenter };
             for (int i = 0; i < GalaxyStarPresets.Length; i++)
             {
                 int preset = GalaxyStarPresets[i];
-                if (GUI.Button(new Rect(panel.x + 18f + i * (presetWidth + 5f),
-                    panel.y + 143f, presetWidth, 28f), preset.ToString()))
-                    galaxyStarCountText = preset.ToString();
+                if (GUI.Toggle(new Rect(panel.x + 18f + i * (presetWidth + 6f),
+                    panel.y + 127f, presetWidth, 48f), galaxyStarCount == preset, labels[i], presetStyle))
+                    galaxyStarCount = preset;
             }
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 188f, 155f, 22f),
-                "Jump connectivity");
-            jumpConnectionDensity = GUI.HorizontalSlider(
-                new Rect(panel.x + 155f, panel.y + 196f, width - 250f, 18f),
-                jumpConnectionDensity, 0f, 100f);
-            GUI.Label(new Rect(panel.x + width - 85f, panel.y + 188f, 70f, 22f),
-                Mathf.RoundToInt(jumpConnectionDensity) + "%");
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 216f, width - 36f, 20f),
-                "Lower = more isolated systems; higher = more links and loops.");
-            GUI.Label(new Rect(panel.x+18f,panel.y+244f,width-36f,22f),"Starting location");
+            var recommended = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Italic };
+            GUI.Label(new Rect(panel.x + 24f + presetWidth, panel.y + 175f, presetWidth, 20f), "(Recommended)", recommended);
+            GUI.Label(new Rect(panel.x+18f,panel.y+201f,width-36f,22f),"Starting location");
             float spawnWidth=(width-42f)*.5f;
-            if(GUI.Toggle(new Rect(panel.x+18f,panel.y+270f,spawnWidth,30f),!randomSystemSpawn,"Spawn at Sector 001","Button"))randomSystemSpawn=false;
-            if(GUI.Toggle(new Rect(panel.x+24f+spawnWidth,panel.y+270f,spawnWidth,30f),randomSystemSpawn,"Spawn in Random System","Button"))randomSystemSpawn=true;
-            float buttonWidth = (width - 42f) * 0.5f;
-            if (GUI.Button(new Rect(panel.x + 18f, panel.y + 321f,
-                buttonWidth, 34f), "RANDOMIZE SETUP"))
-                RandomizeGalaxySetup();
-            if (GUI.Button(new Rect(panel.x + 24f + buttonWidth, panel.y + 321f,
-                buttonWidth, 34f), "START"))
+            if(GUI.Toggle(new Rect(panel.x+18f,panel.y+225f,spawnWidth,30f),!randomSystemSpawn,"Spawn at Sector 001","Button"))randomSystemSpawn=false;
+            if(GUI.Toggle(new Rect(panel.x+24f+spawnWidth,panel.y+225f,spawnWidth,30f),randomSystemSpawn,"Spawn in Random System","Button"))randomSystemSpawn=true;
+            if (GUI.Button(new Rect(panel.x + 18f, panel.y + 265f, width - 36f, 34f), "START"))
                 StartGalaxy();
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 368f,
-                width - 36f, 40f),
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 302f, width - 36f, 24f),
                 !string.IsNullOrEmpty(galaxySeedError) ? galaxySeedError :
-                "The UniCom Capital system remains fixed.\nSave seed, system count, and connectivity to reproduce this galaxy.");
+                "Save seed and galaxy size to reproduce this galaxy.");
         }
         private Vector3 velocity;
         private float angularVelocity;
