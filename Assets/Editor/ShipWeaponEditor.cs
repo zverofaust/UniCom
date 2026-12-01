@@ -12,12 +12,16 @@ namespace UniCom.EditorTools
         private Sprite[] sprites = Array.Empty<Sprite>();
         private int shipIndex, selected = -1, drag = -2;
         private ShipArmament config;
+        private ShipSpriteFx fx;
+        private bool fxMode, fxDirty;
+        private int fxSelected=-1;
+        private int FxCount => fx.contrails.Length+fx.exhausts.Length;
         private Vector2 scroll, pan;
         private float zoom = 1f;
         private bool dirty, preview;
         private static readonly string[] Weapons = Enum.GetNames(typeof(WeaponKind));
-        [MenuItem("UniCom/Ship Weapon Editor")]
-        public static void Open() => GetWindow<ShipWeaponEditor>("Ship Weapon Editor");
+        [MenuItem("UniCom/Ship Sprite FX Editor")]
+        public static void Open() => GetWindow<ShipWeaponEditor>("Ship Sprite FX Editor");
         private void OnEnable()
         {
             minSize = new Vector2(720, 480);
@@ -31,14 +35,18 @@ namespace UniCom.EditorTools
             string id = ShipId(sprites[index]);
             config = ShipArmament.Load(id) ?? new ShipArmament { shipId = id };
             selected = config.mounts.Length > 0 ? 0 : -1;
+            fx=ShipSpriteFx.Load(id); fxDirty=false; fxSelected=-1; drag=-2;
             dirty = false; zoom = 1; pan = Vector2.zero;
         }
         private void OnGUI()
         {
             if (sprites.Length == 0) { EditorGUILayout.HelpBox("No ship sprites found in Resources/Ships.", MessageType.Warning); return; }
             int next = EditorGUILayout.Popup("Ship class", shipIndex, sprites.Select(ShipId).ToArray());
-            if (next != shipIndex && (!dirty || EditorUtility.DisplayDialog("Unsaved armament", "Discard unsaved changes?", "Discard", "Cancel"))) LoadShip(next);
+            if (next != shipIndex && ConfirmSwitch()) LoadShip(next);
+            fxMode=GUILayout.Toolbar(fxMode?1:0,new[]{"Weapons","Sprite FX"})==1;
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
+            if(fxMode) DrawFxToolbar();
+            else {
             if (GUILayout.Button("Add mount", EditorStyles.toolbarButton)) AddMount();
             using (new EditorGUI.DisabledScope(selected < 0))
             {
@@ -46,32 +54,37 @@ namespace UniCom.EditorTools
                 if (GUILayout.Button("Mirror", EditorStyles.toolbarButton)) CopyMount(true);
                 if (GUILayout.Button("Delete", EditorStyles.toolbarButton)) { config.mounts = config.mounts.Where((m,i) => i != selected).ToArray(); selected = config.mounts.Length - 1; dirty = true; }
             }
+            }
             if (GUILayout.Button("Previous", EditorStyles.toolbarButton) && shipIndex > 0 && ConfirmSwitch()) LoadShip(shipIndex-1);
             if (GUILayout.Button("Next", EditorStyles.toolbarButton) && shipIndex+1 < sprites.Length && ConfirmSwitch()) LoadShip(shipIndex+1);
-            preview = GUILayout.Toggle(preview, "Preview aim", EditorStyles.toolbarButton);
+            if(!fxMode) preview = GUILayout.Toggle(preview, "Preview aim", EditorStyles.toolbarButton);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button(dirty ? "Save *" : "Save", EditorStyles.toolbarButton)) Save();
+            if (GUILayout.Button((dirty||fxDirty) ? "Save *" : "Save", EditorStyles.toolbarButton)) Save();
             EditorGUILayout.EndHorizontal();
+            if(!fxMode){
             EditorGUI.BeginChangeCheck();
             config.magazineCapacity = Mathf.Max(0, EditorGUILayout.FloatField("Magazine capacity", config.magazineCapacity));
             if (EditorGUI.EndChangeCheck()) dirty = true;
+            }
             EditorGUILayout.BeginHorizontal();
             Rect area = GUILayoutUtility.GetRect(300, 10000, 300, 10000, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
             DrawPreview(area);
             EditorGUILayout.BeginVertical(GUILayout.Width(290));
             scroll = EditorGUILayout.BeginScrollView(scroll);
+            if(fxMode) DrawFxFields(); else {
             for (int i = 0; i < config.mounts.Length; i++)
             {
                 var m = config.mounts[i];
                 if (GUILayout.Toggle(selected == i, m.id + " | " + m.group + " | " + m.weapon, "Button")) selected = i;
             }
             if (selected >= 0) DrawFields(config.mounts[selected]);
+            }
             EditorGUILayout.EndScrollView();
             EditorGUILayout.EndVertical();
             EditorGUILayout.EndHorizontal();
             EditorGUILayout.LabelField("Drag green pivot / yellow muzzle. Scroll to zoom; middle drag to pan. Bow is up.", EditorStyles.miniLabel);
         }
-        private bool ConfirmSwitch() => !dirty || EditorUtility.DisplayDialog("Unsaved armament", "Discard unsaved changes?", "Discard", "Cancel");
+        private bool ConfirmSwitch() => !(dirty||fxDirty) || EditorUtility.DisplayDialog("Unsaved ship configuration", "Discard unsaved changes?", "Discard", "Cancel");
         private int NextId() => config.mounts.Length == 0 ? 1 : config.mounts.Max(m => m.id) + 1;
         private void AddMount()
         {
@@ -138,6 +151,7 @@ namespace UniCom.EditorTools
             Rect tr = sprite.textureRect;
             GUI.DrawTextureWithTexCoords(image,sprite.texture,new Rect(tr.x/sprite.texture.width,tr.y/sprite.texture.height,tr.width/sprite.texture.width,tr.height/sprite.texture.height));
             GUI.EndGroup();
+            if(fxMode){ DrawFxPreview(area,center,scale); return; }
             Handles.BeginGUI();
             for (int i=0;i<config.mounts.Length;i++)
             {
@@ -186,13 +200,60 @@ namespace UniCom.EditorTools
             if(e.rawType==EventType.MouseUp) drag=-2;
             if(preview) Repaint();
         }
+        private void DrawFxToolbar()
+        {
+            float z=-ShipDefinition.Resolve(fx.shipId).visualLength*.4f;
+            if(GUILayout.Button("Add contrail",EditorStyles.toolbarButton)){fx.contrails=fx.contrails.Concat(new[]{new Vector3(0,.35f,z)}).ToArray();fxSelected=fx.contrails.Length-1;fxDirty=true;}
+            if(GUILayout.Button("Add engine exhaust",EditorStyles.toolbarButton)){fx.exhausts=fx.exhausts.Concat(new[]{new EngineExhaust{position=new Vector3(0,.45f,z)}}).ToArray();fxSelected=FxCount-1;fxDirty=true;}
+            using(new EditorGUI.DisabledScope(fxSelected<0||fxSelected>=FxCount))
+            {
+                if(GUILayout.Button("Mirror",EditorStyles.toolbarButton)){
+                    if(fxSelected<fx.contrails.Length){var p=fx.contrails[fxSelected];p.x=-p.x;fx.contrails=fx.contrails.Concat(new[]{p}).ToArray();fxSelected=fx.contrails.Length-1;}
+                    else {var ex=JsonUtility.FromJson<EngineExhaust>(JsonUtility.ToJson(fx.exhausts[fxSelected-fx.contrails.Length]));ex.position.x=-ex.position.x;fx.exhausts=fx.exhausts.Concat(new[]{ex}).ToArray();fxSelected=FxCount-1;}fxDirty=true;
+                }
+                if(GUILayout.Button("Delete",EditorStyles.toolbarButton)){
+                    if(fxSelected<fx.contrails.Length)fx.contrails=fx.contrails.Where((v,i)=>i!=fxSelected).ToArray();
+                    else fx.exhausts=fx.exhausts.Where((v,i)=>i!=fxSelected-fx.contrails.Length).ToArray();
+                    fxSelected=-1;fxDirty=true;
+                }
+            }
+        }
+        private void DrawFxFields()
+        {
+            for(int i=0;i<FxCount;i++)if(GUILayout.Toggle(fxSelected==i,i<fx.contrails.Length?"Contrail "+(i+1):"Engine exhaust "+(i-fx.contrails.Length+1),"Button"))fxSelected=i;
+            if(fxSelected<0||fxSelected>=FxCount)return;
+            EditorGUI.BeginChangeCheck();
+            if(fxSelected<fx.contrails.Length)fx.contrails[fxSelected]=EditorGUILayout.Vector3Field("Position",fx.contrails[fxSelected]);
+            else {var ex=fx.exhausts[fxSelected-fx.contrails.Length];ex.position=EditorGUILayout.Vector3Field("Position",ex.position);ex.width=Mathf.Max(.01f,EditorGUILayout.FloatField("Width",ex.width));ex.length=Mathf.Max(.01f,EditorGUILayout.FloatField("Length",ex.length));ex.color=EditorGUILayout.ColorField("Exhaust hue",ex.color);}
+            if(EditorGUI.EndChangeCheck()){fxDirty=true;Repaint();}
+        }
+        private void DrawFxPreview(Rect area,Vector2 center,float scale)
+        {
+            Vector2 Point(Vector3 p)=>center+new Vector2(p.x,-p.z)*scale;
+            Vector3 Get(int i)=>i<fx.contrails.Length?fx.contrails[i]:fx.exhausts[i-fx.contrails.Length].position;
+            var e=Event.current;
+            Handles.BeginGUI();
+            for(int i=0;i<FxCount;i++){
+                Vector2 p=Point(Get(i));
+                if(i<fx.contrails.Length){Handles.color=new Color(.65f,.8f,.9f,.7f);Handles.DrawAAPolyLine(3,p,p+Vector2.down*45);}
+                else {var ex=fx.exhausts[i-fx.contrails.Length];float w=ex.width*scale*.52f,l=ex.length*scale;Handles.color=ex.color;Handles.DrawAAConvexPolygon(p+Vector2.left*w*.55f,p+Vector2.right*w*.55f,p+new Vector2(w,l*.3f),p+Vector2.down*l,p+new Vector2(-w,l*.3f));}
+                Handles.color=i==fxSelected?Color.white:Color.cyan;Handles.DrawSolidDisc(p,Vector3.forward,4);Handles.Label(p+new Vector2(7,5),i<fx.contrails.Length?"C"+(i+1):"E"+(i-fx.contrails.Length+1));
+            }
+            Handles.EndGUI();
+            if(area.Contains(e.mousePosition)&&e.type==EventType.MouseDown&&e.button==0){float best=12;drag=-2;for(int i=0;i<FxCount;i++){float d=Vector2.Distance(e.mousePosition,Point(Get(i)));if(d<best){best=d;fxSelected=i;drag=-3;}}if(drag==-3){e.Use();Repaint();}}
+            if(drag==-3&&fxSelected>=0&&fxSelected<FxCount&&e.type==EventType.MouseDrag&&e.button==0){var p=Get(fxSelected);p.x=(e.mousePosition.x-center.x)/scale;p.z=(center.y-e.mousePosition.y)/scale;if(fxSelected<fx.contrails.Length)fx.contrails[fxSelected]=p;else fx.exhausts[fxSelected-fx.contrails.Length].position=p;fxDirty=true;e.Use();Repaint();}
+            if(e.rawType==EventType.MouseUp)drag=-2;
+        }
         private void Save()
         {
+            if(dirty){
             config.orientationVersion = 1;
             string dir="Assets/Resources/ShipArmaments";
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir,config.shipId+".json"),JsonUtility.ToJson(config,true));
-            AssetDatabase.Refresh(); dirty=false;
+            }
+            if(fxDirty){string fxDir="Assets/Resources/ShipSpriteFx"; Directory.CreateDirectory(fxDir); File.WriteAllText(Path.Combine(fxDir,fx.shipId+".json"),JsonUtility.ToJson(fx,true));}
+            AssetDatabase.Refresh(); dirty=false; fxDirty=false;
         }
     }
 }
