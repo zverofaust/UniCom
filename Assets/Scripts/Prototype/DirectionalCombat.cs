@@ -40,7 +40,8 @@ namespace UniCom.Prototype
             public float visualLength,beamDuration;
             public Transform root;
             public DirectionalMount mount;
-            public bool manualBeam;
+            public bool manualBeam,audioStarted,playAudio;
+            public AudioSource beamAudio;
             public float localBearing;
             public Vector3 muzzleLocal;
             public float remaining,delay,damage,speed,turn,beamTime;
@@ -138,8 +139,8 @@ namespace UniCom.Prototype
                 Vector3 dir=root.rotation*Quaternion.Euler(0,m.bearing+Random.Range(-spread,spread),0)*Vector3.forward;
                 var line=DroneLine(d.Kind.ToString());line.positionCount=2;line.enabled=false;
                 ConfigureDirectionalVisual(line,d.Kind,out float tracerLength);
-                DirectionalFlash(p,dir,line.startColor,Mathf.Max(.15f,line.startWidth));
-                directionalShots.Add(new DirectionalShot{position=p,direction=dir,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=d.Range,delay=i*m.authored.salvoInterval,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,line=line,beamTime=d.BeamDuration});
+
+                directionalShots.Add(new DirectionalShot{position=p,direction=dir,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=d.Range,delay=i*m.authored.salvoInterval,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,line=line,beamTime=d.BeamDuration});
             }
         }
         private void ConfigureDirectionalVisual(LineRenderer line,WeaponKind kind,out float length)
@@ -192,6 +193,7 @@ namespace UniCom.Prototype
         }
         private void UpdateDirectionalCombat(float dt)
         {
+            UpdateWeaponAudio();
             EnsureDirectionalPlayer();
             if(directionalPlayer==null||worldTraffic==null)return;
             bool available=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!playerWrecked&&!lifepodActive&&droneDurability!=null&&!droneDurability.IsDestroyed;
@@ -225,6 +227,7 @@ namespace UniCom.Prototype
             }
             for(int i=directionalShots.Count-1;i>=0;i--){
                 var shot=directionalShots[i];if(shot.remaining<=0){Destroy(shot.line.gameObject);directionalShots.RemoveAt(i);continue;}shot.delay-=dt;if(shot.delay>0)continue;
+                if(!shot.audioStarted){shot.audioStarted=true;if(shot.root!=null)shot.position=shot.root.TransformPoint(shot.localOrigin);DirectionalFlash(shot.position,shot.direction,shot.line.startColor,Mathf.Max(.15f,shot.line.startWidth));if(shot.playAudio){var voice=PlayWeaponAudio(shot.kind,shot.position,shot.root,shot.beamDuration);if(shot.beamDuration>0)shot.beamAudio=voice;}}
                 if(shot.turn>0){
                     Vector3 dest=shot.owner!=null?ship.position:DroneTargetValid(shot.target)?shot.target.Visual.position:shot.position+shot.direction;
                     Vector3 delta=dest-shot.position;delta.y=0;
@@ -232,7 +235,7 @@ namespace UniCom.Prototype
                 }
                 bool beam=shot.beamDuration>0;
                 if(beam){
-                    if(shot.root==null||shot.owner==null&&!available||shot.owner!=null&&!DroneTargetValid(shot.owner)){Destroy(shot.line.gameObject);directionalShots.RemoveAt(i);continue;}
+                    if(shot.root==null||shot.owner==null&&!available||shot.owner!=null&&!DroneTargetValid(shot.owner)){if(shot.beamAudio!=null)shot.beamAudio.Stop();Destroy(shot.line.gameObject);directionalShots.RemoveAt(i);continue;}
                     var m=shot.mount;var pivot=shot.root.TransformPoint(m.authored.pivot);
                     float desired=shot.localBearing;
                     if(shot.owner==null&&shot.manualBeam&&manual&&hasPoint&&m.state.Mount.ContainsBearing(DirectionalBearing(shot.root,point-pivot),true))desired=DirectionalBearing(shot.root,point-pivot);
