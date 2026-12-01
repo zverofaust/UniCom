@@ -22,12 +22,14 @@ namespace UniCom.Prototype
         public bool IsDocked => dockedStation != null;
         public bool IsProtectedByStation => IsDocked;
         public GalaxyChunkPrototype.Body DockedStation => dockedStation;
-        private int federationStanding;
-        public int FederationStanding => federationStanding;
-        public void SetFederationStanding(int standing)
+        // Standing is stored as integer tenths; reputation changes remain gradual.
+        private int federationStandingTenths;
+        public float FederationStanding => federationStandingTenths / 10f;
+        public int FederationStandingTenths => federationStandingTenths;
+        public void SetFederationStanding(float standing)
         {
-            federationStanding = Mathf.Clamp(standing, -100, 100);
-            if (federationStanding > -25 && dockPage == DockPage.CriminalActivity)
+            federationStandingTenths = Mathf.RoundToInt(Mathf.Clamp(standing, -100f, 100f) * 10f);
+            if (federationStandingTenths > -250 && dockPage == DockPage.CriminalActivity)
                 dockPage = DockPage.Overview;
         }
 
@@ -203,7 +205,7 @@ namespace UniCom.Prototype
             GUI.Box(menu, GUIContent.none);
             GUI.Box(body, GUIContent.none);
             string[] menuNames = { "Overview", "Market", "Hangar", "Contacts", "System Telemetry", "Criminal Activity" };
-            int shown = federationStanding <= -25 ? 6 : 5;
+            int shown = federationStandingTenths <= -250 ? 6 : 5;
             for (int i = 0; i < shown; i++)
             {
                 var item = (DockPage)i;

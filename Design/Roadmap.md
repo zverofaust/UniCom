@@ -10,6 +10,6 @@ Approved immediate development sequence (2026-12-01):
 7. Civilian bounties, hunters and Commercial Hub settlement.
 8. Ammunition consumption and resupply.
 
-Separate persistent warrants are cancelled. Existing Wanted jurisdiction and expiry remain. See CrimeAndLaw.md.
+Contextual Hail and player status are parallel early UI foundations. Hail reuses the selected-object action grid and station rumour data; expand its available commands alongside implemented civilian interactions. Standing progresses gradually in fractional increments and supports both lawful and underworld careers. Separate persistent warrants are cancelled. Existing Wanted jurisdiction and expiry remain. See CrimeAndLaw.md.
 
 Continue Unity compile/regression testing throughout. Later priorities: durable discovery/player state and save architecture; upgrades and specialist modules; exploration POIs, salvage, intelligence and economic balance; authoritative multiplayer persistence; art iteration. No fixed schedule.

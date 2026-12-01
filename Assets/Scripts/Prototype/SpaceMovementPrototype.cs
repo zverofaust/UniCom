@@ -429,7 +429,7 @@ namespace UniCom.Prototype
             marketTime+=Time.fixedDeltaTime;
             UpdateStellarDiscovery();
             if(worldTraffic!=null){
-                worldTraffic.PlayerStanding=FederationStanding;
+                worldTraffic.PlayerStandingTenths=FederationStandingTenths;
                 worldTraffic.PlayerSecurityAvailable=!IsDocked&&!jumpTransitActive&&!playerWrecked&&!lifepodActive;
             }
             worldTraffic?.Tick(Time.fixedDeltaTime, ship.position);

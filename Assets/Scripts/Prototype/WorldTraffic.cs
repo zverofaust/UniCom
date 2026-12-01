@@ -231,14 +231,14 @@ namespace UniCom.Prototype
                 ships.Add(n);AssignIncident(n,incident);
             }
         }
-        public int PlayerStanding;
+        public int PlayerStandingTenths;
         private void UpdateStandingRestriction(Vector3 observer)
         {
             if(!PlayerSecurityAvailable||PlayerCloaked)return;
             int system=SystemAt(observer);
             if(system<0)return;
             int authority=galaxy.Stars[system].UniComAuthority;
-            if(authority<=0||authority-PlayerStanding<11)return;
+            if(authority<=0||authority*10-PlayerStandingTenths<110)return;
             if(playerIncident!=null&&InJurisdiction(playerIncident,observer))return;
             ReportIncident(null,null,observer,1);
         }
