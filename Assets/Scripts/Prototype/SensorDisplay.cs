@@ -1534,7 +1534,7 @@ namespace UniCom.Prototype
         private bool CargoInventoryVisible => galaxyStarted && transactionOrder==null && shipPurchase==null;
         private Rect CargoInventoryRect()
         {
-            if(UnifiedFlight)return HudSection(0);
+            if(UnifiedFlight)return HudSection(5);
             int rows=0;
             for(int i=0;i<CommodityMarket.Names.Length;i++)
                 if(PlayerCargoQuantity((WorldTraffic.Commodity)i)>0)rows++;
@@ -1947,7 +1947,7 @@ namespace UniCom.Prototype
                 viewCamera == null || ship == null) return;
             Vector2 position = mouse.position.ReadValue();
             Vector2 gui = new Vector2(position.x, Screen.height - position.y);
-            bool blocked = WindowBarRect().Contains(gui) || OverGlobalDevtools(gui);
+            bool blocked = WindowBarRect().Contains(gui) || OverGlobalDevtools(gui) || (UnifiedFlight && (HudEditTab().Contains(gui) || (hudEditing && HudInputRect().Contains(gui))));
             foreach(int id in windowOrder)if(WindowVisible(id)&&WindowRect(id).Contains(gui))blocked=true;
 
             if (devtoolsVisible)

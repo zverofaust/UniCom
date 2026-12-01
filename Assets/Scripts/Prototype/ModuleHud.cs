@@ -661,12 +661,7 @@ namespace UniCom.Prototype
                 y+=row;
             }
         }
-        private Rect ModulePanelRect(int index)
-        {
-            Rect area=ModuleHudRect();
-            float width=Mathf.Max(0f,(area.width-ModulePanelGap*(ModulePanelCount-1))/ModulePanelCount);
-            return new Rect(area.x+index*(width+ModulePanelGap),area.y,width,area.height);
-        }
+        private Rect ModulePanelRect(int index)=>HudSection(6+index);
         private float CargoScanChance(ModuleState s,WorldTraffic.Npc target)=>target==null?0f:Mathf.Clamp01(1f-.5f*Mathf.Clamp01(Vector3.Distance(ship.position,target.Position)/120f)+.05f*Mathf.Max(0,s.power-1));
         private bool ModuleTargetInRange(string id){
             if(id=="cargo_scanner")return selectedNpc!=null&&!selectedNpc.Retired&&selectedNpc.State!=WorldTraffic.State.Docked&&Vector3.Distance(ship.position,selectedNpc.Position)<=120f;
@@ -703,36 +698,37 @@ namespace UniCom.Prototype
             {
                 Rect p=ModulePanelRect(i);
                 if(p.width<=0)continue;
+                float sy=p.height/246f;
                 GUI.Box(p,GUIContent.none);
                 if(i>=ids.Length)continue;
                 string id=ids[i];var s=moduleStates[id];
                 var m=ModuleDefinition.Catalogue.FirstOrDefault(a=>a.id==id);
                 if(m==null)continue;
                 var label=new GUIStyle(GUI.skin.label){wordWrap=true,alignment=TextAnchor.MiddleCenter,fontSize=11};
-                GUI.Label(new Rect(p.x+3,p.y+4,p.width-6,34),m.name.ToUpperInvariant(),label);
+                GUI.Label(new Rect(p.x+3,p.y+4*sy,p.width-6,34),m.name.ToUpperInvariant(),label);
 
                 int required=ModulePowerRequirement(id);
                 int allocated=s.power;
                 if(required>0){
-                    GUI.Label(new Rect(p.x+3,p.y+42,p.width-6,16),"POWER",label);
+                    GUI.Label(new Rect(p.x+3,p.y+42*sy,p.width-6,16),"POWER",label);
                     float cell=Mathf.Min(13,(p.width-12)/required-3);
                     float start=p.center.x-(required*cell+(required-1)*3)*.5f;
                     for(int j=0;j<required;j++){
-                        Rect r=new Rect(start+j*(cell+3),p.y+60,cell,10);
+                        Rect r=new Rect(start+j*(cell+3),p.y+60*sy,cell,10);
                         bool boosted=(id=="tractor"||id=="cargo_scanner")&&allocated-required>j;
                         if(boosted)DrawRadarLine(new Rect(r.x-1,r.y-1,r.width+2,r.height+2),new Color(1f,.72f,.12f,.38f+.12f*Mathf.Sin(Time.unscaledTime*4)));
                         DrawRadarLine(r,boosted?new Color(1f,.88f,.28f):j<allocated?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
                     }
                 }
                 if(id=="tractor"){
-                    GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,18),"Strength "+Mathf.RoundToInt(TractorStrength*100)+"%",label);
-                    if(TowActive){GUI.Label(new Rect(p.x+3,p.y+124,p.width-6,18),"LOCK INTEGRITY",label);DrawReadoutInset(new Rect(p.x+7,p.y+143,p.width-14,9));DrawRadarLine(new Rect(p.x+8,p.y+144,(p.width-16)*towIntegrity/100,7),towIntegrity<30?new Color(.9f,.25f,.2f):new Color(.3f,.72f,.85f));GUI.Label(new Rect(p.x+3,p.y+153,p.width-6,16),Mathf.RoundToInt(towIntegrity)+"%",label);}
+                    GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,18),"Strength "+Mathf.RoundToInt(TractorStrength*100)+"%",label);
+                    if(TowActive){GUI.Label(new Rect(p.x+3,p.y+124*sy,p.width-6,18),"LOCK INTEGRITY",label);DrawReadoutInset(new Rect(p.x+7,p.y+143*sy,p.width-14,9));DrawRadarLine(new Rect(p.x+8,p.y+144*sy,(p.width-16)*towIntegrity/100,7),towIntegrity<30?new Color(.9f,.25f,.2f):new Color(.3f,.72f,.85f));GUI.Label(new Rect(p.x+3,p.y+153*sy,p.width-6,16),Mathf.RoundToInt(towIntegrity)+"%",label);}
                 }
-                if(id=="salvage"||id=="mining")GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,48),selectedRecoverable==null?"Select resource contact":selectedRecoverable.name+"\n"+Vector3.Distance(ship.position,selectedRecoverable.position).ToString("0")+" SU",label);
-                if(id=="probe")GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,24),"Probes "+s.charges+" / 5",label);
+                if(id=="salvage"||id=="mining")GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,48),selectedRecoverable==null?"Select resource contact":selectedRecoverable.name+"\n"+Vector3.Distance(ship.position,selectedRecoverable.position).ToString("0")+" SU",label);
+                if(id=="probe")GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,24),"Probes "+s.charges+" / 5",label);
                 if(id=="repair"&&ship!=null){
                     var d=ship.GetComponent<ShipDurability>();
-                    if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
+                    if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
                 }
                 bool implemented=ModuleImplemented(id);
                 string status=!implemented?"Effect pending":s.active?(id=="cargo_scanner"?"SCANNING "+Mathf.CeilToInt(Mathf.Max(0,cargoScanEnds-Time.time))+"s":"ACTIVE"):Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";

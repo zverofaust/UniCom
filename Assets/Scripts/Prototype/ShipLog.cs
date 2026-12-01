@@ -47,7 +47,7 @@ namespace UniCom.Prototype
             float w=Mathf.Min(shipLogSize.x,Screen.width),h=Mathf.Min(shipLogSize.y,Screen.height);
             return FloatingRect(shipLogPosition,new Rect(14,Mathf.Max(0,Screen.height-286-h),w,h));
         }
-        private bool OverShipLog(Vector2 point)=>galaxyStarted&&WindowVisible(6)&&(shipLogResizing||draggingPanel==6||ShipLogRect().Contains(point));
+        private bool OverShipLog(Vector2 point)=>galaxyStarted&&(WindowVisible(6)||(UnifiedFlight&&informationTab==0))&&(shipLogResizing||draggingPanel==6||ShipLogRect().Contains(point));
         private static Color LogColor(ShipLog.Category kind)
         {
             switch(kind)

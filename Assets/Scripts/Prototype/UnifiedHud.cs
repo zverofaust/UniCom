@@ -22,26 +22,109 @@ namespace UniCom.Prototype
         if(i==1&&ship!=null){var d=ship.GetComponent<ShipDurability>();if(d!=null){d.RegenerationMultiplier=PowerFactor(1);d.ShieldDamageMultiplier=ShieldDamageFactor;}}
         if(i==3&&value<2&&(relativisticDriveEngaged||relativisticDriveCharging))DisengageRelativisticDrive();
     }
-    private float HudHeight=>Mathf.Min(250f,Screen.height*.32f);
+    private float HudHeight=>Mathf.Min(228f,Screen.height*.32f*228f/250f);
     private Rect UnifiedHudRect()=>new Rect(0,Screen.height-HudHeight,Screen.width,HudHeight);
+    private Rect HudEditTab()=>new Rect(0,UnifiedHudRect().y-23,38,23);
+    private Rect HudInputRect()=>new Rect(0,UnifiedHudRect().y-23,Screen.width,HudHeight+23);
+    private static readonly int[] DefaultHudOrder={0,1,5,2,4,3,6,7,8};
+    private static readonly float[] HudWeights={.1955f,.106f,.19f,.105f,.105f,.0885f,.07f,.07f,.07f};
+    private static readonly string[] HudNames={"Meta Info","Power Core","Sensor","Combat","Selection","Cargo","Module 1","Module 2","Module 3"};
+    private int[] hudOrder;
+    private int[] hudDragOriginal;
+    private bool hudEditing;
+    private int hudDragged=-1;
+    private void EnsureHudOrder()
+    {
+        if(hudOrder!=null)return;
+        hudOrder=(int[])DefaultHudOrder.Clone();
+        string[] saved=PlayerPrefs.GetString("UniCom.HudLayout.v1","").Split(',');
+        if(saved.Length!=9)return;
+        var candidate=new int[9];var seen=new bool[9];
+        for(int i=0;i<9;i++){
+            if(!int.TryParse(saved[i],out int id)||id<0||id>=9||seen[id])return;
+            seen[id]=true;candidate[i]=id;
+        }
+        if(candidate[0]!=2&&candidate[8]!=2)hudOrder=candidate;
+    }
+    private void SaveHudOrder(){PlayerPrefs.SetString("UniCom.HudLayout.v1",string.Join(",",hudOrder));PlayerPrefs.Save();}
+    private Rect HudFullPanel(int id)
+    {
+        EnsureHudOrder();Rect p=UnifiedHudRect();
+        if(id==2)return new Rect(p.width*.39f,p.y,p.width*.19f,p.height);
+        int split=System.Array.IndexOf(hudOrder,2),index=System.Array.IndexOf(hudOrder,id);
+        bool left=index<split;int start=left?0:split+1,end=left?split:9;
+        float x=left?0:p.width*.58f,available=p.width*(left?.39f:.42f),total=0;
+        for(int i=start;i<end;i++)total+=HudWeights[hudOrder[i]];
+        for(int i=start;i<index;i++)x+=available*HudWeights[hudOrder[i]]/total;
+        return new Rect(x+3,p.y+1,Mathf.Max(1,available*HudWeights[id]/total-6),p.height-4);
+    }
     private Rect HudSection(int i)
     {
-        Rect p=UnifiedHudRect();float[] edges={0,.23f,.39f,.58f,.79f,1};
-        if(i==3){float w=Mathf.Max(110,p.width*.105f);return new Rect(p.width*.58f+3,p.y+1,w,p.height-4);}
-        if(i==4){float w=Mathf.Max(150,p.width*.155f*2f/3f);return new Rect(p.xMax-w-3,p.y+1,w,p.height-4);}
-        return new Rect(p.width*edges[i]+3+(i==2?34:0),p.y+24,p.width*(edges[i+1]-edges[i])-6-(i==2?34:0),p.height-27);
+        Rect p=HudFullPanel(i);
+        if(i==2)return new Rect(p.x+37,p.y+24,p.width-40,p.height-27);
+        if(i==0||i==1)return new Rect(p.x,p.y+23,p.width,p.height-23);
+        return p;
     }
     private Rect CompactSelectedRect()=>HudSection(4);
-    private Rect ModuleHudRect(){Rect a=HudSection(3),b=HudSection(4);return new Rect(a.xMax+6,a.y,Mathf.Max(0,b.x-a.xMax-12),a.height);}
+    private void DrawHudGrip(Rect p,float radius,float gap,Color color)
+    {
+        for(int y=0;y<3;y++)for(int x=0;x<2;x++){
+            Vector2 c=p.center+new Vector2((x-.5f)*gap,(y-1)*gap);
+            // Small filled circles made of horizontal strips.
+            for(int dy=-Mathf.CeilToInt(radius);dy<=Mathf.CeilToInt(radius);dy++){
+                float half=Mathf.Sqrt(Mathf.Max(0,radius*radius-dy*dy));
+                if(half>0)DrawRadarLine(new Rect(c.x-half,c.y+dy,half*2,1),color);
+            }
+        }
+    }
+    private void HandleHudReorder()
+    {
+        Event e=Event.current;
+        if(!hudEditing)return;
+        if(e.type==EventType.MouseDown&&e.button==0){
+            foreach(int id in hudOrder)if(id!=2&&HudFullPanel(id).Contains(e.mousePosition)){
+                hudDragged=id;hudDragOriginal=(int[])hudOrder.Clone();e.Use();break;
+            }
+        }else if(e.type==EventType.MouseDrag&&hudDragged>=0){
+            Rect p=UnifiedHudRect();
+            if(p.Contains(e.mousePosition)){
+                var list=new System.Collections.Generic.List<int>(hudOrder);
+                int old=list.IndexOf(hudDragged);
+                int target=-1;
+                foreach(int id in hudOrder)if(id!=2&&id!=hudDragged&&HudFullPanel(id).Contains(e.mousePosition)){target=list.IndexOf(id);break;}
+                if(target>=0){
+                    list.RemoveAt(old);list.Insert(target,hudDragged);
+                    if(list[0]!=2&&list[8]!=2)hudOrder=list.ToArray();
+                }
+            }
+            e.Use();
+        }else if(e.type==EventType.MouseUp&&hudDragged>=0){
+            if(!UnifiedHudRect().Contains(e.mousePosition))hudOrder=hudDragOriginal;
+            hudDragged=-1;hudDragOriginal=null;SaveHudOrder();e.Use();
+        }
+    }
     private void DrawUnifiedHud()
     {
-        Rect p=UnifiedHudRect();hudTipText=null;DrawOpaqueDockingBackground(p);
-        Rect left=HudSection(0);string[] tabs={"LOG","STARMAP","CARGO"};
-        for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(left.x+i*left.width/3,p.y+1,left.width/3-2,22),informationTab==i,tabs[i],"Button"))informationTab=i;
-        if(informationTab==0)DrawShipLog();else if(informationTab==1)DrawStarmapWindow();else DrawCargoInventory();
+        EnsureHudOrder();Rect p=UnifiedHudRect();hudTipText=null;DrawOpaqueDockingBackground(p);
+        if(GUI.Button(HudEditTab(),GUIContent.none)){
+            hudEditing=!hudEditing;hudDragged=-1;hudDragOriginal=null;
+            if(hudEditing)shipInfoOpen=false;
+        }
+        DrawHudGrip(HudEditTab(),2,6,hudEditing?new Color(.4f,.85f,1):Color.white);
+        if(hudEditing){
+            if(GUI.Button(new Rect(42,p.y-23,100,23),"Reset Layout")){hudOrder=(int[])DefaultHudOrder.Clone();hudDragged=-1;SaveHudOrder();}
+            HandleHudReorder();
+        }
+        bool enabled=GUI.enabled;GUI.enabled=enabled&&!hudEditing;
+        Event e=Event.current;EventType previous=e.type;
+        if(hudEditing&&(e.isMouse||e.type==EventType.ScrollWheel))e.type=EventType.Ignore;
+        Rect left=HudSection(0);string[] tabs={"LOG","STARMAP"};
+        for(int i=0;i<2;i++)if(GUI.Toggle(new Rect(left.x+i*left.width/2,p.y+1,left.width/2-2,22),informationTab==i,tabs[i],"Button"))informationTab=i;
+        if(informationTab==0)DrawShipLog();else DrawStarmapWindow();
         Rect reactor=HudSection(1);
         if(GUI.Toggle(new Rect(reactor.x,p.y+1,reactor.width,22),shipInfoOpen,"Ship Info","Button")!=shipInfoOpen){shipInfoOpen=!shipInfoOpen;if(shipInfoOpen)RaiseWindow(12);}
         DrawPowerPanel(reactor);
+        DrawCargoInventory();
         DrawIntegrityBars();
         DrawSensorWindow();
         DrawDroneCombat();
@@ -50,7 +133,19 @@ namespace UniCom.Prototype
         Rect nav=HudSection(2);
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),"SPD "+velocity.magnitude.ToString("0.0")+" U/s");
         GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),autopilotActive||trackingNpc!=null?"AUTO: ON":"AUTO: OFF",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight});
-        if(!string.IsNullOrEmpty(hudTipText))DrawHudTooltip(hudTipAnchor,hudTipText);
+        GUI.enabled=enabled;
+        if(hudEditing){
+            e.type=previous;
+            foreach(int id in hudOrder){
+                Rect r=HudFullPanel(id);
+                DrawRadarLine(r,new Color(0,0,0,.78f));
+                if(id==2)continue;
+                if(id==hudDragged)GUI.Box(r,GUIContent.none);
+                var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=12,fontStyle=FontStyle.Bold,wordWrap=true};
+                GUI.Label(new Rect(r.x,r.center.y-55,r.width,30),HudNames[id],style);
+                DrawHudGrip(r,4,12,id==hudDragged?new Color(.4f,.85f,1):Color.white);
+            }
+        }else if(!string.IsNullOrEmpty(hudTipText))DrawHudTooltip(hudTipAnchor,hudTipText);
     }
 
     private bool shipInfoOpen;

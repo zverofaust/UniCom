@@ -42,7 +42,7 @@ namespace UniCom.Prototype
             {activeWindowInput=windowCapture;return;}
             if(OverGlobalDevtools(e.mousePosition))activeWindowInput=5;
             else if(WindowVisible(12)&&ShipInfoRect().Contains(e.mousePosition))activeWindowInput=12;
-            else if(UnifiedFlight&&UnifiedHudRect().Contains(e.mousePosition))activeWindowInput=11;
+            else if(UnifiedFlight&&(UnifiedHudRect().Contains(e.mousePosition)||HudEditTab().Contains(e.mousePosition)||(hudEditing&&HudInputRect().Contains(e.mousePosition))))activeWindowInput=11;
 
             else for(int i=windowOrder.Count-1;i>=0;i--)
             {
