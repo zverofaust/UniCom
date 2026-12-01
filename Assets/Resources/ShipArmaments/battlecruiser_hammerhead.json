@@ -1,0 +1,223 @@
+{
+    "shipId": "battlecruiser_hammerhead",
+    "orientationVersion": 1,
+    "magazineCapacity": 0.0,
+    "mounts": [
+        {
+            "id": 1,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 8,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 0.0,
+                    "y": 0.699999988079071,
+                    "z": 6.870265960693359
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 20.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 2,
+            "salvo": 5,
+            "group": 2,
+            "weapon": 1,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -0.896121621131897,
+                    "y": 0.699999988079071,
+                    "z": 3.1862101554870607
+                }
+            ],
+            "bearing": -90.0,
+            "arc": 120.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 3,
+            "salvo": 5,
+            "group": 2,
+            "weapon": 1,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -0.7467679977416992,
+                    "y": 0.699999988079071,
+                    "z": -3.0866410732269289
+                }
+            ],
+            "bearing": -90.0,
+            "arc": 120.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 4,
+            "salvo": 5,
+            "group": 2,
+            "weapon": 1,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 0.896121621131897,
+                    "y": 0.699999988079071,
+                    "z": 3.136425733566284
+                }
+            ],
+            "bearing": 90.0,
+            "arc": 120.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 5,
+            "salvo": 5,
+            "group": 2,
+            "weapon": 1,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 0.846337080001831,
+                    "y": 0.699999988079071,
+                    "z": -3.0368566513061525
+                }
+            ],
+            "bearing": 90.0,
+            "arc": 120.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 6,
+            "salvo": 20,
+            "group": 1,
+            "weapon": 6,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -2.987071990966797,
+                    "y": 0.699999988079071,
+                    "z": 0.0
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 40.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 7,
+            "salvo": 20,
+            "group": 1,
+            "weapon": 6,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 3.0866410732269289,
+                    "y": 0.699999988079071,
+                    "z": -0.04978453367948532
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 40.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 8,
+            "salvo": 30,
+            "group": 1,
+            "weapon": 6,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -3.2857792377471926,
+                    "y": 0.699999988079071,
+                    "z": -4.331254482269287
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 40.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 9,
+            "salvo": 30,
+            "group": 1,
+            "weapon": 6,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 3.335563898086548,
+                    "y": 0.699999988079071,
+                    "z": -4.281469821929932
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 40.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        }
+    ]
+}

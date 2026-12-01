@@ -1,0 +1,79 @@
+{
+    "shipId": "frigate_falcon",
+    "orientationVersion": 1,
+    "magazineCapacity": 0.0,
+    "mounts": [
+        {
+            "id": 1,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 7,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -2.9447553157806398,
+                    "y": 0.699999988079071,
+                    "z": 0.3883194029331207
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 45.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 2,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 7,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 2.912395477294922,
+                    "y": 0.699999988079071,
+                    "z": 0.42067933082580569
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 45.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 3,
+            "salvo": 5,
+            "group": 1,
+            "weapon": 0,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -0.03235995024442673,
+                    "y": 0.699999988079071,
+                    "z": -2.9771153926849367
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 360.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        }
+    ]
+}

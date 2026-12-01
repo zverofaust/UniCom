@@ -1,0 +1,151 @@
+{
+    "shipId": "cruiser_calliope",
+    "orientationVersion": 1,
+    "magazineCapacity": 0.0,
+    "mounts": [
+        {
+            "id": 1,
+            "salvo": 5,
+            "group": 1,
+            "weapon": 5,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 0.04231683537364006,
+                    "y": 0.699999988079071,
+                    "z": 6.093624591827393
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 40.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 2,
+            "salvo": 20,
+            "group": 1,
+            "weapon": 6,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -1.9465744495391846,
+                    "y": 0.699999988079071,
+                    "z": 3.850832223892212
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 45.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 3,
+            "salvo": 20,
+            "group": 1,
+            "weapon": 6,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 2.0735249519348146,
+                    "y": 0.699999988079071,
+                    "z": 3.850832223892212
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 45.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 4,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 5,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 0.0,
+                    "y": 0.699999988079071,
+                    "z": 3.893148899078369
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 20.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 5,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 1,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -1.0221095085144044,
+                    "y": 0.699999988079071,
+                    "z": -2.7973523139953615
+                }
+            ],
+            "bearing": -45.0,
+            "arc": 155.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 6,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 1,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 1.0759047269821168,
+                    "y": 0.699999988079071,
+                    "z": -2.7435569763183595
+                }
+            ],
+            "bearing": 45.0,
+            "arc": 155.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        }
+    ]
+}

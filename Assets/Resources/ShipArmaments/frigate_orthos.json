@@ -1,0 +1,60 @@
+{
+    "shipId": "frigate_orthos",
+    "orientationVersion": 1,
+    "magazineCapacity": 0.0,
+    "mounts": [
+        {
+            "id": 1,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 4,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 0.0,
+                    "y": 0.699999988079071,
+                    "z": 4.069387912750244
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 30.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 2,
+            "salvo": 5,
+            "group": 1,
+            "weapon": 1,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": -0.45552852749824526
+            },
+            "flares": [
+                {
+                    "x": -0.21257998049259187,
+                    "y": 0.699999988079071,
+                    "z": 0.45552852749824526
+                },
+                {
+                    "x": 0.21257998049259187,
+                    "y": 0.699999988079071,
+                    "z": 0.45552852749824526
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 360.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": true,
+            "alternating": false
+        }
+    ]
+}

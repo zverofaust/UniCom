@@ -1,0 +1,57 @@
+{
+    "shipId": "cutter_osiris",
+    "orientationVersion": 1,
+    "magazineCapacity": 0.0,
+    "mounts": [
+        {
+            "id": 1,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 0,
+            "pivot": {
+                "x": -0.9071789383888245,
+                "y": 0.699999988079071,
+                "z": 0.8423804640769959
+            },
+            "flares": [
+                {
+                    "x": -0.9071789383888245,
+                    "y": 0.699999988079071,
+                    "z": 0.6263854503631592
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 26.0,
+            "manualArc": 17.100000381469728,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 2,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 0,
+            "pivot": {
+                "x": -0.9071789383888245,
+                "y": 0.699999988079071,
+                "z": 0.8423804640769959
+            },
+            "flares": [
+                {
+                    "x": 1.0367759466171265,
+                    "y": 0.699999988079071,
+                    "z": 0.6695844531059265
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 26.0,
+            "manualArc": 17.100000381469728,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        }
+    ]
+}

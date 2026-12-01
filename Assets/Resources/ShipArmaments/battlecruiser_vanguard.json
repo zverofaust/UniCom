@@ -1,0 +1,199 @@
+{
+    "shipId": "battlecruiser_vanguard",
+    "orientationVersion": 1,
+    "magazineCapacity": 0.0,
+    "mounts": [
+        {
+            "id": 1,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 9,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 0.057252220809459689,
+                    "y": 0.699999988079071,
+                    "z": 8.816842079162598
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 20.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 2,
+            "salvo": 5,
+            "group": 1,
+            "weapon": 4,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -3.3206286430358888,
+                    "y": 0.699999988079071,
+                    "z": 3.6068897247314455
+                }
+            ],
+            "bearing": -90.0,
+            "arc": 120.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 3,
+            "salvo": 5,
+            "group": 1,
+            "weapon": 4,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -3.7213943004608156,
+                    "y": 0.699999988079071,
+                    "z": -0.6297743916511536
+                }
+            ],
+            "bearing": -90.0,
+            "arc": 120.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 4,
+            "salvo": 5,
+            "group": 1,
+            "weapon": 4,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 3.3778810501098635,
+                    "y": 0.699999988079071,
+                    "z": 3.6068897247314455
+                }
+            ],
+            "bearing": 90.0,
+            "arc": 120.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 5,
+            "salvo": 5,
+            "group": 1,
+            "weapon": 4,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 3.778646469116211,
+                    "y": 0.699999988079071,
+                    "z": -0.6297743916511536
+                }
+            ],
+            "bearing": 90.0,
+            "arc": 120.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 6,
+            "salvo": 5,
+            "group": 2,
+            "weapon": 1,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -4.122159957885742,
+                    "y": 0.699999988079071,
+                    "z": -4.236664295196533
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 360.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 7,
+            "salvo": 5,
+            "group": 2,
+            "weapon": 1,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 4.179411888122559,
+                    "y": 0.699999988079071,
+                    "z": -4.236664295196533
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 360.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 8,
+            "salvo": 5,
+            "group": 2,
+            "weapon": 1,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 0.057252220809459689,
+                    "y": 0.699999988079071,
+                    "z": -8.702337265014649
+                }
+            ],
+            "bearing": 180.0,
+            "arc": 110.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        }
+    ]
+}

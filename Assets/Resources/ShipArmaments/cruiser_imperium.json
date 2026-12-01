@@ -1,0 +1,175 @@
+{
+    "shipId": "cruiser_imperium",
+    "orientationVersion": 1,
+    "magazineCapacity": 0.0,
+    "mounts": [
+        {
+            "id": 1,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 4,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 0.0,
+                    "y": 0.699999988079071,
+                    "z": 3.6800730228424074
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 20.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 2,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 7,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -3.986745834350586,
+                    "y": 0.699999988079071,
+                    "z": -2.9791066646575929
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 30.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 3,
+            "salvo": 5,
+            "group": 0,
+            "weapon": 7,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 3.986745834350586,
+                    "y": 0.699999988079071,
+                    "z": -2.9791066646575929
+                }
+            ],
+            "bearing": 0.0,
+            "arc": 30.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 4,
+            "salvo": 5,
+            "group": 1,
+            "weapon": 2,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 1.4019325971603394,
+                    "y": 0.699999988079071,
+                    "z": 2.1467092037200929
+                }
+            ],
+            "bearing": 90.0,
+            "arc": 90.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 5,
+            "salvo": 5,
+            "group": 1,
+            "weapon": 2,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": 1.4457429647445679,
+                    "y": 0.699999988079071,
+                    "z": 0.39429354667663576
+                }
+            ],
+            "bearing": 90.0,
+            "arc": 90.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 6,
+            "salvo": 5,
+            "group": 1,
+            "weapon": 2,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -1.3581222295761109,
+                    "y": 0.699999988079071,
+                    "z": 1.9714677333831788
+                }
+            ],
+            "bearing": -90.0,
+            "arc": 90.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        },
+        {
+            "id": 7,
+            "salvo": 5,
+            "group": 1,
+            "weapon": 2,
+            "pivot": {
+                "x": 0.0,
+                "y": 0.699999988079071,
+                "z": 0.0
+            },
+            "flares": [
+                {
+                    "x": -1.4019325971603394,
+                    "y": 0.699999988079071,
+                    "z": 0.35048314929008486
+                }
+            ],
+            "bearing": -90.0,
+            "arc": 90.0,
+            "traverse": 360.0,
+            "salvoInterval": 0.10000000149011612,
+            "usePivot": false,
+            "alternating": false
+        }
+    ]
+}
