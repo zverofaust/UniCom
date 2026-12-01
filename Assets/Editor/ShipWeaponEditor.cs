@@ -235,7 +235,7 @@ namespace UniCom.EditorTools
             if(fxSelected<0||fxSelected>=FxCount)return;
             EditorGUI.BeginChangeCheck();
             if(fxSelected<fx.contrails.Length)fx.contrails[fxSelected]=EditorGUILayout.Vector3Field("Position",fx.contrails[fxSelected]);
-            else {var ex=fx.exhausts[fxSelected-fx.contrails.Length];ex.position=EditorGUILayout.Vector3Field("Position",ex.position);ex.width=Mathf.Max(.01f,EditorGUILayout.FloatField("Width",ex.width));ex.length=Mathf.Max(.01f,EditorGUILayout.FloatField("Length",ex.length));ex.color=EditorGUILayout.ColorField("Exhaust hue",ex.color);}
+            else {var ex=fx.exhausts[fxSelected-fx.contrails.Length];ex.position=EditorGUILayout.Vector3Field("Position",ex.position);ex.width=EditorGUILayout.Slider("Width",ex.width,.01f,Mathf.Max(ShipDefinition.Resolve(fx.shipId).visualLength,ex.width));ex.length=EditorGUILayout.Slider("Length",ex.length,.01f,Mathf.Max(ShipDefinition.Resolve(fx.shipId).visualLength*2f,ex.length));ex.color=EditorGUILayout.ColorField("Exhaust hue",ex.color);}
             if(EditorGUI.EndChangeCheck()){fxDirty=true;Repaint();}
         }
         private void DrawFxPreview(Rect area,Vector2 center,float scale)
