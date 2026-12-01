@@ -43,29 +43,49 @@ namespace UniCom.Prototype
             else if(GUI.Button(new Rect(p.x+215,p.y+85,190,42),"Random Respawn"))RandomRecovery();
         }
         private readonly List<DestructionBurst> destructionBursts=new List<DestructionBurst>();
-        private sealed class DestructionBurst { public LineRenderer line; public Vector3 origin,direction; public float age,speed; }
+        private sealed class DestructionBurst { public LineRenderer line; public Vector3 origin,direction; public float age,speed,lifetime,trail,width; }
         private void ShipExplosion(Vector3 origin,float length)
         {
-            for(int i=0;i<24;i++)
+            float size=Mathf.Max(2f,length);
+            int count=Mathf.Clamp(Mathf.RoundToInt(38+size*4),48,240);
+            for(int i=0;i<count;i++)
             {
-                float angle=i*Mathf.PI*2/24+Random.Range(-.12f,.12f);
-                var line=DroneLine("Ship explosion");line.positionCount=2;
-                line.startWidth=Mathf.Max(.25f,length*.035f);line.endWidth=.05f;
-                line.SetPosition(0,origin);line.SetPosition(1,origin);
-                destructionBursts.Add(new DestructionBurst{line=line,origin=origin+Vector3.up,
-                    direction=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle)),speed=Mathf.Max(8,length)*Random.Range(.8f,2f)});
+                float angle=Random.Range(0f,Mathf.PI*2);
+                var line=DroneLine("Ship explosion spark");line.positionCount=2;
+                float width=Mathf.Max(.22f,size*.025f)*Random.Range(.65f,2.1f);
+                line.startWidth=width;line.endWidth=0;
+                Vector3 start=origin+Vector3.up+ResourceDirection()*size*Random.Range(0f,.28f);
+                line.SetPosition(0,start);line.SetPosition(1,start);
+                destructionBursts.Add(new DestructionBurst{line=line,origin=start,
+                    direction=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle)),speed=Mathf.Max(12,size)*Random.Range(.65f,2.8f),
+                    lifetime=Random.Range(.45f,1.65f),trail=Random.Range(.06f,.22f),width=width});
             }
+            var flash=new GameObject("Ship explosion flash");flash.transform.position=origin+Vector3.up*1.2f;
+            var ps=flash.AddComponent<ParticleSystem>();ConfigureRecoverableParticles(ps);
+            ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main=ps.main;main.loop=false;main.duration=.3f;main.startLifetime=new ParticleSystem.MinMaxCurve(.25f,.75f);
+            main.startSpeed=new ParticleSystem.MinMaxCurve(size*.15f,size*.8f);
+            main.startSize=new ParticleSystem.MinMaxCurve(size*.25f,size*.85f);
+            main.startColor=new ParticleSystem.MinMaxGradient(new Color(1,.95f,.7f,1),new Color(1,.45f,.08f,.95f));
+            main.simulationSpace=ParticleSystemSimulationSpace.World;main.maxParticles=100;
+            var shape=ps.shape;shape.enabled=true;shape.shapeType=ParticleSystemShapeType.Sphere;shape.radius=size*.18f;
+            var emission=ps.emission;emission.rateOverTime=0;emission.SetBursts(new[]{new ParticleSystem.Burst(0f,(short)Mathf.Clamp(12+count/5,16,60))});
+            var colors=ps.colorOverLifetime;colors.enabled=true;var gradient=new Gradient();
+            gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(new Color(1,.65f,.15f),.3f),new GradientColorKey(new Color(.8f,.12f,.02f),1)},new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(.8f,.25f),new GradientAlphaKey(0,1)});colors.color=gradient;
+            var growth=ps.sizeOverLifetime;growth.enabled=true;growth.size=new ParticleSystem.MinMaxCurve(1f,AnimationCurve.Linear(0,.45f,1,1.5f));
+            ps.GetComponent<ParticleSystemRenderer>().sortingOrder=30;ps.Play();Destroy(flash,1.2f);
         }
         private void UpdateDestructionBursts(float dt)
         {
             for(int i=destructionBursts.Count-1;i>=0;i--)
             {
                 var b=destructionBursts[i];b.age+=dt;
-                if(b.age>=.85f){Destroy(b.line.gameObject);destructionBursts.RemoveAt(i);continue;}
-                float t=b.age/.85f;
+                if(b.age>=b.lifetime){Destroy(b.line.gameObject);destructionBursts.RemoveAt(i);continue;}
+                float t=b.age/b.lifetime;
                 b.line.SetPosition(0,b.origin+b.direction*b.speed*b.age);
-                b.line.SetPosition(1,b.origin+b.direction*b.speed*Mathf.Max(0,b.age-.12f));
-                b.line.startColor=new Color(1,Mathf.Lerp(.95f,.25f,t),.15f,1-t);
+                b.line.SetPosition(1,b.origin+b.direction*b.speed*Mathf.Max(0,b.age-b.trail));
+                b.line.startWidth=b.width*Mathf.Lerp(1f,.25f,t);
+                b.line.startColor=new Color(1,Mathf.Lerp(1f,.25f,t),Mathf.Lerp(.8f,.05f,t),1-t*t);
                 b.line.endColor=new Color(1,.25f,.05f,0);
             }
         }
@@ -110,7 +130,7 @@ namespace UniCom.Prototype
             if(activeShipDefinition.id!="shuttle_cherub"){
                 var sprite=Resources.Load<Sprite>("Ships/"+activeShipDefinition.sprite);
                 var wreck=CreateRecoverable(activeShipDefinition.displayName+"-class wreck","wreck",sprite,ship.position,velocity,activeShipDefinition.visualLength,activeShipDefinition.CurrentMass,0);
-                if(wreck!=null){wreck.definition=activeShipDefinition;wreck.coastUntil=Time.time+15;}
+                if(wreck!=null){wreck.definition=activeShipDefinition;wreck.coastUntil=Time.time+15;wreck.visual.rotation=ship.rotation;wreck.spin=InitialWreckSpin(activeShipDefinition.visualLength);}
             }
             playerCargo.Clear();System.Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);droneStock=0;
             StopTestFlight();ClearCombatTestState();
