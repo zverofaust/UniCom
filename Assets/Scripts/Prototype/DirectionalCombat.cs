@@ -59,11 +59,11 @@ namespace UniCom.Prototype
         private readonly Dictionary<string,DirectionalBattery> playerMagazineCache=new Dictionary<string,DirectionalBattery>();
         private string directionalShipId;
         private readonly WeaponGroupControls directionalGroups=new WeaponGroupControls();
-        private bool DirectionalManual => Keyboard.current!=null&&(Keyboard.current.leftCtrlKey.isPressed||Keyboard.current.rightCtrlKey.isPressed);
+        private bool DirectionalManual => !freecamActive&&Keyboard.current!=null&&(Keyboard.current.leftCtrlKey.isPressed||Keyboard.current.rightCtrlKey.isPressed);
         private bool DirectionalMousePoint(out Vector3 point)
         {
             point=Vector3.zero;
-            if(Mouse.current==null||Camera.main==null||ship==null)return false;
+            if(freecamActive||Mouse.current==null||Camera.main==null||ship==null)return false;
             var ray=Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
             if(!new Plane(Vector3.up,ship.position).Raycast(ray,out float distance))return false;
             point=ray.GetPoint(distance);return true;
@@ -278,7 +278,7 @@ namespace UniCom.Prototype
         private bool directionalHudPress;
         private bool DirectionalFireInput()
         {
-            var mouse=Mouse.current;if(mouse==null)return false;
+            var mouse=Mouse.current;if(freecamActive||mouse==null)return false;
             if(!mouse.leftButton.isPressed){directionalHudPress=false;return false;}
             Vector2 p=mouse.position.ReadValue();p.y=Screen.height-p.y;
             bool blocked=WeaponPointerOverHud(p);
@@ -291,7 +291,7 @@ namespace UniCom.Prototype
             EnsureDirectionalPlayer();
             if(directionalPlayer==null||worldTraffic==null)return;
             bool available=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!playerWrecked&&!lifepodActive&&droneDurability!=null&&!droneDurability.IsDestroyed;
-            if(Keyboard.current!=null&&!IsDocked){
+            if(!freecamActive&&Keyboard.current!=null&&!IsDocked){
                 if(Keyboard.current.digit1Key.wasPressedThisFrame)CycleDirectionalGroup(WeaponGroup.Primary);
                 if(Keyboard.current.digit2Key.wasPressedThisFrame)CycleDirectionalGroup(WeaponGroup.Secondary);
                 if(Keyboard.current.digit3Key.wasPressedThisFrame)CycleDirectionalGroup(WeaponGroup.Tertiary);
