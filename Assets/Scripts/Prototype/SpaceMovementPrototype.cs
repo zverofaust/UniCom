@@ -526,12 +526,13 @@ namespace UniCom.Prototype
 
         private void UpdateRotation(float dt)
         {
-            float turnScale = relativisticDriveEngaged ? relativisticTurnMultiplier : 1f;
+            float mouseTurnScale = Mouse.current!=null&&Mouse.current.rightButton.isPressed&&DirectionalMousePoint(out _) ? 1.5f : 1f;
+            float turnScale = (relativisticDriveEngaged ? relativisticTurnMultiplier : 1f)*mouseTurnScale;
             if (Mathf.Abs(rotationInput) > 0.01f)
                 angularVelocity = Mathf.MoveTowards(angularVelocity,
                     rotationInput * maxAngularSpeed * turnScale, angularAcceleration * turnScale * dt);
             else
-                angularVelocity = Mathf.MoveTowards(angularVelocity, 0f, angularBraking * dt);
+                angularVelocity = Mathf.MoveTowards(angularVelocity, 0f, angularBraking * mouseTurnScale * dt);
             ship.Rotate(Vector3.up, angularVelocity * dt, Space.World);
         }
 
