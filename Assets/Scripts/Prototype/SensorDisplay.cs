@@ -1597,6 +1597,7 @@ namespace UniCom.Prototype
 
         private void OnGUI()
         {
+            if(freecamActive)return;
             if (!galaxyStarted)
             {
                 DrawGalaxySetup();
@@ -1645,7 +1646,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width - 114f, 12f, 100f, 26f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,44f,270f,466f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,44f,270f,494f));
         private void DrawGlobalDevtools()
         {
             GUI.depth = -100;
@@ -1664,8 +1665,9 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(panel.x+10f,panel.y+165f,250f,24f),
                     string.Format("GAME TIME: {0:00}:{1:00}:{2:00}",seconds/3600,(seconds/60)%60,seconds%60));
                 DrawCombatTesting(panel);
-                GUI.Label(new Rect(panel.x+10,panel.y+415,250,20),"Weapon muffling: "+Mathf.RoundToInt(weaponMuffling*100)+"%");
-                weaponMuffling=GUI.HorizontalSlider(new Rect(panel.x+12,panel.y+440,246,18),weaponMuffling,0f,1f);
+                if(GUI.Button(new Rect(panel.x+10,panel.y+412,250,25),"Freecam"))BeginFreecam();
+                GUI.Label(new Rect(panel.x+10,panel.y+443,250,20),"Weapon muffling: "+Mathf.RoundToInt(weaponMuffling*100)+"%");
+                weaponMuffling=GUI.HorizontalSlider(new Rect(panel.x+12,panel.y+468,246,18),weaponMuffling,0f,1f);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }
             else {teleportEnabled=false;combatTestDropdown=playerShipDropdown=false;if(draggingPanel==5)draggingPanel=0;}
