@@ -53,7 +53,7 @@
         },
         {
             "id": 4,
-            "salvo": 10,
+            "salvo": 5,
             "group": 0,
             "weapon": 6,
             "pivot": {
@@ -77,7 +77,7 @@
         },
         {
             "id": 5,
-            "salvo": 10,
+            "salvo": 5,
             "group": 0,
             "weapon": 6,
             "pivot": {

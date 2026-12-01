@@ -62,58 +62,10 @@
             "alternating": false
         },
         {
-            "id": 3,
-            "salvo": 15,
-            "group": 2,
-            "weapon": 6,
-            "pivot": {
-                "x": 0.0,
-                "y": 0.699999988079071,
-                "z": 0.0
-            },
-            "flares": [
-                {
-                    "x": -1.4019325971603394,
-                    "y": 0.699999988079071,
-                    "z": -0.39429354667663576
-                }
-            ],
-            "bearing": -38.0,
-            "arc": 90.0,
-            "traverse": 360.0,
-            "salvoInterval": 0.10000000149011612,
-            "usePivot": false,
-            "alternating": false
-        },
-        {
-            "id": 4,
-            "salvo": 15,
-            "group": 2,
-            "weapon": 6,
-            "pivot": {
-                "x": 0.0,
-                "y": 0.699999988079071,
-                "z": 0.0
-            },
-            "flares": [
-                {
-                    "x": 1.4019325971603394,
-                    "y": 0.699999988079071,
-                    "z": -0.30667275190353396
-                }
-            ],
-            "bearing": 38.0,
-            "arc": 90.0,
-            "traverse": 360.0,
-            "salvoInterval": 0.10000000149011612,
-            "usePivot": false,
-            "alternating": false
-        },
-        {
             "id": 5,
             "salvo": 5,
             "group": 0,
-            "weapon": 5,
+            "weapon": 1,
             "pivot": {
                 "x": 0.0,
                 "y": 0.699999988079071,
@@ -127,7 +79,7 @@
                 }
             ],
             "bearing": 0.0,
-            "arc": 20.0,
+            "arc": 360.0,
             "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
@@ -137,7 +89,7 @@
             "id": 6,
             "salvo": 5,
             "group": 0,
-            "weapon": 5,
+            "weapon": 1,
             "pivot": {
                 "x": 0.0,
                 "y": 0.699999988079071,
@@ -151,7 +103,7 @@
                 }
             ],
             "bearing": 0.0,
-            "arc": 20.0,
+            "arc": 360.0,
             "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,

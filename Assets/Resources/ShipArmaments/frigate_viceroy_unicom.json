@@ -1,7 +1,7 @@
 {
     "shipId": "frigate_viceroy_unicom",
     "orientationVersion": 1,
-    "magazineCapacity": 0,
+    "magazineCapacity": 0.0,
     "mounts": [
         {
             "id": 1,
@@ -9,9 +9,9 @@
             "group": 0,
             "weapon": 2,
             "pivot": {
-                "x": 0,
+                "x": 0.0,
                 "y": 0.699999988079071,
-                "z": 0
+                "z": 0.0
             },
             "flares": [
                 {
@@ -20,9 +20,9 @@
                     "z": 1.7743208408355713
                 }
             ],
-            "bearing": 0,
-            "arc": 20,
-            "traverse": 360,
+            "bearing": 0.0,
+            "arc": 20.0,
+            "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
             "alternating": false
@@ -33,20 +33,20 @@
             "group": 0,
             "weapon": 2,
             "pivot": {
-                "x": 0,
+                "x": 0.0,
                 "y": 0.699999988079071,
-                "z": 0
+                "z": 0.0
             },
             "flares": [
                 {
                     "x": 1.3143117427825928,
                     "y": 0.699999988079071,
-                    "z": 1.7086052894592285
+                    "z": 1.7086052894592286
                 }
             ],
-            "bearing": 0,
-            "arc": 20,
-            "traverse": 360,
+            "bearing": 0.0,
+            "arc": 20.0,
+            "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
             "alternating": false
@@ -54,23 +54,23 @@
         {
             "id": 3,
             "salvo": 10,
-            "group": 1,
-            "weapon": 6,
+            "group": 0,
+            "weapon": 2,
             "pivot": {
-                "x": 0,
+                "x": 0.0,
                 "y": 0.699999988079071,
-                "z": 0
+                "z": 0.0
             },
             "flares": [
                 {
-                    "x": -1.7086052894592285,
+                    "x": -1.7086052894592286,
                     "y": 0.699999988079071,
                     "z": 0.2957201600074768
                 }
             ],
-            "bearing": 0,
-            "arc": 40,
-            "traverse": 360,
+            "bearing": 0.0,
+            "arc": 20.0,
+            "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
             "alternating": false
@@ -78,23 +78,23 @@
         {
             "id": 4,
             "salvo": 10,
-            "group": 1,
-            "weapon": 6,
+            "group": 0,
+            "weapon": 2,
             "pivot": {
-                "x": 0,
+                "x": 0.0,
                 "y": 0.699999988079071,
-                "z": 0
+                "z": 0.0
             },
             "flares": [
                 {
-                    "x": 1.7086052894592285,
+                    "x": 1.7086052894592286,
                     "y": 0.699999988079071,
-                    "z": 0.23000456392765045
+                    "z": 0.23000456392765046
                 }
             ],
-            "bearing": 0,
-            "arc": 40,
-            "traverse": 360,
+            "bearing": 0.0,
+            "arc": 20.0,
+            "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
             "alternating": false
@@ -102,10 +102,10 @@
         {
             "id": 5,
             "salvo": 5,
-            "group": 2,
+            "group": 1,
             "weapon": 1,
             "pivot": {
-                "x": 0,
+                "x": 0.0,
                 "y": 0.699999988079071,
                 "z": -1.2814539670944214
             },
@@ -116,14 +116,14 @@
                     "z": -0.8214448690414429
                 },
                 {
-                    "x": 0.15000000596046448,
+                    "x": 0.15000000596046449,
                     "y": 0.699999988079071,
                     "z": -0.8214448690414429
                 }
             ],
-            "bearing": 0,
-            "arc": 219,
-            "traverse": 360,
+            "bearing": 0.0,
+            "arc": 360.0,
+            "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": true,
             "alternating": false

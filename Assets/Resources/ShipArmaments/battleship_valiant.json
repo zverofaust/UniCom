@@ -165,7 +165,7 @@
                 }
             ],
             "bearing": 0.0,
-            "arc": 360.0,
+            "arc": 20.0,
             "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
@@ -175,7 +175,7 @@
             "id": 8,
             "salvo": 5,
             "group": 1,
-            "weapon": 3,
+            "weapon": 1,
             "pivot": {
                 "x": 0.0,
                 "y": 0.699999988079071,
@@ -199,7 +199,7 @@
             "id": 9,
             "salvo": 5,
             "group": 1,
-            "weapon": 3,
+            "weapon": 1,
             "pivot": {
                 "x": 0.0,
                 "y": 0.699999988079071,

@@ -5,9 +5,9 @@
     "mounts": [
         {
             "id": 1,
-            "salvo": 5,
+            "salvo": 3,
             "group": 0,
-            "weapon": 0,
+            "weapon": 6,
             "pivot": {
                 "x": 0.0,
                 "y": 0.699999988079071,
@@ -29,9 +29,9 @@
         },
         {
             "id": 2,
-            "salvo": 5,
+            "salvo": 3,
             "group": 0,
-            "weapon": 0,
+            "weapon": 6,
             "pivot": {
                 "x": 0.0,
                 "y": 0.699999988079071,

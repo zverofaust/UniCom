@@ -122,54 +122,6 @@
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
             "alternating": false
-        },
-        {
-            "id": 6,
-            "salvo": 10,
-            "group": 1,
-            "weapon": 6,
-            "pivot": {
-                "x": 0.0,
-                "y": 0.699999988079071,
-                "z": 0.0
-            },
-            "flares": [
-                {
-                    "x": -1.3800272941589356,
-                    "y": 0.699999988079071,
-                    "z": 1.285934567451477
-                }
-            ],
-            "bearing": 0.0,
-            "arc": 90.0,
-            "traverse": 360.0,
-            "salvoInterval": 0.10000000149011612,
-            "usePivot": false,
-            "alternating": false
-        },
-        {
-            "id": 7,
-            "salvo": 10,
-            "group": 1,
-            "weapon": 6,
-            "pivot": {
-                "x": 0.0,
-                "y": 0.699999988079071,
-                "z": 0.0
-            },
-            "flares": [
-                {
-                    "x": 1.4427558183670045,
-                    "y": 0.699999988079071,
-                    "z": 1.348663091659546
-                }
-            ],
-            "bearing": 0.0,
-            "arc": 90.0,
-            "traverse": 360.0,
-            "salvoInterval": 0.10000000149011612,
-            "usePivot": false,
-            "alternating": false
         }
     ]
 }
