@@ -46,6 +46,7 @@ namespace UniCom.Prototype
         private readonly List<DirectionalShot> directionalShots=new List<DirectionalShot>();
         private readonly Dictionary<WorldTraffic.Npc,DirectionalBattery> directionalNpcBatteries=new Dictionary<WorldTraffic.Npc,DirectionalBattery>();
         private DirectionalBattery directionalPlayer;
+        private readonly Dictionary<string,DirectionalBattery> playerMagazineCache=new Dictionary<string,DirectionalBattery>();
         private string directionalShipId;
         private readonly WeaponGroupControls directionalGroups=new WeaponGroupControls();
         private bool DirectionalManual => Keyboard.current!=null&&(Keyboard.current.leftCtrlKey.isPressed||Keyboard.current.rightCtrlKey.isPressed);
@@ -61,7 +62,7 @@ namespace UniCom.Prototype
         {
             if(activeShipDefinition==null||directionalShipId==activeShipDefinition.id)return;
             directionalShipId=activeShipDefinition.id;
-            directionalPlayer=new DirectionalBattery(directionalShipId);
+            if(!playerMagazineCache.TryGetValue(directionalShipId,out directionalPlayer)){directionalPlayer=new DirectionalBattery(directionalShipId);playerMagazineCache[directionalShipId]=directionalPlayer;}
             directionalGroups.Set(WeaponGroup.Primary,WeaponMode.ManualFire);
             directionalGroups.Set(WeaponGroup.Secondary,WeaponMode.AutonomousFire);
             directionalGroups.Set(WeaponGroup.Tertiary,WeaponMode.AutonomousFire);
@@ -194,8 +195,11 @@ namespace UniCom.Prototype
                 var mode=directionalGroups.Get(m.authored.group);
                 bool isManual=mode==WeaponMode.ManualFire;
                 var target=DirectionalTarget(ship,m,point,isManual);
-                bool enabled=available&&(isManual?manual&&hasPoint:mode==WeaponMode.AutonomousFire&&target!=null);
-                TickDirectionalMount(directionalPlayer,m,ship,null,PowerFactor(4),dt,isManual,enabled,isManual?trigger:true,isManual?point:target!=null?target.Visual.position:ship.position,target);
+                Vector3 aim=isManual?point:target!=null?target.Visual.position:ship.position;
+                bool intercept=false;
+                if(mode==WeaponMode.AutonomousFire&&m.state.Definition.Kind==WeaponKind.Flak){float best=m.state.Definition.Range;foreach(var incoming in directionalShots){if(incoming.owner==null||incoming.turn<=0||incoming.delay>0||incoming.remaining<=0)continue;Vector3 origin=ship.TransformPoint(m.authored.pivot);float dist=Vector3.Distance(origin,incoming.position);if(dist>=best||!m.state.Mount.ContainsBearing(DirectionalBearing(ship,incoming.position-origin),false))continue;best=dist;aim=LeadDirectionalTarget(origin,incoming.position,incoming.direction*incoming.speed,m.state.Definition.Speed);intercept=true;}}
+                bool enabled=available&&(isManual?manual&&hasPoint:mode==WeaponMode.AutonomousFire&&(target!=null||intercept));
+                TickDirectionalMount(directionalPlayer,m,ship,null,PowerFactor(4),dt,isManual,enabled,isManual?trigger:true,aim,intercept?null:target);
             }
             DrawDirectionalAim(available&&manual&&hasPoint,point);
             foreach(var n in engagedNpcs){
@@ -221,10 +225,11 @@ namespace UniCom.Prototype
                         if(DirectionalIntersection(shot.position,step,n.Visual.position,n.Definition.visualLength,out float t)&&t<nearest){nearest=t;hit=n;}
                     }
                 }else if(available&&DirectionalIntersection(shot.position,step,ship.position,activeShipDefinition.visualLength,out float t))nearest=t;
+                bool interceptedShot=false;
                 if(shot.kind==WeaponKind.Flak){
                     DirectionalShot intercepted=null;
                     foreach(var incoming in directionalShots){if(incoming==shot||incoming.delay>0||incoming.remaining<=0||incoming.owner==shot.owner||incoming.turn<=0)continue;if(DirectionalIntersection(shot.position,step,incoming.position,2f,out float t)&&t<nearest){nearest=t;intercepted=incoming;}}
-                    if(intercepted!=null){intercepted.remaining=0;hit=null;DirectionalFlash(intercepted.position,-shot.direction,Color.yellow,.6f);}
+                    if(intercepted!=null){intercepted.remaining=0;hit=null;interceptedShot=true;DirectionalFlash(intercepted.position,-shot.direction,Color.yellow,.6f);}
                 }
                 bool impact=nearest<=1f;
                 Vector3 end=shot.position+step*(impact?nearest:1f);
@@ -235,7 +240,7 @@ namespace UniCom.Prototype
                     if(hit!=null){
                         if(engagedNpcs.Add(hit)){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.TestEnemy)hit.TestAggressive=true;if(hit.Authority!=WorldTraffic.Organization.None)worldTraffic.ReportPlayerCrime(hit,ship.position,2);}
                         HitDroneNpc(hit,damage,-shot.direction);
-                    }else if(shot.owner!=null&&available)droneDurability.ApplyDamage(damage,-shot.direction);
+                    }else if(!interceptedShot&&shot.owner!=null&&available)droneDurability.ApplyDamage(damage,-shot.direction);
                 }
                 if(beam){shot.beamTime-=dt;}else{shot.position=end;shot.remaining-=distance;}
                 if(beam?shot.beamTime<=0:impact||shot.remaining<=0){Destroy(shot.line.gameObject,.08f);directionalShots.RemoveAt(i);}
@@ -246,6 +251,22 @@ namespace UniCom.Prototype
             Vector3 delta=center-start;delta.y=0;
             t=Mathf.Clamp01(Vector3.Dot(delta,step)/Mathf.Max(.0001f,step.sqrMagnitude));
             return (delta-step*t).sqrMagnitude<=Mathf.Pow(Mathf.Max(.6f,length*.35f),2);
+        }
+        private void DrawDirectionalSupply(float x,float y,float w)
+        {
+            EnsureDirectionalPlayer();if(directionalPlayer==null)return;
+            var magazine=directionalPlayer.magazine;
+            GUI.Label(new Rect(x,y,w,22),"Magazine: "+magazine.Used.ToString("0.0")+" / "+magazine.Capacity.ToString("0.0"));
+            y+=24;
+            for(int i=1;i<=4;i++){
+                var ammo=(WeaponAmmo)i;float price=ammo==WeaponAmmo.Torpedo?100:ammo==WeaponAmmo.Missile?50:ammo==WeaponAmmo.Plasma?30:20;
+                float amount=Mathf.Min(10,Mathf.Max(0,magazine.Capacity-magazine.Used));if(!freeStuff)amount=Mathf.Min(amount,(float)System.Math.Max(0L,playerCredits)/price);
+                long cost=freeStuff?0:(long)System.Math.Ceiling(amount*price);
+                GUI.Label(new Rect(x,y,w*.48f,24),ammo+" "+magazine.Available(ammo).ToString("0.0"));
+                bool old=GUI.enabled;GUI.enabled=old&&amount>.001f&&cost<=playerCredits;
+                if(GUI.Button(new Rect(x+w*.48f,y,w*.52f,24),"Buy "+amount.ToString("0.0")+" ("+cost+" ₵)")){magazine.Add(ammo,amount);playerCredits-=cost;}
+                GUI.enabled=old;y+=26;
+            }
         }
         private void DrawDirectionalCombat()
         {
