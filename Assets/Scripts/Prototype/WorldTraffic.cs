@@ -89,6 +89,7 @@ namespace UniCom.Prototype
             internal bool ModuleTowed,ModuleHostile,InspectionRepeated;
             internal float InspectionUntil,InspectionReady;
             internal bool TestEnemy, TestAggressive;
+            internal bool NeverRetreat;
             internal float TestManeuverUntil;
             internal int TestManeuver, TestOrbitSign=1;
             public GalaxyChunkPrototype.Body Home, Destination;
@@ -1087,7 +1088,7 @@ namespace UniCom.Prototype
         {
             if(sprite==null||galaxy.Stars.Count==0)return null;
             var def=ShipDefinition.Resolve(sprite.name.Substring(5));
-            var npc=new Npc{Definition=def,Sprite=sprite,TestEnemy=true,TestAggressive=hostile,
+            var npc=new Npc{Definition=def,Sprite=sprite,TestEnemy=true,TestAggressive=hostile,NeverRetreat=true,
                 Affiliation=Npc.Allegiance.Pirate,Duty=Assignment.Guard,State=State.Holding};
             float angle=(float)random.NextDouble()*360f;
             bool found=false;
@@ -1191,6 +1192,7 @@ namespace UniCom.Prototype
             float support=0;
             foreach(var ally in ships)if(ally!=n&&!ally.Retired&&ally.Authority==n.Authority&&n.Authority!=Organization.None&&Vector3.Distance(ally.Position,n.Position)<250f)support+=.2f;
             float ratio=strength/Mathf.Max(1,opponent!=null?(opponent.Definition.hull+opponent.Definition.shields)*Mathf.Max(1,opponent.Definition.FireControlCapacity):ObservedEnemyStrength)*(hull*.65f+shield*.35f)*(1f+Mathf.Min(1,support));
+            if(n.NeverRetreat){n.Intent=distance>Mathf.Max(20f,n.FireRange*.8f)?CombatIntent.Pursue:CombatIntent.Engage;return;}
             bool civilian=n.Authority==Organization.None&&n.Affiliation!=Npc.Allegiance.Pirate&&!n.TestEnemy;
             float courage=n.Authority==Organization.Navy?.22f:n.Authority==Organization.ComSec?.35f:.5f;
             if(n.Authority==Organization.None&&((civilian&&n.Id%2==0)||hull<courage||ammo<.08f||ratio<.18f)){
@@ -1258,6 +1260,7 @@ namespace UniCom.Prototype
         {
             if(npc.Incident!=null)observer=npc.Incident.LastPosition;else if(ContactAvailable(npc.CombatOpponent))observer=npc.CombatOpponent.Position;
             if(npc.Incident!=null&&!npc.Incident.Contact){CombatMove(npc,Vector3.ClampMagnitude((observer-npc.Position)*.5f,npc.Definition.maxSpeed*npc.PropulsionFactor),dt);return;}
+            if(npc.NeverRetreat&&(npc.Intent==CombatIntent.Escape||npc.Intent==CombatIntent.Withdraw)){StopNpcDrive(npc);npc.EscapeRoute=null;npc.Intent=CombatIntent.Engage;}
             if(npc.Intent==CombatIntent.Escape){AdvanceEscape(npc,dt,observer);return;}
             if(npc.Relativistic)StopNpcDrive(npc);
             if(npc.Intent==CombatIntent.Routine){CombatMove(npc,Vector3.zero,dt);return;}
