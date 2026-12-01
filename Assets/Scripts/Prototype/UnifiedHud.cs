@@ -543,36 +543,54 @@ namespace UniCom.Prototype
         QueueHudTooltip(new Rect(b.x,b.y,b.width*.5f,b.height),"Shields: "+droneDurability.Shields.ToString("0.0")+" / "+droneDurability.MaxShields.ToString("0")+" ("+(sh*100).ToString("0.0")+"%) | "+shieldStatus+" | "+((1-ShieldDamageFactor)*100).ToString("+0.#;-0.#;0")+"% resistance");
         QueueHudTooltip(new Rect(b.center.x,b.y,b.width*.5f,b.height),"Hull: "+droneDurability.Hull.ToString("0.0")+" / "+droneDurability.MaxHull.ToString("0")+" ("+(hu*100).ToString("0.0")+"%)");
     }
+    private GUIStyle FitPowerLabel(GUIStyle source,string value,float width,float height)
+    {
+        var style=new GUIStyle(source){padding=new RectOffset(0,0,0,0),wordWrap=false};
+        var content=new GUIContent(value);
+        while(style.fontSize>1&&(style.CalcSize(content).x>width||style.CalcSize(content).y>height))style.fontSize--;
+        return style;
+    }
+    private void PowerRowGeometry(float x,float y,float w,float row,out Rect label,out Rect minus,out Rect plus,out Rect cells)
+    {
+        float title=Mathf.Min(13,row*.45f),h=Mathf.Max(1,row-title-1);
+        float button=Mathf.Min(18,w*.19f),gap=Mathf.Min(2,w*.025f);
+        label=new Rect(x,y,w,title);
+        minus=new Rect(x,y+title,button,h);
+        plus=new Rect(x+w-button,y+title,button,h);
+        cells=new Rect(minus.xMax+gap,minus.y,Mathf.Max(1,w-2*(button+gap)),h);
+    }
     private void DrawPowerPanel(Rect p)
     {
         DrawNavigationBackground(p);GUI.Box(p,GUIContent.none);
-        float x=p.x+5,w=p.width-10,y=p.y+3;
+        float pad=Mathf.Min(5,p.width*.04f),x=p.x+pad,w=Mathf.Max(1,p.width-2*pad),y=p.y+3;
         SyncModuleStates();
         int extra=0;foreach(var id in InstalledModuleIds)if(ModulePowerRequirement(id)>0&&id!="iff")extra++;
-        float row=Mathf.Min(42,(p.height-25)/(4+extra));
+        float header=Mathf.Min(20,p.height*.12f);
+        float row=Mathf.Min(42,Mathf.Max(1,p.height-header-6)/(allocatableSystems.Length+extra));
         var small=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
-        GUI.Label(new Rect(x,y,w,20),"REACTOR "+PowerUsed+" / "+ReactorCapacity,new GUIStyle(small){fontSize=14,fontStyle=FontStyle.Bold});y+=20;
+        string heading="REACTOR "+PowerUsed+" / "+ReactorCapacity;
+        GUI.Label(new Rect(x,y,w,header),heading,FitPowerLabel(new GUIStyle(small){fontSize=14,fontStyle=FontStyle.Bold},heading,w,header));y+=header;
         foreach(int i in allocatableSystems)
         {
-            GUI.Label(new Rect(x,y,w,13),powerNames[i],small);
-            float h=Mathf.Max(8,row-14);
-            Rect minus=new Rect(x,y+13,18,h),plus=new Rect(x+w-18,y+13,18,h);
-            if(GUI.Button(minus,"-"))SetPower(i,systemPower[i]-1);
-            if(GUI.Button(plus,"+"))SetPower(i,systemPower[i]+1);
+            PowerRowGeometry(x,y,w,row,out Rect label,out Rect minus,out Rect plus,out Rect cells);
+            GUI.Label(label,powerNames[i],FitPowerLabel(small,powerNames[i],label.width,label.height));
+            var buttonStyle=FitPowerLabel(new GUIStyle(GUI.skin.button){fontSize=12},"+",minus.width,minus.height);
+            if(GUI.Button(minus,"-",buttonStyle))SetPower(i,systemPower[i]-1);
+            if(GUI.Button(plus,"+",buttonStyle))SetPower(i,systemPower[i]+1);
             string effect=i==0?"sublight speed":i==1?"shield recharge rate":i==2?"sensor range":i==3?"R-Drive speed":"fire control capacity";
             QueueHudTooltip(minus,"- "+effect);
             QueueHudTooltip(plus,"+ "+effect);
-            QueueHudTooltip(new Rect(x+20,y+13,Mathf.Max(1,w-40),h),PowerEffect(i));
-            float step=(w-40)/6;
+            QueueHudTooltip(cells,PowerEffect(i));
+            float step=cells.width/6;
             for(int j=0;j<6;j++)
             {
-                Rect slot=new Rect(x+20+j*step,y+13,Mathf.Max(1,step),h);
+                Rect slot=new Rect(cells.x+j*step,cells.y,step,cells.height);
                 int desired=j+1;
                 bool old=GUI.enabled;
                 GUI.enabled=old&&PowerUsed-systemPower[i]+desired<=ReactorCapacity;
                 if(GUI.Button(slot,GUIContent.none,GUIStyle.none))SetPower(i,desired);
                 GUI.enabled=old;
-                DrawRadarLine(new Rect(slot.x,slot.y+2,Mathf.Max(1,slot.width-2),Mathf.Max(3,h-4)),j<systemPower[i]?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
+                DrawRadarLine(new Rect(slot.x,slot.y+1,Mathf.Max(.5f,slot.width-Mathf.Min(2,slot.width*.2f)),Mathf.Max(1,slot.height-2)),j<systemPower[i]?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
                 QueueHudTooltip(slot,"Set "+powerNames[i]+" to "+desired+" | "+PowerEffect(i)+(PowerUsed-systemPower[i]+desired>ReactorCapacity?" | Insufficient power":""));
             }
             y+=row;

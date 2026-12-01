@@ -648,15 +648,17 @@ namespace UniCom.Prototype
                 if(ModulePowerRequirement(id)==0||id=="iff")continue;
                 var s=moduleStates[id];
                 var m=ModuleDefinition.Catalogue.FirstOrDefault(a=>a.id==id);
-                GUI.Label(new Rect(x,y,w,13),id=="market_receiver"?"SIGNAL RECEIVER":(m?.name??id).ToUpperInvariant(),small);
-                float h=Mathf.Max(8,row-14);
-                if(GUI.Button(new Rect(x,y+13,18,h),"-"))s.power=Mathf.Max(0,s.power-1);
-                if(GUI.Button(new Rect(x+w-18,y+13,18,h),"+")&&PowerUsed<ReactorCapacity)s.power=Mathf.Min(6,s.power+1);
-                float step=(w-40)/6;
+                PowerRowGeometry(x,y,w,row,out Rect label,out Rect minus,out Rect plus,out Rect cells);
+                string name=id=="market_receiver"?"SIGNAL RECEIVER":(m?.name??id).ToUpperInvariant();
+                GUI.Label(label,name,FitPowerLabel(small,name,label.width,label.height));
+                var buttonStyle=FitPowerLabel(new GUIStyle(GUI.skin.button){fontSize=12},"+",minus.width,minus.height);
+                if(GUI.Button(minus,"-",buttonStyle))s.power=Mathf.Max(0,s.power-1);
+                if(GUI.Button(plus,"+",buttonStyle)&&PowerUsed<ReactorCapacity)s.power=Mathf.Min(6,s.power+1);
+                float step=cells.width/6;
                 for(int j=0;j<6;j++){
-                    var r=new Rect(x+20+j*step,y+13,Mathf.Max(1,step),h);
+                    var r=new Rect(cells.x+j*step,cells.y,step,cells.height);
                     if(GUI.Button(r,GUIContent.none,GUIStyle.none)&&PowerUsed-s.power+j+1<=ReactorCapacity)s.power=j+1;
-                    DrawRadarLine(new Rect(r.x,r.y+2,Mathf.Max(1,r.width-2),Mathf.Max(3,h-4)),j<s.power?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
+                    DrawRadarLine(new Rect(r.x,r.y+1,Mathf.Max(.5f,r.width-Mathf.Min(2,r.width*.2f)),Mathf.Max(1,r.height-2)),j<s.power?new Color(.3f,.72f,.85f):new Color(.15f,.22f,.28f));
                 }
                 y+=row;
             }

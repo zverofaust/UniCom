@@ -324,8 +324,9 @@ namespace UniCom.Prototype
         private float TargetInfoRow(Rect p)=>Mathf.Min(17,Mathf.Max(7,(p.height-25-2*TargetActionHeight(p)-14)/6));
         private Rect TargetActionRect(Rect p,int slot)
         {
-            float h=TargetActionHeight(p),gap=3,w=Mathf.Max(1,(p.width-10-2*gap)/3f);
-            return new Rect(p.x+5+(slot%3)*(w+gap),p.yMax-2*h-gap-5+(slot/3)*(h+gap),w,h);
+            float side=TargetActionHeight(p),gap=3;
+            float pitch=Mathf.Max(0,(p.width-10-side)/2f);
+            return new Rect(p.x+5+(slot%3)*pitch,p.yMax-2*side-gap-5+(slot/3)*(side+gap),side,side);
         }
         private readonly System.Collections.Generic.Dictionary<string,Texture2D> contextIcons=new System.Collections.Generic.Dictionary<string,Texture2D>();
         private static string ContextIconName(string key){
