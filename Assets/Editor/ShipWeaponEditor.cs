@@ -207,6 +207,17 @@ namespace UniCom.EditorTools
             if(GUILayout.Button("Add engine exhaust",EditorStyles.toolbarButton)){fx.exhausts=fx.exhausts.Concat(new[]{new EngineExhaust{position=new Vector3(0,.45f,z)}}).ToArray();fxSelected=FxCount-1;fxDirty=true;}
             using(new EditorGUI.DisabledScope(fxSelected<0||fxSelected>=FxCount))
             {
+                if(GUILayout.Button("Duplicate",EditorStyles.toolbarButton)){
+                    if(fxSelected<fx.contrails.Length){
+                        var p=fx.contrails[fxSelected];p.x+=.15f;
+                        fx.contrails=fx.contrails.Concat(new[]{p}).ToArray();fxSelected=fx.contrails.Length-1;
+                    } else {
+                        var ex=JsonUtility.FromJson<EngineExhaust>(JsonUtility.ToJson(fx.exhausts[fxSelected-fx.contrails.Length]));
+                        ex.position.x+=.15f;
+                        fx.exhausts=fx.exhausts.Concat(new[]{ex}).ToArray();fxSelected=FxCount-1;
+                    }
+                    fxDirty=true;Repaint();
+                }
                 if(GUILayout.Button("Mirror",EditorStyles.toolbarButton)){
                     if(fxSelected<fx.contrails.Length){var p=fx.contrails[fxSelected];p.x=-p.x;fx.contrails=fx.contrails.Concat(new[]{p}).ToArray();fxSelected=fx.contrails.Length-1;}
                     else {var ex=JsonUtility.FromJson<EngineExhaust>(JsonUtility.ToJson(fx.exhausts[fxSelected-fx.contrails.Length]));ex.position.x=-ex.position.x;fx.exhausts=fx.exhausts.Concat(new[]{ex}).ToArray();fxSelected=FxCount-1;}fxDirty=true;
