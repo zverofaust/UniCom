@@ -287,12 +287,13 @@ namespace UniCom.Prototype
             }
             recoverables.Add(item);return item;
         }
+        private static float InitialWreckSpin(float length) => UnityEngine.Random.Range(8f,18f)*Mathf.Clamp(8f/Mathf.Max(2f,length),.3f,1.4f)*(UnityEngine.Random.value<.5f?-1f:1f);
         private void CreateShipWreck(WorldTraffic.Npc n)
         {
             if(n.Definition.id=="shuttle_cherub")return;
             var w=CreateRecoverable(n.Definition.displayName+"-class wreck","wreck",n.Sprite,n.Position,n.Velocity,n.Definition.visualLength,n.Definition.CurrentMass,0);
             if(w==null)return;
-            w.definition=n.Definition;w.coastUntil=Time.time+15;
+            w.definition=n.Definition;w.coastUntil=Time.time+15;w.spin=InitialWreckSpin(n.Definition.visualLength);
             if(n.Visual!=null)w.visual.rotation=n.Visual.rotation;
             int fires=UnityEngine.Random.Range(1,4);
             for(int i=0;i<fires;i++){
@@ -359,7 +360,7 @@ namespace UniCom.Prototype
                     if(nearby||o==towedWreck)o.outsideSince=-1f;else{if(o.outsideSince<0)o.outsideSince=Time.time;remove=!o.encountered||Time.time-o.outsideSince>=300f;}
                 }else{if(o==selectedRecoverable||o==extractionTarget||o==towedWreck)o.expires=Time.time+180;remove=Time.time>o.expires&&Vector3.Distance(o.position,ship.position)>BaseSensorRange;}
                 if(remove){if(selectedRecoverable==o)selectedRecoverable=null;if(extractionTarget==o){moduleStates[extractionKind].active=false;extractionTarget=null;}Destroy(o.visual.gameObject);recoverables.RemoveAt(i);continue;}
-                if(o.kind=="wreck"){float remaining=o.coastUntil-Time.time;o.velocity=remaining>0?o.velocity*Mathf.Clamp01(1-dt/Mathf.Max(dt,remaining)):Vector3.zero;}
+                if(o.kind=="wreck"){float remaining=o.coastUntil-Time.time;o.spin*=Mathf.Exp(-dt*.12f);if(remaining<=0)o.spin=0;o.velocity=remaining>0?o.velocity*Mathf.Clamp01(1-dt/Mathf.Max(dt,remaining)):Vector3.zero;}
                 o.position+=o.velocity*dt;o.visual.position=o.position;o.visual.Rotate(Vector3.up,o.spin*dt,Space.World);
                 if(o.cometTail!=null)o.cometTail.rotation=Quaternion.LookRotation(o.velocity.sqrMagnitude>.01f?-o.velocity.normalized:-ship.forward,Vector3.up);
             }
