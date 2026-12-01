@@ -23,9 +23,8 @@ stationContactRecords.Add(dockedStation,topics);}
 return topics[contactTopicIndex];}
 private sealed class ContactLead {public int System;public string Key,Message;public float Distance;}
 private string ProspectKey()=>prospectCommodity+":"+prospectBuy;
-private List<ContactLead> ContactLeads(){
-var result=new List<ContactLead>();Vector3 origin=dockedStation.Position;
-if(contactTopicIndex==0){
+private List<ContactLead> RumourLeads(Vector3 origin){
+ var result=new List<ContactLead>();
 var seen=new HashSet<Body>();var systems=new HashSet<int>();
 foreach(var pair in wormholePairs){
 if(!seen.Add(pair.Key))continue;seen.Add(pair.Value);
@@ -33,7 +32,12 @@ Body near=(pair.Key.Position-origin).sqrMagnitude<=(pair.Value.Position-origin).
 float distance=(near.Position-origin).sqrMagnitude;if(distance>150000f*150000f)continue;
 int system=ClosestStarIndex(near.Position);if(!systems.Add(system))continue;
 result.Add(new ContactLead{System=system,Key="R:"+system,Distance=distance,Message="I hear there's some kind of anomaly near "+galaxy.Stars[system].Name+"."});}
-}else{
+
+ result.Sort((a,b)=>a.Distance.CompareTo(b.Distance));return result;}
+ private List<ContactLead> ContactLeads(){
+ if(contactTopicIndex==0)return RumourLeads(dockedStation.Position);
+ var result=new List<ContactLead>();Vector3 origin=dockedStation.Position;
+ {
 Commodity c=(Commodity)prospectCommodity;int reference=CommodityMarket.ReferencePrice(c);
 foreach(var pair in commodityMarkets){
 if(pair.Key==dockedStation)continue;pair.Value.Advance(marketTime);
