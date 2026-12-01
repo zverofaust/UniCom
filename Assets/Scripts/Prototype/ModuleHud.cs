@@ -227,7 +227,7 @@ namespace UniCom.Prototype
         private sealed class Recoverable
         {
             public float visualSize;
-            public bool procedural, encountered;
+            public bool procedural, encountered, combatTestWreck;
             public float outsideSince=-1f;
             public Transform cometTail;
             public string name,kind;
@@ -293,7 +293,7 @@ namespace UniCom.Prototype
             if(n.Definition.id=="shuttle_cherub")return;
             var w=CreateRecoverable(n.Definition.displayName+"-class wreck","wreck",n.Sprite,n.Position,n.Velocity,n.Definition.visualLength,n.Definition.CurrentMass,0);
             if(w==null)return;
-            w.definition=n.Definition;w.coastUntil=Time.time+15;w.spin=InitialWreckSpin(n.Definition.visualLength);
+            w.combatTestWreck=n.TestEnemy;w.definition=n.Definition;w.coastUntil=Time.time+15;w.spin=InitialWreckSpin(n.Definition.visualLength);
             if(n.Visual!=null)w.visual.rotation=n.Visual.rotation;
             int fires=UnityEngine.Random.Range(1,4);
             for(int i=0;i<fires;i++){
