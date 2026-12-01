@@ -14,6 +14,7 @@ namespace UniCom.Prototype
             public int muzzle;
             public float beamRemaining, outsideManualTime=3f;
             public WorldTraffic.Npc locked;
+            public List<DirectionalMount> envelope;
         }
         private sealed class DirectionalBattery
         {
@@ -31,6 +32,7 @@ namespace UniCom.Prototype
                     if(state.Definition.Ammo!=WeaponAmmo.None)ammo.Add(state.Definition.Ammo);
                 }
                 foreach(var a in ammo)magazine.Add(a,magazine.Capacity/ammo.Count);
+                BuildEnvelopes(mounts);
             }
         }
         private sealed class DirectionalShot
@@ -81,6 +83,65 @@ namespace UniCom.Prototype
             var local=root.InverseTransformDirection(direction);
             return Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg;
         }
+        private static Vector3 MountOrigin(DirectionalMount m)=>m.authored.usePivot||m.authored.flares==null||m.authored.flares.Length==0?m.authored.pivot:m.authored.flares[0];
+        private static List<Vector2> ArcPolygon(DirectionalMount m,bool manual)
+        {
+            float arc=manual?m.state.Mount.manualArc:m.authored.arc,range=m.state.Definition.Range;
+            var p=MountOrigin(m);var list=new List<Vector2>();
+            if(arc<359.99f)list.Add(new Vector2(p.x,p.z));
+            for(int i=0;i<=48;i++){float angle=(m.authored.bearing-arc*.5f+arc*i/48f)*Mathf.Deg2Rad;list.Add(new Vector2(p.x+Mathf.Sin(angle)*range,p.z+Mathf.Cos(angle)*range));}
+            return list;
+        }
+        private static bool PointInArcPolygon(List<Vector2> poly,Vector2 p)
+        {
+            bool inside=false;
+            for(int i=0,j=poly.Count-1;i<poly.Count;j=i++){
+                Vector2 a=poly[i],b=poly[j];
+                if((a.y>p.y)!=(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+            }
+            return inside;
+        }
+        private static float ArcCross(Vector2 a,Vector2 b)=>a.x*b.y-a.y*b.x;
+        private static bool ArcsOverlap(DirectionalMount a,DirectionalMount b)
+        {
+            var x=ArcPolygon(a,false);var y=ArcPolygon(b,false);
+            foreach(var p in x)if(PointInArcPolygon(y,p))return true;
+            foreach(var p in y)if(PointInArcPolygon(x,p))return true;
+            for(int i=0;i<x.Count;i++)for(int j=0;j<y.Count;j++){
+                Vector2 p=x[i],r=x[(i+1)%x.Count]-p,q=y[j],v=y[(j+1)%y.Count]-q;
+                float d=ArcCross(r,v);if(Mathf.Abs(d)<.00001f)continue;
+                float t=ArcCross(q-p,v)/d,u=ArcCross(q-p,r)/d;if(t>=0&&t<=1&&u>=0&&u<=1)return true;
+            }
+            return (MountOrigin(a)-MountOrigin(b)).sqrMagnitude<.00001f;
+        }
+        private static void BuildEnvelopes(List<DirectionalMount> mounts)
+        {
+            foreach(var m in mounts)m.envelope=new List<DirectionalMount>{m};
+            for(int i=0;i<mounts.Count;i++)for(int j=i+1;j<mounts.Count;j++){
+                var a=mounts[i];var b=mounts[j];
+                if(a.envelope==b.envelope||a.authored.weapon!=b.authored.weapon||a.authored.group!=b.authored.group||a.authored.bearing!=b.authored.bearing||a.authored.arc!=b.authored.arc||!ArcsOverlap(a,b))continue;
+                var old=b.envelope;foreach(var member in old){a.envelope.Add(member);member.envelope=a.envelope;}
+            }
+        }
+        private static void EnvelopeEnds(DirectionalMount m,out Vector3 left,out Vector3 right)
+        {
+            left=right=MountOrigin(m);
+            Vector3 axis=Quaternion.Euler(0,m.authored.bearing,0)*Vector3.right;
+            foreach(var member in m.envelope){
+                var p=MountOrigin(member);if(Vector3.Dot(p-left,axis)<0)left=p;if(Vector3.Dot(p-right,axis)>0)right=p;
+                if(member.authored.flares!=null)foreach(var f in member.authored.flares){if(Vector3.Dot(f-left,axis)<0)left=f;if(Vector3.Dot(f-right,axis)>0)right=f;}
+            }
+        }
+        private static bool EnvelopeContains(Transform root,DirectionalMount m,Vector3 point,bool manual,bool limitRange=true)
+        {
+            EnvelopeEnds(m,out var left,out var right);
+            Vector3 p=root.InverseTransformPoint(point);p.y=0;left.y=right.y=0;
+            Vector3 span=right-left;
+            float t=Mathf.Clamp01(Vector3.Dot(p-left,span)/Mathf.Max(.00001f,span.sqrMagnitude));
+            Vector3 delta=p-Vector3.Lerp(left,right,t);
+            float bearing=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
+            return (!limitRange||delta.magnitude<=m.state.Definition.Range)&& (delta.sqrMagnitude<.00001f||m.state.Mount.ContainsBearing(bearing,manual));
+        }
         private WorldTraffic.Npc DirectionalTarget(Transform root,DirectionalMount m,Vector3 point,bool manual)
         {
             if(worldTraffic==null)return null;
@@ -88,7 +149,7 @@ namespace UniCom.Prototype
             foreach(var n in worldTraffic.Ships){
                 if(!DroneTargetValid(n)||(!manual&&!engagedNpcs.Contains(n)))continue;
                 Vector3 delta=n.Visual.position-root.TransformPoint(m.authored.pivot);
-                if(delta.magnitude>m.state.Definition.Range||!m.state.Mount.ContainsBearing(DirectionalBearing(root,delta),manual))continue;
+                if(!EnvelopeContains(root,m,n.Visual.position,manual))continue;
                 float d=manual?Vector3.Distance(point,n.Visual.position):delta.magnitude;
                 if(manual&&d>Mathf.Max(4,n.Definition.visualLength*.65f))continue;
                 if(d<score){score=d;best=n;}
@@ -112,7 +173,7 @@ namespace UniCom.Prototype
             if(!manual&&owner==null&&target!=null&&d.Kind!=WeaponKind.Missile&&d.Kind!=WeaponKind.Torpedo)aim=LeadDirectionalTarget(origin,aim,target.Velocity,d.Speed);
             Vector3 delta=aim-origin;delta.y=0;
             float bearing=DirectionalBearing(root,delta);
-            bool eligible=enabled&&power>0&&delta.sqrMagnitude>.001f&&m.state.Mount.ContainsBearing(bearing,manual);
+            bool eligible=enabled&&power>0&&delta.sqrMagnitude>.001f&&EnvelopeContains(root,m,aim,manual,!manual);
             if(m.beamRemaining>0){m.beamRemaining=Mathf.Max(0,m.beamRemaining-dt);return;}
             m.state.Tick(dt,power,manual&&eligible);
             if(!eligible){m.lockTime=0;m.locked=null;return;}
@@ -123,7 +184,7 @@ namespace UniCom.Prototype
                 if(target!=null||owner!=null)m.lockTime+=dt*power;else m.lockTime=0;
                 if(m.lockTime<d.AimTime)return;
             }
-            if(!trigger||m.state.ReloadRemaining>0||Mathf.Abs(Mathf.DeltaAngle(m.bearing,bearing))>2f||(!manual&&delta.magnitude>d.Range))return;
+            if(!trigger||m.state.ReloadRemaining>0||Mathf.Abs(Mathf.DeltaAngle(m.bearing,bearing))>2f)return;
             int count=d.Kind==WeaponKind.Missile?Mathf.Max(1,m.authored.salvo):1;
             // Unlimited ammunition during combat development.
             m.state.ReloadRemaining=d.Reload;
@@ -165,31 +226,52 @@ namespace UniCom.Prototype
         {
             var l=DroneLine("Weapon flash");l.positionCount=2;l.startWidth=width*2;l.endWidth=0;l.startColor=color;l.endColor=new Color(color.r,color.g,color.b,0);l.SetPosition(0,p);l.SetPosition(1,p+direction*Mathf.Max(.6f,width*4));Destroy(l.gameObject,.12f);
         }
-        private readonly List<LineRenderer> directionalAimLines=new List<LineRenderer>();
+        private readonly List<MeshFilter> directionalArcMeshes=new List<MeshFilter>();
+        private Material directionalArcMaterial;
+        private LineRenderer directionalReticle;
         private void DrawDirectionalAim(bool visible,Vector3 point)
         {
             int used=0;
             if(visible)foreach(var m in directionalPlayer.mounts){
-                if(!directionalGroups.AllowsManual(m.authored.group))continue;
-                if(used==directionalAimLines.Count)directionalAimLines.Add(DroneLine("Manual weapon arc"));
-                var line=directionalAimLines[used++];line.enabled=true;line.loop=true;line.positionCount=35;line.startWidth=line.endWidth=.16f;
-                var origin=ship.TransformPoint(m.authored.pivot);origin.y=1.1f;
+                if(!directionalGroups.AllowsManual(m.authored.group)||m.envelope[0]!=m)continue;
+                if(directionalArcMaterial==null)directionalArcMaterial=new Material(Shader.Find("Sprites/Default"));
+                if(used==directionalArcMeshes.Count){
+                    var go=new GameObject("Manual weapon envelope");go.transform.SetParent(transform,false);
+                    var mf=go.AddComponent<MeshFilter>();mf.mesh=new Mesh();mf.mesh.MarkDynamic();
+                    var mr=go.AddComponent<MeshRenderer>();mr.sharedMaterial=directionalArcMaterial;mr.sortingOrder=2;
+                    directionalArcMeshes.Add(mf);
+                }
+                var filter=directionalArcMeshes[used++];filter.gameObject.SetActive(true);
+                EnvelopeEnds(m,out var left,out var right);
                 float arc=m.state.Mount.manualArc,range=m.state.Definition.Range;
-                var left=origin;var right=origin;
-                if(m.authored.flares.Length>0){left=right=ship.TransformPoint(m.authored.flares[0]);foreach(var f in m.authored.flares){var p=ship.TransformPoint(f);if(Vector3.Dot(p-left,ship.right)<0)left=p;if(Vector3.Dot(p-right,ship.right)>0)right=p;}}
-                left.y=right.y=origin.y;
-                line.SetPosition(0,left);line.SetPosition(34,right);
-                for(int j=0;j<=32;j++){float t=j/32f;var dir=ship.rotation*Quaternion.Euler(0,m.authored.bearing-arc*.5f+arc*t,0)*Vector3.forward;line.SetPosition(j+1,Vector3.Lerp(left,right,t)+dir*range);}
-                bool eligible=m.state.Mount.ContainsBearing(DirectionalBearing(ship,point-origin),true);
-                line.startColor=line.endColor=eligible?new Color(.3f,1f,.6f,.8f):new Color(.5f,.7f,.8f,.5f);
+                bool eligible=EnvelopeContains(ship,m,point,true,false);
+                Color color=eligible?new Color(.3f,1f,.6f,.24f):new Color(.5f,.7f,.8f,.14f);
+                var vertices=new Vector3[49*3];var colors=new Color[vertices.Length];var triangles=new int[48*12];
+                for(int j=0;j<=48;j++){
+                    float t=j/48f;Vector3 origin=Vector3.Lerp(left,right,t);
+                    Vector3 dir=Quaternion.Euler(0,m.authored.bearing-arc*.5f+arc*t,0)*Vector3.forward;
+                    for(int k=0;k<3;k++){int index=j*3+k;Vector3 p=ship.TransformPoint(origin+dir*range*(k==0?0:k==1?.75f:1f));p.y=1.1f;vertices[index]=filter.transform.InverseTransformPoint(p);colors[index]=k==2?new Color(color.r,color.g,color.b,0):color;}
+                    if(j<48)for(int k=0;k<2;k++){int i=j*12+k*6,v=j*3+k;triangles[i]=v;triangles[i+1]=v+1;triangles[i+2]=v+3;triangles[i+3]=v+1;triangles[i+4]=v+4;triangles[i+5]=v+3;}
+                }
+                var mesh=filter.mesh;mesh.Clear();mesh.vertices=vertices;mesh.colors=colors;mesh.triangles=triangles;mesh.RecalculateBounds();
             }
+            for(int i=used;i<directionalArcMeshes.Count;i++)directionalArcMeshes[i].gameObject.SetActive(false);
             if(visible){
-                if(used==directionalAimLines.Count)directionalAimLines.Add(DroneLine("Manual aim reticle"));
-                var line=directionalAimLines[used++];line.enabled=true;line.loop=true;line.positionCount=48;line.startWidth=line.endWidth=.13f;line.startColor=line.endColor=Color.white;
-                float radius=1f;foreach(var m in directionalPlayer.mounts)if(directionalGroups.AllowsManual(m.authored.group)&&m.state.Mount.ContainsBearing(DirectionalBearing(ship,point-ship.position),true))radius=Mathf.Max(radius,Vector3.Distance(point,ship.position)*Mathf.Tan(m.state.CurrentDispersion*Mathf.Deg2Rad));
-                point.y=1.1f;for(int j=0;j<48;j++){float a=j*Mathf.PI*2/48;line.SetPosition(j,point+new Vector3(Mathf.Cos(a)*radius,0,Mathf.Sin(a)*radius));}
-            }
-            for(int i=used;i<directionalAimLines.Count;i++)directionalAimLines[i].enabled=false;
+                if(directionalReticle==null)directionalReticle=DroneLine("Manual aim reticle");
+                var line=directionalReticle;line.enabled=true;line.loop=true;line.positionCount=48;line.startWidth=line.endWidth=.13f;line.startColor=line.endColor=Color.white;
+                float radius=1f;foreach(var m in directionalPlayer.mounts)if(directionalGroups.AllowsManual(m.authored.group)&&EnvelopeContains(ship,m,point,true,false))radius=Mathf.Max(radius,Vector3.Distance(point,ship.position)*Mathf.Tan(m.state.CurrentDispersion*Mathf.Deg2Rad));
+                point.y=1.1f;for(int j=0;j<48;j++){float angle=j*Mathf.PI*2/48;line.SetPosition(j,point+new Vector3(Mathf.Cos(angle)*radius,0,Mathf.Sin(angle)*radius));}
+            }else if(directionalReticle!=null)directionalReticle.enabled=false;
+        }
+        private bool directionalHudPress;
+        private bool DirectionalFireInput()
+        {
+            var mouse=Mouse.current;if(mouse==null)return false;
+            if(!mouse.leftButton.isPressed){directionalHudPress=false;return false;}
+            Vector2 p=mouse.position.ReadValue();p.y=Screen.height-p.y;
+            bool blocked=WeaponPointerOverHud(p);
+            if(mouse.leftButton.wasPressedThisFrame&&blocked)directionalHudPress=true;
+            return !blocked&&!directionalHudPress;
         }
         private void UpdateDirectionalCombat(float dt)
         {
@@ -204,18 +286,18 @@ namespace UniCom.Prototype
             }
             bool manual=DirectionalManual;
             bool hasPoint=DirectionalMousePoint(out var point);
-            bool trigger=Mouse.current!=null&&Mouse.current.leftButton.isPressed;
+            bool trigger=DirectionalFireInput();
             foreach(var m in directionalPlayer.mounts){
                 var mode=directionalGroups.Get(m.authored.group);
                 Vector3 originForAim=ship.TransformPoint(m.authored.usePivot||m.authored.flares.Length==0?m.authored.pivot:m.authored.flares[0]);
-                bool cursorInArc=manual&&hasPoint&&m.state.Mount.ContainsBearing(DirectionalBearing(ship,point-originForAim),true);
+                bool cursorInArc=manual&&hasPoint&&EnvelopeContains(ship,m,point,true,false);
                 m.outsideManualTime=cursorInArc?0:Mathf.Min(3f,m.outsideManualTime+dt);
                 bool isManual=mode==WeaponMode.ManualFire&&cursorInArc;
                 bool auto=mode==WeaponMode.AutonomousFire||mode==WeaponMode.ManualFire&&m.outsideManualTime>=3f;
                 var target=DirectionalTarget(ship,m,point,isManual);
                 Vector3 aim=isManual?point:target!=null?target.Visual.position:ship.position;
                 bool intercept=false;
-                if(auto&&m.state.Definition.Kind==WeaponKind.Flak){float best=m.state.Definition.Range;foreach(var incoming in directionalShots){if(incoming.owner==null||incoming.turn<=0||incoming.delay>0||incoming.remaining<=0)continue;Vector3 origin=ship.TransformPoint(m.authored.pivot);float dist=Vector3.Distance(origin,incoming.position);if(dist>=best||!m.state.Mount.ContainsBearing(DirectionalBearing(ship,incoming.position-origin),false))continue;best=dist;aim=LeadDirectionalTarget(origin,incoming.position,incoming.direction*incoming.speed,m.state.Definition.Speed);intercept=true;}}
+                if(auto&&m.state.Definition.Kind==WeaponKind.Flak){float best=m.state.Definition.Range;foreach(var incoming in directionalShots){if(incoming.owner==null||incoming.turn<=0||incoming.delay>0||incoming.remaining<=0)continue;Vector3 origin=ship.TransformPoint(m.authored.pivot);float dist=Vector3.Distance(origin,incoming.position);if(dist>=best||!EnvelopeContains(ship,m,incoming.position,false))continue;best=dist;aim=LeadDirectionalTarget(origin,incoming.position,incoming.direction*incoming.speed,m.state.Definition.Speed);intercept=true;}}
                 bool enabled=available&&(isManual?manual&&hasPoint:auto&&(target!=null||intercept));
                 TickDirectionalMount(directionalPlayer,m,ship,null,PowerFactor(4),dt,isManual,enabled,isManual?trigger:true,aim,intercept?null:target);
             }
@@ -238,8 +320,8 @@ namespace UniCom.Prototype
                     if(shot.root==null||shot.owner==null&&!available||shot.owner!=null&&!DroneTargetValid(shot.owner)){if(shot.beamAudio!=null)shot.beamAudio.Stop();Destroy(shot.line.gameObject);directionalShots.RemoveAt(i);continue;}
                     var m=shot.mount;var pivot=shot.root.TransformPoint(m.authored.pivot);
                     float desired=shot.localBearing;
-                    if(shot.owner==null&&shot.manualBeam&&manual&&hasPoint&&m.state.Mount.ContainsBearing(DirectionalBearing(shot.root,point-pivot),true))desired=DirectionalBearing(shot.root,point-pivot);
-                    else if(!shot.manualBeam&&DroneTargetValid(shot.target)&&m.state.Mount.ContainsBearing(DirectionalBearing(shot.root,shot.target.Visual.position-pivot),false))desired=DirectionalBearing(shot.root,shot.target.Visual.position-pivot);
+                    if(shot.owner==null&&shot.manualBeam&&manual&&hasPoint&&EnvelopeContains(shot.root,m,point,true,false))desired=DirectionalBearing(shot.root,point-pivot);
+                    else if(!shot.manualBeam&&DroneTargetValid(shot.target)&&EnvelopeContains(shot.root,m,shot.target.Visual.position,false))desired=DirectionalBearing(shot.root,shot.target.Visual.position-pivot);
                     shot.localBearing=Mathf.MoveTowardsAngle(shot.localBearing,desired,Mathf.Min(m.authored.traverse,m.state.Definition.Tracking)*dt*(shot.owner==null?PowerFactor(4):1f));
                     Vector3 local=shot.muzzleLocal;if(m.authored.usePivot)local=m.authored.pivot+Quaternion.Euler(0,Mathf.DeltaAngle(m.authored.bearing,shot.localBearing),0)*(local-m.authored.pivot);
                     shot.position=shot.root.TransformPoint(local);shot.position.y=.8f;shot.direction=shot.root.rotation*Quaternion.Euler(0,shot.localBearing,0)*Vector3.forward;
