@@ -1713,7 +1713,7 @@ namespace UniCom.Prototype
                 DrawOpaqueDockingBackground(list);GUI.Box(list,GUIContent.none);
                 float contentWidth=Mathf.Max(1,list.width-20);
                 combatTestScroll=GUI.BeginScrollView(list,combatTestScroll,new Rect(0,0,contentWidth,combatTestLabels.Length*24));
-                for(int i=playerShipDropdown?1:0;i<combatTestLabels.Length;i++)if(GUI.Button(new Rect(0,i*24,contentWidth,23),combatTestLabels[i])){if(playerShipDropdown){if(!playerWrecked&&ship.GetComponent<ShipSpriteRuntime>().SelectShip(combatTestSprites[i-1].name.Substring(5))){ClearCombatTestState();StopTestFlight();droneShipId=null;EnsureDroneShip();}playerShipDropdown=false;}else{combatTestIndex=i;combatTestDropdown=false;}}
+                for(int i=playerShipDropdown?1:0;i<combatTestLabels.Length;i++)if(GUI.Button(new Rect(0,i*24,contentWidth,23),combatTestLabels[i])){if(playerShipDropdown){if(!playerWrecked&&ship.GetComponent<ShipSpriteRuntime>().SelectShip(combatTestSprites[i-1].name.Substring(5))){lifepodActive=false;recoveryOffer=false;playerWrecked=false;for(int p=0;p<systemPower.Length;p++)systemPower[p]=3;ApplyShipDefinition(activeShipDefinition);ClearCombatTestState();StopTestFlight();droneShipId=null;EnsureDroneShip();directionalShipId=null;playerMagazineCache.Clear();EnsureDirectionalPlayer();ship.GetComponent<ShipSpriteRuntime>().SetShipVisible(true);}playerShipDropdown=false;}else{combatTestIndex=i;combatTestDropdown=false;}}
                 GUI.EndScrollView();
                 if(Event.current.isMouse&&list.Contains(Event.current.mousePosition))Event.current.Use();
             }
