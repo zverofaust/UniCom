@@ -342,12 +342,12 @@ namespace UniCom.Prototype
             float z=(keyboard.wKey.isPressed?1f:0f)-(keyboard.sKey.isPressed?1f:0f);
             float scroll=Mouse.current!=null?Mouse.current.scroll.ReadValue().y:0f;
             if(Mathf.Abs(scroll)>.01f){
-                float factor=Mathf.Pow(.85f,Mathf.Clamp(scroll/120f,-4f,4f));
+                float factor=Mathf.Pow(.65f,Mathf.Clamp(Mathf.Abs(scroll)>=120f?scroll/120f:scroll,-4f,4f));
                 if(viewCamera.orthographic)viewCamera.orthographicSize=Mathf.Clamp(viewCamera.orthographicSize*factor,2f,5000f);
                 else viewCamera.fieldOfView=Mathf.Clamp(viewCamera.fieldOfView*factor,5f,100f);
             }
             float span=viewCamera.orthographic?viewCamera.orthographicSize:Mathf.Abs(freecamPosition.y)*Mathf.Tan(viewCamera.fieldOfView*.5f*Mathf.Deg2Rad);
-            float speed=Mathf.Max(5f,span*.35f);
+            float speed=Mathf.Max(7f,span*.45f);
             freecamPosition+=Vector3.ClampMagnitude(right*x+up*z,1f)*speed*Time.unscaledDeltaTime;
         }
         private void Update()
