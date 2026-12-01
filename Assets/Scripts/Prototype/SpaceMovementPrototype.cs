@@ -168,24 +168,16 @@ namespace UniCom.Prototype
         }
         private void DrawGalaxySetup()
         {
-            const float margin=12f,gap=12f,portraitFrame=20f,portraitChrome=82f;
+            const float margin=12f;
             float width=Mathf.Min(480f,Screen.width-2*margin);
-            const float height=330f;
-            bool sideBySide=Screen.width>=700f;
-            float availableSide=sideBySide?
-                Mathf.Min(Screen.width-2*margin-width-gap-portraitFrame,Screen.height-2*margin-portraitChrome):
-                Mathf.Min(Screen.width-2*margin-portraitFrame,Screen.height-2*margin-height-gap-portraitChrome);
-            float side=Mathf.Max(48f,Mathf.Min(512f,availableSide));
-            float portraitWidth=side+portraitFrame,portraitHeight=side+portraitChrome;
-            float totalWidth=sideBySide?width+gap+portraitWidth:Mathf.Max(width,portraitWidth);
-            float totalHeight=sideBySide?Mathf.Max(height,portraitHeight):height+gap+portraitHeight;
-            float left=(Screen.width-totalWidth)*.5f,top=Mathf.Max(margin,(Screen.height-totalHeight)*.5f);
-            var panel=new Rect(sideBySide?left:left+(totalWidth-width)*.5f,
-                sideBySide?top+(totalHeight-height)*.5f:top,width,height);
-            var portraitPanel=new Rect(sideBySide?left+width+gap:left+(totalWidth-portraitWidth)*.5f,
-                sideBySide?top+(totalHeight-portraitHeight)*.5f:top+height+gap,portraitWidth,portraitHeight);
-            DrawPortraitSetup(portraitPanel,side);
-            GUI.Box(panel, "UNICOM | GALAXY SETUP");
+            float side=Mathf.Max(48f,Mathf.Min(128f,Mathf.Min(width-36f,Screen.height-420f)));
+            float portraitSection=side+64f;
+            float height=330f+portraitSection;
+            var outer=new Rect((Screen.width-width)*.5f,Mathf.Max(margin,(Screen.height-height)*.5f),width,height);
+            GUI.Box(outer,"UNICOM | GALAXY SETUP");
+            DrawPortraitSetup(new Rect(outer.x,outer.y+26f,width,portraitSection),side);
+            // Preserve the original setup controls and their spacing below the portrait.
+            var panel=new Rect(outer.x,outer.y+portraitSection,width,330f);
             GUI.Label(new Rect(panel.x + 18f, panel.y + 32f, width - 36f, 22f),
                 "Enter a seed to reproduce a galaxy, or generate a new one.");
             GUI.Label(new Rect(panel.x + 18f, panel.y + 65f, 100f, 22f), "Seed");
@@ -223,19 +215,21 @@ namespace UniCom.Prototype
         private void DrawPortraitSetup(Rect panel,float side)
         {
             EnsurePlayerPortraits();
-            GUI.Box(panel,"PLAYER PORTRAIT");
-            var portrait=new Rect(panel.x+10f,panel.y+28f,side,side);
+            GUI.Label(new Rect(panel.x,panel.y,panel.width,20f),"Player Portrait",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter});
+            var portrait=new Rect(panel.center.x-side*.5f,panel.y+22f,side,side);
             DrawPlayerPortrait(portrait);
-            float controlsY=portrait.yMax+10f;
-            float buttonWidth=Mathf.Min(72f,side*.24f);
+            float controlsY=portrait.yMax+4f;
+            float controlWidth=Mathf.Min(160f,panel.width-36f);
+            float controlX=panel.center.x-controlWidth*.5f;
+            float buttonWidth=Mathf.Min(36f,controlWidth*.25f);
             bool previousEnabled=GUI.enabled;
             GUI.enabled=previousEnabled&&playerPortraits.Length>1;
-            if(GUI.Button(new Rect(portrait.x,controlsY,buttonWidth,32f),"<"))CyclePlayerPortrait(-1);
-            if(GUI.Button(new Rect(portrait.xMax-buttonWidth,controlsY,buttonWidth,32f),">"))CyclePlayerPortrait(1);
+            if(GUI.Button(new Rect(controlX,controlsY,buttonWidth,26f),"<"))CyclePlayerPortrait(-1);
+            if(GUI.Button(new Rect(controlX+controlWidth-buttonWidth,controlsY,buttonWidth,26f),">"))CyclePlayerPortrait(1);
             GUI.enabled=previousEnabled;
             var labelStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=16};
             string identifier=playerPortraits.Length>0?(playerPortraitIndex+1).ToString("00")+" / "+playerPortraits.Length.ToString("00"):"0 / 0";
-            GUI.Label(new Rect(portrait.x+buttonWidth,controlsY,Mathf.Max(1f,side-2*buttonWidth),32f),identifier,labelStyle);
+            GUI.Label(new Rect(controlX+buttonWidth,controlsY,Mathf.Max(1f,controlWidth-2*buttonWidth),26f),identifier,labelStyle);
         }
         private Vector3 velocity;
         private float angularVelocity;
