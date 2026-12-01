@@ -211,6 +211,7 @@ namespace UniCom.Prototype
         private Vector2 hudSelectedScroll,hudCargoScroll;
         private void DrawFloatingSelectedObject()
         {
+            if(hailNpc!=selectedNpc||hailStation!=selectedNavigationBody||(hailNpc!=null&&!CanHailNpc(hailNpc))||(hailStation!=null&&!CanHailStation(hailStation))||ProbeSelected||selectedRecoverable!=null)CloseHail();
             if (!HasSelectedObject && !UnifiedFlight) return;
             Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
             DrawNavigationBackground(panel);
@@ -365,6 +366,61 @@ namespace UniCom.Prototype
             QueueHudTooltip(r,label);
             return pressed;
         }
+        // Hail changes only the selected object's six action cells.
+        private const float HailRange=500f;
+        private WorldTraffic.Npc hailNpc;
+        private GalaxyChunkPrototype.Body hailStation;
+        private readonly HashSet<WorldTraffic.Npc> hailedRumourShips=new HashSet<WorldTraffic.Npc>();
+        private readonly HashSet<GalaxyChunkPrototype.Body> hailedRumourStations=new HashSet<GalaxyChunkPrototype.Body>();
+        private readonly HashSet<string> hailedRumourKeys=new HashSet<string>();
+        private bool CanHailNpc(WorldTraffic.Npc n)=>ship!=null&&!IsDocked&&!playerWrecked&&!jumpTransitActive&&!relativisticDriveEngaged&&WorldTraffic.ContactAvailable(n)&&!n.Relativistic&&Vector3.Distance(ship.position,NpcPosition(n))<=HailRange;
+        private bool CanHailStation(GalaxyChunkPrototype.Body b)=>b!=null&&b.Kind==GalaxyChunkPrototype.BodyKind.Station&&ship!=null&&!IsDocked&&!playerWrecked&&!jumpTransitActive&&!relativisticDriveEngaged&&Vector3.Distance(ship.position,b.Position)<=HailRange;
+        private void OpenHail(WorldTraffic.Npc n,GalaxyChunkPrototype.Body b)
+        {
+            hailNpc=n;hailStation=b;
+            string name=n!=null?n.Definition.displayName:b.Name;
+            Log(ShipLog.Category.Communications,name+": We read you. Go ahead.");
+        }
+        private void CloseHail(){hailNpc=null;hailStation=null;}
+        private bool HailAction(Rect p,int slot,string label)
+        {
+            Rect r=TargetActionRect(p,slot);
+            DrawReadoutInset(r);
+            var style=new GUIStyle(GUI.skin.button){fontSize=10,wordWrap=true,alignment=TextAnchor.MiddleCenter,padding=new RectOffset(2,2,2,2)};
+            bool clicked=GUI.Button(r,label,style);
+            QueueHudTooltip(r,label.Replace("\n"," "));
+            return clicked;
+        }
+        private bool DrawHailActions(Rect p)
+        {
+            if(hailNpc==null&&hailStation==null)return false;
+            if(HailAction(p,0,"Ask about\nrumours"))RequestHailRumour();
+            int firstEmpty=1;
+            if(hailStation!=null){
+                var station=hailStation;
+                if(HailAction(p,1,"Request\ndocking")){CloseHail();RequestObjectInteraction(station);return true;}
+                firstEmpty=2;
+            }
+            for(int i=firstEmpty;i<5;i++)DrawReadoutInset(TargetActionRect(p,i));
+            if(HailAction(p,5,"Back"))CloseHail();
+            return true;
+        }
+        private void RequestHailRumour()
+        {
+            if(hailNpc==null&&hailStation==null)return;
+            hailedRumourShips.RemoveWhere(n=>n.Retired);
+            string source=hailNpc!=null?hailNpc.Definition.displayName:hailStation.Name;
+            bool first=hailNpc!=null?hailedRumourShips.Add(hailNpc):hailedRumourStations.Add(hailStation);
+            if(!first){Log(ShipLog.Category.Communications,source+": I've told you all I know.");return;}
+            if(UnityEngine.Random.value>=.4f){Log(ShipLog.Category.Communications,source+": I haven't heard anything interesting.");return;}
+            var leads=RumourLeads(hailNpc!=null?NpcPosition(hailNpc):hailStation.Position);
+            var lead=leads.Find(l=>!hailedRumourKeys.Contains(l.Key));
+            if(lead==null){Log(ShipLog.Category.Communications,source+": I haven't heard anything interesting.");return;}
+            hailedRumourKeys.Add(lead.Key);knownSystems.Add(lead.System);
+            Log(ShipLog.Category.Communications,source+": "+lead.Message);
+            Log(ShipLog.Category.Intelligence,"Rumour ("+source+"): "+lead.Message);
+        }
+
         private void DrawEmptySelection(Rect p)
         {
             float bottom=TargetActionRect(p,0).y;
@@ -419,12 +475,13 @@ namespace UniCom.Prototype
             DrawTargetBar(new Rect(x,y,w,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
             GUI.Label(new Rect(x,y,w,r),identified?"Ordnance: "+n.CombatDrones:identificationTarget==n?"Scanning...":"Ordnance: ?",small);
             identifiedShips.RemoveWhere(v=>v.Retired);
+            if(hailNpc==n&&DrawHailActions(p))return;
             int slot=0;
             if(Vector3.Distance(ship.position,NpcPosition(n))<=500)
                 if(TargetAction(p,slot++,1,"Approach",true))StartNpcTracking(n,false);
             if(TargetAction(p,slot++,2,trackingNpc==n&&continuousFollow?"Stop":"Follow",true))
             {if(trackingNpc==n&&continuousFollow)StopShipTracking();else StartNpcTracking(n,true);}
-            if(TargetAction(p,slot++,3,"Hail",true))Log(ShipLog.Category.Communications,"No response to our hail...");
+            if(TargetAction(p,slot++,3,"Hail",CanHailNpc(n)))OpenHail(n,null);
             if(!identified&&TargetAction(p,slot++,4,"Scan",identificationTarget==null&&!relativisticDriveEngaged&&Vector3.Distance(ship.position,NpcPosition(n))<=IdentificationScanRange))StartIdentificationScan(n);
             FillTargetActions(p,slot);
         }
@@ -509,10 +566,11 @@ namespace UniCom.Prototype
                 planet||moon?(body.ColonyLevel>0?"Level "+body.ColonyLevel+" Colony":"Uncolonized"):
                 bridge?"Destination: "+ChartedObjectName(galaxy.Stars[jumpBridgePairs[body].SystemIndex]):"";
             if(!star)GUI.Label(new Rect(x,y,w,r),detail,small);
+            if(hailStation==body&&DrawHailActions(p))return;
             int slot=0;
             if(TargetAction(p,slot++,1,SelectedAutopilotLabel(),true))EngageSelectedAutopilot();
             if(station)
-                if(TargetAction(p,slot++,3,"Hail",true))Log(ShipLog.Category.Communications,"No response to our hail...");
+                if(TargetAction(p,slot++,3,"Hail",CanHailStation(body)))OpenHail(null,body);
             if(station||bridge||wormhole)
                 if(TargetAction(p,slot++,5,wormhole?"Traverse":bridge?"Jump":"Dock",true))RequestObjectInteraction(body);
             FillTargetActions(p,slot);
@@ -1622,6 +1680,7 @@ namespace UniCom.Prototype
                 var timerStyle=new GUIStyle(pursuitStyle){fontStyle=FontStyle.Normal,alignment=TextAnchor.MiddleLeft};
                 GUI.Label(new Rect(Screen.width*.5f+labelWidth*.5f+8,top-26,80,24),WantedCountdown(),timerStyle);
             }
+            DrawPlayerStatusCard();
             BeginWindowInput();
             DrawRouted(5,DrawGlobalDevtools);
             if(injectFundsOpen){EndWindowInput();return;}
@@ -1633,6 +1692,37 @@ namespace UniCom.Prototype
             EndWindowInput();
         }
 
+        private Texture2D[] playerPortraits;
+        private Rect PlayerStatusCardRect()=>new Rect(Screen.width-284f,44f,270f,166f);
+        private bool PlayerStatusCardVisible=>galaxyStarted&&ship!=null&&!playerWrecked&&!freecamActive&&!injectFundsOpen&&(!devtoolsVisible||!GlobalDevtoolsPanel.Overlaps(PlayerStatusCardRect()));
+        private void DrawPlayerStatusCard()
+        {
+            if(!PlayerStatusCardVisible)return;
+            Rect p=PlayerStatusCardRect();
+            DrawOpaqueDockingBackground(p);GUI.Box(p,"PLAYER STATUS");
+            if(playerPortraits==null){
+                playerPortraits=Resources.LoadAll<Texture2D>("PlayerPortraits");
+                System.Array.Sort(playerPortraits,(a,b)=>string.CompareOrdinal(a.name,b.name));
+            }
+            Rect portrait=new Rect(p.x+9,p.y+24,64,64);
+            DrawReadoutInset(portrait);
+            if(playerPortraits.Length>0)GUI.DrawTexture(portrait,playerPortraits[0],ScaleMode.ScaleToFit,true);
+            else GUI.Label(portrait,"PILOT",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=11});
+            int system=CurrentMapSystem();
+            var info=new GUIStyle(GUI.skin.label){fontSize=11,clipping=TextClipping.Clip};
+            float x=p.x+80,w=p.xMax-x-7;
+            GUI.Label(new Rect(x,p.y+23,w,19),activeShipDefinition!=null?activeShipDefinition.displayName:"No ship",new GUIStyle(info){fontStyle=FontStyle.Bold,fontSize=13});
+            GUI.Label(new Rect(x,p.y+44,w,19),"Standing: "+FederationStanding.ToString("+0.0;-0.0;0.0"),info);
+            GUI.Label(new Rect(x,p.y+63,w,19),playerCredits.ToString("N0")+" ₵",info);
+            int wanted=worldTraffic==null?0:worldTraffic.PlayerWantedLevel;
+            int alert=worldTraffic==null?0:worldTraffic.PlayerAlertLevel;
+            var status=new GUIStyle(info){fontStyle=FontStyle.Bold};
+            if(wanted>0)status.normal.textColor=new Color(1f,.35f,.25f);
+            GUI.Label(new Rect(p.x+9,p.y+91,p.width-18,19),wanted>0?"Wanted Level "+wanted+" • "+WantedCountdown():alert>0?"Wanted Level "+alert+" • Outside jurisdiction":"Wanted: None",status);
+            GUI.Label(new Rect(p.x+9,p.y+110,p.width-18,19),"System: "+(system>=0?galaxy.Stars[system].Name:"Interstellar space"),info);
+            GUI.Label(new Rect(p.x+9,p.y+129,p.width-18,17),"Sector "+galaxy.GetSector(ship.position).ToString("000")+"  •  "+GalaxyChunkPrototype.RegionName(galaxy.GetRegion(ship.position)),info);
+            GUI.Label(new Rect(p.x+9,p.y+146,p.width-18,17),"Quadrant: "+galaxy.QuadrantName(ship.position),info);
+        }
         private void DrawFlightHud()
         {
             if(sensorExpanded || starmapExpanded || (IsDocked&&!dockingWindowMinimized))return;
@@ -1962,7 +2052,7 @@ namespace UniCom.Prototype
         private bool SensorHostile(WorldTraffic.Npc npc)=>engagedNpcs.Contains(npc)||npc.TestAggressive||npc.ModuleHostile;
         private bool WeaponPointerOverHud(Vector2 gui)
         {
-            if(WindowBarRect().Contains(gui)||OverGlobalDevtools(gui))return true;
+            if(WindowBarRect().Contains(gui)||OverGlobalDevtools(gui)||PlayerStatusCardVisible&&PlayerStatusCardRect().Contains(gui))return true;
             if(UnifiedFlight){
                 if(HudEditTab().Contains(gui)||hudEditing&&HudInputRect().Contains(gui))return true;
                 for(int i=0;i<9;i++)if(HudSection(i).Contains(gui))return true;
@@ -1978,7 +2068,7 @@ namespace UniCom.Prototype
                 viewCamera == null || ship == null) return;
             Vector2 position = mouse.position.ReadValue();
             Vector2 gui = new Vector2(position.x, Screen.height - position.y);
-            bool blocked = WindowBarRect().Contains(gui) || OverGlobalDevtools(gui) || (UnifiedFlight && (HudEditTab().Contains(gui) || (hudEditing && HudInputRect().Contains(gui))));
+            bool blocked = WindowBarRect().Contains(gui) || OverGlobalDevtools(gui) || (PlayerStatusCardVisible&&PlayerStatusCardRect().Contains(gui)) || (UnifiedFlight && (HudEditTab().Contains(gui) || (hudEditing && HudInputRect().Contains(gui))));
             foreach(int id in windowOrder)if(WindowVisible(id)&&WindowRect(id).Contains(gui))blocked=true;
 
             if (devtoolsVisible)
