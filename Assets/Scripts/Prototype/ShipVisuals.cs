@@ -6,8 +6,12 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private Transform ship;
-        private readonly Transform[] exhaustFlames = new Transform[4];
-        private readonly TrailRenderer[] contrails = new TrailRenderer[2];
+        private Transform[] exhaustFlames = new Transform[0];
+        private EngineExhaust[] exhaustSpecs = new EngineExhaust[0];
+        private string movementFxShipId;
+        private Material movementFxMaterial;
+        private readonly System.Collections.Generic.List<Mesh> movementFxMeshes = new System.Collections.Generic.List<Mesh>();
+        private TrailRenderer[] contrails = new TrailRenderer[0];
         private ShipWarpEffects playerWarpEffects;
         [Header("Movement visualization")]
         [SerializeField, Min(0.1f)] private float contrailLifetime = 1.8f;
@@ -32,16 +36,16 @@ namespace UniCom.Prototype
 
         }
 
-        private static Mesh CreateFlameMesh()
+        private static Mesh CreateFlameMesh(Color hue)
         {
             var vertices = new System.Collections.Generic.List<Vector3>();
             var colors = new System.Collections.Generic.List<Color>();
             var triangles = new System.Collections.Generic.List<int>();
             Color[] palette =
             {
-                new Color(1f, 0.34f, 0.04f),  // orange outer flame
-                new Color(1f, 0.78f, 0.10f),  // yellow middle
-                new Color(1f, 0.97f, 0.80f)   // white-hot core
+                hue,
+                Color.Lerp(hue,Color.white,.45f),
+                Color.Lerp(hue,Color.white,.85f)
             };
             float[] widths = { 0.52f, 0.34f, 0.17f };
             float[] lengths = { 1f, 0.82f, 0.59f };
@@ -77,45 +81,40 @@ namespace UniCom.Prototype
 
         private void CreateMovementVisuals()
         {
-            var flameMesh = CreateFlameMesh();
-            Shader flameShader = Shader.Find("Sprites/Default");
-            if (flameShader == null) flameShader = Shader.Find("Universal Render Pipeline/Unlit");
-            var flameMaterial = new Material(flameShader);
-            if (flameMaterial.HasProperty("_BaseColor"))
-                flameMaterial.SetColor("_BaseColor", Color.white);
-
-            // Rear main engine, port and starboard maneuvering jets, and nose reverse jet.
-            // Each emitter's local +Z points outward, opposite its associated thrust.
-            Vector3[] positions =
-            {
-                new Vector3(0f, 0.45f, -2.65f),
-                new Vector3(-2.55f, 0.45f, -1f),
-                new Vector3(2.55f, 0.45f, -1f),
-                new Vector3(0f, 0.45f, 2.45f)
-            };
-            float[] headings = { 180f, -90f, 90f, 0f };
-            string[] names = { "Main forward engine", "Port maneuvering jet", "Starboard maneuvering jet", "Reverse nose jet" };
-            for (int i = 0; i < exhaustFlames.Length; i++)
-            {
-                var flame = new GameObject(names[i]);
-                flame.transform.SetParent(ship, false);
-                flame.transform.localPosition = positions[i];
-                flame.transform.localRotation = Quaternion.Euler(0f, headings[i], 0f);
-                flame.AddComponent<MeshFilter>().sharedMesh = flameMesh;
-                flame.AddComponent<MeshRenderer>().sharedMaterial = flameMaterial;
-                exhaustFlames[i] = flame.transform;
-                flame.SetActive(false);
+            if(playerWarpEffects==null)playerWarpEffects=new ShipWarpEffects(ship,transform,this);
+            RebuildMovementFx();
+        }
+        private void RebuildMovementFx()
+        {
+            if(ship==null||activeShipDefinition==null)return;
+            foreach(var flame in exhaustFlames)if(flame!=null){flame.gameObject.SetActive(false);Destroy(flame.gameObject);}
+            foreach(var trail in contrails)if(trail!=null){trail.gameObject.SetActive(false);Destroy(trail.gameObject);}
+            foreach(var mesh in movementFxMeshes)Destroy(mesh);
+            movementFxMeshes.Clear();
+            if(movementFxMaterial==null){
+                Shader shader=Shader.Find("Sprites/Default");
+                if(shader==null)shader=Shader.Find("Universal Render Pipeline/Unlit");
+                movementFxMaterial=new Material(shader);
             }
-
-            Shader trailShader = Shader.Find("Sprites/Default");
-            if (trailShader == null) trailShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            var trailMaterial = new Material(trailShader);
-            for (int wing = 0; wing < 2; wing++)
-            {
-                float side = wing == 0 ? -1f : 1f;
-                var emitter = new GameObject(wing == 0 ? "Port smoke emitter" : "Starboard smoke emitter");
-                emitter.transform.SetParent(ship, false);
-                emitter.transform.localPosition = new Vector3(side * 2.5f, 0.35f, -1f);
+            movementFxShipId=activeShipDefinition.id;
+            var profile=ShipSpriteFx.Load(movementFxShipId);
+            exhaustSpecs=profile.exhausts;
+            exhaustFlames=new Transform[exhaustSpecs.Length];
+            for(int i=0;i<exhaustSpecs.Length;i++){
+                var spec=exhaustSpecs[i];var flame=new GameObject("Main exhaust "+(i+1));
+                flame.transform.SetParent(ship,false);flame.transform.localPosition=spec.position;
+                flame.transform.localRotation=Quaternion.Euler(0,180,0);
+                var mesh=CreateFlameMesh(spec.color);movementFxMeshes.Add(mesh);
+                flame.AddComponent<MeshFilter>().sharedMesh=mesh;
+                flame.AddComponent<MeshRenderer>().sharedMaterial=movementFxMaterial;
+                exhaustFlames[i]=flame.transform;flame.SetActive(false);
+            }
+            contrails=new TrailRenderer[profile.contrails.Length];
+            var trailMaterial=movementFxMaterial;
+            for(int wing=0;wing<contrails.Length;wing++){
+                var emitter=new GameObject("Contrail "+(wing+1));
+                emitter.transform.SetParent(ship,false);
+                emitter.transform.localPosition=profile.contrails[wing];
                 var trail = emitter.AddComponent<TrailRenderer>();
                 trail.sharedMaterial = trailMaterial;
                 trail.time = contrailLifetime;
@@ -138,27 +137,16 @@ namespace UniCom.Prototype
                 trail.colorGradient = gradient;
                 contrails[wing] = trail;
             }
-            playerWarpEffects = new ShipWarpEffects(ship, transform, this);
+
         }
 
         private void UpdateMovementVisuals()
         {
-            // Engine flames show ACTIVE thrust, not velocity. They remain attached
-            // to the hull and point opposite the corresponding acceleration.
-            bool[] active =
-            {
-                appliedForwardThrust > 0f && appliedConventionalThrust && !relativisticDriveEngaged,
-                appliedLateralThrust > 0f && appliedConventionalThrust && !relativisticDriveEngaged, // strafe right -> exhaust to port
-                appliedLateralThrust < 0f && appliedConventionalThrust && !relativisticDriveEngaged, // strafe left -> exhaust to starboard
-                appliedForwardThrust < 0f && appliedConventionalThrust && !relativisticDriveEngaged
-            };
-            for (int i = 0; i < exhaustFlames.Length; i++)
-            {
-                Transform flame = exhaustFlames[i];
-                flame.gameObject.SetActive(active[i]);
-                if (!active[i]) continue;
-                float length = i == 0 ? mainFlameLength : auxiliaryFlameLength;
-                flame.localScale = new Vector3(1f, 1f, length);
+            if(activeShipDefinition!=null&&movementFxShipId!=activeShipDefinition.id)RebuildMovementFx();
+            bool active=appliedForwardThrust>0f&&appliedConventionalThrust&&!relativisticDriveEngaged;
+            for(int i=0;i<exhaustFlames.Length;i++){
+                var flame=exhaustFlames[i];flame.gameObject.SetActive(active);
+                flame.localScale=new Vector3(exhaustSpecs[i].width,1f,exhaustSpecs[i].length);
             }
 
             bool moving = velocity.sqrMagnitude > 0.0625f && !relativisticDriveEngaged;
