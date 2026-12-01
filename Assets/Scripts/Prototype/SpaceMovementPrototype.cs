@@ -490,11 +490,31 @@ namespace UniCom.Prototype
             appliedForwardThrust = forwardInput;
             appliedLateralThrust = lateralInput;
             appliedConventionalThrust = !brakeInput;
-            // Translation is in the ship's local frame, but velocity persists in world space.
-            Vector3 thrust = ship.forward * (forwardInput >= 0f
-                ? forwardInput * forwardAcceleration
-                : forwardInput * reverseAcceleration);
-            thrust += ship.right * lateralInput * lateralAcceleration;
+            // Mouse alignment uses camera-relative translation while retaining hull-specific thrust limits.
+            bool screenFlight=!autopilotActive&&Mouse.current!=null&&Mouse.current.rightButton.isPressed&&DirectionalMousePoint(out _);
+            Vector3 moveRight=ship.right,moveForward=ship.forward;
+            if(screenFlight&&Camera.main!=null){
+                var cam=Camera.main.transform;
+                Vector3 right=Vector3.ProjectOnPlane(cam.right,Vector3.up);
+                if(right.sqrMagnitude>.001f){
+                    moveRight=right.normalized;
+                    moveForward=Vector3.Cross(moveRight,Vector3.up).normalized;
+                    if(Vector3.Dot(moveForward,cam.up)<0f)moveForward=-moveForward;
+                }
+            }
+            Vector3 thrust;
+            if(screenFlight){
+                Vector3 desired=moveForward*forwardInput+moveRight*lateralInput;
+                float f=Vector3.Dot(desired,ship.forward),l=Vector3.Dot(desired,ship.right);
+                float forwardLimit=f>=0?forwardAcceleration:reverseAcceleration;
+                float magnitude=desired.magnitude;
+                float limit=magnitude>.001f?Mathf.Min(Mathf.Abs(f)>.001f?forwardLimit*magnitude/Mathf.Abs(f):float.PositiveInfinity,Mathf.Abs(l)>.001f?lateralAcceleration*magnitude/Mathf.Abs(l):float.PositiveInfinity):0f;
+                thrust=desired*limit;
+                appliedForwardThrust=f;appliedLateralThrust=l;
+            }else{
+                thrust=ship.forward*(forwardInput>=0f?forwardInput*forwardAcceleration:forwardInput*reverseAcceleration);
+                thrust+=ship.right*lateralInput*lateralAcceleration;
+            }
 
             if (brakeInput)
             {
@@ -505,14 +525,14 @@ namespace UniCom.Prototype
                 // Assisted braking remains active when a thruster opposes existing motion.
                 // Brake first so counter-thrust and assistance add together; once the
                 // axis stops, the same thruster accelerates freely in its new direction.
-                Vector3 localVelocity = ship.InverseTransformDirection(velocity);
+                Vector3 localVelocity = new Vector3(Vector3.Dot(velocity,moveRight),0f,Vector3.Dot(velocity,moveForward));
                 if (Mathf.Abs(localVelocity.x) > 0f &&
                     (Mathf.Abs(lateralInput) < 0.01f || localVelocity.x * lateralInput < 0f))
                     localVelocity.x = Mathf.MoveTowards(localVelocity.x, 0f, assistedBraking * dt);
                 if (Mathf.Abs(localVelocity.z) > 0f &&
                     (Mathf.Abs(forwardInput) < 0.01f || localVelocity.z * forwardInput < 0f))
                     localVelocity.z = Mathf.MoveTowards(localVelocity.z, 0f, assistedBraking * dt);
-                velocity = ship.TransformDirection(localVelocity);
+                velocity = moveRight*localVelocity.x+moveForward*localVelocity.z;
                 velocity += thrust * dt;
             }
 
