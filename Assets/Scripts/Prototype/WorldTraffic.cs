@@ -1780,7 +1780,7 @@ namespace UniCom.Prototype
                 delta=SensorDelta(delta);
                 float x = cx + delta.x * scale, y = cy - delta.z * scale;
                 if (x < 0f || y < 0f || x > width || y > height) continue;
-                Color tint = npc.Affiliation == WorldTraffic.Npc.Allegiance.UniCom ? UniComMapColor : NeutralMapColor;
+                Color tint = SensorHostile(npc)?new Color(1f,.22f,.22f):npc.Affiliation == WorldTraffic.Npc.Allegiance.UniCom ? UniComMapColor : NeutralMapColor;
                 MapGlyph glyph = ShipMapGlyph(npc.Definition.shipType);
                 float angle = NpcMapAngle(npc)-SensorHeading;
                 DrawMapGlyph(glyph,x,y,glyph==MapGlyph.Light ? 9f : glyph==MapGlyph.Large || glyph==MapGlyph.Freighter ? 14f : 12f,tint,angle);
