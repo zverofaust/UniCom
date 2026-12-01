@@ -396,8 +396,12 @@ namespace UniCom.Prototype
                 if(impact){
                     if(!beam||Time.time>=shot.impactFxAt){WeaponImpactFx(shot.kind,end,-shot.direction,shot.line.startColor);shot.impactFxAt=Time.time+.10f;}
                     if(hit!=null){
-                        if(shot.owner==null){if(engagedNpcs.Add(hit)){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.TestEnemy)hit.TestAggressive=true;if(hit.Authority!=WorldTraffic.Organization.None)worldTraffic.ReportPlayerCrime(hit,ship.position,2);}}
-                        else if(!shot.owner.Retired&&hit.CombatOpponent!=shot.owner&&(hit.TestBattleSide==0||hit.TestBattleSide!=shot.owner.TestBattleSide)){hit.CombatOpponent=shot.owner;hit.DecisionAt=0;worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.Authority!=WorldTraffic.Organization.None&&shot.owner.Authority==WorldTraffic.Organization.None&&!(hit.TestBattleSide!=0&&shot.owner.TestBattleSide!=0))worldTraffic.ReportNpcCrime(shot.owner,hit);}
+                        if(shot.owner==null){
+                            bool newlyEngaged=engagedNpcs.Add(hit);
+                            if(newlyEngaged){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.TestEnemy)hit.TestAggressive=true;}
+                            if(hit.Authority!=WorldTraffic.Organization.None&&(newlyEngaged||!worldTraffic.PlayerAlertApplies(ship.position)))worldTraffic.ReportPlayerCrime(hit,ship.position,2);
+                        }
+                        else if(!shot.owner.Retired&&hit.CombatOpponent!=shot.owner&&!WorldTraffic.CombatAllies(hit,shot.owner)){hit.CombatOpponent=shot.owner;hit.DecisionAt=0;worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.Authority!=WorldTraffic.Organization.None&&shot.owner.Authority==WorldTraffic.Organization.None&&!(hit.TestBattleSide!=0&&shot.owner.TestBattleSide!=0))worldTraffic.ReportNpcCrime(shot.owner,hit);}
                         HitDroneNpc(hit,damage,-shot.direction);
                     }else if(!interceptedShot&&shot.owner!=null&&available)droneDurability.ApplyDamage(damage,-shot.direction);
                 }
