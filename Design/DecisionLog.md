@@ -4,7 +4,7 @@ Dates approximate where prior discussions were summarized.
 - November 2026: Trade Wars-inspired constrained scope; persistent multiplayer, one active ship, finite economy, AI authority.
 - November 2026: direct WASD flight supersedes point-and-click-primary navigation.
 - November 2026: seven commodity categories, NPC commerce independent of finite player orders.
-- November 2026: Standing/Wanted/Warrant/Bounty distinction; warrant durations approved. Geographic expansion proposed later, not approved.
+- November 2026: Standing/Wanted/Warrant/Bounty distinction; warrant durations approved (superseded 2026-12-01). Geographic expansion proposed later, not approved.
 - November 2026: specialist Upgrades separated from Improvements; generic stat-boosting equipment model superseded.
 - November 27–29: conventional per-mount combat rejected; attack-drone experiment superseded by finite abstract Ordnance and Fire Control, Attack/Balanced/Defend.
 - November 29: ordnance prototype integrated into main at 59946934; prior branches retained. Unified HUD, individual ship profiles, dynamic Ship Info and purchase comparisons adopted.
@@ -47,6 +47,8 @@ Dates approximate where prior discussions were summarized.
 
 - 2026-11-30: Adopt offset planetary plane instead of FTL traversal through celestial obstacles. Planets/moons non-solid, gravity wells retained, stars remain solid, planetary art below flight/UI effects.
 
-- 2026-11-30: Approved shared NPC/player security incident framework, NPC customs inspections, system/sector/quadrant Wanted jurisdiction (5/20/60 minute alerts), system-aware borders, and quadrant-bound UCN fleets responding to Level 5 contacts. Existing warrant rules remain separate. Implementation pending.
+- 2026-11-30: Approved shared NPC/player security incident framework, NPC customs inspections, system/sector/quadrant Wanted jurisdiction (5/20/60 minute alerts), system-aware borders, and quadrant-bound UCN fleets responding to Level 5 contacts. Separate warrant rules subsequently cancelled 2026-12-01. Implementation pending.
 
 - 2026-11-30: Superseded automatic quadrant-wide mobilization of roaming UCN fleets. Quadrant patrol assignments retained; standing forces are opportunistic participants under local recruitment/detection rules. Incident-spawned/despawned responders provide the escalating security response.
+
+- 2026-12-01: Supersedes all earlier separate warrant decisions. Approved Standing/Authority threshold, IFF identity concealment, system Security Alert, delayed civilian reporting with immediate R-Drive escape report, coercion and civilian monetary bounties. See CrimeAndLaw.md. Directional combat supersedes abstract Ordnance.
