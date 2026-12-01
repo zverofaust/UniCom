@@ -12,14 +12,14 @@ namespace UniCom.Prototype
         {
             MiningStation, VolatileExtractionPlant, ManufacturingFacility,
             HighTechManufacturingFacility, FuelRefinery, AgriculturalStation,
-            Shipyard, ResearchOutpost, CommercialHub
+            Shipyard, ResearchOutpost, CommercialHub, TerminusStation
         }
 
         public static readonly string[] StationArchetypeNames =
         {
             "Mining Station", "Volatile Extraction Plant", "Manufacturing Facility",
             "High-Tech Manufacturing Facility", "Fuel Refinery", "Agricultural Station",
-            "Shipyard", "Research Outpost", "Commercial Hub"
+            "Shipyard", "Research Outpost", "Commercial Hub", "Terminus Station"
         };
 
         private StationArchetype ChooseStationArchetype(Body host)
@@ -114,7 +114,7 @@ namespace UniCom.Prototype
         }
         public enum GalacticRegion { FirstSector, Core, Mids, Rim }
         public const int SectorsPerRing = 12;
-        // The circular star-placement disc is centered on UniCom Prime.
+        // The circular star-placement disc is centered on Unity Prime.
         // Sector 001 fits within the minimum interstellar separation.
         public float SectorOuterRadius { get; }
         public float FirstSectorRadius => 30000f;
@@ -306,7 +306,7 @@ namespace UniCom.Prototype
             if (artCatalog == null)
                 Debug.LogWarning("UniCom: celestial artwork catalog unavailable; using colored discs.");
             // Sector 001 is deliberately authored and fixed at the galactic origin.
-            var home = AddStar(Vector3.zero, 0, "UniCom", StellarType.YellowG);
+            var home = AddStar(Vector3.zero, 0, "Unity", StellarType.YellowG);
             Body secondRocky = null;
             Body firstGiant = null;
             for (int p = 0; p < 5; p++)
@@ -317,7 +317,7 @@ namespace UniCom.Prototype
                 Vector3 pos = new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
                 Color? tint = p == 1 ? new Color(0.20f, 0.48f, 0.90f) : (Color?)null;
                 var planet = Add(giant ? BodyKind.GasGiant : BodyKind.RockyPlanet, pos,
-                    giant ? 266f : 133f, 0, p == 1 ? "UniCom Prime" : "UniCom " + Roman(p + 1), home, tint);
+                    giant ? 266f : 133f, 0, p == 1 ? "Unity Prime" : "Unity " + Roman(p + 1), home, tint);
                 if (p == 1)
                 {
                     secondRocky = planet;
@@ -327,7 +327,7 @@ namespace UniCom.Prototype
                 if (p == 3) firstGiant = planet;
             }
             var homeMoon = Add(BodyKind.Moon, firstGiant.Position + new Vector3(1200f, 0f, 0f),
-                133f, 0, "UniCom IV-b", firstGiant);
+                133f, 0, "Unity IV-b", firstGiant);
 
             // Generate the requested number of systems, including the authored capital.
             // Keep the minimum spacing while expanding the galactic bounds.
@@ -413,7 +413,7 @@ namespace UniCom.Prototype
         private void AssignNetworkStarNames(JumpNetworkPrototype network)
         {
             // Separate RNG preserves the seeded physical galaxy layout.
-            var names=new HashSet<string>(System.StringComparer.OrdinalIgnoreCase) { "UniCom" };
+            var names=new HashSet<string>(System.StringComparer.OrdinalIgnoreCase) { "Unity" };
             var namingRandom=new System.Random(unchecked(GalaxySeed ^ 0x4E414D45));
             for(int i=1;i<Stars.Count;i++)
             {
@@ -474,7 +474,7 @@ namespace UniCom.Prototype
         {
             colonyNetwork=network;
             AssignNetworkStarNames(network);
-            Body secondRocky=Bodies.Find(body=>body.SystemIndex==0 && body.Name=="UniCom Prime");
+            Body secondRocky=Bodies.Find(body=>body.SystemIndex==0 && body.Name=="Unity Prime");
             foreach(var body in Bodies)
             {
                 if(body.Kind!=BodyKind.RockyPlanet && body.Kind!=BodyKind.Moon)continue;
@@ -553,7 +553,7 @@ namespace UniCom.Prototype
 
             Debug.Log("UniCom generated " + Stars.Count + " / " +
                 RequestedStarCount + " requested star systems.");
-            // Begin near UniCom Prime rather than on the system outskirts.
+            // Begin near Unity Prime rather than on the system outskirts.
             // Try positions around its orbit until one clears nearby bodies/stations.
             const float spawnRadius = 420f;
             bool spawnFound = false;
@@ -568,7 +568,7 @@ namespace UniCom.Prototype
             }
             if (!spawnFound)
             {
-                Debug.LogWarning("No clear spawn near UniCom Prime; using safe Sector 001 fallback.");
+                Debug.LogWarning("No clear spawn near Unity Prime; using safe Sector 001 fallback.");
                 PlayerStart = new Vector3(21500f, 0f, 0f);
                 if (!Clearance(PlayerStart, 5f, 10f))
                     PlayerStart = new Vector3(0f, 0f, -21500f);
@@ -580,7 +580,7 @@ namespace UniCom.Prototype
         private static bool IsUnityStation(Body body)
         {
             return body != null && body.Kind == BodyKind.Station &&
-                body.Name == "Unity Station" && body.SystemIndex == 0;
+                body.Name == "Unity Stardock" && body.SystemIndex == 0;
         }
 
         private static Sprite[] StandardStationSprites()
@@ -767,11 +767,10 @@ namespace UniCom.Prototype
             float orbit = host.Radius + 115f + extraOrbit;
             var pos = host.Position + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
             if (!Clearance(pos, 28f, 20f)) return false;
-            bool capital = host.Name == "UniCom Prime" && host.SystemIndex == 0;
+            bool capital = host.Name == "Unity Prime" && host.SystemIndex == 0;
             Body station = Add(BodyKind.Station, pos, 28f, system,
-                capital ? "Unity Station" : name, host);
-            if (!capital)
-                station.StationType = ChooseStationArchetype(host);
+                capital ? "Unity Stardock" : name, host);
+            station.StationType = capital ? StationArchetype.TerminusStation : ChooseStationArchetype(host);
             return true;
         }
 
@@ -819,7 +818,7 @@ namespace UniCom.Prototype
                 {
                     artwork = Resources.Load<Sprite>("Stations/Station_Unicom");
                     if (artwork == null)
-                        Debug.LogWarning("Unity Station sprite missing: Resources/Stations/Station_Unicom");
+                        Debug.LogWarning("Unity Stardock sprite missing: Resources/Stations/Station_Unicom");
                 }
                 else
                 {
@@ -972,6 +971,44 @@ namespace UniCom.Prototype
                     output.Add(body);
         }
 
+        // Stardock uses the projected rectangular artwork footprint on the flight plane.
+        private static Vector3 ResolveStardock(Body body, Vector3 from, Vector3 to,
+            float shipRadius, ref Vector3 velocity)
+        {
+            Bounds bounds = body.ArtworkVisual.GetComponent<SpriteRenderer>().bounds;
+            Vector2 half = new Vector2(bounds.extents.x + shipRadius, bounds.extents.z + shipRadius);
+            Vector2 origin = new Vector2(from.x - bounds.center.x, from.z - bounds.center.z);
+            Vector2 end = new Vector2(to.x - bounds.center.x, to.z - bounds.center.z);
+            Vector2 normal = Vector2.zero;
+            if (Mathf.Abs(origin.x) < half.x && Mathf.Abs(origin.y) < half.y)
+            {
+                if (half.x - Mathf.Abs(origin.x) < half.y - Mathf.Abs(origin.y))
+                { normal = new Vector2(origin.x >= 0 ? 1 : -1, 0); origin.x = normal.x * (half.x + .001f); }
+                else
+                { normal = new Vector2(0, origin.y >= 0 ? 1 : -1); origin.y = normal.y * (half.y + .001f); }
+            }
+            Vector2 delta = end - origin;
+            float enter = 0f, exit = 1f;
+            bool hit = true;
+            for (int axis = 0; axis < 2; axis++)
+            {
+                if (Mathf.Abs(delta[axis]) < .000001f)
+                { if (Mathf.Abs(origin[axis]) > half[axis]) { hit = false; break; } continue; }
+                float a = (-half[axis] - origin[axis]) / delta[axis];
+                float b = (half[axis] - origin[axis]) / delta[axis];
+                float near = Mathf.Min(a,b), far = Mathf.Max(a,b);
+                if (near > enter) { enter = near; normal = Vector2.zero; normal[axis] = delta[axis] > 0 ? -1 : 1; }
+                exit = Mathf.Min(exit,far);
+                if (enter > exit) { hit = false; break; }
+            }
+            if (!hit || normal == Vector2.zero) return to;
+            Vector2 point = origin + delta * Mathf.Max(0f,enter - .0001f);
+            Vector3 n = new Vector3(normal.x,0,normal.y);
+            float inward = Vector3.Dot(velocity,n);
+            if (inward < 0) velocity -= n * inward;
+            return new Vector3(bounds.center.x + point.x,to.y,bounds.center.z + point.y);
+        }
+
         public Vector3 ResolveMovement(Vector3 from, Vector3 to, float shipRadius, ref Vector3 velocity)
         {
             // Swept circle against each stationary celestial body; prevents tunneling.
@@ -979,6 +1016,12 @@ namespace UniCom.Prototype
             foreach (var body in Bodies)
             {
                 if(!IsFlightObstacle(body.Kind))continue;
+                if (IsUnityStation(body) && body.ArtworkVisual != null)
+                {
+                    to = ResolveStardock(body, from, to, shipRadius, ref velocity);
+                    displacement = to - from;
+                    continue;
+                }
                 float radius = body.Radius + shipRadius;
                 Vector2 origin = new Vector2(from.x - body.Position.x, from.z - body.Position.z);
                 Vector2 motion = new Vector2(displacement.x, displacement.z);

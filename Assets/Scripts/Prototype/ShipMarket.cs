@@ -30,7 +30,7 @@ namespace UniCom.Prototype
         private static readonly double[] YardChance={.95,.55,.40,.20,.15,.05,.01,.002};
         private static readonly double[] OtherChance={.85,.15,.05,.02,0,0,0,0};
         private static int ShipTier(ShipDefinition d)=>Math.Max(0,Array.IndexOf(ShipTypes,d.shipType));
-        private static bool IsUnityMarket(Body b)=>b.SystemIndex==0&&b.Name=="Unity Station";
+        private static bool IsUnityMarket(Body b)=>b.SystemIndex==0&&b.Name=="Unity Stardock";
         private long BaseShipValue(ShipDefinition d)
         {
             if(d.id=="shuttle_cherub"||d.id=="lifepod")return 0;

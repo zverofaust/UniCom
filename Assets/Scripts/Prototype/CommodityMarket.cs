@@ -40,7 +40,7 @@ namespace UniCom.Prototype
             this.station=station;rng=new System.Random(seed);
             Generate(0);
         }
-        private bool Wildcard=>station.StationType==Archetype.CommercialHub || (station.SystemIndex==0 && station.Name=="Unity Station");
+        private bool Wildcard=>station.StationType==Archetype.CommercialHub || (station.SystemIndex==0 && station.Name=="Unity Stardock");
         private bool PrimaryExport(Commodity c)
         {
             switch(station.StationType)

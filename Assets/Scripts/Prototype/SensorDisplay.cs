@@ -1376,18 +1376,18 @@ namespace UniCom.Prototype
                 body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
                 body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
             bool unity = body.Kind == GalaxyChunkPrototype.BodyKind.Station &&
-                body.Name == "Unity Station" && body.SystemIndex == 0;
+                body.Name == "Unity Stardock" && body.SystemIndex == 0;
             string classification = wormholePairs.ContainsKey(body) ? "WORMHOLE" : bridge ? "JUMP BRIDGE" : star ?
                 GalaxyChunkPrototype.StellarTypeName(body.StarType) : planet ?
                 GalaxyChunkPrototype.PlanetClassName(body.PlanetClass) : "SPACE STATION";
-            if (body.Kind == GalaxyChunkPrototype.BodyKind.Station && !unity)
+            if (body.Kind == GalaxyChunkPrototype.BodyKind.Station)
                 classification = GalaxyChunkPrototype.StationArchetypeNames[
                     (int)body.StationType].ToUpperInvariant();
             var style = new GUIStyle(GUI.skin.label);
             style.fontSize = 10;
             style.wordWrap = false;
             float y = info.y + 30f;
-            if (!unity)
+            if (true)
             {
                 GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
                     "CLASSIFICATION: " + classification, style);
@@ -1803,10 +1803,10 @@ namespace UniCom.Prototype
         {
             const float x = 14f, width = 230f;
             float y = 174f;
-            if (station.Name == "Unity Station" && station.SystemIndex == 0)
+            if (station.Name == "Unity Stardock" && station.SystemIndex == 0)
             {
                 GUI.Box(new Rect(x, y, width, 76f), "STATION DEVELOPMENT");
-                GUI.Label(new Rect(x + 10f, y + 24f, width - 20f, 22f), "Unity Station");
+                GUI.Label(new Rect(x + 10f, y + 24f, width - 20f, 22f), "Unity Stardock");
                 GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 20f), "Fixed government station");
                 return;
             }

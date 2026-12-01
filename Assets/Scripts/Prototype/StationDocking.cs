@@ -95,7 +95,7 @@ namespace UniCom.Prototype
 
         private static string StationLogoName(GalaxyChunkPrototype.Body station)
         {
-            if (station.Name == "Unity Station" && station.SystemIndex == 0)
+            if (station.Name == "Unity Stardock" && station.SystemIndex == 0)
                 return "Logo_Unicom";
             switch (station.StationType)
             {
@@ -124,7 +124,7 @@ namespace UniCom.Prototype
 
         private static string StationOwnerName(GalaxyChunkPrototype.Body station)
         {
-            if (station.Name == "Unity Station" && station.SystemIndex == 0) return "UniCom";
+            if (station.Name == "Unity Stardock" && station.SystemIndex == 0) return "UniCom";
             switch (station.StationType)
             {
                 case GalaxyChunkPrototype.StationArchetype.MiningStation: return "Black Rock Mining Co.";
@@ -223,7 +223,7 @@ namespace UniCom.Prototype
             {
                 GUI.Label(new Rect(x, y, w, 26f), "Station Overview", heading);
                 var host = dockedStation.Parent;
-                string stationType = dockedStation.Name == "Unity Station" ? "Government Station" :
+                string stationType = dockedStation.Name == "Unity Stardock" ? "Terminus Station" :
                     GalaxyChunkPrototype.StationArchetypeNames[(int)dockedStation.StationType];
                 string economy = host == null ? "Unknown" : host.ColonyLevel == 0 ?
                     "Uncolonized" : "Level " + host.ColonyLevel;

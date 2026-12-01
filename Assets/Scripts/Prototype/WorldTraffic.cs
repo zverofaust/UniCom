@@ -1347,7 +1347,7 @@ namespace UniCom.Prototype
         private static Commodity? ContractOutput(GalaxyChunkPrototype.Body port)
         {
             if (port == null || port.Kind != GalaxyChunkPrototype.BodyKind.Station) return null;
-            if (port.Name == "Unity Station" && port.SystemIndex == 0) return null;
+            if (port.Name == "Unity Stardock" && port.SystemIndex == 0) return null;
             switch (port.StationType)
             {
                 case GalaxyChunkPrototype.StationArchetype.MiningStation:
