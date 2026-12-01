@@ -53,3 +53,5 @@ Hangar maintenance full hull repair provisional price 5 cedi per missing HP roun
 Shield power zero drains stored shield integrity and hides the field; restoring power resumes normal recharge. Idle field alpha scales with power (3 baseline, 6 twice baseline), damage flash unchanged.
 
 NPC reactor profiles share the player 12-point reactor and power factor table (ReactorRules in WorldTraffic.cs). Profiles may leave power unused. See NPCs.md for implementation scope.
+
+**APPROVED 2026-12-01:** IFF Scrambler conceals Standing-based restrictions and anonymizes civilian crime reports, but not direct security witnesses or successful identification scans. Security Alert and civilian bounties remain applicable. See CrimeAndLaw.md. Implementation pending.
