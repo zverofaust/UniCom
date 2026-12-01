@@ -1094,7 +1094,7 @@ namespace UniCom.Prototype
             var sprites=new List<Sprite>(Resources.LoadAll<Sprite>("Ships"));
             Sprite Find(string name,bool unicom)=>sprites.Find(x=>x.name.StartsWith("ship_",StringComparison.Ordinal)&&x.name.EndsWith("_"+name+(unicom?"_unicom":""),StringComparison.OrdinalIgnoreCase));
             var blue=new List<Sprite>();var red=new List<Sprite>();
-            foreach(string name in new[]{"dreadnought","spartan","imperium","havoc","havoc","antilles","antilles"})blue.Add(Find(name,true));
+            foreach(string name in new[]{"dreadnought","spartan","imperium","imperium","viceroy","havoc","havoc","antilles","antilles"})blue.Add(Find(name,true));
             foreach(string name in new[]{"valiant","hammerhead","carrack","nebula","meerkat","osiris"})red.Add(Find(name,false));
             var frigates=sprites.FindAll(x=>x.name.StartsWith("ship_frigate_",StringComparison.Ordinal)&&!x.name.EndsWith("_unicom",StringComparison.Ordinal));
             if(frigates.Count<3||blue.Contains(null)||red.Contains(null)||galaxy.Stars.Count==0){result="Battle spawn failed: required ship sprites unavailable.";return false;}
@@ -1126,7 +1126,7 @@ namespace UniCom.Prototype
             }
             foreach(var n in pending){n.Id=++nextId;ships.Add(n);}
             foreach(var n in pending)AssignBattleOpponent(n);
-            RefreshVisuals(observer);result="Battle spawned: 7 UniCom vs 9 Pirate ships.";return true;
+            RefreshVisuals(observer);result="Battle spawned: 9 UniCom vs 9 Pirate ships.";return true;
         }
         private void AssignBattleOpponent(Npc n)
         {
