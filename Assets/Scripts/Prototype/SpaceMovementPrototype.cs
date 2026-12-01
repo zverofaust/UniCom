@@ -593,6 +593,13 @@ namespace UniCom.Prototype
                            (keyboard.qKey.isPressed ? 1f : 0f);
             rotationInput = (keyboard.dKey.isPressed ? 1f : 0f) -
                             (keyboard.aKey.isPressed ? 1f : 0f);
+            if(Mouse.current!=null&&Mouse.current.rightButton.isPressed&&DirectionalMousePoint(out var aim)){
+                lateralInput=(keyboard.dKey.isPressed?1f:0f)-(keyboard.aKey.isPressed?1f:0f);
+                float error=DirectionalBearing(ship,aim-ship.position);
+                rotationInput=Mathf.Clamp(error/25f,-1f,1f);
+                float trim=(keyboard.eKey.isPressed?1f:0f)-(keyboard.qKey.isPressed?1f:0f);
+                if(Mathf.Abs(trim)>.01f)rotationInput=trim;
+            }
             brakeInput = keyboard.spaceKey.isPressed;
             if(trackingNpc!=null&&HasManualMovementInput())StopShipTracking();
             if (autopilotActive && HasManualMovementInput())
