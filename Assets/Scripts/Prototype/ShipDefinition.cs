@@ -87,7 +87,7 @@ namespace UniCom.Prototype
             // Legacy asset ID stays dreadnought_dreadnought; the role is Battleship.
             def.shipType = type == "dreadnought" ? "battleship" : type;
             if (classAsset == null) def.displayName = parts.Length > 1 ? ToTitle(baseId.Substring(type.Length + 1)) : ToTitle(id);
-            def.sprite = id=="corvette_osiris"?"ship_cutter_osiris":id=="transport_herakles"?"ship_transport_Herakles":"ship_" + id;
+            def.sprite = id=="transport_herakles"?"ship_transport_Herakles":"ship_" + id;
             def.unicomVariant=unicom;
             if(def.cargoCapacity<=0f)
             {
