@@ -24,10 +24,11 @@ namespace UniCom.EditorTools
             sprites = Resources.LoadAll<Sprite>("Ships").Where(s => s.name.StartsWith("ship_")).OrderBy(s => s.name).ToArray();
             if (sprites.Length > 0) LoadShip(0);
         }
+        private static string ShipId(Sprite sprite) => ShipDefinition.Resolve(sprite.name.Substring(5)).id;
         private void LoadShip(int index)
         {
             shipIndex = index;
-            string id = sprites[index].name.Substring(5);
+            string id = ShipId(sprites[index]);
             config = ShipArmament.Load(id) ?? new ShipArmament { shipId = id };
             selected = config.mounts.Length > 0 ? 0 : -1;
             dirty = false; zoom = 1; pan = Vector2.zero;
@@ -35,7 +36,7 @@ namespace UniCom.EditorTools
         private void OnGUI()
         {
             if (sprites.Length == 0) { EditorGUILayout.HelpBox("No ship sprites found in Resources/Ships.", MessageType.Warning); return; }
-            int next = EditorGUILayout.Popup("Ship class", shipIndex, sprites.Select(s => s.name.Substring(5)).ToArray());
+            int next = EditorGUILayout.Popup("Ship class", shipIndex, sprites.Select(ShipId).ToArray());
             if (next != shipIndex && (!dirty || EditorUtility.DisplayDialog("Unsaved armament", "Discard unsaved changes?", "Discard", "Cancel"))) LoadShip(next);
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
             if (GUILayout.Button("Add mount", EditorStyles.toolbarButton)) AddMount();
