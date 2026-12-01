@@ -1693,6 +1693,44 @@ namespace UniCom.Prototype
         }
 
         private Texture2D[] playerPortraits;
+        private int playerPortraitIndex;
+        private void EnsurePlayerPortraits()
+        {
+            if(playerPortraits!=null)return;
+            playerPortraits=Resources.LoadAll<Texture2D>("PlayerPortraits");
+            // The supplied assets are named 1.png through 20.png. Sort numerically, not lexically.
+            System.Array.Sort(playerPortraits,(a,b)=>{
+                bool aNumber=int.TryParse(a.name,out int aId);
+                bool bNumber=int.TryParse(b.name,out int bId);
+                if(aNumber&&bNumber){
+                    int compare=aId.CompareTo(bId);
+                    if(compare!=0)return compare;
+                }
+                else if(aNumber!=bNumber)return aNumber?-1:1;
+                return string.CompareOrdinal(a.name,b.name);
+            });
+            playerPortraitIndex=Mathf.Clamp(playerPortraitIndex,0,Mathf.Max(0,playerPortraits.Length-1));
+        }
+        private Texture2D SelectedPlayerPortrait
+        {
+            get {
+                EnsurePlayerPortraits();
+                return playerPortraits.Length>0?playerPortraits[playerPortraitIndex]:null;
+            }
+        }
+        private void CyclePlayerPortrait(int direction)
+        {
+            EnsurePlayerPortraits();
+            int count=playerPortraits.Length;
+            if(count>0)playerPortraitIndex=(playerPortraitIndex+direction+count)%count;
+        }
+        private void DrawPlayerPortrait(Rect rect)
+        {
+            DrawReadoutInset(rect);
+            var texture=SelectedPlayerPortrait;
+            if(texture!=null)GUI.DrawTexture(rect,texture,ScaleMode.ScaleToFit,true);
+            else GUI.Label(rect,"PILOT",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=11});
+        }
         private Rect PlayerStatusCardRect()=>new Rect(Screen.width-284f,44f,270f,166f);
         private bool PlayerStatusCardVisible=>galaxyStarted&&ship!=null&&!playerWrecked&&!freecamActive&&!injectFundsOpen&&(!devtoolsVisible||!GlobalDevtoolsPanel.Overlaps(PlayerStatusCardRect()));
         private void DrawPlayerStatusCard()
@@ -1700,14 +1738,7 @@ namespace UniCom.Prototype
             if(!PlayerStatusCardVisible)return;
             Rect p=PlayerStatusCardRect();
             DrawOpaqueDockingBackground(p);GUI.Box(p,"PLAYER STATUS");
-            if(playerPortraits==null){
-                playerPortraits=Resources.LoadAll<Texture2D>("PlayerPortraits");
-                System.Array.Sort(playerPortraits,(a,b)=>string.CompareOrdinal(a.name,b.name));
-            }
-            Rect portrait=new Rect(p.x+9,p.y+24,64,64);
-            DrawReadoutInset(portrait);
-            if(playerPortraits.Length>0)GUI.DrawTexture(portrait,playerPortraits[0],ScaleMode.ScaleToFit,true);
-            else GUI.Label(portrait,"PILOT",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=11});
+            DrawPlayerPortrait(new Rect(p.x+9,p.y+24,64,64));
             int system=CurrentMapSystem();
             var info=new GUIStyle(GUI.skin.label){fontSize=11,clipping=TextClipping.Clip};
             float x=p.x+80,w=p.xMax-x-7;
