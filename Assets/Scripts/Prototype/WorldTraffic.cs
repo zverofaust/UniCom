@@ -231,6 +231,17 @@ namespace UniCom.Prototype
                 ships.Add(n);AssignIncident(n,incident);
             }
         }
+        public int PlayerStanding;
+        private void UpdateStandingRestriction(Vector3 observer)
+        {
+            if(!PlayerSecurityAvailable||PlayerCloaked)return;
+            int system=SystemAt(observer);
+            if(system<0)return;
+            int authority=galaxy.Stars[system].UniComAuthority;
+            if(authority<=0||authority-PlayerStanding<10)return;
+            if(playerIncident!=null&&InJurisdiction(playerIncident,observer))return;
+            ReportIncident(null,null,observer,1);
+        }
         private void UpdateSecurity(Vector3 observer){
             for(int i=incidents.Count-1;i>=0;i--){
                 var incident=incidents[i];var suspect=incident.Suspect;
@@ -1395,6 +1406,7 @@ namespace UniCom.Prototype
                 tickAccumulator -= Step;
                 simulationTime += Step;
                 ExpireSystems();
+                UpdateStandingRestriction(observer);
                 UpdateSecurity(observer);
                 foreach(var n in ships){n.ChargeProgress=0;n.Cooldown=Mathf.Max(0,n.Cooldown-Step);AssessCombat(n,observer);}
                 foreach(var fleet in fleets){
