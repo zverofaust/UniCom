@@ -112,6 +112,9 @@ namespace UniCom.Prototype
         {
             if(ship==null||activeShipDefinition==null)return;
             worldTraffic?.RemoveTestEnemies();
+            for(int i=recoverables.Count-1;i>=0;i--){var w=recoverables[i];if(!w.combatTestWreck)continue;if(selectedRecoverable==w)selectedRecoverable=null;if(extractionTarget==w)extractionTarget=null;if(w.visual!=null)Destroy(w.visual.gameObject);recoverables.RemoveAt(i);}
+            for(int i=directionalShots.Count-1;i>=0;i--){var shot=directionalShots[i];if(shot.owner==null||shot.owner.TestEnemy){if(shot.beamAudio!=null)shot.beamAudio.Stop();FinishShotFx(shot);directionalShots.RemoveAt(i);}}
+            directionalNpcBatteries.Clear();directionalShipId=null;playerMagazineCache.Clear();
             ClearCombatTestState();StopTestFlight();selectedNpc=null;selectedNavigationBody=null;
             EnsureDroneShip();
             droneDurability.Initialize(activeShipDefinition);droneDurability.RegenerationMultiplier=PowerFactor(1);droneDurability.ShieldDamageMultiplier=ShieldDamageFactor;
