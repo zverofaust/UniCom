@@ -168,10 +168,23 @@ namespace UniCom.Prototype
         }
         private void DrawGalaxySetup()
         {
-            float width = Mathf.Min(480f, Screen.width - 24f);
-            float height = 330f;
-            var panel = new Rect((Screen.width - width) * 0.5f,
-                (Screen.height - height) * 0.5f, width, height);
+            const float margin=12f,gap=12f,portraitFrame=20f,portraitChrome=82f;
+            float width=Mathf.Min(480f,Screen.width-2*margin);
+            const float height=330f;
+            bool sideBySide=Screen.width>=700f;
+            float availableSide=sideBySide?
+                Mathf.Min(Screen.width-2*margin-width-gap-portraitFrame,Screen.height-2*margin-portraitChrome):
+                Mathf.Min(Screen.width-2*margin-portraitFrame,Screen.height-2*margin-height-gap-portraitChrome);
+            float side=Mathf.Max(48f,Mathf.Min(512f,availableSide));
+            float portraitWidth=side+portraitFrame,portraitHeight=side+portraitChrome;
+            float totalWidth=sideBySide?width+gap+portraitWidth:Mathf.Max(width,portraitWidth);
+            float totalHeight=sideBySide?Mathf.Max(height,portraitHeight):height+gap+portraitHeight;
+            float left=(Screen.width-totalWidth)*.5f,top=Mathf.Max(margin,(Screen.height-totalHeight)*.5f);
+            var panel=new Rect(sideBySide?left:left+(totalWidth-width)*.5f,
+                sideBySide?top+(totalHeight-height)*.5f:top,width,height);
+            var portraitPanel=new Rect(sideBySide?left+width+gap:left+(totalWidth-portraitWidth)*.5f,
+                sideBySide?top+(totalHeight-portraitHeight)*.5f:top+height+gap,portraitWidth,portraitHeight);
+            DrawPortraitSetup(portraitPanel,side);
             GUI.Box(panel, "UNICOM | GALAXY SETUP");
             GUI.Label(new Rect(panel.x + 18f, panel.y + 32f, width - 36f, 22f),
                 "Enter a seed to reproduce a galaxy, or generate a new one.");
@@ -206,6 +219,23 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(panel.x + 18f, panel.y + 302f, width - 36f, 24f),
                 !string.IsNullOrEmpty(galaxySeedError) ? galaxySeedError :
                 "Save seed and galaxy size to reproduce this galaxy.");
+        }
+        private void DrawPortraitSetup(Rect panel,float side)
+        {
+            EnsurePlayerPortraits();
+            GUI.Box(panel,"PLAYER PORTRAIT");
+            var portrait=new Rect(panel.x+10f,panel.y+28f,side,side);
+            DrawPlayerPortrait(portrait);
+            float controlsY=portrait.yMax+10f;
+            float buttonWidth=Mathf.Min(72f,side*.24f);
+            bool previousEnabled=GUI.enabled;
+            GUI.enabled=previousEnabled&&playerPortraits.Length>1;
+            if(GUI.Button(new Rect(portrait.x,controlsY,buttonWidth,32f),"<"))CyclePlayerPortrait(-1);
+            if(GUI.Button(new Rect(portrait.xMax-buttonWidth,controlsY,buttonWidth,32f),">"))CyclePlayerPortrait(1);
+            GUI.enabled=previousEnabled;
+            var labelStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=16};
+            string identifier=playerPortraits.Length>0?(playerPortraitIndex+1).ToString("00")+" / "+playerPortraits.Length.ToString("00"):"0 / 0";
+            GUI.Label(new Rect(portrait.x+buttonWidth,controlsY,Mathf.Max(1f,side-2*buttonWidth),32f),identifier,labelStyle);
         }
         private Vector3 velocity;
         private float angularVelocity;
