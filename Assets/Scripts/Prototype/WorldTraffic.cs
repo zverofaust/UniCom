@@ -68,7 +68,11 @@ namespace UniCom.Prototype
             internal int EscapeIndex;
             internal float PropulsionFactor=>ReactorRules.Factor(PropulsionPower);
             internal float DriveFactor=>ReactorRules.Factor(DrivePower);
-            internal float FireRange=>Definition.FireControlRange*ReactorRules.FireRange(FirePower);
+            internal ShipArmament CombatArmament;
+            internal bool CombatArmamentLoaded;
+            internal ShipArmament Armament {get{if(!CombatArmamentLoaded){CombatArmament=ShipArmament.Load(Definition.id);CombatArmamentLoaded=true;}return CombatArmament;}}
+            internal float FireRange {get{float range=0;var a=Armament;if(a!=null)foreach(var m in a.mounts)range=Mathf.Max(range,WeaponDefinition.Get(m.weapon).Range);return range;}}
+            internal Vector3 CombatHeading;
             internal void SetProfile(ReactorProfile profile){
                 Profile=profile;
                 if(ShieldPower==0&&CombatShields>=0)CombatShields=0;
@@ -1148,7 +1152,8 @@ namespace UniCom.Prototype
             float turnAccel=Mathf.Max(.1f,d.angularAcceleration*turnFactor);
             float turnBrake=Mathf.Max(.1f,d.angularBraking*Mathf.Max(.85f,turnFactor)*1.8f);
             float maxTurn=d.maxTurnRate*Mathf.Sqrt(5f/length);
-            float angle=desired.sqrMagnitude>.01f?Vector3.SignedAngle(n.FlightHeading,desired,Vector3.up):0f;
+            Vector3 facing=n.Intent!=CombatIntent.Routine&&n.Intent!=CombatIntent.Escape&&n.CombatHeading.sqrMagnitude>.01f?n.CombatHeading:desired;
+            float angle=facing.sqrMagnitude>.01f?Vector3.SignedAngle(n.FlightHeading,facing,Vector3.up):0f;
             float targetTurn=Mathf.Sign(angle)*Mathf.Min(maxTurn,Mathf.Sqrt(2f*turnBrake*Mathf.Abs(angle)));
             n.AngularVelocity=Mathf.MoveTowards(n.AngularVelocity,targetTurn,(Mathf.Abs(targetTurn)<Mathf.Abs(n.AngularVelocity)?turnBrake:turnAccel)*dt);
             float turn=n.AngularVelocity*dt;
@@ -1187,7 +1192,7 @@ namespace UniCom.Prototype
             n.DecisionAt=simulationTime+2f;
             float hull=n.CombatShields<0?1f:n.CombatHull/Mathf.Max(1,n.Definition.hull);
             float shield=n.CombatShields<0?1f:n.CombatShields/Mathf.Max(1,n.Definition.shields);
-            float ammo=n.CombatShields<0?1f:(float)n.CombatDrones/Mathf.Max(1,n.Definition.OrdnanceCapacity);
+            float ammo=1f;
             float strength=(n.Definition.hull+n.Definition.shields)*Mathf.Max(1,n.Definition.FireControlCapacity);
             float support=0;
             foreach(var ally in ships)if(ally!=n&&!ally.Retired&&ally.Authority==n.Authority&&n.Authority!=Organization.None&&Vector3.Distance(ally.Position,n.Position)<250f)support+=.2f;
@@ -1256,6 +1261,36 @@ namespace UniCom.Prototype
             Vector3 next=n.Position+dir2*Mathf.Min(delta.magnitude,n.Velocity.magnitude*dt);
             if(Clear(n.Position,next,n)){n.Position=next;}else{n.Relativistic=false;n.EscapeDriving=false;n.Spool=0;n.EscapeRoute=null;n.Velocity=Vector3.zero;}
         }
+        private static float CombatMountWeight(AuthoredWeaponMount m)
+        {
+            var d=WeaponDefinition.Get(m.weapon);
+            return d.Damage*(m.weapon==WeaponKind.Missile?Mathf.Max(1,m.salvo):1)/Mathf.Max(.1f,d.Reload+d.BeamDuration)*(m.group==WeaponGroup.Primary?1.3f:m.group==WeaponGroup.Tertiary?.35f:1f);
+        }
+        private static float PreferredCombatDistance(Npc n)
+        {
+            var a=n.Armament;float sum=0,weight=0;
+            if(a!=null)foreach(var m in a.mounts){float w=CombatMountWeight(m);sum+=WeaponDefinition.Get(m.weapon).Range*w;weight+=w;}
+            return Mathf.Max(n.Definition.visualLength*2+8,weight>0?sum/weight*.65f:50f);
+        }
+        private static Vector3 ChooseCombatHeading(Npc n,Vector3 toward,float distance)
+        {
+            var a=n.Armament;if(a==null||a.mounts.Length==0)return toward;
+            float best=float.NegativeInfinity;Vector3 heading=toward;
+            for(int i=0;i<36;i++){
+                float offset=i*10f;Vector3 candidate=Quaternion.AngleAxis(-offset,Vector3.up)*toward;
+                float score=0;
+                foreach(var m in a.mounts){
+                    var d=WeaponDefinition.Get(m.weapon);
+                    float error=Mathf.Abs(Mathf.DeltaAngle(m.bearing,offset));
+                    if(error>m.arc*.5f)continue;
+                    float reach=distance<=d.Range?1f:Mathf.Clamp01(d.Range/Mathf.Max(1,distance))*.45f;
+                    score+=CombatMountWeight(m)*reach*(.8f+.2f*(1-error/Mathf.Max(1,m.arc*.5f)));
+                }
+                score-=Vector3.Angle(n.FlightHeading,candidate)*.025f;
+                if(score>best){best=score;heading=candidate;}
+            }
+            return heading;
+        }
         private void AdvanceTestEnemy(Npc npc,float dt,Vector3 observer)
         {
             if(npc.Incident!=null)observer=npc.Incident.LastPosition;else if(ContactAvailable(npc.CombatOpponent))observer=npc.CombatOpponent.Position;
@@ -1266,14 +1301,21 @@ namespace UniCom.Prototype
             if(npc.Intent==CombatIntent.Routine){CombatMove(npc,Vector3.zero,dt);return;}
             Vector3 delta=observer-npc.Position;delta.y=0;
             float distance=delta.magnitude;Vector3 toward=distance>.01f?delta/distance:Vector3.forward;
-            bool tactical=npc.Authority!=Organization.None&&npc.Intent==CombatIntent.Withdraw;
+            bool withdrawing=npc.Intent==CombatIntent.Withdraw&&!npc.NeverRetreat;
             float enemyRange=ContactAvailable(npc.CombatOpponent)?npc.CombatOpponent.FireRange:ObservedEnemyFireRange;
-            float preferred=tactical?Mathf.Max(20,enemyRange+Mathf.Max(15f,enemyRange*.1f)):Mathf.Max(20,npc.FireRange*(npc.Intent==CombatIntent.Withdraw?.95f:npc.Intent==CombatIntent.Defend?.8f:.6f));
+            float preferred=PreferredCombatDistance(npc);
+            if(withdrawing)preferred=Mathf.Max(preferred,enemyRange*1.15f+15f);
             float speed=npc.Definition.maxSpeed*npc.PropulsionFactor;
             float radial=Mathf.Clamp((distance-preferred)*.8f,-speed,speed);
-            if(npc.Intent==CombatIntent.Withdraw&&!tactical)radial=Mathf.Min(radial,-speed*.5f);
+            if(withdrawing)radial=Mathf.Min(radial,-speed*.35f);
             Vector3 tangent=Vector3.Cross(Vector3.up,toward)*(npc.Id%2==0?1:-1);
-            Vector3 desired=toward*radial+tangent*speed*.2f+ (ContactAvailable(npc.CombatOpponent)?npc.CombatOpponent.Velocity:CombatTargetVelocity)*.6f;
+            bool light=npc.Definition.shipType=="shuttle"||npc.Definition.shipType=="corvette";
+            float orbit=light?.55f:.22f;
+            if(npc.Intent==CombatIntent.Defend)orbit=Mathf.Max(orbit,.45f);
+            if(distance>preferred*1.6f)orbit*=.25f;
+            Vector3 targetVelocity=ContactAvailable(npc.CombatOpponent)?npc.CombatOpponent.Velocity:CombatTargetVelocity;
+            npc.CombatHeading=ChooseCombatHeading(npc,toward,distance);
+            Vector3 desired=toward*radial+tangent*speed*orbit+targetVelocity*.8f;
             CombatMove(npc,Vector3.ClampMagnitude(desired,speed),dt);
         }
         public void Tick(float dt, Vector3 observer)
