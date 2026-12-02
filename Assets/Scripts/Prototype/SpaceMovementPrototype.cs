@@ -85,6 +85,65 @@ namespace UniCom.Prototype
         private bool galaxyStarted;
         private bool randomSystemSpawn;
         private string galaxySeedText;
+        private const int PilotNameMaxLength=14;
+        private string pilotName="";
+        // Independent of the galaxy seed and simulation RNG.
+        private readonly System.Random pilotNameRandom=new System.Random();
+        private static readonly string[] PilotFirstNames={
+            "Ada","Anya","Arlen","Asa","Avery","Bren","Cass","Cora","Dax","Eden","Eli","Ember",
+            "Ezra","Finn","Gideon","Hana","Ilya","Iris","Jace","Juno","Kai","Kira","Leif","Lena",
+            "Mara","Mika","Nadia","Niko","Noa","Orin","Rafe","Rhea","Rian","Rook","Sana","Soren",
+            "Tala","Tess","Vera","Yara","Zane","Zoya"
+        };
+        private static readonly string[] PilotLastNames={
+            "Arden","Ash","Baird","Black","Cross","Dane","Drake","Dunn","Falk","Fenn","Flint","Frost",
+            "Hale","Hart","Hayes","Holt","Kade","Kerr","Khan","Kross","Lane","Lin","Locke","Marek",
+            "Morrow","Nash","Quill","Reed","Reyes","Roth","Shaw","Singh","Sloane","Soto","Stone",
+            "Sykes","Vale","Vance","Vega","Ward","Wren","Yu"
+        };
+        private static readonly string[] PilotMonikers={
+            "Afterburn","Anvil","Ashfall","Banshee","Blackout","Bolt","Brimstone","Cipher","Cinder",
+            "Crow","Deadeye","Drifter","Echo","Fable","Ghost","Graves","Havoc","Hex","Hush","Jackal",
+            "Jinx","Kestrel","Knuckles","Latch","Mantis","Moth","Null","Onyx","Patch","Pike","Ransom",
+            "Razor","Rivet","Rook","Rust","Saint","Scorch","Scrap","Shade","Shiver","Sparks","Suture",
+            "Switch","Throttle","Vex","Viper","Wraith","Wrench","Zero"
+        };
+        private static readonly string[] PilotEpithets={
+            "Ash Widow","Bad Penny","Black Lung","Blind Jack","Bone Doctor","Brake Rat","Burnt Halo",
+            "Chrome Saint","Cold Iron","Crater Kid","Dead Signal","Dust Devil","Dust Mother","Gas Mask",
+            "Gravel King","Grim Sally","Half Pint","Hot Wire","Iron Moth","Junk Prophet","Last Rites",
+            "Mad Mercy","Milk Teeth","Old Static","Oil Witch","Pale Rider","Rat King","Red Knuckle",
+            "Road Rash","Rust Baron","Rust Queen","Sable Hex","Salt Jack","Scrap Angel","Shrapnel Sue",
+            "Six Nails","Skull Driver","Slag Jack","Smoke Eater","Soot Sister","Spare Parts","Tin King",
+            "Torque Witch","Waste Walker","White Noise","Wreck Queen","Zero Mercy"
+        };
+        private string PickPilotNamePart(string[] pool)=>pool[pilotNameRandom.Next(pool.Length)];
+        private void RandomizePilotName()
+        {
+            string candidate;
+            do{
+                switch(pilotNameRandom.Next(3)){
+                    case 0: candidate=PickPilotNamePart(PilotFirstNames)+" "+PickPilotNamePart(PilotLastNames);break;
+                    case 1: candidate=PickPilotNamePart(PilotMonikers);break;
+                    default: candidate=PickPilotNamePart(PilotEpithets);break;
+                }
+            }while(candidate.Length>PilotNameMaxLength||candidate==pilotName);
+            pilotName=candidate;
+        }
+        private string NormalizePilotName(string value)
+        {
+            if(string.IsNullOrEmpty(value))return "";
+            // Keep a single plain-text line, allowing letters, numbers, spaces and punctuation.
+            var clean=new System.Text.StringBuilder(PilotNameMaxLength);
+            foreach(char c in value){
+                if(char.IsControl(c)||char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.Format||
+                    char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.LineSeparator||
+                    char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.ParagraphSeparator)continue;
+                if(clean.Length>=PilotNameMaxLength)break;
+                clean.Append(c);
+            }
+            return clean.ToString();
+        }
         private int galaxyStarCount = 500;
         private static readonly int[] GalaxyStarPresets = { 100, 500, 1000 };
         private string galaxySeedError = "";
@@ -104,6 +163,8 @@ namespace UniCom.Prototype
                 return;
             }
             galaxySeedError = "";
+            pilotName=NormalizePilotName(pilotName).Trim();
+            if(string.IsNullOrEmpty(pilotName))RandomizePilotName();
             galaxy = new GalaxyChunkPrototype(transform, seed, galaxyStarCount);
             CreateArena();
             galaxy.Generate();
@@ -170,26 +231,35 @@ namespace UniCom.Prototype
         {
             const float margin=12f;
             float width=Mathf.Min(480f,Screen.width-2*margin);
-            float side=Mathf.Max(48f,Mathf.Min(128f,Mathf.Min(width-36f,Screen.height-420f)));
+            float side=Mathf.Max(48f,Mathf.Min(128f,Mathf.Min(width-36f,Screen.height-456f)));
             float portraitSection=side+64f;
-            float height=330f+portraitSection;
+            float height=366f+portraitSection;
             var outer=new Rect((Screen.width-width)*.5f,Mathf.Max(margin,(Screen.height-height)*.5f),width,height);
             GUI.Box(outer,"UNICOM | GALAXY SETUP");
             DrawPortraitSetup(new Rect(outer.x,outer.y+26f,width,portraitSection),side);
             // Preserve the original setup controls and their spacing below the portrait.
-            var panel=new Rect(outer.x,outer.y+portraitSection,width,330f);
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 32f, width - 36f, 22f),
+            var panel=new Rect(outer.x,outer.y+portraitSection,width,366f);
+            GUI.Label(new Rect(panel.x+18f,panel.y+32f,100f,22f),"Name:");
+            GUI.SetNextControlName("PilotName");
+            var nameStyle=new GUIStyle(GUI.skin.textField){fontStyle=FontStyle.Normal,richText=false};
+            pilotName=NormalizePilotName(GUI.TextField(new Rect(panel.x+125f,panel.y+30f,width-245f,26f),
+                pilotName??"",PilotNameMaxLength,nameStyle));
+            if(GUI.Button(new Rect(panel.x+width-114f,panel.y+30f,96f,26f),"Random")){
+                GUI.FocusControl(null);
+                RandomizePilotName();
+            }
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 68f, width - 36f, 22f),
                 "Enter a seed to reproduce a galaxy, or generate a new one.");
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 65f, 100f, 22f), "Seed");
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 101f, 100f, 22f), "Seed");
             GUI.SetNextControlName("GalaxySeed");
-            galaxySeedText = GUI.TextField(new Rect(panel.x + 125f, panel.y + 63f,
+            galaxySeedText = GUI.TextField(new Rect(panel.x + 125f, panel.y + 99f,
                 width - 245f, 26f), galaxySeedText ?? "");
-            if (GUI.Button(new Rect(panel.x + width - 114f, panel.y + 63f, 96f, 26f), "Random Seed"))
+            if (GUI.Button(new Rect(panel.x + width - 114f, panel.y + 99f, 96f, 26f), "Random Seed"))
             {
                 GUI.FocusControl(null);
                 RandomizeGalaxySeed();
             }
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 101f, width - 36f, 22f), "Star systems");
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 137f, width - 36f, 22f), "Star systems");
             float presetWidth = (width - 48f) / 3f;
             string[] labels = { "100\nSmall", "500\nNormal", "1000\nLarge" };
             var presetStyle = new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleCenter };
@@ -197,18 +267,18 @@ namespace UniCom.Prototype
             {
                 int preset = GalaxyStarPresets[i];
                 if (GUI.Toggle(new Rect(panel.x + 18f + i * (presetWidth + 6f),
-                    panel.y + 127f, presetWidth, 48f), galaxyStarCount == preset, labels[i], presetStyle))
+                    panel.y + 163f, presetWidth, 48f), galaxyStarCount == preset, labels[i], presetStyle))
                     galaxyStarCount = preset;
             }
             var recommended = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Italic };
-            GUI.Label(new Rect(panel.x + 24f + presetWidth, panel.y + 175f, presetWidth, 20f), "(Recommended)", recommended);
-            GUI.Label(new Rect(panel.x+18f,panel.y+201f,width-36f,22f),"Starting location");
+            GUI.Label(new Rect(panel.x + 24f + presetWidth, panel.y + 211f, presetWidth, 20f), "(Recommended)", recommended);
+            GUI.Label(new Rect(panel.x+18f,panel.y + 237f,width-36f,22f),"Starting location");
             float spawnWidth=(width-42f)*.5f;
-            if(GUI.Toggle(new Rect(panel.x+18f,panel.y+225f,spawnWidth,30f),!randomSystemSpawn,"Spawn at Sector 001","Button"))randomSystemSpawn=false;
-            if(GUI.Toggle(new Rect(panel.x+24f+spawnWidth,panel.y+225f,spawnWidth,30f),randomSystemSpawn,"Spawn in Random System","Button"))randomSystemSpawn=true;
-            if (GUI.Button(new Rect(panel.x + 18f, panel.y + 265f, width - 36f, 34f), "START"))
+            if(GUI.Toggle(new Rect(panel.x+18f,panel.y + 261f,spawnWidth,30f),!randomSystemSpawn,"Spawn at Sector 001","Button"))randomSystemSpawn=false;
+            if(GUI.Toggle(new Rect(panel.x+24f+spawnWidth,panel.y + 261f,spawnWidth,30f),randomSystemSpawn,"Spawn in Random System","Button"))randomSystemSpawn=true;
+            if (GUI.Button(new Rect(panel.x + 18f, panel.y + 301f, width - 36f, 34f), "START"))
                 StartGalaxy();
-            GUI.Label(new Rect(panel.x + 18f, panel.y + 302f, width - 36f, 24f),
+            GUI.Label(new Rect(panel.x + 18f, panel.y + 338f, width - 36f, 24f),
                 !string.IsNullOrEmpty(galaxySeedError) ? galaxySeedError :
                 "Save seed and galaxy size to reproduce this galaxy.");
         }
@@ -259,6 +329,7 @@ namespace UniCom.Prototype
         private void Awake()
         {
             RandomizeGalaxySeed();
+            RandomizePilotName();
         }
 
         private static Material MakeMaterial(Color color, bool unlit = false)
