@@ -203,17 +203,26 @@ namespace UniCom.Prototype
             }
         }
         private void ResolveInspection(WorldTraffic.Npc n){
-            if(playerCargo.Quantity(WorldTraffic.Commodity.BlackMarketGoods)<=0){n.InspectionUntil=0;n.InspectionReady=Time.time+300;return;}
+            if(!worldTraffic.PlayerInspectable||n.Retired||Vector3.Distance(n.Position,ship.position)>50f){n.InspectionUntil=0;return;}
+            int system=worldTraffic.SystemAt(ship.position);
+            worldTraffic.PlayerIffActive=ModuleActive("iff");
+            worldTraffic.CompletePlayerIdentityScan(ship.position,n);
+            bool blackMarket=playerCargo.Quantity(WorldTraffic.Commodity.BlackMarketGoods)>0;
+            bool stolen=system>=0&&playerCargo.StolenIn(system,marketTime)>0;
+            if(!blackMarket&&!stolen){n.InspectionUntil=0;n.InspectionReady=Time.time+worldTraffic.InspectionCooldown(n);return;}
             float roll=ModuleActive("jammer")?UnityEngine.Random.value:1;
-            if(roll<.7f||n.InspectionRepeated&&roll<.9f){n.InspectionUntil=0;n.InspectionReady=Time.time+300;return;}
+            if(roll<.7f||n.InspectionRepeated&&roll<.9f){n.InspectionUntil=0;n.InspectionReady=Time.time+worldTraffic.InspectionCooldown(n);return;}
             if(roll<.9f){n.InspectionRepeated=true;n.InspectionUntil=Time.time+3;return;}
-            n.InspectionUntil=0;n.ModuleHostile=true;engagedNpcs.Add(n);worldTraffic.ReportPlayerCrime(n,ship.position,WorldTraffic.CrimeOffence.Smuggling);
-            Log(ShipLog.Category.Warning,"PACE detected contraband. Hostile response initiated.");
+            n.InspectionUntil=0;n.InspectionReady=Time.time+worldTraffic.InspectionCooldown(n);n.ModuleHostile=true;engagedNpcs.Add(n);
+            worldTraffic.ReportPlayerCrime(n,ship.position,WorldTraffic.CrimeOffence.Smuggling);
+            AdjustStandingFromGameplay(-1,"Detected contraband");
+            Log(ShipLog.Category.Warning,n.Authority+" detected "+(stolen?"locally stolen cargo":"contraband")+". Hostile response initiated.");
         }
         private void UpdateInspectionVisuals(){
             if(worldTraffic==null)return;
             worldTraffic.PlayerInspectable=!IsDocked&&!relativisticDriveEngaged&&!playerWrecked&&!lifepodActive&&!ModuleActive("cloak");
             worldTraffic.PlayerCloaked=ModuleActive("cloak");
+            worldTraffic.PlayerIffActive=ModuleActive("iff");
             foreach(var n in worldTraffic.Ships){
                 if(n.InspectionOpponent==null&&n.InspectionUntil>0&&Time.time>=n.InspectionUntil)ResolveInspection(n);
                 if(n.InspectionOpponent!=null||n.InspectionUntil<=0||!worldTraffic.PlayerInspectable){if(inspectionRays.TryGetValue(n,out var old))old.enabled=false;continue;}
@@ -424,7 +433,7 @@ namespace UniCom.Prototype
         }
         private readonly List<(int system,int stationType)> marketSignals=new List<(int,int)>();
         private bool ModuleActive(string id)=>moduleStates.TryGetValue(id,out var s)&&s.active&&ModuleConditions(id,s);
-        private static bool ModuleImplemented(string id)=>id=="cargo_scanner"||id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer";
+        private static bool ModuleImplemented(string id)=>id=="cargo_scanner"||id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer"||id=="iff";
         private void ActivateModule(string id,ModuleState s)
         {
             if(id=="cargo_scanner"){if(s.active){FinishCargoScan("cancelled");return;}if(ModuleConditions(id,s)&&ModuleTargetInRange(id)){cargoScanTarget=selectedNpc;cargoScanEnds=Time.time+3f;s.active=true;Log(ShipLog.Category.Intelligence,"Cargo scan initiated.");}return;}
@@ -646,7 +655,7 @@ namespace UniCom.Prototype
         {
             foreach(string id in InstalledModuleIds)
             {
-                if(ModulePowerRequirement(id)==0||id=="iff")continue;
+                if(ModulePowerRequirement(id)==0)continue;
                 var s=moduleStates[id];
                 var m=ModuleDefinition.Catalogue.FirstOrDefault(a=>a.id==id);
                 PowerRowGeometry(x,y,w,row,out Rect label,out Rect minus,out Rect plus,out Rect cells);
@@ -733,6 +742,7 @@ namespace UniCom.Prototype
                     var d=ship.GetComponent<ShipDurability>();
                     if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
                 }
+                if(id=="iff"&&s.active&&worldTraffic!=null)GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),worldTraffic.PlayerIdentityConcealed(worldTraffic.SystemAt(ship.position))?"Identity concealed":"Identity exposed",label);
                 bool implemented=ModuleImplemented(id);
                 string status=!implemented?"Effect pending":s.active?(id=="cargo_scanner"?"SCANNING "+Mathf.CeilToInt(Mathf.Max(0,cargoScanEnds-Time.time))+"s":"ACTIVE"):Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);

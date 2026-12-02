@@ -565,7 +565,7 @@ namespace UniCom.Prototype
         DrawNavigationBackground(p);GUI.Box(p,GUIContent.none);
         float pad=Mathf.Min(5,p.width*.04f),x=p.x+pad,w=Mathf.Max(1,p.width-2*pad),y=p.y+3;
         SyncModuleStates();
-        int extra=0;foreach(var id in InstalledModuleIds)if(ModulePowerRequirement(id)>0&&id!="iff")extra++;
+        int extra=0;foreach(var id in InstalledModuleIds)if(ModulePowerRequirement(id)>0)extra++;
         float header=Mathf.Min(20,p.height*.12f);
         float row=Mathf.Min(42,Mathf.Max(1,p.height-header-6)/(allocatableSystems.Length+extra));
         var small=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};

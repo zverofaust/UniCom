@@ -92,6 +92,7 @@ namespace UniCom.Prototype
             internal SecurityIncident Incident;
             internal bool DedicatedResponder,SecurityTravel,SecurityTracker;
             internal CrimeOffence ReputationOffences;
+            internal bool AlertPatrol;
             internal List<Vector3> SecurityRoute;
             internal int SecurityRouteIndex,SecuritySearchIndex;
             internal Vector3 SecurityRouteGoal;
@@ -265,6 +266,7 @@ namespace UniCom.Prototype
                 incidents.Add(incident);if(suspect==null)playerIncident=incident;
             }
             AddCriminalSeverity(incident,offences);
+            RaiseSecurityAlert(system,offences);
             // Reports supply a lead. Only local visual recognition can refresh an existing expiry.
             incident.LastPosition=position;incident.LastVelocity=Vector3.zero;incident.LastSensorContact=simulationTime;
             if(witness!=null)AssignIncident(witness,incident);
@@ -310,7 +312,7 @@ namespace UniCom.Prototype
             internal Vector3 CrimePosition,LastKnownAttacker;
             internal float Started,LastAttack;
             internal bool SuppressionAnnounced;
-            internal CrimeOffence Offences,ReportedOffences;
+            internal CrimeOffence Offences,ReportedOffences,AnonymousOffences;
             internal CrimeOffence Pending=>Offences&~ReportedOffences;
             internal bool Reported=>Pending==CrimeOffence.None;
         }
@@ -345,6 +347,7 @@ namespace UniCom.Prototype
                 }
             }
             report.LastAttack=simulationTime;
+            if((report.Offences&offence)==0&&PlayerIdentityConcealed(SystemAt(attackerPosition)))report.AnonymousOffences|=offence;
             report.Offences|=offence;
             Retain(victim,PersistenceReason.Attack,CivilianCommsJamDuration+5f);
             return report;
@@ -379,7 +382,14 @@ namespace UniCom.Prototype
                     CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported the earlier assault; the newer Wanted incident remains active.");
                     continue;
                 }
-                if(!ReportVictimOffences(null,victim,null,report.CrimePosition,pending))continue;
+                var anonymous=pending&report.AnonymousOffences;
+                if(anonymous!=CrimeOffence.None)
+                {
+                    RaiseSecurityAlert(system,anonymous);
+                    CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported "+anonymous+" to ComSec; identity unknown.");
+                }
+                pending&=~anonymous;
+                if(pending==CrimeOffence.None||!ReportVictimOffences(null,victim,null,report.CrimePosition,pending))continue;
                 if(playerIncident!=null)playerIncident.LastPosition=report.LastKnownAttacker;
                 string reason=separated?"outside communications suppression range":expired?"communications suppression expired":"attacker no longer available";
                 CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported "+pending+" to UniCom ("+reason+").");
@@ -467,7 +477,10 @@ namespace UniCom.Prototype
             if(UnreportedVictimOffences(playerIncident,victim,attackerPosition,offence)==CrimeOffence.None)return false;
             // Government vessels self-report; civilian losses require an independent direct witness.
             witness=victim.Authority!=Organization.None?victim:FindCrimeWitness(victim,attackerPosition,system);
-            if(witness==null)return false;
+            if(witness==null)
+            {
+                ScheduleDiscovery(system,offence);return false;
+            }
             var availableWitness=witness!=victim&&(witness.Incident==null||witness.Incident==playerIncident)?witness:null;
             return ReportVictimOffences(null,victim,availableWitness,attackerPosition,offence);
         }
@@ -577,6 +590,72 @@ namespace UniCom.Prototype
             n.SecurityTravel=false;n.SecurityRoute=null;StopNpcDrive(n);
             if(n.DedicatedResponder&&!n.HailRestrained)n.Retired=true;
         }
+        private sealed class LocalSecurityAlert
+        {
+            internal int Level;
+            internal float NextDecay,NextDeployment;
+        }
+        private sealed class PendingDiscovery {internal int System;internal CrimeOffence Offence;internal float Due;}
+        private readonly Dictionary<int,LocalSecurityAlert> localSecurityAlerts=new Dictionary<int,LocalSecurityAlert>();
+        private readonly List<PendingDiscovery> pendingDiscoveries=new List<PendingDiscovery>();
+        public int SystemSecurityAlert(int system)=>localSecurityAlerts.TryGetValue(system,out var alert)?alert.Level:0;
+        private void ScheduleDiscovery(int system,CrimeOffence offence)
+        {
+            if(system>=0&&galaxy.Stars[system].UniComAuthority>0)
+                pendingDiscoveries.Add(new PendingDiscovery{System=system,Offence=offence,Due=simulationTime+120f});
+        }
+        private void RaiseSecurityAlert(int system,CrimeOffence offences)
+        {
+            if(system<0||galaxy.Stars[system].UniComAuthority<=0)return;
+            var relevant=offences&~(CrimeOffence.StandingRestriction|CrimeOffence.FailureToComply);
+            if(relevant==CrimeOffence.None)return;
+            int severity=CrimeSeverity(relevant);
+            int increase=severity>=150?3:severity>=30?2:1;
+            if(!localSecurityAlerts.TryGetValue(system,out var alert))
+                localSecurityAlerts[system]=alert=new LocalSecurityAlert();
+            int old=alert.Level;
+            alert.Level=Mathf.Min(5,alert.Level+increase);
+            alert.NextDecay=simulationTime+300f;
+            if(alert.Level>old)
+            {
+                alert.NextDeployment=simulationTime+10f;
+                if(SystemAt(trafficObserver)==system)CivilianCrimeMessage?.Invoke("ComSec: "+galaxy.Stars[system].Name+" Security Alert increased to "+alert.Level+".");
+            }
+        }
+        private void UpdateLocalSecurityAlerts()
+        {
+            for(int i=pendingDiscoveries.Count-1;i>=0;i--)
+            {
+                var discovery=pendingDiscoveries[i];if(simulationTime<discovery.Due)continue;
+                pendingDiscoveries.RemoveAt(i);RaiseSecurityAlert(discovery.System,discovery.Offence);
+                if(SystemAt(trafficObserver)==discovery.System)CivilianCrimeMessage?.Invoke("ComSec: missing vessel reported. Suspect unidentified.");
+            }
+            foreach(var entry in localSecurityAlerts)
+            {
+                int system=entry.Key;var alert=entry.Value;
+                if(alert.Level>0&&simulationTime>=alert.NextDecay)
+                {
+                    alert.Level--;alert.NextDecay=simulationTime+300f;
+                    if(SystemAt(trafficObserver)==system)CivilianCrimeMessage?.Invoke("ComSec: Security Alert reduced to "+alert.Level+".");
+                }
+                if(!IsSystemActive(system)||simulationTime<alert.NextDeployment)continue;
+                alert.NextDeployment=simulationTime+20f;
+                int authority=galaxy.Stars[system].UniComAuthority;
+                int desired=alert.Level==0?0:Mathf.Min(8,Mathf.CeilToInt(alert.Level*(.5f+authority*.1f)));
+                var extras=ships.FindAll(n=>!n.Retired&&n.AlertPatrol&&n.Home.SystemIndex==system);
+                for(int i=extras.Count-1;i>=desired;i--)if(extras[i].Incident==null&&!extras[i].HailRestrained&&Vector3.Distance(extras[i].Position,trafficObserver)>VisualSightRange)extras[i].Retired=true;
+                if(extras.Count>=desired||!ports.TryGetValue(system,out var sites)||sites.Count==0)continue;
+                // Checkpoints are tied to infrastructure, not to the suspect's position.
+                var site=sites[random.Next(sites.Count)];
+                if(Vector3.Distance(site.Position,trafficObserver)<600f)continue;
+                int before=ships.Count;
+                SpawnAuthorityShip(system,alert.Level>=4&&extras.Count%2==1?Organization.ComSec:Organization.PACE,site,sites,authority>=8?2:authority>=4?1:0,extras.Count,alert.Level<3);
+                if(ships.Count>before)ships[ships.Count-1].AlertPatrol=true;
+            }
+        }
+        private float InspectionRadius(Npc n)=>80f+SystemSecurityAlert(n.Home.SystemIndex)*20f;
+        internal float InspectionCooldown(Npc n)=>Mathf.Max(60f,300f-SystemSecurityAlert(n.Home.SystemIndex)*45f);
+        private bool CanInspect(Npc n)=>n.Authority==Organization.PACE||n.Authority==Organization.ComSec;
         private int ResponseCapacity(SecurityIncident incident)=>Mathf.Min(12,1+(incident.Authority-1)/3+(incident.Level-1)*2);
         private float ResponseInterval(SecurityIncident incident)
         {
@@ -627,6 +706,20 @@ namespace UniCom.Prototype
             }
             incident.ResponseWaves++;
         }
+        public bool PlayerIffActive;
+        private int identifiedIffSystem=-1;
+        internal bool PlayerIdentityConcealed(int system)=>PlayerIffActive&&identifiedIffSystem!=system;
+        internal bool CompletePlayerIdentityScan(Vector3 position,Npc scanner)
+        {
+            int system=SystemAt(position);
+            if(system<0||scanner==null)return false;
+            bool exposed=PlayerIdentityConcealed(system);
+            if(exposed){identifiedIffSystem=system;CivilianCrimeMessage?.Invoke("ComSec: IFF identity resolved by security scan.");}
+            int authority=galaxy.Stars[system].UniComAuthority;
+            if(authority>0&&authority*100-PlayerStandingTenths>=1100&&(playerIncident==null||!InJurisdiction(playerIncident,position)))
+                ReportIncident(null,scanner,position,CrimeOffence.StandingRestriction);
+            return exposed;
+        }
         public int PlayerStandingTenths; // Legacy field name: displayed Standing is hundredths.
         public event Action<int,string> PlayerStandingChanged;
         private void UpdateStandingRestriction(Vector3 observer)
@@ -635,7 +728,7 @@ namespace UniCom.Prototype
             int system=SystemAt(observer);
             if(system<0)return;
             int authority=galaxy.Stars[system].UniComAuthority;
-            if(authority<=0||authority*100-PlayerStandingTenths<1100)return;
+            if(authority<=0||authority*100-PlayerStandingTenths<1100||PlayerIdentityConcealed(system))return;
             if(playerIncident!=null&&InJurisdiction(playerIncident,observer))return;
             foreach(var n in ships)
             {
@@ -736,25 +829,25 @@ namespace UniCom.Prototype
             float distance=Vector3.Distance(n.Position,observer);
             if(PlayerCloaked&&distance>25){n.ModuleHostile=false;n.TestAggressive=false;}
             if(n.ModuleHostile){AdvanceTestEnemyPursuit(n,dt,observer);return true;}
-            if(n.Authority!=Organization.PACE||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>80||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;return false;}
+            if(!CanInspect(n)||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>InspectionRadius(n)||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;return false;}
             if(distance>50){n.SetProfile(ReactorProfile.Interception);n.InspectionUntil=0;n.Velocity=SteerVelocity(n,(observer-n.Position).normalized*Mathf.Min(n.Definition.maxSpeed*n.PropulsionFactor,Mathf.Sqrt(20f*(distance-50f))),dt);if(Clear(n.Position,n.Position+n.Velocity*dt,n))n.Position+=n.Velocity*dt;else n.Velocity=Vector3.zero;}
             else {n.Velocity=Vector3.zero;if(n.InspectionUntil<=0){n.InspectionUntil=Time.time+3;n.InspectionRepeated=false;}}
             return true;
         }
         private bool AdvanceCivilianInspection(Npc n,float dt){
-            if(n.Authority!=Organization.PACE||!ContactAvailable(n)||n.Relativistic||n.ModuleTowed||Time.time<n.ModuleStunnedUntil||n.ModuleHostile||n.CombatOpponent!=null)return false;
+            if(!CanInspect(n)||!ContactAvailable(n)||n.Relativistic||n.ModuleTowed||Time.time<n.ModuleStunnedUntil||n.ModuleHostile||n.CombatOpponent!=null)return false;
             var target=n.InspectionOpponent;
-            if(!ContactAvailable(target)||target.Relativistic||target.CombatOpponent!=null||Vector3.Distance(n.Position,target.Position)>80f){
+            if(!ContactAvailable(target)||target.Relativistic||target.CombatOpponent!=null||Vector3.Distance(n.Position,target.Position)>InspectionRadius(n)){
                 n.InspectionOpponent=null;n.InspectionUntil=0;
                 if(simulationTime<n.NextCivilianInspection||Time.time<n.InspectionReady)return false;
                 n.NextCivilianInspection=simulationTime+10f;
-                float best=80f;
+                float best=InspectionRadius(n);
                 foreach(var candidate in ships){
                     if(candidate==n||!ContactAvailable(candidate)||candidate.Relativistic||candidate.Authority!=Organization.None||candidate.TestEnemy||candidate.CombatOpponent!=null)continue;
                     float d=Vector3.Distance(n.Position,candidate.Position);
                     if(d<best){best=d;target=candidate;}
                 }
-                if(best>=80f)return false;
+                if(best>=InspectionRadius(n))return false;
                 n.InspectionOpponent=target;
             }
             float distance=Vector3.Distance(n.Position,target.Position);
@@ -764,7 +857,7 @@ namespace UniCom.Prototype
             if(distance>50f){n.InspectionUntil=0;return true;}
             if(n.InspectionUntil<=0)n.InspectionUntil=Time.time+3f;
             if(Time.time>=n.InspectionUntil){
-                n.InspectionUntil=0;n.InspectionOpponent=null;n.InspectionReady=Time.time+300f;
+                n.InspectionUntil=0;n.InspectionOpponent=null;n.InspectionReady=Time.time+InspectionCooldown(n);
                 if(target.Cargo.Quantity(Commodity.BlackMarketGoods)>0){n.CombatOpponent=target;target.CombatOpponent=n;n.DecisionAt=target.DecisionAt=0;ReportIncident(target,n,target.Position,CrimeOffence.Smuggling);}
             }
             return true;
@@ -1889,6 +1982,7 @@ namespace UniCom.Prototype
         public void Tick(float dt, Vector3 observer)
         {
             trafficObserver=observer;
+            if(identifiedIffSystem>=0&&SystemAt(observer)!=identifiedIffSystem)identifiedIffSystem=-1;
             ObservePosition(observer);
             tickAccumulator += dt;
             while (tickAccumulator >= Step)
@@ -1896,6 +1990,7 @@ namespace UniCom.Prototype
                 tickAccumulator -= Step;
                 simulationTime += Step;
                 ExpireSystems();
+                UpdateLocalSecurityAlerts();
                 UpdateStandingRestriction(observer);
                 UpdateCivilianAssaultReports(observer);
                 UpdateSecurity(observer);
