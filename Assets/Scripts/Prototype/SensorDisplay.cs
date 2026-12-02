@@ -1723,7 +1723,7 @@ namespace UniCom.Prototype
             else GUI.Label(rect,"PILOT",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=11});
         }
         // Fixed top HUD; the central location block uses two row heights.
-        private float PlayerStatusBarHeight=>Mathf.Clamp(Screen.height*.052f,38f,48f);
+        private float PlayerStatusBarHeight=>Mathf.Clamp(Screen.height*.026f,19f,24f);
         private Rect PlayerStatusCardRect()=>new Rect(0,0,Screen.width,PlayerStatusBarHeight);
         private Rect PlayerLocationRect()
         {
@@ -1744,9 +1744,22 @@ namespace UniCom.Prototype
         {
             if(rect.width<=2f)return;
             DrawReadoutInset(rect);
-            float split=rect.height*.42f;
-            GUI.Label(new Rect(rect.x+3,rect.y+1,Mathf.Max(0,rect.width-6),split),label,caption);
-            GUI.Label(new Rect(rect.x+3,rect.y+split,Mathf.Max(0,rect.width-6),rect.height-split-1),value,valueStyle);
+            // Keep the caption and value on one baseline, centered as a pair.
+            var labelStyle=new GUIStyle(caption){alignment=TextAnchor.MiddleLeft,padding=new RectOffset(0,0,0,0)};
+            var dataStyle=new GUIStyle(valueStyle){alignment=TextAnchor.MiddleLeft,padding=new RectOffset(0,0,0,0)};
+            float available=Mathf.Max(0,rect.width-6),gap=4f;
+            var labelContent=new GUIContent(label);var dataContent=new GUIContent(value);
+            float labelWidth=labelStyle.CalcSize(labelContent).x,dataWidth=dataStyle.CalcSize(dataContent).x;
+            while(labelWidth+gap+dataWidth>available&&(labelStyle.fontSize>9||dataStyle.fontSize>9)){
+                labelStyle.fontSize=Mathf.Max(9,labelStyle.fontSize-1);
+                dataStyle.fontSize=Mathf.Max(9,dataStyle.fontSize-1);
+                labelWidth=labelStyle.CalcSize(labelContent).x;dataWidth=dataStyle.CalcSize(dataContent).x;
+            }
+            float start=rect.x+Mathf.Max(3f,(rect.width-labelWidth-gap-dataWidth)*.5f);
+            labelWidth=Mathf.Min(labelWidth,Mathf.Max(0,available-gap));
+            GUI.Label(new Rect(start,rect.y,labelWidth,rect.height),labelContent,labelStyle);
+            float dataX=start+labelWidth+gap;
+            GUI.Label(new Rect(dataX,rect.y,Mathf.Max(0,rect.xMax-3f-dataX),rect.height),dataContent,dataStyle);
         }
         private void DrawPlayerStatusCard()
         {
@@ -1755,39 +1768,39 @@ namespace UniCom.Prototype
             Rect p=PlayerStatusCardRect(),location=PlayerLocationRect();
             DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
             DrawPlayerPortrait(new Rect(0,0,p.height,p.height));
-            int smallFont=Screen.width<1100?9:10,largeFont=Screen.width<1100?11:13;
+            int smallFont=Screen.width<1100?10:11,largeFont=Screen.width<1100?10:12;
             var caption=new GUIStyle(GUI.skin.label){fontSize=smallFont,alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip};
             caption.normal.textColor=new Color(.62f,.76f,.84f);
             var valueStyle=new GUIStyle(GUI.skin.label){fontSize=largeFont,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip};
             float leftX=p.height+2f,leftWidth=Mathf.Max(0,location.xMin-leftX-2f);
             float nameWidth=leftWidth*.40f,ageWidth=leftWidth*.30f;
-            DrawStatusCell(new Rect(leftX,2,nameWidth-2,p.height-4),"PILOT","[Player Name]",caption,valueStyle);
-            DrawStatusCell(new Rect(leftX+nameWidth,2,ageWidth-2,p.height-4),"AGE",PlayerAgeLabel(),caption,valueStyle);
-            DrawStatusCell(new Rect(leftX+nameWidth+ageWidth,2,leftWidth-nameWidth-ageWidth,p.height-4),"STANDING",FederationStanding.ToString("+0.0;-0.0;0.0"),caption,valueStyle);
+            DrawStatusCell(new Rect(leftX,2,nameWidth-2,p.height-4),"Pilot","[Player Name]",caption,valueStyle);
+            DrawStatusCell(new Rect(leftX+nameWidth,2,ageWidth-2,p.height-4),"Age",PlayerAgeLabel(),caption,valueStyle);
+            DrawStatusCell(new Rect(leftX+nameWidth+ageWidth,2,leftWidth-nameWidth-ageWidth,p.height-4),"Standing",FederationStanding.ToString("+0.0;-0.0;0.0"),caption,valueStyle);
 
             // Reserve the rightmost portion for the existing Devtools toggle.
             float rightX=location.xMax+2f,rightWidth=Mathf.Max(0,GlobalDevtoolsButton.xMin-rightX-4f);
             float bankWidth=rightWidth*.43f;
-            DrawStatusCell(new Rect(rightX,2,bankWidth-2,p.height-4),"CREDITS (BANK)",playerBankCredits.ToString("N0"),caption,valueStyle);
+            DrawStatusCell(new Rect(rightX,2,bankWidth-2,p.height-4),"Bank Credits",playerBankCredits.ToString("N0"),caption,valueStyle);
             int wanted=worldTraffic==null?0:worldTraffic.PlayerWantedLevel;
             int alert=worldTraffic==null?0:worldTraffic.PlayerAlertLevel;
             var status=new GUIStyle(valueStyle);
             if(wanted>0)status.normal.textColor=new Color(1f,.35f,.25f);
-            DrawStatusCell(new Rect(rightX+bankWidth,2,rightWidth-bankWidth,p.height-4),"WANTED",
+            DrawStatusCell(new Rect(rightX+bankWidth,2,rightWidth-bankWidth,p.height-4),"Wanted",
                 wanted>0?"Level "+wanted+" • "+WantedCountdown():alert>0?"Level "+alert+" • Outside jurisdiction":"None",caption,status);
 
             DrawOpaqueDockingBackground(location);GUI.Box(location,GUIContent.none);
             int system=CurrentMapSystem();
             string systemName=system>=0?galaxy.Stars[system].Name:"Interstellar space";
             float rowHeight=p.height,authorityWidth=location.width*.30f;
-            DrawStatusCell(new Rect(location.x+3,3,location.width-authorityWidth-5,rowHeight-5),"LOCATION",systemName,caption,valueStyle);
-            DrawStatusCell(new Rect(location.xMax-authorityWidth,3,authorityWidth-3,rowHeight-5),"AUTHORITY",system>=0?galaxy.Stars[system].UniComAuthority+"/10":"—",caption,valueStyle);
+            DrawStatusCell(new Rect(location.x+3,3,location.width-authorityWidth-5,rowHeight-5),"Location",systemName,caption,valueStyle);
+            DrawStatusCell(new Rect(location.xMax-authorityWidth,3,authorityWidth-3,rowHeight-5),"Authority",system>=0?galaxy.Stars[system].UniComAuthority+"/10":"—",caption,valueStyle);
             var region=galaxy.GetRegion(ship.position);
             string rim=region==GalaxyChunkPrototype.GalacticRegion.FirstSector?"First Sector":region==GalaxyChunkPrototype.GalacticRegion.Core?"The Core":region==GalaxyChunkPrototype.GalacticRegion.Mids?"The Mids":"The Rim";
             float column=(location.width-6)/3f,lowerY=rowHeight+1f;
-            DrawStatusCell(new Rect(location.x+3,lowerY,column-2,rowHeight-4),"SECTOR",galaxy.GetSector(ship.position).ToString("000"),caption,valueStyle);
-            DrawStatusCell(new Rect(location.x+3+column,lowerY,column-2,rowHeight-4),"RIM",rim,caption,valueStyle);
-            DrawStatusCell(new Rect(location.x+3+column*2,lowerY,column,rowHeight-4),"QUADRANT",galaxy.QuadrantName(ship.position),caption,valueStyle);
+            DrawStatusCell(new Rect(location.x+3,lowerY,column-2,rowHeight-4),"Sector",galaxy.GetSector(ship.position).ToString("000"),caption,valueStyle);
+            DrawStatusCell(new Rect(location.x+3+column,lowerY,column-2,rowHeight-4),"Rim",rim,caption,valueStyle);
+            DrawStatusCell(new Rect(location.x+3+column*2,lowerY,column,rowHeight-4),"Quadrant",galaxy.QuadrantName(ship.position),caption,valueStyle);
             GUI.depth=previousDepth;
         }
         private void DrawFlightHud()
@@ -1801,7 +1814,7 @@ namespace UniCom.Prototype
         private bool developmentNightShadows = true;
         private bool devtoolsVisible;
         private bool showAllStellarObjects;
-        private Rect GlobalDevtoolsButton => new Rect(Screen.width - 104f, Mathf.Max(0,(PlayerStatusBarHeight-26f)*.5f), 100f, 26f);
+        private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
         private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,555f));
