@@ -1817,12 +1817,13 @@ namespace UniCom.Prototype
                 }
             }
             BeginWindowInput();
-            DrawRouted(5,DrawGlobalDevtools);
-            if(injectFundsOpen){EndWindowInput();return;}
             DrawRouted(0, DrawFlightHud);
             if(UnifiedFlight)DrawRouted(11,DrawUnifiedHud);
             foreach(int id in windowOrder.ToArray())
                 if(WindowVisible(id))DrawRouted(id,()=>DrawManagedWindow(id));
+            // IMGUI paints later controls over earlier controls within this OnGUI.
+            // Input routing already gives Devtools priority over other windows.
+            DrawRouted(5,DrawGlobalDevtools);
 
             EndWindowInput();
         }
@@ -1974,6 +1975,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,555f));
         private void DrawGlobalDevtools()
         {
+            int previousDepth=GUI.depth;
             GUI.depth = -100;
             devtoolsVisible = GUI.Toggle(GlobalDevtoolsButton, devtoolsVisible, "Devtools", "Button");
             if (devtoolsVisible)
@@ -1999,7 +2001,7 @@ namespace UniCom.Prototype
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }
             else {teleportEnabled=false;combatTestDropdown=playerShipDropdown=false;if(draggingPanel==5)draggingPanel=0;}
-            GUI.depth = 0;
+            GUI.depth = previousDepth;
         }
         private bool combatTestDropdown,playerShipDropdown;
         private Rect CombatShipDropdownRect(Rect panel)

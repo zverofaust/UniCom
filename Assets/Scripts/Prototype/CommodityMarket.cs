@@ -81,6 +81,9 @@ namespace UniCom.Prototype
         }
         private bool Eligible(Commodity c,bool sells)
         {
+            // Havens fence contraband: Black Market Goods are purchase-only.
+            // Other commodities retain normal Haven wildcard availability.
+            if(station.StationType==Archetype.PirateHaven && c==Commodity.BlackMarketGoods)return !sells;
             if(Wildcard)return rng.NextDouble()<.65;
             if(sells)return PrimaryExport(c) || (c==Commodity.BlackMarketGoods && rng.NextDouble()<.12);
             return rng.NextDouble()<(PrimaryImport(c)?.90:PrimaryExport(c)?.08:.25);

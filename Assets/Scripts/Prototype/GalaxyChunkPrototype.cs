@@ -580,11 +580,33 @@ namespace UniCom.Prototype
 
         // Independent placement stream: ordinary stars, colonies and stations keep
         // their original seeded generation. An outlaw station is not a colony.
+        private static readonly string[] PirateHavenNames =
+        {
+            "Blackwake Station", "Deadfall Station", "Widow's Watch Station", "Redoubt Station",
+            "Grimhook Station", "Razorwind Station", "Blackglass Station", "Duskspire Station",
+            "Raven's Rest Station", "Ashen Crown Station", "Iron Wraith Station", "Last Light Station",
+            "Port Malice", "Port Cutlass", "Port Revenant", "Port Scourge", "Port Vengeance",
+            "Port Blackthorn", "Port Ransom", "Port Gallows", "Port Corsair", "Port Nightfall",
+            "Port Dagger", "Port Ruin",
+            "Blackwater", "Gravesend", "Bloodwake", "Freehold", "Hellmouth", "Wraithhold",
+            "Gallowsreach", "Deadlock", "Nevermore", "Riftwatch", "Dreadmoor", "Roguehaven",
+            "The Noose", "The Sunder", "The Hollow", "The Devil's Anchorage",
+            "Fort Misfortune", "Smuggler's Rest", "The Broken Crown", "Traitor's Reach",
+            "Widow's Run", "Dead Man's Reach", "The Last Refuge", "The Gilded Skull"
+        };
+
         private void GeneratePirateHavens(JumpNetworkPrototype network)
         {
             int target=RequestedStarCount>=1000?5:RequestedStarCount>=500?3:RequestedStarCount>=100?1:0;
             if(target==0)return;
             var random=new System.Random(unchecked(GalaxySeed ^ 0x50495241));
+            // Keep names independent of the orbital and system-selection rolls.
+            var nameRandom=new System.Random(unchecked(GalaxySeed ^ 0x48415645));
+            var availableNames=new List<string>(PirateHavenNames);
+            var usedNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var body in Bodies)usedNames.Add(body.Name);
+            availableNames.RemoveAll(name=>usedNames.Contains(name));
+            bool rimOnly=RequestedStarCount<500;
             var hosts=new Dictionary<int,List<Body>>();
             foreach(var body in Bodies)
             {
@@ -595,7 +617,7 @@ namespace UniCom.Prototype
                     body.ColonyLevel!=0 || body.PlanetClass=='Y' ||
                     (body.Kind!=BodyKind.RockyPlanet && body.Kind!=BodyKind.Moon))continue;
                 var region=RawRegion(Stars[system].Position);
-                if(region!=GalacticRegion.Rim && region!=GalacticRegion.Mids)continue;
+                if(region!=GalacticRegion.Rim && (rimOnly || region!=GalacticRegion.Mids))continue;
                 if(!hosts.TryGetValue(system,out var list))
                     hosts.Add(system,list=new List<Body>());
                 list.Add(body);
@@ -614,13 +636,13 @@ namespace UniCom.Prototype
             bool midsUsed=false;
             while(placed.Count<target && candidates.Count>0)
             {
-                bool preferMids=!midsUsed && random.NextDouble()<.20;
+                bool preferMids=!rimOnly && !midsUsed && random.NextDouble()<.20;
                 int best=-1;
                 float bestDistance=-1f;
                 for(int pass=0;pass<2 && best<0;pass++)
                 {
                     bool wantMids=pass==0?preferMids:!preferMids;
-                    if(wantMids && midsUsed)continue;
+                    if(wantMids && (rimOnly || midsUsed))continue;
                     foreach(int system in candidates)
                     {
                         bool isMids=RawRegion(Stars[system].Position)==GalacticRegion.Mids;
@@ -634,6 +656,8 @@ namespace UniCom.Prototype
                 if(best<0)break;
                 candidates.Remove(best);
                 var options=hosts[best];
+                int nameIndex=nameRandom.Next(availableNames.Count);
+                string havenName=availableNames[nameIndex];
                 int start=random.Next(options.Count);
                 bool success=false;
                 for(int h=0;h<options.Count && !success;h++)
@@ -641,16 +665,17 @@ namespace UniCom.Prototype
                     var host=options[(start+h)%options.Count];
                     float angle=(float)(random.NextDouble()*360);
                     for(int attempt=0;attempt<72 && !success;attempt++)
-                        success=AddStation(host,best,host.Name+" Haven",angle+attempt*137.50776f,
+                        success=AddStation(host,best,havenName,angle+attempt*137.50776f,
                             (attempt/24)*110f,StationArchetype.PirateHaven);
                 }
                 if(!success)continue;
+                availableNames.RemoveAt(nameIndex);
                 placed.Add(best);
                 if(RawRegion(Stars[best].Position)==GalacticRegion.Mids)midsUsed=true;
                 // Count in the normal map/filter summary without adding authority
                 // or development to the host system.
                 Stars[best].StationCount++;
-                Debug.Log("UniCom Pirate Haven: "+Stars[best].Name+" | "+RegionName(RawRegion(Stars[best].Position)));
+                Debug.Log("UniCom Pirate Haven: "+havenName+" | "+Stars[best].Name+" | "+RegionName(RawRegion(Stars[best].Position)));
             }
             if(placed.Count!=target)
                 Debug.LogWarning("UniCom Pirate Haven generation: "+placed.Count+"/"+target+
