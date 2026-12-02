@@ -605,6 +605,13 @@ namespace UniCom.Prototype
             if(incident.Suspect==null)n.ModuleHostile=true;
         }
         private void ReleaseIncident(Npc n){
+            // Ending a security assignment must not cancel flight from a broken surrender.
+            if(n.HailEscapePending||n.HailForcedEscape)
+            {
+                n.Incident=null;n.SecurityTravel=false;n.SecurityRoute=null;n.ModuleHostile=false;
+                n.DedicatedResponder=false;
+                return;
+            }
             bool reacted=n.CanRespondToCombat||n.Intent!=CombatIntent.Routine;
             n.Incident=null;n.CombatOpponent=null;n.ModuleHostile=false;n.CombatAlert=false;n.ThreatUntil=0;n.Intent=CombatIntent.Routine;
             n.SecurityTravel=false;n.SecurityRoute=null;ClearCombatReaction(n);
