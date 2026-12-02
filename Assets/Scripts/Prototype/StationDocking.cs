@@ -8,7 +8,7 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private enum DockPage { Overview, Market, Hangar, Contacts, IllicitActivities, Bank }
-        private const int IllicitStandingThresholdTenths=-20;
+        private const int IllicitStandingThresholdTenths=-200;
         private enum IllicitTab { RobStation, StealCommodities, HackTelematics, JobBoard, Whispers }
         private IllicitTab illicitTab;
         private int hackSessionFailures;
@@ -37,17 +37,24 @@ namespace UniCom.Prototype
         public bool IsDocked => dockedStation != null;
         public bool IsProtectedByStation => IsDocked;
         public GalaxyChunkPrototype.Body DockedStation => dockedStation;
-        // Standing is stored as integer tenths; reputation changes remain gradual.
+        // Standing is stored in integer hundredths (-1000 to +1000). Legacy field names retained.
         private int federationStandingTenths;
-        public float FederationStanding => federationStandingTenths / 10f;
+        public float FederationStanding => federationStandingTenths / 100f;
         public int FederationStandingTenths => federationStandingTenths;
         public void SetFederationStanding(float standing)
         {
-            federationStandingTenths = Mathf.RoundToInt(Mathf.Clamp(standing, -100f, 100f) * 10f);
+            federationStandingTenths = Mathf.RoundToInt(Mathf.Clamp(standing, -10f, 10f) * 100f);
             if (federationStandingTenths > IllicitStandingThresholdTenths && dockPage == DockPage.IllicitActivities)
                 dockPage = DockPage.Overview;
         }
 
+        private void AdjustStandingFromGameplay(int hundredths,string reason)
+        {
+            int before=federationStandingTenths;
+            SetFederationStanding((before+hundredths)/100f);
+            int actual=federationStandingTenths-before;
+            if(actual!=0)Log(ShipLog.Category.Intelligence,"Standing "+(actual/100f).ToString("+0.00;-0.00")+" ("+reason+").");
+        }
         private void EnterStationDock(GalaxyChunkPrototype.Body station)
         {
             if (station == null || station.Kind != GalaxyChunkPrototype.BodyKind.Station) return;
@@ -322,7 +329,7 @@ namespace UniCom.Prototype
         }
         private int IllicitColonyLevel=>dockedStation.Parent==null?0:Mathf.Clamp(dockedStation.Parent.ColonyLevel,0,5);
         private int IllicitAuthority=>Mathf.Clamp(galaxy.Stars[dockedStation.SystemIndex].UniComAuthority,0,10);
-        private float IllicitExperience=>Mathf.Clamp01(-FederationStanding/100f);
+        private float IllicitExperience=>Mathf.Clamp01(-FederationStanding/10f);
         private bool IllicitAccess=>IsDocked&&!lifepodActive&&federationStandingTenths<=IllicitStandingThresholdTenths;
         private static string IllicitTimeRemaining(double seconds)
         {
@@ -403,6 +410,7 @@ namespace UniCom.Prototype
             if(success)
             {
                 hackSessionAccess=true;
+                AdjustStandingFromGameplay(-1,"Telematics intrusion");
                 result="Access granted. System traffic readout unlocked until undocking.";
             }
             else
@@ -473,7 +481,7 @@ namespace UniCom.Prototype
                 reward="Stole "+quantity+" "+CommodityMarket.Names[index]+".";
                 Log(ShipLog.Category.Commerce,"Station theft: "+reward);
             }
-            if(success)SetFederationStanding(FederationStanding-(robbery?.2f:.1f));
+            if(success)AdjustStandingFromGameplay(robbery?-2:-1,robbery?"Station robbery":"Station theft");
             string result=(success?reward+" ":"Attempt failed. ")+(detected?"Station security detected the offence.":"You escaped detection.");
             if(detected&&authority>0&&worldTraffic!=null)
             {

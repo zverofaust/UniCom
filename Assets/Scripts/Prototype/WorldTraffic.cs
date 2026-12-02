@@ -62,6 +62,7 @@ namespace UniCom.Prototype
             internal Npc CombatOpponent,InspectionOpponent;
             internal SecurityIncident Incident;
             internal bool DedicatedResponder,SecurityTravel,SecurityTracker;
+            internal CrimeOffence ReputationOffences;
             internal List<Vector3> SecurityRoute;
             internal int SecurityRouteIndex,SecuritySearchIndex;
             internal Vector3 SecurityRouteGoal;
@@ -356,6 +357,22 @@ namespace UniCom.Prototype
             }
             foreach(var victim in expiredCivilianAssaults)civilianAssaults.Remove(victim);
         }
+        private void RecordPlayerReputation(Npc victim,CrimeOffence offence)
+        {
+            if(victim==null||victim.TestEnemy||victim.TestBattleSide!=0||(victim.ReputationOffences&offence)!=0)return;
+            victim.ReputationOffences|=offence;
+            int delta=0;
+            switch(offence)
+            {
+                case CrimeOffence.HoldUp:delta=-2;break;
+                case CrimeOffence.CivilianAssault:delta=-2;break;
+                case CrimeOffence.AuthorityAssault:delta=-3;break;
+                case CrimeOffence.CivilianHijacking:delta=-4;break;
+                case CrimeOffence.CivilianDestruction:delta=(victim.ReputationOffences&CrimeOffence.CivilianAssault)!=0?-1:-3;break;
+                case CrimeOffence.AuthorityDestruction:delta=(victim.ReputationOffences&CrimeOffence.AuthorityAssault)!=0?-2:-5;break;
+            }
+            if(delta!=0)PlayerStandingChanged?.Invoke(delta,offence.ToString());
+        }
         internal bool ReportPlayerAssault(Npc victim,Vector3 attackerPosition,out Npc witness,bool violent=true)
         {
             var offence=violent?(victim!=null&&victim.Authority!=Organization.None?CrimeOffence.AuthorityAssault:CrimeOffence.CivilianAssault):CrimeOffence.HoldUp;
@@ -367,6 +384,7 @@ namespace UniCom.Prototype
         {
             witness=null;
             if(victim==null||victim.Retired||victim.TestEnemy||victim.TestBattleSide!=0||victim.Affiliation==Npc.Allegiance.Pirate)return false;
+            RecordPlayerReputation(victim,offence);
             int system=SystemAt(attackerPosition);
             if(system<0||galaxy.Stars[system].UniComAuthority<=0)return false;
             if(UnreportedVictimOffences(playerIncident,victim,attackerPosition,offence)==CrimeOffence.None)return false;
@@ -408,10 +426,15 @@ namespace UniCom.Prototype
         internal bool ReportPlayerDestruction(Npc victim,Vector3 attackerPosition,out Npc witness)
         {
             witness=null;
-            if(victim==null||victim.Retired||victim.TestEnemy||victim.TestBattleSide!=0||victim.Affiliation==Npc.Allegiance.Pirate)return false;
+            if(victim==null||victim.Retired||victim.TestEnemy||victim.TestBattleSide!=0)return false;
+            if(victim.Affiliation==Npc.Allegiance.Pirate)
+            {
+                PlayerStandingChanged?.Invoke(3,"Pirate destroyed");return false;
+            }
+            var offence=victim.Authority==Organization.None?CrimeOffence.CivilianDestruction:CrimeOffence.AuthorityDestruction;
+            RecordPlayerReputation(victim,offence);
             int system=SystemAt(attackerPosition);
             if(system<0||galaxy.Stars[system].UniComAuthority<=0)return false;
-            var offence=victim.Authority==Organization.None?CrimeOffence.CivilianDestruction:CrimeOffence.AuthorityDestruction;
             if(UnreportedVictimOffences(playerIncident,victim,attackerPosition,offence)==CrimeOffence.None)return false;
             // Government vessels self-report; civilian losses require an independent direct witness.
             witness=victim.Authority!=Organization.None?victim:FindCrimeWitness(victim,attackerPosition,system);
@@ -575,14 +598,15 @@ namespace UniCom.Prototype
             }
             incident.ResponseWaves++;
         }
-        public int PlayerStandingTenths;
+        public int PlayerStandingTenths; // Legacy field name: displayed Standing is hundredths.
+        public event Action<int,string> PlayerStandingChanged;
         private void UpdateStandingRestriction(Vector3 observer)
         {
             if(!PlayerSecurityAvailable||PlayerCloaked)return;
             int system=SystemAt(observer);
             if(system<0)return;
             int authority=galaxy.Stars[system].UniComAuthority;
-            if(authority<=0||authority*10-PlayerStandingTenths<110)return;
+            if(authority<=0||authority*100-PlayerStandingTenths<1100)return;
             if(playerIncident!=null&&InJurisdiction(playerIncident,observer))return;
             foreach(var n in ships)
             {
@@ -2320,6 +2344,7 @@ namespace UniCom.Prototype
             worldTraffic = new WorldTraffic(galaxy, transform, trafficShipsPerStation,
                 trafficVisualLimit, trafficActivationRange, jumpBridgePairs, this, PlayPortalEffect);
             worldTraffic.CivilianCrimeMessage+=message=>Log(ShipLog.Category.Communications,message);
+            worldTraffic.PlayerStandingChanged+=AdjustStandingFromGameplay;
         }
 
         private float NpcMapAngle(WorldTraffic.Npc npc)

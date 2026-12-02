@@ -1904,7 +1904,7 @@ namespace UniCom.Prototype
             float nameWidth=leftWidth*.40f,ageWidth=leftWidth*.30f;
             DrawStatusCell(new Rect(leftX,2,nameWidth-2,p.height-4),"Pilot",pilotName,caption,new GUIStyle(valueStyle){fontStyle=FontStyle.Normal,richText=false});
             DrawStatusCell(new Rect(leftX+nameWidth,2,ageWidth-2,p.height-4),"Age",PlayerAgeLabel(),caption,valueStyle);
-            DrawStatusCell(new Rect(leftX+nameWidth+ageWidth,2,leftWidth-nameWidth-ageWidth,p.height-4),"Standing",FederationStanding.ToString("+0.0;-0.0;0.0"),caption,valueStyle);
+            DrawStatusCell(new Rect(leftX+nameWidth+ageWidth,2,leftWidth-nameWidth-ageWidth,p.height-4),"Standing",FederationStanding.ToString("+0.00;-0.00;0.00"),caption,valueStyle);
 
             // Reserve the rightmost portion for the existing Devtools toggle.
             float rightX=location.xMax+2f,rightWidth=Mathf.Max(0,GlobalDevtoolsButton.xMin-rightX-4f);
