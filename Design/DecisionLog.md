@@ -60,3 +60,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-01: Criminal-gameplay branch begins. Starting 500 credits moved into CGB; ordinary purchases use onboard funds first, then bank funds. Sale proceeds remain onboard. Directly witnessed civilian assaults now enter the existing Wanted incident system; a sustained attack on the same victim does not repeatedly register an offence. Runtime verification pending.
 
 - Visual sight baseline set to 250 SU. Civilian communications suppression is localized around the player (500 SU) with a non-resetting maximum of 120 seconds per victim; either ship leaving range permits a report. Direct UniCom witnesses bypass suppression. Sensor Jammer augmentation remains a design proposal.
+
+- Hail hold-ups approved: universal Demand Surrender; compliant ships offer credit/cargo transfer, Power Down, conditional Abandon Ship, Release and Back. No forced Follow or Jettison Cargo. Abandonment only below 15% hull, initially a rare single 12% roll. Retain existing pursuit/module mechanics; defer spool shield vulnerability, use type-specific spool baselines. Initial implementation and balance await Unity validation.

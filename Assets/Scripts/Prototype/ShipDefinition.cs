@@ -78,6 +78,19 @@ namespace UniCom.Prototype
             string baseId=unicom ? id.Substring(0,id.Length-7) : id;
             string[] parts = baseId.Split('_');
             string type = parts.Length > 1 ? parts[0] : "shuttle";
+            // Type-level baseline; authored type/class JSON can override these
+            // values for specialist courier, interceptor or capital hulls.
+            switch(type)
+            {
+                case "shuttle": def.rdSpoolTime=5f;break;
+                case "corvette": def.rdSpoolTime=5.5f;break;
+                case "frigate": def.rdSpoolTime=6f;break;
+                case "cruiser": def.rdSpoolTime=6.5f;break;
+                case "battlecruiser": def.rdSpoolTime=7f;break;
+                case "battleship": case "dreadnought": def.rdSpoolTime=8f;break;
+                case "transport": def.rdSpoolTime=6.5f;break;
+                case "freighter": def.rdSpoolTime=7.5f;break;
+            }
             var typeAsset = Resources.Load<TextAsset>("ShipDefs/types/" + type);
             if (typeAsset != null) JsonUtility.FromJsonOverwrite(typeAsset.text, def);
             var classAsset = Resources.Load<TextAsset>("ShipDefs/classes/" + baseId);
