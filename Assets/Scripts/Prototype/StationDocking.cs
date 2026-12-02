@@ -410,6 +410,7 @@ namespace UniCom.Prototype
             if(success)
             {
                 hackSessionAccess=true;
+                // Successful hacking is an illicit act even if it goes unnoticed.
                 AdjustStandingFromGameplay(-1,"Telematics intrusion");
                 result="Access granted. System traffic readout unlocked until undocking.";
             }

@@ -377,11 +377,6 @@ namespace UniCom.Prototype
                 report.ReportedOffences|=pending;
                 int system=SystemAt(report.CrimePosition);
                 if(system<0||galaxy.Stars[system].UniComAuthority<=0)continue;
-                if(playerIncident!=null&&!InJurisdiction(playerIncident,report.CrimePosition)&&playerIncident.Started>report.Started)
-                {
-                    CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported the earlier assault; the newer Wanted incident remains active.");
-                    continue;
-                }
                 var anonymous=pending&report.AnonymousOffences;
                 if(anonymous!=CrimeOffence.None)
                 {
@@ -389,7 +384,14 @@ namespace UniCom.Prototype
                     CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported "+anonymous+" to ComSec; identity unknown.");
                 }
                 pending&=~anonymous;
-                if(pending==CrimeOffence.None||!ReportVictimOffences(null,victim,null,report.CrimePosition,pending))continue;
+                if(pending==CrimeOffence.None)continue;
+                if(playerIncident!=null&&!InJurisdiction(playerIncident,report.CrimePosition)&&playerIncident.Started>report.Started)
+                {
+                    RaiseSecurityAlert(system,pending);
+                    CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported the earlier offence; the newer Wanted incident remains active.");
+                    continue;
+                }
+                if(!ReportVictimOffences(null,victim,null,report.CrimePosition,pending))continue;
                 if(playerIncident!=null)playerIncident.LastPosition=report.LastKnownAttacker;
                 string reason=separated?"outside communications suppression range":expired?"communications suppression expired":"attacker no longer available";
                 CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported "+pending+" to UniCom ("+reason+").");

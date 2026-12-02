@@ -1742,8 +1742,14 @@ namespace UniCom.Prototype
                     if(units<=0)continue;
                     any=true;
                     DrawCommodityIcon(new Rect(x,row+2,16,16),i);
-                    GUI.Label(new Rect(x+20,row,w-75f,20f),CommodityMarket.Names[i],itemStyle);
+                    int system=worldTraffic==null?-1:worldTraffic.SystemAt(ship.position);
+                    int flagged=system<0?0:playerCargo.StolenIn((WorldTraffic.Commodity)i,system,marketTime);
+                    var cargoStyle=new GUIStyle(itemStyle);
+                    if(flagged>0)cargoStyle.normal.textColor=new Color(1f,.65f,.25f);
+                    var nameRect=new Rect(x+20,row,w-75f,20f);
+                    GUI.Label(nameRect,CommodityMarket.Names[i],cargoStyle);
                     GUI.Label(new Rect(x+w-55f,row,55f,20f),units.ToString(),right);
+                    if(flagged>0)QueueHudTooltip(nameRect,flagged+" units locally stolen. Restricted for five minutes from acquisition.");
                     row+=20f;
                 }
                 if(!any)GUI.Label(new Rect(x,row,w,20f),"Empty");
@@ -1922,9 +1928,13 @@ namespace UniCom.Prototype
             DrawOpaqueDockingBackground(location);GUI.Box(location,GUIContent.none);
             int system=CurrentMapSystem();
             string systemName=system>=0?galaxy.Stars[system].Name:"Interstellar space";
-            float rowHeight=p.height,authorityWidth=location.width*.30f;
-            DrawStatusCell(new Rect(location.x+3,3,location.width-authorityWidth-5,rowHeight-5),"Location",systemName,caption,valueStyle);
-            DrawStatusCell(new Rect(location.xMax-authorityWidth,3,authorityWidth-3,rowHeight-5),"Authority",system>=0?galaxy.Stars[system].UniComAuthority+"/10":"—",caption,valueStyle);
+            float rowHeight=p.height,authorityWidth=location.width*.23f,alertWidth=location.width*.27f;
+            DrawStatusCell(new Rect(location.x+3,3,location.width-authorityWidth-alertWidth-5,rowHeight-5),"Location",systemName,caption,valueStyle);
+            DrawStatusCell(new Rect(location.xMax-authorityWidth-alertWidth,3,authorityWidth-2,rowHeight-5),"Authority",system>=0?galaxy.Stars[system].UniComAuthority+"/10":"—",caption,valueStyle);
+            int localAlert=worldTraffic==null?0:worldTraffic.SystemSecurityAlert(system);
+            var alertStyle=new GUIStyle(valueStyle);
+            if(localAlert>0)alertStyle.normal.textColor=new Color(1f,.65f,.25f);
+            DrawStatusCell(new Rect(location.xMax-alertWidth,3,alertWidth-3,rowHeight-5),"Security Alert",system>=0?localAlert+"/5":"—",caption,alertStyle);
             var region=galaxy.GetRegion(ship.position);
             string rim=region==GalaxyChunkPrototype.GalacticRegion.FirstSector?"First Sector":region==GalaxyChunkPrototype.GalacticRegion.Core?"The Core":region==GalaxyChunkPrototype.GalacticRegion.Mids?"The Mids":"The Rim";
             float column=(location.width-6)/3f,lowerY=rowHeight+1f;
