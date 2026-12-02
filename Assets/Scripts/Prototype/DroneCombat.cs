@@ -265,13 +265,17 @@ namespace UniCom.Prototype
                 flyingDrones.Add(new CombatDrone{salvo=salvo,visual=l,position=p,velocity=dir*DroneSpeed,life=9f,delay=i*.012f,count=count/visuals+(i<count%visuals?1:0),hostile=hostile,order=order,target=target});
             }
         }
-        private void HitDroneNpc(WorldTraffic.Npc n,float count,Vector3 incomingDirection)
+        private void HitDroneNpc(WorldTraffic.Npc n,float count,Vector3 incomingDirection,bool playerAttributed=false)
         {
             InitDroneNpc(n);float remaining=count;
             float factor=ReactorRules.ShieldDamage(n.ShieldPower);float shield=Mathf.Min(n.CombatShields,remaining*factor);n.CombatShields-=shield;remaining-=shield/factor;n.CombatLastHit=Time.time;
             if(shield>0)ShieldFieldVisual.Ensure(n.Visual,n.Definition).Flash(incomingDirection);
             n.CombatHull=Mathf.Max(0,n.CombatHull-remaining);
-            if(n.CombatHull<=0){Log(ShipLog.Category.Warning,EnemyName(n)+" destroyed.");CreateShipWreck(n);ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);}
+            if(n.CombatHull<=0){
+                if(playerAttributed&&worldTraffic!=null&&worldTraffic.ReportPlayerDestruction(n,ship.position,out var witness))
+                    Log(ShipLog.Category.Warning,witness.Authority+" "+witness.Definition.displayName+" reported ship destruction. Wanted status updated.");
+                Log(ShipLog.Category.Warning,EnemyName(n)+" destroyed.");CreateShipWreck(n);ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);
+            }
         }
         private float PlayerFireRange=>systemPower[4]==0?0f:DirectionalRange;
         private readonly Dictionary<WorldTraffic.Npc,LineRenderer> hostileRangeRings=new Dictionary<WorldTraffic.Npc,LineRenderer>();
@@ -387,7 +391,7 @@ namespace UniCom.Prototype
                 {
                     Poof(d.position+step*t);Destroy(d.visual.gameObject);flyingDrones.RemoveAt(i);
                     if(d.hostile){float damage=ResolveFire(d.count,ref defencePool,activeOrder,d.order);float before=droneDurability.Hull+droneDurability.Shields;if(damage>0)droneDurability.ApplyDamage(damage*PenetratingDamageMultiplier,-d.velocity);FinishProjectile(d,Mathf.Max(0,before-droneDurability.Hull-droneDurability.Shields));}
-                    else {var n=d.target;CombatOrder order=npcOrders.TryGetValue(n,out var o)?o:CombatOrder.Attack;if(Time.time>=n.CombatNextAttack)n.CombatDefencePool=0;float damage=ResolveFire(d.count,ref n.CombatDefencePool,order,d.order);float before=n.CombatHull+n.CombatShields;if(damage>0)HitDroneNpc(n,damage*PenetratingDamageMultiplier,-d.velocity);FinishProjectile(d,Mathf.Max(0,before-n.CombatHull-n.CombatShields));}
+                    else {var n=d.target;CombatOrder order=npcOrders.TryGetValue(n,out var o)?o:CombatOrder.Attack;if(Time.time>=n.CombatNextAttack)n.CombatDefencePool=0;float damage=ResolveFire(d.count,ref n.CombatDefencePool,order,d.order);float before=n.CombatHull+n.CombatShields;if(damage>0)HitDroneNpc(n,damage*PenetratingDamageMultiplier,-d.velocity,true);FinishProjectile(d,Mathf.Max(0,before-n.CombatHull-n.CombatShields));}
                     continue;
                 }
                 d.position+=step;PaintDrone(d.visual,d.position,d.velocity.normalized,DroneSpeed);

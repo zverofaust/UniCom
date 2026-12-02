@@ -402,7 +402,7 @@ namespace UniCom.Prototype
                             if(damage>0&&worldTraffic.ReportPlayerAssault(hit,ship.position,out var witness))Log(ShipLog.Category.Warning,witness.Authority+" "+witness.Definition.displayName+" witnessed an unlawful attack ("+Vector3.Distance(ship.position,witness.Position).ToString("0")+" SU). Wanted status applied.");
                         }
                         else if(!shot.owner.Retired&&hit.CombatOpponent!=shot.owner&&!WorldTraffic.CombatAllies(hit,shot.owner)){hit.CombatOpponent=shot.owner;hit.DecisionAt=0;worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.Authority!=WorldTraffic.Organization.None&&shot.owner.Authority==WorldTraffic.Organization.None&&!(hit.TestBattleSide!=0&&shot.owner.TestBattleSide!=0))worldTraffic.ReportNpcCrime(shot.owner,hit);}
-                        HitDroneNpc(hit,damage,-shot.direction);
+                        HitDroneNpc(hit,damage,-shot.direction,shot.owner==null);
                     }else if(!interceptedShot&&shot.owner!=null&&available)droneDurability.ApplyDamage(damage,-shot.direction);
                 }
                 if(beam){shot.beamTime-=dt;}else{shot.position=end;shot.remaining-=distance;}
