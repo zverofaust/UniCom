@@ -603,14 +603,15 @@ namespace UniCom.Prototype
         }
 
 
-        private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, UnknownSignals, Anomalies, Transport, Freighter }
-        private uint radarFilters = (1u << 24) - 1u;
+        private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, UnknownSignals, Anomalies, Transport, Freighter, GravityWells }
+        private const uint AllRadarFilters = (1u << ((int)RadarFilter.GravityWells+1)) - 1u;
+        private uint radarFilters = AllRadarFilters;
         private bool RadarOn(RadarFilter filter) => (radarFilters & (1u << (int)filter)) != 0;
         private static readonly string[] RadarSectionNames = { "SHIPS & STATIONS", "AFFILIATION", "CELESTIAL BODIES", "UI", "SIGNALS" };
         private static readonly string[][] RadarSectionLabels = {
             new[] { "Small Craft", "Medium Ships", "Large Ships", "Transports", "Freighters", "Stations", "Jump Bridges", "Outposts", "Derelicts & Wrecks" },
             new[] { "UniCom", "Civilian", "Hostile", "Unidentified" },
-            new[] { "Planets", "Moons", "Stars", "Small Objects", "Orbital Lines" },
+            new[] { "Planets", "Moons", "Stars", "Small Objects", "Orbital Lines", "Gravity Wells" },
             new[] { "Sensor Range", "Grid Lines", "Object Labels", "Navigation Route" },
             new[] { "Unknown Signals", "Anomalies" }
         };
@@ -627,7 +628,7 @@ namespace UniCom.Prototype
             var rect = new Rect(panel.x + 12f, panel.y + 39f,
                 radar.x - panel.x - 24f, panel.height - 101f);
             GUI.Box(rect, GUIContent.none);
-            float row = Mathf.Clamp((rect.height - 38f) / 29f, 10f, 22f);
+            float row = Mathf.Clamp((rect.height - 38f) / 30f, 10f, 22f);
             int font = row < 18f ? 10 : 12;
             var toggle = new GUIStyle(GUI.skin.toggle) { fontSize = font };
             var heading = new GUIStyle(GUI.skin.label) { fontSize = font, fontStyle = FontStyle.Bold };
@@ -639,7 +640,7 @@ namespace UniCom.Prototype
                 y += row;
                 foreach (string label in RadarSectionLabels[section])
                 {
-                    int glyphIndex = label == "Transports" ? 22 : label == "Freighters" ? 23 : index++;
+                    int glyphIndex = label == "Transports" ? (int)RadarFilter.Transport : label == "Freighters" ? (int)RadarFilter.Freighter : label == "Gravity Wells" ? (int)RadarFilter.GravityWells : index++;
                     uint bit = 1u << glyphIndex;
                     bool available = label != "Outposts" &&
                         label != "Unidentified" &&
@@ -655,7 +656,7 @@ namespace UniCom.Prototype
                 }
             }
             if (GUI.Button(new Rect(rect.x + 7f, y + 3f, rect.width - 14f, 24f), "Reset Filters"))
-                radarFilters = (1u << 24) - 1u;
+                radarFilters = AllRadarFilters;
         }
         private bool RadarBodyVisible(GalaxyChunkPrototype.Body body)
         {
@@ -686,9 +687,41 @@ namespace UniCom.Prototype
             return RadarOn(size) && RadarOn(affiliation);
         }
 
-        private bool dynamicSensors;
-        private float SensorHeading=>dynamicSensors&&!sensorExpanded?Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg:0;
-        private Vector3 SensorDelta(Vector3 v)=>Quaternion.Euler(0,-SensorHeading,0)*v;
+        // Both Sensor views are permanently north-up. Retain the shared
+        // projection helpers for traffic, module and route drawing callers.
+        private const float SensorHeading=0f;
+        private Vector3 SensorDelta(Vector3 v)=>v;
+
+        private static readonly Color GravityWellTint=new Color(1f,.66f,.20f,.78f);
+        private void DrawGravityWellCircle(float x,float y,float radius)
+        {
+            if(radius<.5f)return;
+            Color previous=GUI.color;
+            GUI.color=new Color(GravityWellTint.r,GravityWellTint.g,GravityWellTint.b,.085f);
+            GUI.DrawTexture(new Rect(x-radius,y-radius,radius*2f,radius*2f),RadarDiscTexture());
+            GUI.color=previous;
+            DrawRadarCircle(x,y,radius,GravityWellTint);
+        }
+        private void DrawSensorGravityWells(Vector3 center,float scale,float cx,float cy,float width,float height)
+        {
+            void DrawWell(Vector3 position,float worldRadius)
+            {
+                float radius=worldRadius*scale;
+                if(radius<.5f)return;
+                float x=cx+(position.x-center.x)*scale,y=cy-(position.z-center.z)*scale;
+                // Include partially visible wells even when their source lies off-map.
+                float nearestX=Mathf.Clamp(x,0,width),nearestY=Mathf.Clamp(y,0,height);
+                float dx=x-nearestX,dy=y-nearestY;
+                if(dx*dx+dy*dy>radius*radius)return;
+                DrawGravityWellCircle(x,y,radius);
+            }
+            foreach(var body in galaxy.Bodies){
+                float radius=GalaxyChunkPrototype.GravityWellRadius(body);
+                if(radius>0f)DrawWell(body.Position,radius);
+            }
+            if(Time.time<galaxy.ModuleWellUntil)
+                DrawWell(galaxy.ModuleWellCenter,GalaxyChunkPrototype.ModuleGravityWellRadius);
+        }
         private void DrawSensorWindow()
         {
             var panel = SensorPanelRect();
@@ -728,6 +761,9 @@ namespace UniCom.Prototype
             GUI.BeginGroup(radar);
             float localCx = radar.width * 0.5f;
             float localCy = radar.height * 0.5f;
+            // Wells are a background overlay, independent of body icon filters.
+            if(Event.current.type==EventType.Repaint&&RadarOn(RadarFilter.GravityWells))
+                DrawSensorGravityWells(center,scale,localCx,localCy,radar.width,radar.height);
             if(RadarOn(RadarFilter.Grid))
             {
                 Color grid=new Color(.20f,.58f,.63f,.24f);
@@ -815,7 +851,6 @@ namespace UniCom.Prototype
                         i == sensorZoomTier ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
                 }
             }
-            if(!sensorExpanded&&GUI.Button(new Rect(radar.x+3,radar.y+3,25,19),new GUIContent(dynamicSensors?"D":"N","Toggle north-up / heading-up")))dynamicSensors=!dynamicSensors;
             if(sensorExpanded&&GUI.Button(new Rect(radar.x,radar.yMax+5,120,24),"Center on Ship")){sensorPanned=false;sensorPanOffset=Vector3.zero;}
             if (sensorExpanded) DrawExpandedSelection(panel, true);
         }
@@ -1289,7 +1324,7 @@ namespace UniCom.Prototype
         {
             Event e = Event.current;
             if (e.type != (sensorExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
-                !radar.Contains(e.mousePosition) || (!sensorExpanded&&(e.mousePosition.x>radar.xMax-22||new Rect(radar.x,radar.y,32,24).Contains(e.mousePosition))) || OverGlobalDevtools(e.mousePosition) ||
+                !radar.Contains(e.mousePosition) || (!sensorExpanded&&e.mousePosition.x>radar.xMax-22) || OverGlobalDevtools(e.mousePosition) ||
                 
                 false) return;
             Vector2 local = e.mousePosition - radar.position;
@@ -1327,7 +1362,7 @@ namespace UniCom.Prototype
             {
                 if (!DirectionalManual && (sensorExpanded ? sensorClickCount : e.clickCount) >= 2)
                 {
-                    Vector3 point = center + Quaternion.Euler(0,SensorHeading,0)*new Vector3(
+                    Vector3 point = center + new Vector3(
                         (local.x - radar.width * 0.5f) / scale, 0f,
                         -(local.y - radar.height * 0.5f) / scale);
                     if (teleportEnabled && !IsDocked) TeleportTo(point);
