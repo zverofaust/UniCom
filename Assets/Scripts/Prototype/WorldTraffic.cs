@@ -279,7 +279,12 @@ namespace UniCom.Prototype
                 }
             }
             report.LastAttack=simulationTime;
-            if(violent)report.Severity=2;
+            if(violent&&report.Severity<2)
+            {
+                // Upgrading a reported hold-up to assault is a new offence, not a
+                // new suppression timer. The surviving victim can report it.
+                report.Severity=2;report.Reported=false;
+            }
             Retain(victim,PersistenceReason.Attack,CivilianCommsJamDuration+5f);
             return report;
         }
@@ -336,7 +341,8 @@ namespace UniCom.Prototype
             if(victim.Authority==Organization.None)
             {
                 civilianReport=TrackCivilianAssault(victim,attackerPosition,violent);
-                if(civilianReport.Reported&&previous==0)return false;
+                if(civilianReport.Reported)return false;
+                severity=Mathf.Max(severity,civilianReport.Severity);
             }
             witness=victim.Authority!=Organization.None?victim:FindCrimeWitness(victim,attackerPosition,system);
             if(witness==null)
@@ -484,7 +490,7 @@ namespace UniCom.Prototype
             int severity=witness.Authority==Organization.None?2:3;
             ReportIncident(suspect,witness,suspect.Position,severity);
             incident=incidents.Find(x=>x.Suspect==suspect);
-            if(incident!=null)incident.AssaultVictims[witness]=severity;
+            if(incident!=null&&InJurisdiction(incident,suspect.Position))incident.AssaultVictims[witness]=severity;
         }
         private void AssignIncident(Npc n,SecurityIncident incident){
             if(n.HailRestrained||n.TestBattleSide!=0||n.Authority==Organization.None||!ContactAvailable(n)||n.Incident==incident)return;
