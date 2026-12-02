@@ -10,7 +10,7 @@ namespace UniCom.Prototype
         [SerializeField, Range(25f, 75f)] private float initialZoom = 45f;
         [SerializeField, Range(15f, 35f)] private float minimumZoom = 25f;
         [SerializeField, Range(75f, 1000f)] private float maximumZoom = 375f;
-        [SerializeField, Min(1f)] private float zoomStep = 5f;
+        [SerializeField, Min(1f)] private float zoomStep = 6.25f;
         [SerializeField, Min(5f)] private float arcRadius = 28f;
         [SerializeField, Min(25f)] private float sensorRange = 1500f;
         private readonly MeshRenderer[] arcSectors = new MeshRenderer[4];
