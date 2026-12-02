@@ -82,6 +82,13 @@ namespace UniCom.Prototype
             galacticGateStops.Clear();
             galacticStopIndex = 0;
             if (destination == null) return;
+            var dust=galaxy.ContainingProtostar(ship.position);
+            if(dust!=null&&destination.SystemIndex!=dust.SystemIndex&&KnownStar(destination.SystemIndex))
+            {
+                // An external command from within the dust takes the nearest
+                // sublight exit, rather than choosing a remote internal gate.
+                SetGalacticLeg();RefreshGalacticEta();return;
+            }
 
             // Nodes: ship, every gate, destination. Edges: physical gate
             // transit, local flight between gates, and permitted free flight.

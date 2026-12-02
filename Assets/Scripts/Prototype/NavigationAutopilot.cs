@@ -24,7 +24,7 @@ namespace UniCom.Prototype
             }
             return result;
         }
-        internal static List<Vector3> Plan(GalaxyChunkPrototype galaxy,Vector3 start,Vector3 goal,float padding,bool drive,bool hazeDeparture=true){
+        internal static List<Vector3> Plan(GalaxyChunkPrototype galaxy,Vector3 start,Vector3 goal,float padding,bool drive,bool hazeDeparture=true,GalaxyChunkPrototype.Body avoidDust=null){
             // Leave through the nearest radial boundary, not through the far side
             // of the disk toward the final destination. Then resume ordinary route.
             var dust=hazeDeparture?galaxy.ContainingProtostar(start):null;
@@ -35,7 +35,7 @@ namespace UniCom.Prototype
                 if(outward.sqrMagnitude<.01f)outward=Vector3.forward;
                 Vector3 exit=dust.Position+outward.normalized*(galaxy.SystemRadius(dust.SystemIndex)+padding+100f);
                 var departure=Plan(galaxy,start,exit,padding,false,false);
-                var onward=Plan(galaxy,exit,goal,padding,drive,false);
+                var onward=Plan(galaxy,exit,goal,padding,drive,false,dust);
                 if(departure!=null&&onward!=null){departure.AddRange(onward);return departure;}
                 // If the exact radial exit is obstructed, the normal graph still
                 // provides a navigable sublight fallback rather than stalling.
@@ -44,8 +44,10 @@ namespace UniCom.Prototype
             foreach(var body in galaxy.Bodies){
                 if(!Solid(body)&&!(drive&&Well(body)))continue;
                 float radius=Solid(body)?GalaxyChunkPrototype.ObstacleEnvelopeRadius(body)+padding:0f;
-                if(drive&&Well(body)){
-                    float well=galaxy.DrivePlanningWellRadius(body)+padding+20f;
+                if((drive&&Well(body))||body==avoidDust){
+                    // Even with R-Drive powered down, the departure route must not
+                    // cut back through the same disk after reaching its edge.
+                    float well=galaxy.DrivePlanningWellRadius(body)+(body==avoidDust?0f:padding+20f);
                     if(Vector3.Distance(start,body.Position)>well&&Vector3.Distance(goal,body.Position)>well)radius=well;
                 }
                 if(radius>0){bodies.Add(body);radii.Add(radius);}

@@ -238,6 +238,7 @@ namespace UniCom.Prototype
 
         public readonly List<Body> Bodies = new List<Body>();
         public readonly List<Body> Stars = new List<Body>();
+        private readonly List<Body> protostarSystems=new List<Body>();
         private readonly List<float> systemRadii = new List<float>();
         // Use the same protected system envelope for map and jurisdiction.
         public Vector3 JurisdictionAnchor(Vector3 position)
@@ -995,7 +996,11 @@ namespace UniCom.Prototype
                 OrbitRadius = parentBody == null ? 0f : Vector3.Distance(position, parentBody.Position)
             };
             Bodies.Add(body);
-            if (kind == BodyKind.Star) Stars.Add(body);
+            if (kind == BodyKind.Star)
+            {
+                Stars.Add(body);
+                if(stellarType==StellarType.Protostar)protostarSystems.Add(body);
+            }
             // Deterministic classification and sprite choice do not consume the
             // galaxy-layout RNG; art changes cannot alter orbital generation.
             if (kind == BodyKind.RockyPlanet || kind == BodyKind.GasGiant ||
@@ -1130,9 +1135,8 @@ namespace UniCom.Prototype
         public Body ContainingProtostar(Vector3 position)
         {
             Body best=null;float nearest=float.PositiveInfinity;
-            foreach(var star in Stars)
+            foreach(var star in protostarSystems)
             {
-                if(star.StarType!=StellarType.Protostar)continue;
                 float d=(position-star.Position).sqrMagnitude;
                 float radius=SystemRadius(star.SystemIndex);
                 if(d<=radius*radius&&d<nearest){best=star;nearest=d;}
