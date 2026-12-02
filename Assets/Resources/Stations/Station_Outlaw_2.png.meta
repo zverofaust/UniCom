@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: ab40a5fa941bb024b80ce8aceb810baf
+guid: 0034f81ee6f2c8f4e87cf0064bfdbd9b
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 2358677637611544182
-    second: Station_1_0
+      213: 9057180309024048050
+    second: Station_Outlaw_2_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,7 +100,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Station_1_0
+      name: Station_Outlaw_2_0
       rect:
         serializedVersion: 2
         x: 0
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 67e5e7980d4bbb020800000000000000
-      internalID: 2358677637611544182
+      spriteID: 2b38a0a018191bd70800000000000000
+      internalID: 9057180309024048050
       vertices: []
       indices: 
       edges: []

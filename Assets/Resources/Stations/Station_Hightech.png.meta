@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: e5a53f5832fbbf1458b7599c3175017d
+guid: 523396f88c57ffe4096ae4a85b221c13
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -6568306574569210854
-    second: Station_3_0
+      213: 6593861410534209378
+    second: Station_Hightech_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,7 +100,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Station_3_0
+      name: Station_Hightech_0
       rect:
         serializedVersion: 2
         x: 0
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: a1c70f688ffa8d4a0800000000000000
-      internalID: -6568306574569210854
+      spriteID: 2673c01640a128b50800000000000000
+      internalID: 6593861410534209378
       vertices: []
       indices: 
       edges: []
