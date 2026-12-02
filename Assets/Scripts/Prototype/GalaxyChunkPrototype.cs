@@ -917,12 +917,13 @@ namespace UniCom.Prototype
             return false;
         }
 
-        // A gravity well extends to 1.5 times the body's diameter from its center.
+        // Experimental physical gravity well: 2.5 times the body's diameter from its center.
+        // FlightRoute intentionally retains its existing 3x planning/clearance radius.
         // The Sensor overlay uses this same physical boundary.
         public static float GravityWellRadius(Body body)
         {
             if(body.Kind==BodyKind.Station||body.Kind==BodyKind.JumpBridge||body.Kind==BodyKind.Wormhole)return 0f;
-            return body.Radius*3f;
+            return body.Radius*5f;
         }
         public const float ModuleGravityWellRadius=150f;
         public Vector3 ModuleWellCenter;
