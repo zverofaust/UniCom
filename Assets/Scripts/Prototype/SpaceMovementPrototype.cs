@@ -376,6 +376,7 @@ namespace UniCom.Prototype
         }
         private void Update()
         {
+            UpdateSelectionRightClick();
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 if(freecamActive){freecamActive=false;if(viewCamera!=null){viewCamera.orthographicSize=freecamOriginalOrthoSize;viewCamera.fieldOfView=freecamOriginalFov;}PositionCamera(true);return;}
@@ -549,7 +550,7 @@ namespace UniCom.Prototype
             appliedLateralThrust = lateralInput;
             appliedConventionalThrust = !brakeInput;
             // Mouse alignment uses camera-relative translation while retaining hull-specific thrust limits.
-            bool screenFlight=!freecamActive&&!autopilotActive&&Mouse.current!=null&&Mouse.current.rightButton.isPressed&&DirectionalMousePoint(out _);
+            bool screenFlight=!freecamActive&&!autopilotActive&&RightMouseSteering&&DirectionalMousePoint(out _);
             Vector3 moveRight=ship.right,moveForward=ship.forward;
             if(screenFlight&&Camera.main!=null){
                 var cam=Camera.main.transform;
@@ -604,7 +605,7 @@ namespace UniCom.Prototype
 
         private void UpdateRotation(float dt)
         {
-            float mouseTurnScale = Mouse.current!=null&&Mouse.current.rightButton.isPressed&&DirectionalMousePoint(out _) ? 1.5f : 1f;
+            float mouseTurnScale = RightMouseSteering&&DirectionalMousePoint(out _) ? 1.5f : 1f;
             float turnScale = (relativisticDriveEngaged ? relativisticTurnMultiplier : 1f)*mouseTurnScale;
             if (Mathf.Abs(rotationInput) > 0.01f)
                 angularVelocity = Mathf.MoveTowards(angularVelocity,
@@ -672,7 +673,7 @@ namespace UniCom.Prototype
                            (keyboard.qKey.isPressed ? 1f : 0f);
             rotationInput = (keyboard.dKey.isPressed ? 1f : 0f) -
                             (keyboard.aKey.isPressed ? 1f : 0f);
-            if(Mouse.current!=null&&Mouse.current.rightButton.isPressed&&DirectionalMousePoint(out var aim)){
+            if(RightMouseSteering&&DirectionalMousePoint(out var aim)){
                 lateralInput=(keyboard.dKey.isPressed?1f:0f)-(keyboard.aKey.isPressed?1f:0f);
                 float error=DirectionalBearing(ship,aim-ship.position);
                 rotationInput=Mathf.Clamp(error/25f,-1f,1f);
