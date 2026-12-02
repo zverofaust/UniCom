@@ -104,3 +104,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-02: Seeded station artwork orientation faces orbital host with ±35° variation except Unity Stardock (zero variation). Ordinary stations retain circle collision; Stardock uses a rotated rectangle and matching approach/departure/path clearance. Unity verification pending.
 
 - 2026-12-02: Introduce system-wide protostar dust and neutron radiation atmosphere filters, two-second boundary transitions and visible rotating gamma beams. Replace radial placeholder neutron damage with 100 hull damage per beam passage, protected by active Radiation Dampener. Initial beam range/width and visual tuning provisional. Source implemented; Unity validation pending.
+
+- 2026-12-02: Protostar tangential scrolling dust, compact/expanded Sensor interference, dense local asteroid spawning, and system-wide R-Drive exclusion for player/NPC navigation. Initial dust density/scroll speed provisional; Unity verification pending.

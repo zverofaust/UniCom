@@ -17,20 +17,35 @@ namespace UniCom.Prototype
             Vector3 dir=d/length;float result=length;
             foreach(var body in galaxy.Bodies){
                 if(!Well(body))continue;
-                Vector3 r=body.Position-a;float p=Vector3.Dot(r,dir),radius=body.Radius*3f+10f;
+                Vector3 r=body.Position-a;float p=Vector3.Dot(r,dir),radius=galaxy.DrivePlanningWellRadius(body);
                 float q=(r-dir*p).sqrMagnitude;if(q>=radius*radius)continue;
                 float h=Mathf.Sqrt(radius*radius-q);if(p+h<0||p-h>length)continue;
                 result=Mathf.Min(result,Mathf.Max(0,p-h));
             }
             return result;
         }
-        internal static List<Vector3> Plan(GalaxyChunkPrototype galaxy,Vector3 start,Vector3 goal,float padding,bool drive){
+        internal static List<Vector3> Plan(GalaxyChunkPrototype galaxy,Vector3 start,Vector3 goal,float padding,bool drive,bool hazeDeparture=true){
+            // Leave through the nearest radial boundary, not through the far side
+            // of the disk toward the final destination. Then resume ordinary route.
+            var dust=hazeDeparture?galaxy.ContainingProtostar(start):null;
+            if(dust!=null&&(goal-dust.Position).sqrMagnitude>Mathf.Pow(galaxy.SystemRadius(dust.SystemIndex),2f))
+            {
+                Vector3 outward=start-dust.Position;outward.y=0f;
+                if(outward.sqrMagnitude<.01f){outward=goal-dust.Position;outward.y=0f;}
+                if(outward.sqrMagnitude<.01f)outward=Vector3.forward;
+                Vector3 exit=dust.Position+outward.normalized*(galaxy.SystemRadius(dust.SystemIndex)+padding+100f);
+                var departure=Plan(galaxy,start,exit,padding,false,false);
+                var onward=Plan(galaxy,exit,goal,padding,drive,false);
+                if(departure!=null&&onward!=null){departure.AddRange(onward);return departure;}
+                // If the exact radial exit is obstructed, the normal graph still
+                // provides a navigable sublight fallback rather than stalling.
+            }
             var bodies=new List<GalaxyChunkPrototype.Body>();var radii=new List<float>();
             foreach(var body in galaxy.Bodies){
                 if(!Solid(body)&&!(drive&&Well(body)))continue;
                 float radius=Solid(body)?GalaxyChunkPrototype.ObstacleEnvelopeRadius(body)+padding:0f;
                 if(drive&&Well(body)){
-                    float well=body.Radius*3f+padding+30f;
+                    float well=galaxy.DrivePlanningWellRadius(body)+padding+20f;
                     if(Vector3.Distance(start,body.Position)>well&&Vector3.Distance(goal,body.Position)>well)radius=well;
                 }
                 if(radius>0){bodies.Add(body);radii.Add(radius);}
@@ -355,6 +370,8 @@ namespace UniCom.Prototype
                 Vector3.Distance(navigationRoute[navigationRoute.Count-1],goal)<5f&&
                 RouteSegmentClear(start,navigationRoute[routeWaypointIndex],autopilotDestination))return;
             bool drive=systemPower[3]>=2&&Vector3.Distance(start,goal)>500f;
+            if(galaxy.ContainingProtostar(start)!=null&&galaxy.ContainingProtostar(goal)==null)
+                autoSpeedDeparturePending=drive;
             var route=FlightRoute.Plan(galaxy,start,goal,5f,drive);
             if(route==null&&drive)route=FlightRoute.Plan(galaxy,start,goal,5f,false);
             navigationRoute.Clear();routeWaypointIndex=0;

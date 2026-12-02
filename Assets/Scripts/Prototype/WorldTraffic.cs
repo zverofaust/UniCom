@@ -721,7 +721,7 @@ namespace UniCom.Prototype
                     for(int k=0;k<24;k++)
                     {
                         Vector3 p=incident.LastPosition+Quaternion.AngleAxis(initialAngle+k*15f,Vector3.up)*Vector3.forward*radius;
-                        if(!InJurisdiction(incident,p)||SystemAt(p)<0&&n.Authority!=Organization.Navy||!Clear(p,p,n)||galaxy.IsInGravityWell(p)||ships.Exists(other=>!other.Retired&&(other.Position-p).sqrMagnitude<2500f))continue;
+                        if(!InJurisdiction(incident,p)||SystemAt(p)<0&&n.Authority!=Organization.Navy||!Clear(p,p,n)||galaxy.IsInPhysicalGravityWell(p)||ships.Exists(other=>!other.Retired&&(other.Position-p).sqrMagnitude<2500f))continue;
                         // Avoid sudden appearances in direct sight even if the suspect moved after the last fix.
                         Vector3 actual=incident.Suspect==null?trafficObserver:incident.Suspect.Position;
                         if((p-actual).sqrMagnitude<600f*600f)continue;
@@ -1623,7 +1623,7 @@ namespace UniCom.Prototype
             {
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station || body.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind==GalaxyChunkPrototype.BodyKind.Wormhole)continue;
                 Vector3 relative=body.Position-npc.Position;
-                float projection=Vector3.Dot(relative,dir), radius=body.Radius*3f+10f;
+                float projection=Vector3.Dot(relative,dir), radius=galaxy.DrivePlanningWellRadius(body);
                 float perpendicular=(relative-dir*projection).sqrMagnitude;
                 if(perpendicular>=radius*radius)continue;
                 float half=Mathf.Sqrt(radius*radius-perpendicular);
@@ -1663,7 +1663,7 @@ namespace UniCom.Prototype
                     (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)) continue;
                 Vector3 relative = body.Position - npc.A;
                 float projection = Vector3.Dot(relative, dir);
-                float radius = body.Radius * 3f + 10f;
+                float radius = galaxy.DrivePlanningWellRadius(body);
                 float perpendicular2 = (relative - dir * projection).sqrMagnitude;
                 if (perpendicular2 > radius * radius) continue;
                 float half = Mathf.Sqrt(Mathf.Max(0f, radius * radius - perpendicular2));
@@ -2418,7 +2418,7 @@ namespace UniCom.Prototype
                 distance > exitDistance + spoolDistance &&
                 clearDistance > wellExitDistance + spoolDistance + driveSpeed * 2f &&
                 driveSpeed > cruise && npc.Cooldown <= 0f;
-            if (npc.Relativistic && (distance <= exitDistance || clearDistance <= wellExitDistance))
+            if (npc.Relativistic && (galaxy.IsInGravityWell(npc.Position)||distance <= exitDistance || clearDistance <= wellExitDistance))
             {
                 npc.Relativistic = false;
                 npc.Cooldown = Mathf.Max(0f,npc.Definition.rdCooldown);

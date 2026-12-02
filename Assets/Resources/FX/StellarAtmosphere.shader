@@ -3,6 +3,8 @@ Shader "UniCom/Stellar Atmosphere"
     Properties
     {
         _Dust ("Protostar dust", Float) = 0
+        _DustScroll ("Disk flow", Vector) = (0,0,0,0)
+        _DustTwist ("Disk twist", Float) = 0
         _Radiation ("Neutron haze", Float) = 0
         _BeamEnabled ("Beam active", Float) = 0
         _BeamCos ("Beam edge", Float) = .9961947
@@ -25,7 +27,8 @@ Shader "UniCom/Stellar Atmosphere"
             #pragma fragment frag
             #include "UnityCG.cginc"
             float _Dust,_Radiation,_BeamEnabled,_BeamCos,_Aspect,_Clock;
-            float4 _PlaneOrigin,_PlaneU,_PlaneV,_BeamAxis;
+            float4 _PlaneOrigin,_PlaneU,_PlaneV,_BeamAxis,_DustScroll;
+            float _DustTwist;
             struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; };
             struct v2f { float4 vertex:SV_POSITION; float2 uv:TEXCOORD0; };
             v2f vert(appdata v)
@@ -60,13 +63,17 @@ Shader "UniCom/Stellar Atmosphere"
             {
                 float2 p=(i.uv-.5)*float2(_Aspect,1);
                 float t=_Clock;
-                float cloud=clouds(p*3.6+float2(t*.022,-t*.009));
-                float wisps=clouds(p*9.0+float2(-t*.035,t*.016));
-                float grain=noise2(p*210+float2(t*.13,t*.08));
+                float cs=cos(_DustTwist),sn=sin(_DustTwist);
+                float2 rotated=mul(float2x2(cs,-sn,sn,cs),p);
+                float2 dustP=rotated+_DustScroll.xy;
+                float2 flowing=lerp(p+float2(t*.022,-t*.009),dustP,saturate(_Dust*2));
+                float cloud=clouds(flowing*3.6);
+                float wisps=clouds(lerp(p+float2(-t*.035,t*.016),rotated+_DustScroll.xy*1.65,saturate(_Dust*2))*9.0);
+                float grain=noise2(dustP*210);
                 float edge=saturate(dot(p/float2(max(_Aspect,1),1),p/float2(max(_Aspect,1),1))*2.6);
                 float dustAlpha=_Dust*saturate(.13+.40*cloud+.075*wisps+.035*grain+.045*edge);
                 float3 dustColor=lerp(float3(.20,.115,.105),float3(.68,.43,.30),saturate(cloud+.14*wisps));
-                float2 cell=p*95+float2(t*.36,-t*.18);
+                float2 cell=(rotated+_DustScroll.xy*2.4)*95;
                 float mote=hash(floor(cell));
                 float2 offset=frac(cell)-float2(hash(floor(cell)+3),hash(floor(cell)+11));
                 float speck=(1-smoothstep(.025,.09,length(offset)))*step(.93,mote);

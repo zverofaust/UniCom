@@ -1127,7 +1127,27 @@ namespace UniCom.Prototype
         public const float ModuleGravityWellRadius=150f;
         public Vector3 ModuleWellCenter;
         public float ModuleWellUntil;
-        public bool IsInGravityWell(Vector3 position)
+        public Body ContainingProtostar(Vector3 position)
+        {
+            Body best=null;float nearest=float.PositiveInfinity;
+            foreach(var star in Stars)
+            {
+                if(star.StarType!=StellarType.Protostar)continue;
+                float d=(position-star.Position).sqrMagnitude;
+                float radius=SystemRadius(star.SystemIndex);
+                if(d<=radius*radius&&d<nearest){best=star;nearest=d;}
+            }
+            return best;
+        }
+        // Environmental drive exclusion, not a physical gravitational force.
+        public float DrivePlanningWellRadius(Body body)
+        {
+            if(body.Kind==BodyKind.Star&&body.StarType==StellarType.Protostar)
+                return SystemRadius(body.SystemIndex);
+            return body.Radius*3f+10f;
+        }
+        public bool IsInGravityWell(Vector3 position)=>ContainingProtostar(position)!=null||IsInPhysicalGravityWell(position);
+        public bool IsInPhysicalGravityWell(Vector3 position)
         {
             if(Time.time<ModuleWellUntil&&(position-ModuleWellCenter).sqrMagnitude<=ModuleGravityWellRadius*ModuleGravityWellRadius)return true;
             foreach (var body in Bodies)

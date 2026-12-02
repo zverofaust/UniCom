@@ -28,3 +28,5 @@ Supersession: probes neither spawn nor detect asteroids, comets or derelicts and
 Supersession: procedural small objects are sensor-only; neither probes nor Stellar Cartography detect them and they never appear on the Starmap.
 
 Mining and salvage beams emit short-lived, warm impact sparks at the moving beam endpoint; these are cosmetic and do not affect extraction yield.
+
+**IMPLEMENTED (source):** Protostar systems add asteroid-only spawning (up to four attempts every two seconds, 24 additional nearby asteroids within 3,500 SU, global additional cap 64). Tangential drift, existing mining and encounter persistence; no extra comets or derelicts. Physical gravity-well and body clearance still apply. Standard resource spawning remains independent. Sensor contacts and selection disabled in haze; viewport selection and Starmap unchanged.

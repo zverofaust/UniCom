@@ -261,7 +261,7 @@ namespace UniCom.Prototype
         private sealed class Recoverable
         {
             public float visualSize;
-            public bool procedural, encountered, combatTestWreck;
+            public bool procedural, encountered, combatTestWreck, protostarAsteroid;
             public float outsideSince=-1f;
             public Transform cometTail;
             public string name,kind;
@@ -272,7 +272,7 @@ namespace UniCom.Prototype
         }
         private readonly List<Recoverable> recoverables=new List<Recoverable>();
         private Recoverable selectedRecoverable, extractionTarget;
-        private float nextResourceSpawn, extractionCycle;
+        private float nextResourceSpawn, nextProtostarAsteroidSpawn, extractionCycle;
         private int extractionAttempts;
         private string extractionKind;
         private static Vector3 ResourceDirection(){float a=UnityEngine.Random.Range(0f,Mathf.PI*2);return new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));}
@@ -349,24 +349,33 @@ namespace UniCom.Prototype
             return sprites;
         }
         private const float ResourceSpawnRadius=25000f, ResourceSpawnInterval=80f;
-        private void SpawnResource(Vector3 origin,bool interstellar,bool chart=false)
+        private void SpawnResource(Vector3 origin,bool interstellar,bool chart=false,GalaxyChunkPrototype.Body dustStar=null)
         {
-            bool comet=UnityEngine.Random.value<.25f;
+            bool comet=dustStar==null&&UnityEngine.Random.value<.25f;
             int size=interstellar?UnityEngine.Random.Range(1,3):UnityEngine.Random.Range(0,3);
             string tier=size==0?"small":size==1?"medium":"large";
             string kind=comet?"comet":"asteroid";
             var pool=ResourceArt(comet);
             if(pool.Length==0){Debug.LogWarning("No resource sprites found for "+kind);return;}
             var sprite=pool[UnityEngine.Random.Range(0,pool.Length)];
-            Vector3 pos=origin+ResourceDirection()*Mathf.Sqrt(UnityEngine.Random.Range(.0004f,1f))*ResourceSpawnRadius;
-            if(galaxy.IsInGravityWell(pos))return;
+            float spawnRadius=dustStar==null?ResourceSpawnRadius:3500f;
+            float minFraction=dustStar==null?.0004f:Mathf.Pow(180f/spawnRadius,2f);
+            Vector3 pos=origin+ResourceDirection()*Mathf.Sqrt(UnityEngine.Random.Range(minFraction,1f))*spawnRadius;
+            if(dustStar!=null&&galaxy.ContainingProtostar(pos)!=dustStar)return;
+            if(galaxy.IsInPhysicalGravityWell(pos))return;
             foreach(var body in galaxy.Bodies)if(body.Kind!=GalaxyChunkPrototype.BodyKind.Star&&Vector3.Distance(pos,body.Position)<Mathf.Max(1000f,body.Radius*3f))return;
             interstellar=!galaxy.IsInsideSolarSystem(pos);
-            if(UnityEngine.Random.value<.05f){SpawnDerelict(pos,interstellar,chart);return;}
+            if(dustStar==null&&UnityEngine.Random.value<.05f){SpawnDerelict(pos,interstellar,chart);return;}
             if(interstellar&&size==0){size=1;tier="medium";}
-            if(!interstellar&&size>0){var star=galaxy.Stars[ClosestStarIndex(pos)];if(Vector3.Distance(pos,star.Position)<galaxy.SystemRadius(star.SystemIndex)*.35f)return;}
-            var resource=CreateRecoverable(tier+" "+kind,kind,sprite,pos,ResourceDirection()*UnityEngine.Random.Range(10f,40f),ShipDefinition.Resolve(size==0?"shuttle_cherub":size==1?"frigate_pilum":"frigate_havoc").visualLength*UnityEngine.Random.Range(.85f,1.15f),(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
-            if(resource!=null){resource.procedural=true;}
+            if(dustStar==null&&!interstellar&&size>0){var star=galaxy.Stars[ClosestStarIndex(pos)];if(Vector3.Distance(pos,star.Position)<galaxy.SystemRadius(star.SystemIndex)*.35f)return;}
+            Vector3 drift=ResourceDirection();
+            if(dustStar!=null)
+            {
+                Vector3 radial=pos-dustStar.Position;radial.y=0;
+                if(radial.sqrMagnitude>.01f)drift=Quaternion.AngleAxis(UnityEngine.Random.Range(-12f,12f),Vector3.up)*Vector3.Cross(Vector3.up,radial.normalized);
+            }
+            var resource=CreateRecoverable(tier+" "+kind,kind,sprite,pos,drift*UnityEngine.Random.Range(10f,40f),ShipDefinition.Resolve(size==0?"shuttle_cherub":size==1?"frigate_pilum":"frigate_havoc").visualLength*UnityEngine.Random.Range(.85f,1.15f),(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
+            if(resource!=null){resource.procedural=true;resource.protostarAsteroid=dustStar!=null;}
         }
         private void SpawnDerelict(Vector3 pos,bool interstellar,bool chart){
             var star=galaxy.Stars[ClosestStarIndex(pos)];
@@ -380,9 +389,19 @@ namespace UniCom.Prototype
         }
         private void TickRecoverables(float dt)
         {
+            var dust=galaxy.ContainingProtostar(ship.position);
+            if(dust!=null&&!IsDocked&&!jumpTransitActive&&Time.time>=nextProtostarAsteroidSpawn)
+            {
+                nextProtostarAsteroidSpawn=Time.time+2f;
+                int localAsteroids=0,totalExtra=0;
+                foreach(var o in recoverables)
+                    if(o.protostarAsteroid){totalExtra++;if((o.position-ship.position).sqrMagnitude<3500f*3500f)localAsteroids++;}
+                int attempts=Mathf.Min(4,Mathf.Min(24-localAsteroids,64-totalExtra));
+                for(int i=0;i<attempts;i++)SpawnResource(ship.position,false,false,dust);
+            }
             if(Time.time>=nextResourceSpawn){
                 nextResourceSpawn=Time.time+ResourceSpawnInterval;
-                int local=0;foreach(var o in recoverables)if(o.procedural&&Vector3.Distance(o.position,ship.position)<ResourceSpawnRadius)local++;
+                int local=0;foreach(var o in recoverables)if(o.procedural&&!o.protostarAsteroid&&Vector3.Distance(o.position,ship.position)<ResourceSpawnRadius)local++;
                 if(local<8)SpawnResource(ship.position,!galaxy.IsInsideSolarSystem(ship.position));
             }
             for(int i=recoverables.Count-1;i>=0;i--){
@@ -390,8 +409,8 @@ namespace UniCom.Prototype
                 if(o==selectedRecoverable||o==extractionTarget||o==towedWreck)o.encountered=true;
                 if(viewCamera!=null&&Vector3.Distance(o.position,ship.position)<BaseSensorRange){var v=viewCamera.WorldToViewportPoint(o.position);if(v.z>0&&v.x>=0&&v.x<=1&&v.y>=0&&v.y<=1&&!IsDocked&&!sensorExpanded&&!starmapExpanded)o.encountered=true;}
                 bool remove=false;
-                if(o.procedural){bool nearby=Vector3.Distance(o.position,ship.position)<=ResourceSpawnRadius;
-                    if(nearby||o==towedWreck)o.outsideSince=-1f;else{if(o.outsideSince<0)o.outsideSince=Time.time;remove=!o.encountered||Time.time-o.outsideSince>=300f;}
+                if(o.procedural){bool nearby=Vector3.Distance(o.position,ship.position)<=(o.protostarAsteroid?5000f:ResourceSpawnRadius)&&(!o.protostarAsteroid||dust!=null);
+                    if(nearby||o==towedWreck||o==selectedRecoverable||o==extractionTarget)o.outsideSince=-1f;else{if(o.outsideSince<0)o.outsideSince=Time.time;remove=!o.encountered||Time.time-o.outsideSince>=300f;}
                 }else{if(o==selectedRecoverable||o==extractionTarget||o==towedWreck)o.expires=Time.time+180;remove=Time.time>o.expires&&Vector3.Distance(o.position,ship.position)>BaseSensorRange;}
                 if(remove){if(selectedRecoverable==o)selectedRecoverable=null;if(extractionTarget==o){moduleStates[extractionKind].active=false;extractionTarget=null;}Destroy(o.visual.gameObject);recoverables.RemoveAt(i);continue;}
                 if(o.kind=="wreck"){float remaining=o.coastUntil-Time.time;o.spin*=Mathf.Exp(-dt*.12f);if(remaining<=0)o.spin=0;o.velocity=remaining>0?o.velocity*Mathf.Clamp01(1-dt/Mathf.Max(dt,remaining)):Vector3.zero;}

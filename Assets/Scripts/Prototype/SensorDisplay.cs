@@ -814,6 +814,48 @@ namespace UniCom.Prototype
             if(Time.time<galaxy.ModuleWellUntil)
                 DrawWell(galaxy.ModuleWellCenter,GalaxyChunkPrototype.ModuleGravityWellRadius);
         }
+        private bool ProtostarSensorBlocked=>galaxy!=null&&ship!=null&&galaxy.ContainingProtostar(ship.position)!=null;
+        private Texture2D protostarSensorNoise;
+        private Color32[] protostarSensorPixels;
+        private int protostarSensorFrame=-1;
+        private void DrawProtostarSensorInterference(Rect area)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            const int w=96,h=64;
+            if(protostarSensorNoise==null)
+            {
+                protostarSensorNoise=new Texture2D(w,h,TextureFormat.RGBA32,false);
+                protostarSensorNoise.name="Protostar sensor interference";
+                protostarSensorNoise.filterMode=FilterMode.Point;
+                protostarSensorNoise.wrapMode=TextureWrapMode.Clamp;
+                protostarSensorPixels=new Color32[w*h];
+            }
+            int frame=Mathf.FloorToInt(Time.unscaledTime*8f);
+            if(frame!=protostarSensorFrame)
+            {
+                protostarSensorFrame=frame;
+                uint state=unchecked((uint)frame*747796405u+2891336453u);
+                for(int y=0;y<h;y++)
+                {
+                    float band=.65f+.35f*Mathf.Sin(y*.43f+frame*.17f);
+                    for(int x=0;x<w;x++)
+                    {
+                        state=unchecked(state*1664525u+1013904223u);
+                        float n=((state>>24)&255)/255f;
+                        int intensity=Mathf.RoundToInt(10f+band*(n*n*48f+12f));
+                        protostarSensorPixels[y*w+x]=new Color32((byte)intensity,(byte)(intensity*.64f),(byte)(intensity*.48f),255);
+                    }
+                }
+                protostarSensorNoise.SetPixels32(protostarSensorPixels);
+                protostarSensorNoise.Apply(false,false);
+            }
+            Color old=GUI.color;GUI.color=Color.white;
+            GUI.DrawTexture(area,protostarSensorNoise,ScaleMode.StretchToFill,false);
+            GUI.color=old;
+            var warning=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=area.width>300f?15:11,
+                fontStyle=FontStyle.Bold,wordWrap=true,normal={textColor=new Color(.95f,.68f,.39f)}};
+            GUI.Label(new Rect(area.x+5,area.center.y-25,area.width-10,50),"SENSOR INTERFERENCE\nPROTOPLANETARY DUST",warning);
+        }
         private void DrawSensorWindow()
         {
             var panel = SensorPanelRect();
@@ -822,6 +864,13 @@ namespace UniCom.Prototype
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
             
+            bool dustInterference=ProtostarSensorBlocked;
+            if(dustInterference)
+            {
+                sensorPointerDown=sensorDragging=sensorPanned=false;
+                sensorPanOffset=Vector3.zero;
+                DrawProtostarSensorInterference(new Rect(panel.x+3,panel.y+3,panel.width-6,panel.height-6));
+            }
             if (GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f),
                 sensorExpanded ? "↙" : "↗"))
             {
@@ -830,6 +879,7 @@ namespace UniCom.Prototype
                 sensorPanned=false; sensorPointerDown=false; sensorPanOffset=Vector3.zero;
                 if (sensorExpanded) { starmapExpanded = false; starmapPanned=false; starmapPointerDown=false; starmapDragging=false; }
             }
+            if(dustInterference)return;
             var radar = sensorExpanded ? ExpandedRadarViewport(panel) :
                 new Rect(panel.x+3,panel.y+3,panel.width-6,panel.height-6);
             if (sensorExpanded) DrawRadarLegend(panel, radar);
@@ -1417,6 +1467,7 @@ namespace UniCom.Prototype
 
         private void HandleSensorSelection(Rect radar, float scale, Vector3 center)
         {
+            if(ProtostarSensorBlocked)return;
             Event e = Event.current;
             if (e.type != (sensorExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
                 !radar.Contains(e.mousePosition) || (!sensorExpanded&&e.mousePosition.x>radar.xMax-22) || OverGlobalDevtools(e.mousePosition) ||
@@ -2328,11 +2379,11 @@ namespace UniCom.Prototype
             for(int i=windowOrder.Count-1;i>=0;i--){
                 int id=windowOrder[i];
                 if(!WindowVisible(id)||!WindowRect(id).Contains(gui))continue;
-                return (id==1||id==2)&&ExpandedRadarViewport(WindowRect(id)).Contains(gui);
+                return (id==1||id==2&&!ProtostarSensorBlocked)&&ExpandedRadarViewport(WindowRect(id)).Contains(gui);
             }
             if(!UnifiedFlight)return false;
             Rect sensor=SensorPanelRect(),star=StarmapPanelRect();
-            return new Rect(sensor.x+3,sensor.y+3,Mathf.Max(0,sensor.width-6),Mathf.Max(0,sensor.height-6)).Contains(gui)||
+            return !ProtostarSensorBlocked&&new Rect(sensor.x+3,sensor.y+3,Mathf.Max(0,sensor.width-6),Mathf.Max(0,sensor.height-6)).Contains(gui)||
                 informationTab==1&&new Rect(star.x+3,star.y+3,Mathf.Max(0,star.width-6),Mathf.Max(0,star.height-6)).Contains(gui);
         }
 
@@ -2481,6 +2532,7 @@ namespace UniCom.Prototype
                     blocked |= gui.x >= 14f && gui.x <= 244f &&
                         gui.y >= 174f && gui.y <= 485f;
             }
+            if(ProtostarSensorBlocked&&SensorPanelRect().Contains(gui))blocked=true;
             // Double-clicking the world is unavailable at FTL speed.
             if (blocked)
             {

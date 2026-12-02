@@ -50,6 +50,8 @@ namespace UniCom.Prototype
         private Material stellarAtmosphereMaterial;
         private Mesh stellarAtmosphereMesh;
         private float protostarHaze,neutronHaze;
+        private Vector2 protostarDustScroll;
+        private float protostarDustTwist;
         private GalaxyChunkPrototype.Body radiationStar;
         private bool gammaContact;
         private float lastGammaContact=float.NegativeInfinity;
@@ -144,6 +146,20 @@ namespace UniCom.Prototype
             if(!visible)return;
             float height=viewCamera.orthographic?viewCamera.orthographicSize:2f*Mathf.Tan(viewCamera.fieldOfView*.5f*Mathf.Deg2Rad);
             stellarAtmosphereRenderer.transform.localScale=new Vector3(height*viewCamera.aspect,height,1f);
+            if(dust)
+            {
+                Vector3 radial=ship.position-star.Position;radial.y=0f;
+                float distance=radial.magnitude;
+                // Tangential disk flow in the current camera plane. Soften near
+                // the core; a slight local twist replaces singular angular flow.
+                Vector3 tangent=distance>.01f?Vector3.Cross(Vector3.up,radial/distance):Vector3.zero;
+                Vector2 projected=new Vector2(Vector3.Dot(tangent,viewCamera.transform.right),Vector3.Dot(tangent,viewCamera.transform.up));
+                float blend=distance/(distance+star.Radius*2f);
+                protostarDustScroll-=projected*.07f*blend*Time.unscaledDeltaTime;
+                protostarDustTwist=Mathf.Repeat(protostarDustTwist+.035f*(1f-blend)*Time.unscaledDeltaTime,Mathf.PI*2f);
+            }
+            stellarAtmosphereMaterial.SetVector("_DustScroll",new Vector4(protostarDustScroll.x,protostarDustScroll.y,0f,0f));
+            stellarAtmosphereMaterial.SetFloat("_DustTwist",protostarDustTwist);
             stellarAtmosphereMaterial.SetFloat("_Dust",protostarHaze);
             stellarAtmosphereMaterial.SetFloat("_Radiation",neutronHaze);
             stellarAtmosphereMaterial.SetFloat("_Aspect",viewCamera.aspect);

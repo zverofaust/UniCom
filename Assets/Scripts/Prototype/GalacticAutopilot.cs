@@ -17,7 +17,7 @@ namespace UniCom.Prototype
         {
             float distance = Vector3.Distance(a, b);
             // Approximate the in-system departure/arrival portions separately.
-            float local = 0f;
+            float local = 0f, dustDistance=0f;
             for (int i = 0; i < galaxy.Stars.Count; i++)
             {
                 Vector3 center = galaxy.Stars[i].Position;
@@ -32,10 +32,13 @@ namespace UniCom.Prototype
                 float half = Mathf.Sqrt(radius * radius - closest2);
                 float entry = Mathf.Clamp(projection - half, 0f, length);
                 float exit = Mathf.Clamp(projection + half, 0f, length);
-                local += Mathf.Max(0f, exit - entry);
+                float inside=Mathf.Max(0f,exit-entry);
+                local+=inside;
+                if(galaxy.Stars[i].StarType==GalaxyChunkPrototype.StellarType.Protostar)dustDistance+=inside;
             }
             local = Mathf.Min(local, distance);
-            return local / 350f + (distance - local) / 1125f + 8f;
+            dustDistance=Mathf.Min(dustDistance,local);
+            return dustDistance/Mathf.Max(1f,maxSpeed)+(local-dustDistance)/350f+(distance-local)/1125f+8f;
         }
 
         private bool ReachedGalacticDestinationSystem()
@@ -119,7 +122,7 @@ namespace UniCom.Prototype
                     if (!gateLink && !sameSystem && next != finish) continue;
                     if (!gateLink && !sameSystem && next == finish && !KnownStar(destination.SystemIndex))continue;
                     float leg = gateLink ? 2.5f :
-                        sameSystem ? Vector3.Distance(Position(current), Position(next)) / 350f + 8f :
+                        sameSystem ? FlightEta(Position(current),Position(next)) :
                         FlightEta(Position(current), Position(next));
                     float candidate = cost[current] + leg;
                     if (candidate >= cost[next]) continue;

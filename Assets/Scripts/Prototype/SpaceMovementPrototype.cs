@@ -598,7 +598,10 @@ namespace UniCom.Prototype
             }
             if (relativisticDriveEngaged) autoSpeedDeparturePending = false;
             if (relativisticDriveEngaged && galaxy.IsInGravityWell(ship.position))
+            {
                 DisengageRelativisticDrive(true);
+                if(autopilotActive)autoSpeedDeparturePending=DestinationOutsideInnerRing();
+            }
             if (relativisticDriveEngaged)
             {
                 appliedConventionalThrust = false;
@@ -613,7 +616,10 @@ namespace UniCom.Prototype
                     ship.position + driveVelocity * dt, 1.8f, ref driveVelocity);
                 bool wellEntry=galaxy.IsInGravityWell(next) || FlightRoute.WellClearance(galaxy,ship.position,next)<Vector3.Distance(ship.position,next)-.01f;
                 if (wellEntry || (next - ship.position).sqrMagnitude < Mathf.Pow(relativisticSpeed * dt * 0.5f, 2f))
+                {
                     DisengageRelativisticDrive(wellEntry);
+                    if(autopilotActive)autoSpeedDeparturePending=DestinationOutsideInnerRing();
+                }
                 else
                 {
                     ship.position = next;
@@ -682,6 +688,8 @@ namespace UniCom.Prototype
                 DisengageRelativisticDrive();
                 return;
             }
+            if(galaxy.ContainingProtostar(ship.position)!=null)
+            {Log(ShipLog.Category.Warning,"R-Drive unavailable: protoplanetary dust interference.");return;}
             if (systemPower[3]<2 || galaxy.IsInGravityWell(ship.position) || relativisticDecelerating || (autopilotActive&&!AutopilotDriveLegSafe(true))) return;
             // Spool immediately without requiring a stop; normal flight continues.
             relativisticDriveCharging = true;
