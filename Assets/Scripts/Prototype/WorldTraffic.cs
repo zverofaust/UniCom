@@ -131,12 +131,37 @@ namespace UniCom.Prototype
             internal float ChargeProgress;
         }
 
+        [Flags]
+        internal enum CrimeOffence
+        {
+            None=0, Theft=1, Smuggling=2, HoldUp=4, FailureToComply=8, StationRobbery=16,
+            CivilianAssault=32, CivilianHijacking=64, AuthorityAssault=128,
+            CivilianDestruction=256, AuthorityDestruction=512, StandingRestriction=1024
+        }
+        internal static int CrimeSeverity(CrimeOffence offences)
+        {
+            int points=0;
+            if((offences&CrimeOffence.Theft)!=0)points+=10;
+            if((offences&CrimeOffence.Smuggling)!=0)points+=10;
+            if((offences&CrimeOffence.HoldUp)!=0)points+=10;
+            if((offences&CrimeOffence.FailureToComply)!=0)points+=20;
+            if((offences&CrimeOffence.StationRobbery)!=0)points+=20;
+            if((offences&CrimeOffence.CivilianAssault)!=0)points+=30;
+            if((offences&CrimeOffence.CivilianHijacking)!=0)points+=50;
+            if((offences&CrimeOffence.AuthorityAssault)!=0)points+=100;
+            if((offences&CrimeOffence.CivilianDestruction)!=0)points+=150;
+            if((offences&CrimeOffence.AuthorityDestruction)!=0)points+=300;
+            if((offences&CrimeOffence.StandingRestriction)!=0)points+=10;
+            return points;
+        }
+        internal static int WantedLevelForCsp(int points)=>points>=1000?5:points>=300?4:points>=100?3:points>=30?2:points>=10?1:0;
         internal sealed class SecurityIncident {
             internal Npc Suspect;
-            internal readonly Dictionary<Npc,int> AssaultVictims=new Dictionary<Npc,int>();
-            internal int Level=1,System,Sector,Authority,Offences,CivilianAttacks,AuthorityAttacks,CivilianDestructions,AuthorityDestructions,PostLevelFourOffences;
+            internal readonly Dictionary<Npc,CrimeOffence> ReportedVictimOffences=new Dictionary<Npc,CrimeOffence>();
+            internal int CriminalSeverityPoints,System,Sector,Authority;
+            internal int Level=>WantedLevelForCsp(CriminalSeverityPoints);
             internal string Quadrant;
-            internal float Started,LastContact,NextResponse,LastOffence,LastSensorContact,FailureToComplySeconds;
+            internal float Started,LastContact,NextResponse,LastSensorContact,FailureToComplySeconds;
             internal Vector3 LastPosition,LastVelocity;
             internal bool Contact,SensorContact;
             internal int ResponseWaves;
@@ -145,6 +170,7 @@ namespace UniCom.Prototype
         private SecurityIncident playerIncident;
         public int PlayerWantedLevel=>playerIncident!=null&&InJurisdiction(playerIncident,trafficObserver)?playerIncident.Level:0;
         public int PlayerAlertLevel=>playerIncident==null?0:playerIncident.Level;
+        public int PlayerCriminalSeverityPoints=>playerIncident==null?0:playerIncident.CriminalSeverityPoints;
         public int PlayerAlertSystem=>playerIncident==null?-1:playerIncident.System;
         public int PlayerAlertSector=>playerIncident==null?-1:playerIncident.Sector;
         public string PlayerAlertQuadrant=>playerIncident==null?"":playerIncident.Quadrant;
@@ -193,9 +219,9 @@ namespace UniCom.Prototype
             if(incident.Level==4)return galaxy.GetSector(p)==incident.Sector;
             return galaxy.QuadrantName(p)==incident.Quadrant;
         }
-        private void ReportIncident(Npc suspect,Npc witness,Vector3 position,int severity){
+        private SecurityIncident ReportIncident(Npc suspect,Npc witness,Vector3 position,CrimeOffence offences){
             int system=SystemAt(position);
-            if(system<0||galaxy.Stars[system].UniComAuthority==0)return;
+            if(system<0||galaxy.Stars[system].UniComAuthority==0||offences==CrimeOffence.None)return null;
             var incident=suspect==null?playerIncident:incidents.Find(x=>x.Suspect==suspect);
             // A new offence outside the previous pursuit's jurisdiction starts a local incident.
             if(incident!=null&&!InJurisdiction(incident,position)){
@@ -208,35 +234,43 @@ namespace UniCom.Prototype
                 incident=new SecurityIncident{Suspect=suspect,System=system,Sector=galaxy.GetSector(position),Quadrant=galaxy.QuadrantName(position),Authority=galaxy.Stars[system].UniComAuthority,Started=simulationTime,LastContact=simulationTime,LastSensorContact=simulationTime,NextResponse=simulationTime+20};
                 incidents.Add(incident);if(suspect==null)playerIncident=incident;
             }
-            int oldLevel=incident.Level;
-            if(severity>0)
-            {
-                incident.Offences++;incident.LastOffence=simulationTime;
-                switch(severity)
-                {
-                    case 2:incident.CivilianAttacks++;break;
-                    case 3:incident.AuthorityAttacks++;break;
-                    case 4:incident.CivilianDestructions++;break;
-                    case 5:incident.AuthorityDestructions++;break;
-                }
-                int offenceLevel=1;
-                if(incident.CivilianAttacks>0)offenceLevel=2;
-                if(incident.CivilianAttacks>=2||incident.AuthorityAttacks>0||incident.CivilianDestructions>0)offenceLevel=3;
-                if(incident.AuthorityAttacks>=2||incident.AuthorityDestructions>0||incident.CivilianDestructions>=2||
-                    (incident.CivilianDestructions>0&&incident.CivilianAttacks>=2))offenceLevel=4;
-                if(oldLevel>=4)
-                {
-                    incident.PostLevelFourOffences+=severity==1?1:severity>=4?3:2;
-                    if(incident.PostLevelFourOffences>=6)offenceLevel=5;
-                }
-                incident.Level=Mathf.Max(incident.Level,offenceLevel);
-            }
-            if(incident.Level>oldLevel){incident.FailureToComplySeconds=0;incident.NextResponse=Mathf.Min(incident.NextResponse,simulationTime+5f);}
+            AddCriminalSeverity(incident,offences);
             // Reports supply a lead. Only local visual recognition can refresh an existing expiry.
             incident.LastPosition=position;incident.LastVelocity=Vector3.zero;incident.LastSensorContact=simulationTime;
             if(witness!=null)AssignIncident(witness,incident);
+            return incident;
         }
-        public void ReportPlayerCrime(Npc witness,Vector3 position,int severity)=>ReportIncident(null,witness,position,severity);
+        private void AddCriminalSeverity(SecurityIncident incident,CrimeOffence offences)
+        {
+            int points=CrimeSeverity(offences);
+            int oldLevel=incident.Level;
+            incident.CriminalSeverityPoints=(int)Math.Min(int.MaxValue,(long)incident.CriminalSeverityPoints+points);
+            if(incident.Level>oldLevel)
+            {
+                incident.FailureToComplySeconds=0;
+                if(oldLevel>0||incident.Level>1)incident.NextResponse=Mathf.Min(incident.NextResponse,simulationTime+5f);
+            }
+            if(incident==playerIncident&&points>0)
+                CivilianCrimeMessage?.Invoke("UniCom: +"+points+" CSP ("+offences+"). Total "+incident.CriminalSeverityPoints+"; Wanted Level "+incident.Level+".");
+        }
+        internal void ReportPlayerCrime(Npc witness,Vector3 position,CrimeOffence offence)=>ReportIncident(null,witness,position,offence);
+        private CrimeOffence UnreportedVictimOffences(SecurityIncident incident,Npc victim,Vector3 position,CrimeOffence offences)
+        {
+            if(incident!=null&&InJurisdiction(incident,position)&&incident.ReportedVictimOffences.TryGetValue(victim,out var previous))
+                return offences&~previous;
+            return offences;
+        }
+        private bool ReportVictimOffences(Npc suspect,Npc victim,Npc witness,Vector3 position,CrimeOffence offences)
+        {
+            var existing=suspect==null?playerIncident:incidents.Find(x=>x.Suspect==suspect);
+            offences=UnreportedVictimOffences(existing,victim,position,offences);
+            if(offences==CrimeOffence.None)return false;
+            var incident=ReportIncident(suspect,witness,position,offences);
+            if(incident==null)return false;
+            incident.ReportedVictimOffences.TryGetValue(victim,out var previous);
+            incident.ReportedVictimOffences[victim]=previous|offences;
+            return true;
+        }
         // Local visual recognition is distinct from strategic sensor contact.
         public const float VisualSightRange=250f;
         public const float CivilianCommsJamRange=500f;
@@ -245,8 +279,10 @@ namespace UniCom.Prototype
         {
             internal Vector3 CrimePosition,LastKnownAttacker;
             internal float Started,LastAttack;
-            internal bool Reported,SuppressionAnnounced;
-            internal int Severity=1;
+            internal bool SuppressionAnnounced;
+            internal CrimeOffence Offences,ReportedOffences;
+            internal CrimeOffence Pending=>Offences&~ReportedOffences;
+            internal bool Reported=>Pending==CrimeOffence.None;
         }
         private readonly Dictionary<Npc,CivilianAssaultReport> civilianAssaults=new Dictionary<Npc,CivilianAssaultReport>();
         private readonly List<Npc> expiredCivilianAssaults=new List<Npc>();
@@ -265,26 +301,21 @@ namespace UniCom.Prototype
             }
             return float.IsPositiveInfinity(remaining)?0:Mathf.CeilToInt(remaining);
         }
-        private CivilianAssaultReport TrackCivilianAssault(Npc victim,Vector3 attackerPosition,bool violent)
+        private CivilianAssaultReport TrackCivilianAssault(Npc victim,Vector3 attackerPosition,CrimeOffence offence)
         {
             if(!civilianAssaults.TryGetValue(victim,out var report))
             {
                 report=new CivilianAssaultReport{Started=simulationTime,CrimePosition=attackerPosition,LastKnownAttacker=attackerPosition};
                 civilianAssaults.Add(victim,report);
                 // Commercial victims prioritize escape after a player assault.
-                if(violent&&!victim.HailRestrained&&(victim.Role==Role.Merchant||victim.Role==Role.Hauler)&&victim.Intent!=CombatIntent.Escape&&!victim.Relativistic)
+                if(offence==CrimeOffence.CivilianAssault&&!victim.HailRestrained&&(victim.Role==Role.Merchant||victim.Role==Role.Hauler)&&victim.Intent!=CombatIntent.Escape&&!victim.Relativistic)
                 {
                     StopNpcDrive(victim);victim.Intent=CombatIntent.Escape;victim.EscapeUntil=simulationTime+18f;
                     victim.EscapeRoute=null;victim.EscapeDriving=false;victim.EscapeCompleted=false;victim.Path=null;
                 }
             }
             report.LastAttack=simulationTime;
-            if(violent&&report.Severity<2)
-            {
-                // Upgrading a reported hold-up to assault is a new offence, not a
-                // new suppression timer. The surviving victim can report it.
-                report.Severity=2;report.Reported=false;
-            }
+            report.Offences|=offence;
             Retain(victim,PersistenceReason.Attack,CivilianCommsJamDuration+5f);
             return report;
         }
@@ -309,7 +340,8 @@ namespace UniCom.Prototype
                     if(SystemAt(observer)==SystemAt(report.CrimePosition))report.LastKnownAttacker=observer;
                     continue;
                 }
-                report.Reported=true;
+                var pending=report.Pending;
+                report.ReportedOffences|=pending;
                 int system=SystemAt(report.CrimePosition);
                 if(system<0||galaxy.Stars[system].UniComAuthority<=0)continue;
                 if(playerIncident!=null&&!InJurisdiction(playerIncident,report.CrimePosition)&&playerIncident.Started>report.Started)
@@ -317,32 +349,32 @@ namespace UniCom.Prototype
                     CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported the earlier assault; the newer Wanted incident remains active.");
                     continue;
                 }
-                ReportIncident(null,null,report.CrimePosition,report.Severity);
-                if(playerIncident!=null)
-                {
-                    playerIncident.AssaultVictims[victim]=report.Severity;
-                    playerIncident.LastPosition=report.LastKnownAttacker;
-                }
+                if(!ReportVictimOffences(null,victim,null,report.CrimePosition,pending))continue;
+                if(playerIncident!=null)playerIncident.LastPosition=report.LastKnownAttacker;
                 string reason=separated?"outside communications suppression range":expired?"communications suppression expired":"attacker no longer available";
-                CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported "+(report.Severity>=2?"an assault":"a hold-up")+" to UniCom ("+reason+").");
+                CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported "+pending+" to UniCom ("+reason+").");
             }
             foreach(var victim in expiredCivilianAssaults)civilianAssaults.Remove(victim);
         }
         internal bool ReportPlayerAssault(Npc victim,Vector3 attackerPosition,out Npc witness,bool violent=true)
         {
+            var offence=violent?(victim!=null&&victim.Authority!=Organization.None?CrimeOffence.AuthorityAssault:CrimeOffence.CivilianAssault):CrimeOffence.HoldUp;
+            return ReportPlayerShipOffence(victim,attackerPosition,offence,out witness);
+        }
+        internal bool ReportPlayerHijacking(Npc victim,Vector3 attackerPosition,out Npc witness)
+            =>ReportPlayerShipOffence(victim,attackerPosition,CrimeOffence.CivilianHijacking,out witness);
+        private bool ReportPlayerShipOffence(Npc victim,Vector3 attackerPosition,CrimeOffence offence,out Npc witness)
+        {
             witness=null;
             if(victim==null||victim.Retired||victim.TestEnemy||victim.TestBattleSide!=0||victim.Affiliation==Npc.Allegiance.Pirate)return false;
             int system=SystemAt(attackerPosition);
             if(system<0||galaxy.Stars[system].UniComAuthority<=0)return false;
-            int severity=violent?(victim.Authority==Organization.None?2:3):1;
-            int previous=0;
-            if(playerIncident!=null&&InJurisdiction(playerIncident,attackerPosition)&&playerIncident.AssaultVictims.TryGetValue(victim,out previous)&&previous>=severity)return false;
+            if(UnreportedVictimOffences(playerIncident,victim,attackerPosition,offence)==CrimeOffence.None)return false;
             CivilianAssaultReport civilianReport=null;
             if(victim.Authority==Organization.None)
             {
-                civilianReport=TrackCivilianAssault(victim,attackerPosition,violent);
-                if(civilianReport.Reported)return false;
-                severity=Mathf.Max(severity,civilianReport.Severity);
+                civilianReport=TrackCivilianAssault(victim,attackerPosition,offence);
+                if((civilianReport.Pending&offence)==CrimeOffence.None)return false;
             }
             witness=victim.Authority!=Organization.None?victim:FindCrimeWitness(victim,attackerPosition,system);
             if(witness==null)
@@ -356,10 +388,8 @@ namespace UniCom.Prototype
             }
             // Do not pull a witness off an unrelated active incident.
             var availableWitness=witness.Incident==null||witness.Incident==playerIncident?witness:null;
-            ReportIncident(null,availableWitness,attackerPosition,severity);
-            if(playerIncident==null)return false;
-            playerIncident.AssaultVictims[victim]=severity;
-            if(civilianReport!=null)civilianReport.Reported=true;
+            if(!ReportVictimOffences(null,victim,availableWitness,attackerPosition,offence))return false;
+            if(civilianReport!=null)civilianReport.ReportedOffences|=offence;
             return true;
         }
         private Npc FindCrimeWitness(Npc victim,Vector3 attackerPosition,int system)
@@ -381,17 +411,13 @@ namespace UniCom.Prototype
             if(victim==null||victim.Retired||victim.TestEnemy||victim.TestBattleSide!=0||victim.Affiliation==Npc.Allegiance.Pirate)return false;
             int system=SystemAt(attackerPosition);
             if(system<0||galaxy.Stars[system].UniComAuthority<=0)return false;
-            int severity=victim.Authority==Organization.None?4:5;
-            if(playerIncident!=null&&InJurisdiction(playerIncident,attackerPosition)&&playerIncident.AssaultVictims.TryGetValue(victim,out int previous)&&previous>=severity)return false;
+            var offence=victim.Authority==Organization.None?CrimeOffence.CivilianDestruction:CrimeOffence.AuthorityDestruction;
+            if(UnreportedVictimOffences(playerIncident,victim,attackerPosition,offence)==CrimeOffence.None)return false;
             // Government vessels self-report; civilian losses require an independent direct witness.
             witness=victim.Authority!=Organization.None?victim:FindCrimeWitness(victim,attackerPosition,system);
             if(witness==null)return false;
             var availableWitness=witness!=victim&&(witness.Incident==null||witness.Incident==playerIncident)?witness:null;
-            ReportIncident(null,availableWitness,attackerPosition,severity);
-            if(playerIncident==null)return false;
-            playerIncident.AssaultVictims[victim]=severity;
-            if(civilianAssaults.TryGetValue(victim,out var report))report.Reported=true;
-            return true;
+            return ReportVictimOffences(null,victim,availableWitness,attackerPosition,offence);
         }
         internal enum SurrenderResponse { Unavailable, Wait, Surrender, Flee, Ignore, Resist }
         private static float ThreatStrength(ShipDefinition def,ShipArmament armament,float hull,float shields)
@@ -485,12 +511,7 @@ namespace UniCom.Prototype
         internal void ReportNpcCrime(Npc suspect,Npc witness)
         {
             if(suspect==null||witness==null)return;
-            var incident=incidents.Find(x=>x.Suspect==suspect);
-            if(incident!=null&&InJurisdiction(incident,suspect.Position)&&incident.AssaultVictims.ContainsKey(witness))return;
-            int severity=witness.Authority==Organization.None?2:3;
-            ReportIncident(suspect,witness,suspect.Position,severity);
-            incident=incidents.Find(x=>x.Suspect==suspect);
-            if(incident!=null&&InJurisdiction(incident,suspect.Position))incident.AssaultVictims[witness]=severity;
+            ReportVictimOffences(suspect,witness,witness,suspect.Position,witness.Authority==Organization.None?CrimeOffence.CivilianAssault:CrimeOffence.AuthorityAssault);
         }
         private void AssignIncident(Npc n,SecurityIncident incident){
             if(n.HailRestrained||n.TestBattleSide!=0||n.Authority==Organization.None||!ContactAvailable(n)||n.Incident==incident)return;
@@ -567,7 +588,7 @@ namespace UniCom.Prototype
             {
                 if(n.Authority==Organization.None||n.TestEnemy||n.TestBattleSide!=0||n.HailRestrained||!ContactAvailable(n)||SystemAt(n.Position)!=system)continue;
                 if((n.Position-observer).sqrMagnitude>VisualSightRange*VisualSightRange)continue;
-                ReportIncident(null,n.Incident==null?n:null,observer,0);break;
+                ReportIncident(null,n.Incident==null?n:null,observer,CrimeOffence.StandingRestriction);break;
             }
         }
         private void UpdateSecurity(Vector3 observer)
@@ -608,8 +629,7 @@ namespace UniCom.Prototype
                     else incident.FailureToComplySeconds=0;
                     if(incident.FailureToComplySeconds>=120f)
                     {
-                        incident.Level=2;incident.FailureToComplySeconds=0;
-                        incident.NextResponse=Mathf.Min(incident.NextResponse,simulationTime+5f);
+                        AddCriminalSeverity(incident,CrimeOffence.FailureToComply);
                         if(incident==playerIncident)CivilianCrimeMessage?.Invoke("UniCom: Wanted Level 2 — failure to comply.");
                     }
                 }
@@ -692,7 +712,7 @@ namespace UniCom.Prototype
             if(n.InspectionUntil<=0)n.InspectionUntil=Time.time+3f;
             if(Time.time>=n.InspectionUntil){
                 n.InspectionUntil=0;n.InspectionOpponent=null;n.InspectionReady=Time.time+300f;
-                if(target.Cargo.Quantity(Commodity.BlackMarketGoods)>0){n.CombatOpponent=target;target.CombatOpponent=n;n.DecisionAt=target.DecisionAt=0;ReportIncident(target,n,target.Position,1);}
+                if(target.Cargo.Quantity(Commodity.BlackMarketGoods)>0){n.CombatOpponent=target;target.CombatOpponent=n;n.DecisionAt=target.DecisionAt=0;ReportIncident(target,n,target.Position,CrimeOffence.Smuggling);}
             }
             return true;
         }

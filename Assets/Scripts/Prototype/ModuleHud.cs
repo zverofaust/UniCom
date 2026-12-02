@@ -207,7 +207,7 @@ namespace UniCom.Prototype
             float roll=ModuleActive("jammer")?UnityEngine.Random.value:1;
             if(roll<.7f||n.InspectionRepeated&&roll<.9f){n.InspectionUntil=0;n.InspectionReady=Time.time+300;return;}
             if(roll<.9f){n.InspectionRepeated=true;n.InspectionUntil=Time.time+3;return;}
-            n.InspectionUntil=0;n.ModuleHostile=true;engagedNpcs.Add(n);worldTraffic.ReportPlayerCrime(n,ship.position,1);
+            n.InspectionUntil=0;n.ModuleHostile=true;engagedNpcs.Add(n);worldTraffic.ReportPlayerCrime(n,ship.position,WorldTraffic.CrimeOffence.Smuggling);
             Log(ShipLog.Category.Warning,"PACE detected contraband. Hostile response initiated.");
         }
         private void UpdateInspectionVisuals(){

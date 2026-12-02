@@ -411,7 +411,12 @@ namespace UniCom.Prototype
                     {
                         bool accepted=worldTraffic.TryAbandonSurrendered(n);
                         Log(ShipLog.Category.Communications,n.Definition.displayName+(accepted?": We are abandoning ship.":": We will not abandon our vessel."));
-                        if(accepted)CloseHail();
+                        if(accepted)
+                        {
+                            if(n.Authority==WorldTraffic.Organization.None&&worldTraffic.ReportPlayerHijacking(n,ship.position,out var witness))
+                                Log(ShipLog.Category.Warning,witness.Authority+" "+witness.Definition.displayName+" reported a hijacking. Wanted status updated.");
+                            CloseHail();
+                        }
                     }
                 }
                 else DrawReadoutInset(TargetActionRect(p,3));
