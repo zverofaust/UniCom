@@ -414,9 +414,15 @@ namespace UniCom.Prototype
                             if(damage>0&&worldTraffic.ReportPlayerAssault(hit,ship.position,out var witness))Log(ShipLog.Category.Warning,witness.Authority+" "+witness.Definition.displayName+" witnessed an unlawful attack ("+Vector3.Distance(ship.position,witness.Position).ToString("0")+" SU). Wanted status applied.");
                         }
                         else if(!shot.owner.Retired&&!WorldTraffic.CombatAllies(hit,shot.owner)){
-                            bool newOpponent=hit.CombatOpponent!=shot.owner;
-                            if(damage>0)worldTraffic.NoticeNpcThreat(hit,shot.owner,true);
-                            if(newOpponent){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.Authority!=WorldTraffic.Organization.None&&shot.owner.Authority==WorldTraffic.Organization.None&&!(hit.TestBattleSide!=0&&shot.owner.TestBattleSide!=0))worldTraffic.ReportNpcCrime(shot.owner,hit);}
+                            if(damage>0)
+                            {
+                                worldTraffic.NoticeNpcThreat(hit,shot.owner,true);
+                                worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);
+                                // Recognition may already have assigned the attacker before impact.
+                                // The actual hit still reports the offence; ReportVictimOffences deduplicates it.
+                                if(hit.Authority!=WorldTraffic.Organization.None&&shot.owner.Authority==WorldTraffic.Organization.None&&!(hit.TestBattleSide!=0&&shot.owner.TestBattleSide!=0))
+                                    worldTraffic.ReportNpcCrime(shot.owner,hit);
+                            }
                         }
                         HitDroneNpc(hit,damage,-shot.direction,shot.owner==null);
                     }else if(!interceptedShot&&shot.owner!=null&&available)droneDurability.ApplyDamage(damage,-shot.direction);

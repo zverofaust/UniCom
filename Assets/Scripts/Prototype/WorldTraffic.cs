@@ -82,7 +82,7 @@ namespace UniCom.Prototype
             public ReactorProfile RequestedProfile {get;private set;}=ReactorProfile.CivilianTransit;
             internal bool ProfileInitialized {get;private set;}
             internal float ProfileReadyAt {get;private set;}=-1f;
-            internal bool InspectionManeuvering;
+            internal bool InspectionManeuvering,WasInspectionManeuvering;
             internal float ReactionReadyAt=-1f;
             internal bool CombatRecognized,ForceEscapeAfterReaction,FleetSupport;
             internal bool ReactionPending=>ReactionReadyAt>=0f;
@@ -863,6 +863,7 @@ namespace UniCom.Prototype
             float distance=Vector3.Distance(n.Position,observer);
             if(PlayerCloaked&&distance>25){n.ModuleHostile=false;n.TestAggressive=false;}
             if(n.ModuleHostile&&n.CanRespondToCombat){AdvanceTestEnemyPursuit(n,dt,observer);return true;}
+            if(n.ReactionPending&&n.InspectionUntil<=0&&!n.WasInspectionManeuvering)return false;
             if(!CanInspect(n)||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>InspectionRadius(n)||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;return false;}
             if(distance>50){n.InspectionManeuvering=true;n.InspectionUntil=0;n.Velocity=SteerVelocity(n,(observer-n.Position).normalized*Mathf.Min(n.Definition.maxSpeed*n.PropulsionFactor,Mathf.Sqrt(20f*(distance-50f))),dt);if(Clear(n.Position,n.Position+n.Velocity*dt,n))n.Position+=n.Velocity*dt;else n.Velocity=Vector3.zero;}
             else {n.Velocity=Vector3.zero;if(n.InspectionUntil<=0){n.InspectionUntil=Time.time+3;n.InspectionRepeated=false;}}
@@ -870,7 +871,8 @@ namespace UniCom.Prototype
         }
         private bool AdvanceCivilianInspection(Npc n,float dt){
             if(!CanInspect(n)||!ContactAvailable(n)||n.Relativistic||n.ModuleTowed||Time.time<n.ModuleStunnedUntil||n.CanRespondToCombat&&(n.ModuleHostile||n.CombatOpponent!=null))return false;
-            if(n.ReactionPending&&n.InspectionOpponent==null)return false;
+            // Do not clear or replace an existing player scan with a civilian inspection.
+            if(n.InspectionOpponent==null&&(n.ReactionPending||n.InspectionUntil>0||n.WasInspectionManeuvering))return false;
             var target=n.InspectionOpponent;
             if(!ContactAvailable(target)||target.Relativistic||target.CombatOpponent!=null||Vector3.Distance(n.Position,target.Position)>InspectionRadius(n)){
                 n.InspectionOpponent=null;n.InspectionUntil=0;
@@ -1288,7 +1290,7 @@ namespace UniCom.Prototype
             {
                 float stopping=n.Velocity.sqrMagnitude/(2f*DriveExitBraking)+n.Velocity.magnitude*dt;
                 Vector3 lookAhead=n.Position+n.Velocity.normalized*(stopping+100f);
-                if(!Clear(n.Position,next,n)||galaxy.IsInGravityWell(n.Position)||FlightRoute.WellClearance(galaxy,n.Position,lookAhead)<stopping)
+                if(!Clear(n.Position,next,n)||galaxy.IsInGravityWell(n.Position)||galaxy.IsInGravityWell(next)||FlightRoute.WellClearance(galaxy,n.Position,lookAhead)<stopping)
                     StopNpcDrive(n);
             }
             if(n.Relativistic){n.Position=next;return;}
@@ -1873,6 +1875,8 @@ namespace UniCom.Prototype
             if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted&&(n.Authority==Organization.None||n.HailNextDemand>0))return;
             if(!threatened&&!n.ForceEscapeAfterReaction)
             {
+                // A brief loss of contact cannot restart recognition after repeated attacks.
+                if(n.ReactionPending&&simulationTime<n.ReactionReadyAt)return;
                 if(n.Intent!=CombatIntent.Routine){StopNpcDrive(n);n.Path=null;}
                 n.Intent=CombatIntent.Routine;n.SecurityTravel=false;n.EscapeDriving=false;n.EscapeRoute=null;ClearCombatReaction(n);return;
             }
@@ -1881,6 +1885,7 @@ namespace UniCom.Prototype
                 RequestCombatReaction(n);
                 if(simulationTime<n.ReactionReadyAt)return;
                 n.ReactionReadyAt=-1f;n.CombatRecognized=true;n.DecisionAt=0;
+                n.InspectionOpponent=null;n.InspectionUntil=0;n.InspectionRepeated=false;
                 if(n.ForceEscapeAfterReaction){n.ForceEscapeAfterReaction=false;BeginEscape(n);return;}
             }
             if(n.FleetSupport&&!directThreat){n.Intent=CombatIntent.Regroup;return;}
@@ -2116,7 +2121,11 @@ namespace UniCom.Prototype
                     bool engaged=fleet.Members.Exists(n=>!n.Retired&&n.Intent!=CombatIntent.Routine&&n.Intent!=CombatIntent.Regroup);
                     if(engaged)foreach(var n in fleet.Members)if(!n.Retired&&!n.HailRestrained)n.FleetSupport=true;
                 }
-                foreach(var n in ships){AssessCombat(n,observer);n.InspectionManeuvering=false;}
+                foreach(var n in ships)
+                {
+                    AssessCombat(n,observer);
+                    n.WasInspectionManeuvering=n.InspectionManeuvering;n.InspectionManeuvering=false;
+                }
                 foreach(var fleet in fleets)
                 {
                     bool engaged=fleet.Members.Exists(n=>!n.Retired&&n.Intent!=CombatIntent.Routine&&n.Intent!=CombatIntent.Regroup);
