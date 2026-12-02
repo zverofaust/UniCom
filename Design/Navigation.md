@@ -1,5 +1,5 @@
 # Navigation
-**APPROVED / VERIFY current tuning:** direct WASD flight (W/S thrust, A/D rotation), Q/E lateral thrust; mouse for UI. Stellar Units (SU) for distances and speeds. Autopilot secondary to manual control, supports free points and selected destinations, Approach/Follow, docking and gate traversal. Manual movement cancels autopilot or RD spool where applicable.
+**APPROVED / VERIFY current tuning:** direct WASD flight (W/S thrust, A/D rotation), Q/E lateral thrust. Holding RMB turns the hull toward the mouse cursor and switches A/D to ship-relative lateral thrust and Q/E to rotation trim; W/S remain ship-relative forward/reverse thrust. Short RMB taps clear selection instead. Stellar Units (SU) for distances and speeds. Autopilot secondary to manual control, supports free points and selected destinations, Approach/Follow, docking and gate traversal. Manual movement cancels autopilot or RD spool where applicable.
 
 Relativistic Drive (R-Drive): nominal 5-second spool, gravity-well restrictions, automatic speed transitions between in-system and interstellar travel; actual speed, cooldown and spool depend on ship definition and reactor allocation. Do not assume historical fixed 3x/10x or 5x/25x values are universal. Gate and wormhole traversal have approach and activation effects. Players may travel freely between systems; UCN fleets gate-only.
 

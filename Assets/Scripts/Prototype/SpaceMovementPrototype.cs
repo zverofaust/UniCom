@@ -549,31 +549,11 @@ namespace UniCom.Prototype
             appliedForwardThrust = forwardInput;
             appliedLateralThrust = lateralInput;
             appliedConventionalThrust = !brakeInput;
-            // Mouse alignment uses camera-relative translation while retaining hull-specific thrust limits.
-            bool screenFlight=!freecamActive&&!autopilotActive&&RightMouseSteering&&DirectionalMousePoint(out _);
+            // Translation and assisted braking always use the hull axes, even
+            // while RMB turns the ship toward the mouse.
             Vector3 moveRight=ship.right,moveForward=ship.forward;
-            if(screenFlight&&Camera.main!=null){
-                var cam=Camera.main.transform;
-                Vector3 right=Vector3.ProjectOnPlane(cam.right,Vector3.up);
-                if(right.sqrMagnitude>.001f){
-                    moveRight=right.normalized;
-                    moveForward=Vector3.Cross(moveRight,Vector3.up).normalized;
-                    if(Vector3.Dot(moveForward,cam.up)<0f)moveForward=-moveForward;
-                }
-            }
-            Vector3 thrust;
-            if(screenFlight){
-                Vector3 desired=moveForward*forwardInput+moveRight*lateralInput;
-                float f=Vector3.Dot(desired,ship.forward),l=Vector3.Dot(desired,ship.right);
-                float forwardLimit=f>=0?forwardAcceleration:reverseAcceleration;
-                float magnitude=desired.magnitude;
-                float limit=magnitude>.001f?Mathf.Min(Mathf.Abs(f)>.001f?forwardLimit*magnitude/Mathf.Abs(f):float.PositiveInfinity,Mathf.Abs(l)>.001f?lateralAcceleration*magnitude/Mathf.Abs(l):float.PositiveInfinity):0f;
-                thrust=desired*limit;
-                appliedForwardThrust=f;appliedLateralThrust=l;
-            }else{
-                thrust=ship.forward*(forwardInput>=0f?forwardInput*forwardAcceleration:forwardInput*reverseAcceleration);
-                thrust+=ship.right*lateralInput*lateralAcceleration;
-            }
+            Vector3 thrust=moveForward*(forwardInput>=0f?forwardInput*forwardAcceleration:forwardInput*reverseAcceleration);
+            thrust+=moveRight*lateralInput*lateralAcceleration;
 
             if (brakeInput)
             {

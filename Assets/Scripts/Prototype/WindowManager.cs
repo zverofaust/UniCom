@@ -42,6 +42,7 @@ namespace UniCom.Prototype
             if(windowCapture>=0&&(e.type==EventType.MouseDrag||e.type==EventType.MouseUp))
             {activeWindowInput=windowCapture;return;}
             if(OverGlobalDevtools(e.mousePosition))activeWindowInput=5;
+            else if(PlayerStatusContains(e.mousePosition))activeWindowInput=13;
             else
             {
                 for(int i=windowOrder.Count-1;i>=0;i--)
@@ -52,7 +53,7 @@ namespace UniCom.Prototype
                 if(activeWindowInput==0&&UnifiedFlight&&(UnifiedHudRect().Contains(e.mousePosition)||HudEditTab().Contains(e.mousePosition)||(hudEditing&&HudInputRect().Contains(e.mousePosition))))activeWindowInput=11;
             }
             if(e.type==EventType.MouseDown)
-            {windowCapture=activeWindowInput;RaiseWindow(activeWindowInput);}
+            {windowCapture=activeWindowInput;if(activeWindowInput!=13)RaiseWindow(activeWindowInput);}
         }
         private void DrawRouted(int id,Action draw)
         {

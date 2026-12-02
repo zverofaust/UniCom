@@ -21,7 +21,8 @@ namespace UniCom.Prototype
         // Fractions of the unobstructed viewport half-extents. The ship remains
         // visible even at maximum pan, and the limit scales with camera zoom.
         private const float CombatCameraPanLimit = .65f;
-        private const float CombatCameraDeadZone = .15f;
+        // Outer 12.5% on each side; corners do not activate pan prematurely.
+        private const float CombatCameraEdgeThreshold = .75f;
         private const float CombatCameraPanResponse = 10f;
         private const float CombatCameraReturnResponse = 14f;
 
@@ -77,7 +78,7 @@ namespace UniCom.Prototype
             Vector3 target = ship.position - viewCamera.transform.forward * 1200f;
             // Hard lock to the ship. A smoothed camera falls hundreds of units behind
             // at relativistic speeds and introduces Update/FixedUpdate jitter.
-            if(UnifiedFlight&&viewCamera.orthographic)target-=viewCamera.transform.up*(viewCamera.orthographicSize*HudHeight/Mathf.Max(1,Screen.height));
+            if(UnifiedFlight&&viewCamera.orthographic)target-=viewCamera.transform.up*(viewCamera.orthographicSize*(HudHeight-PlayerStatusTopInset)/Mathf.Max(1,Screen.height));
             // Smooth only the local look-ahead offset, never the ship-follow
             // position itself. This preserves the existing hard follow at speed.
             viewCamera.transform.position = target + UpdateCombatCameraPan();
@@ -104,7 +105,8 @@ namespace UniCom.Prototype
 
             float height = Mathf.Max(1f, Screen.height);
             float width = Mathf.Max(1f, Screen.width);
-            float playableHeight = Mathf.Max(1f, height - HudHeight);
+            float playableTop=height-PlayerStatusTopInset;
+            float playableHeight = Mathf.Max(1f, playableTop - HudHeight);
             var mouse = Mouse.current;
             bool aiming = DirectionalManual && mouse != null;
             Vector2 desired = Vector2.zero;
@@ -115,7 +117,7 @@ namespace UniCom.Prototype
                 // Do not introduce a new pan when the cursor is over HUD controls.
                 // Hold the existing offset until the cursor returns to the world.
                 if (pointer.x < 0f || pointer.x > width ||
-                    pointer.y < HudHeight || pointer.y > height ||
+                    pointer.y < HudHeight || pointer.y > playableTop ||
                     WeaponPointerOverHud(gui))
                     desired = combatCameraPan;
                 else
@@ -123,10 +125,11 @@ namespace UniCom.Prototype
                     Vector2 normalized = new Vector2(
                         (pointer.x - width * .5f) / (width * .5f),
                         (pointer.y - (HudHeight + playableHeight * .5f)) / (playableHeight * .5f));
-                    float magnitude = normalized.magnitude;
-                    if (magnitude > CombatCameraDeadZone)
-                        desired = normalized.normalized * CombatCameraPanLimit *
-                            Mathf.InverseLerp(CombatCameraDeadZone, 1f, magnitude);
+                    // Each axis starts independently at its corresponding viewport edge.
+                    Vector2 edge=new Vector2(
+                        Mathf.Sign(normalized.x)*Mathf.InverseLerp(CombatCameraEdgeThreshold,1f,Mathf.Abs(normalized.x)),
+                        Mathf.Sign(normalized.y)*Mathf.InverseLerp(CombatCameraEdgeThreshold,1f,Mathf.Abs(normalized.y)));
+                    desired=Vector2.ClampMagnitude(edge,1f)*CombatCameraPanLimit;
                 }
             }
 
@@ -135,7 +138,7 @@ namespace UniCom.Prototype
                 float response = aiming ? CombatCameraPanResponse : CombatCameraReturnResponse;
                 combatCameraPan = Vector2.Lerp(combatCameraPan, desired,
                     1f - Mathf.Exp(-response * Time.unscaledDeltaTime));
-                if (!aiming && combatCameraPan.sqrMagnitude < .000001f)
+                if (desired==Vector2.zero && combatCameraPan.sqrMagnitude < .000001f)
                     combatCameraPan = Vector2.zero;
             }
 

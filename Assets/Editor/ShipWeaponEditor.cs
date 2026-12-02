@@ -174,7 +174,6 @@ namespace UniCom.EditorTools
             
             m.bearing = EditorGUILayout.Slider("Neutral bearing", m.bearing, -180, 180);
             m.arc = EditorGUILayout.Slider("Arc", m.arc, 0, 360);
-            EditorGUILayout.LabelField("Manual arc", m.manualArc.ToString("0.#") + "°");
             m.traverse = Mathf.Max(0, EditorGUILayout.FloatField("Traverse (deg/s)", m.traverse));
             m.usePivot = EditorGUILayout.Toggle("Aiming pivot", m.usePivot);
             if (m.usePivot) m.pivot = EditorGUILayout.Vector3Field("Pivot (local)", m.pivot);
@@ -223,9 +222,6 @@ namespace UniCom.EditorTools
                 Vector3[] points=new Vector3[35]; points[0]=p; points[34]=p;
                 for(int j=0;j<=32;j++){float a=(m.bearing-m.arc/2+m.arc*j/32)*Mathf.Deg2Rad;points[j+1]=p+new Vector2(Mathf.Sin(a),-Mathf.Cos(a))*radius;}
                 Handles.DrawAAPolyLine(2,points);
-                Handles.color = new Color(1f,.72f,.25f,.85f);
-                for(int j=0;j<=32;j++){float a=(m.bearing-m.manualArc/2+m.manualArc*j/32)*Mathf.Deg2Rad;points[j+1]=p+new Vector2(Mathf.Sin(a),-Mathf.Cos(a))*radius;}
-                Handles.DrawAAPolyLine(1,points);
                 if(m.usePivot) Handles.DrawSolidDisc(p,Vector3.forward,5);
                 Handles.Label(p+new Vector2(7,5),m.id.ToString());
                 for(int j=0;j<m.flares.Length;j++)
