@@ -41,9 +41,9 @@ namespace UniCom.Prototype
                 return taken;
             }
         }
-        public enum ReactorProfile { CivilianIdle,CivilianTransit,CivilianAlert,MilitaryIdle,MilitaryTransit,MilitaryPatrol,Interception,StandardCombat,OffensiveCombat,DefensiveCombat,SublightEscape,DriveEscape,Docking,PoweredDown,SecurityTransit,SecurityInterceptor }
+        public enum ReactorProfile { CivilianIdle,CivilianTransit,CivilianAlert,MilitaryIdle,MilitaryTransit,MilitaryPatrol,Interception,StandardCombat,OffensiveCombat,DefensiveCombat,SublightEscape,DriveEscape,Docking,PoweredDown,SecurityTransit,SecurityInterceptor,SecurityEyesOn }
         private static readonly int[,] Profiles={
-            {1,0,0,0},{2,1,3,0},{3,3,3,0},{1,3,0,3},{2,3,3,3},{2,3,1,4},{5,3,0,4},{4,4,0,4},{3,3,0,6},{3,6,0,3},{6,6,0,0},{3,3,6,0},{1,1,0,0},{0,0,0,0},{3,3,6,0},{5,1,6,0}
+            {1,0,0,0},{2,1,3,0},{3,3,3,0},{1,3,0,3},{2,3,3,3},{2,3,1,4},{5,3,0,4},{4,4,0,4},{3,3,0,6},{3,6,0,3},{6,6,0,0},{3,3,6,0},{1,1,0,0},{0,0,0,0},{3,3,6,0},{5,1,6,0},{6,3,0,3}
         };
         public enum CombatIntent { Routine, Engage, Pursue, Defend, Withdraw, Escape, Regroup }
         public sealed class Npc
@@ -164,7 +164,7 @@ namespace UniCom.Prototype
                 foreach(var n in ships){
                     if(n.Incident!=playerIncident||!ContactAvailable(n))continue;
                     assigned=true;
-                    if(!playerIncident.Contact||!PlayerSecurityAvailable||n.Relativistic||Vector3.Distance(n.Position,trafficObserver)>n.FireRange)continue;
+                    if(!playerIncident.Contact||!PlayerSecurityAvailable||n.SecurityTravel||n.Relativistic||Vector3.Distance(n.Position,trafficObserver)>n.FireRange)continue;
                     if(n.Authority==Organization.PACE)pace=true;
                     if(n.Authority==Organization.ComSec)security=true;
                     if(n.Authority==Organization.Navy)navy=true;
@@ -481,9 +481,9 @@ namespace UniCom.Prototype
                 float initialAngle=(float)random.NextDouble()*360f;
                 // Use the last tracked position, not the hidden player's actual position.
                 // Try the sensor boundary first; small systems may require a nearer valid point.
-                for(int ring=0;ring<7&&!placed;ring++)
+                for(int ring=0;ring<9&&!placed;ring++)
                 {
-                    float radius=Mathf.Max(600f,range*(1f-ring*.14f));
+                    float radius=Mathf.Max(600f,range*(1f-ring*.125f));
                     for(int k=0;k<24;k++)
                     {
                         Vector3 p=incident.LastPosition+Quaternion.AngleAxis(initialAngle+k*15f,Vector3.up)*Vector3.forward*radius;
@@ -590,6 +590,7 @@ namespace UniCom.Prototype
             if(n.HailPoweredDown||n.HailAbandoned){n.SetProfile(ReactorProfile.PoweredDown);return;}
             if(n.HailCompliant){n.SetProfile(ReactorProfile.CivilianAlert);return;}
             if(n.Incident!=null&&n.SecurityTravel){n.SetProfile(n.SecurityTracker?ReactorProfile.SecurityInterceptor:ReactorProfile.SecurityTransit);return;}
+            if(n.Incident!=null&&n.SecurityTracker&&n.Intent!=CombatIntent.Withdraw){n.SetProfile(ReactorProfile.SecurityEyesOn);return;}
             bool military=n.Authority!=Organization.None||n.TestEnemy;
             if(n.Intent!=CombatIntent.Routine){
                 n.SetProfile(n.Intent==CombatIntent.Escape?(n.EscapeDriving?ReactorProfile.DriveEscape:ReactorProfile.SublightEscape):
@@ -1584,6 +1585,7 @@ namespace UniCom.Prototype
                 StopNpcDrive(n);n.Intent=CombatIntent.Escape;n.EscapeUntil=simulationTime+18f;n.EscapeRoute=null;n.EscapeDriving=false;n.EscapeCompleted=false;n.Path=null;return;
             }
             if(n.Authority!=Organization.None){
+                if(n.Incident!=null&&n.SecurityTracker&&hull>.35f){n.Intent=CombatIntent.Pursue;return;}
                 float withdrawalHull=n.Authority==Organization.Navy?.30f:n.Authority==Organization.ComSec?.45f:.60f;
                 float withdrawalRatio=n.Authority==Organization.Navy?.30f:n.Authority==Organization.ComSec?.45f:.65f;
                 bool withdrawing=n.Intent==CombatIntent.Withdraw;
@@ -1685,7 +1687,7 @@ namespace UniCom.Prototype
                     float radius=Mathf.Min(1000f,250f+100f*n.SecuritySearchIndex);
                     target+=Quaternion.AngleAxis(n.Id*137.5f+n.SecuritySearchIndex*137.5f,Vector3.up)*Vector3.forward*radius;
                     if((n.Position-target).sqrMagnitude<100f*100f)n.SecuritySearchIndex++;
-                    if(!InJurisdiction(incident,target))target=incident.LastPosition;
+                    if(!InJurisdiction(incident,target)){n.SecuritySearchIndex++;target=incident.LastPosition;}
                 }
             }
             if(!InJurisdiction(incident,target)){StopNpcDrive(n);CombatMove(n,Vector3.zero,dt);return;}
@@ -1742,6 +1744,7 @@ namespace UniCom.Prototype
             bool withdrawing=npc.Intent==CombatIntent.Withdraw&&!npc.NeverRetreat;
             float enemyRange=ContactAvailable(npc.CombatOpponent)?npc.CombatOpponent.FireRange:ObservedEnemyFireRange;
             float preferred=PreferredCombatDistance(npc);
+            if(npc.Incident!=null&&npc.SecurityTracker&&!withdrawing)preferred=Mathf.Min(preferred,170f);
             if(withdrawing)preferred=Mathf.Max(preferred,enemyRange*1.15f+15f);
             float speed=npc.Definition.maxSpeed*npc.PropulsionFactor;
             float radial=Mathf.Clamp((distance-preferred)*.8f,-speed,speed);
