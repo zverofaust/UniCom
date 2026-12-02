@@ -96,3 +96,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-02: Add one-second delayed station-name tooltips to Starmap symbols, including Pirate Havens; shared type symbols list matching names. Respect station filters and discovery; no selection changes. Source implemented, Unity verification pending.
 
 - 2026-12-02: Separate Pirate Haven filters from ordinary stations on both maps; keep Starmap orange, Sensor red above -5.00/orange at or below it. Draw the player marker after all Sensor contacts. Strengthen player and NPC ship shadows without changing station shadows. Source implemented, Unity verification pending.
+
+- 2026-12-02: Restrict skull station-type glyphs to the Starmap. Sensor Outlaw stations use the standard station glyph with relationship-dependent colours; the Pirate Haven filter legend matches. Source implemented, Unity verification pending.
