@@ -202,9 +202,79 @@ namespace UniCom.Prototype
             if(witness!=null)AssignIncident(witness,incident);
         }
         public void ReportPlayerCrime(Npc witness,Vector3 position,int severity)=>ReportIncident(null,witness,position,severity);
-        // Direct witnesses can identify the attacker immediately; unwitnessed
-        // civilian assaults will use the separate delayed-report system later.
-        private const float DirectCrimeWitnessRange=150f;
+        // Local visual recognition is distinct from strategic sensor contact.
+        public const float VisualSightRange=250f;
+        public const float CivilianCommsJamRange=500f;
+        public const float CivilianCommsJamDuration=120f;
+        private sealed class CivilianAssaultReport
+        {
+            internal Vector3 CrimePosition,LastKnownAttacker;
+            internal float Started,LastAttack;
+            internal bool Reported;
+        }
+        private readonly Dictionary<Npc,CivilianAssaultReport> civilianAssaults=new Dictionary<Npc,CivilianAssaultReport>();
+        private readonly List<Npc> expiredCivilianAssaults=new List<Npc>();
+        public event Action<string> CivilianCrimeMessage;
+        private CivilianAssaultReport TrackCivilianAssault(Npc victim,Vector3 attackerPosition)
+        {
+            if(!civilianAssaults.TryGetValue(victim,out var report))
+            {
+                report=new CivilianAssaultReport{Started=simulationTime,CrimePosition=attackerPosition,LastKnownAttacker=attackerPosition};
+                civilianAssaults.Add(victim,report);
+                if((victim.Position-attackerPosition).sqrMagnitude<=CivilianCommsJamRange*CivilianCommsJamRange)
+                    CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" communications suppressed for up to 120 seconds within 500 SU.");
+                // Commercial victims prioritize escape after a player assault.
+                if((victim.Role==Role.Merchant||victim.Role==Role.Hauler)&&victim.Intent!=CombatIntent.Escape&&!victim.Relativistic)
+                {
+                    StopNpcDrive(victim);victim.Intent=CombatIntent.Escape;victim.EscapeUntil=simulationTime+18f;
+                    victim.EscapeRoute=null;victim.EscapeDriving=false;victim.EscapeCompleted=false;victim.Path=null;
+                }
+            }
+            report.LastAttack=simulationTime;
+            Retain(victim,PersistenceReason.Attack,CivilianCommsJamDuration+5f);
+            return report;
+        }
+        private void UpdateCivilianAssaultReports(Vector3 observer)
+        {
+            expiredCivilianAssaults.Clear();
+            foreach(var pair in civilianAssaults)
+            {
+                var victim=pair.Key;var report=pair.Value;
+                if(victim.Retired){expiredCivilianAssaults.Add(victim);continue;}
+                if(report.Reported)
+                {
+                    if(simulationTime-report.LastAttack>=CivilianCommsJamDuration)expiredCivilianAssaults.Add(victim);
+                    continue;
+                }
+                bool separated=(victim.Position-observer).sqrMagnitude>CivilianCommsJamRange*CivilianCommsJamRange;
+                bool expired=simulationTime-report.Started>=CivilianCommsJamDuration;
+                bool playerUnavailable=!PlayerSecurityAvailable;
+                if(!separated&&!expired&&!playerUnavailable)
+                {
+                    // Do not use the player's remote position after separation.
+                    if(SystemAt(observer)==SystemAt(report.CrimePosition))report.LastKnownAttacker=observer;
+                    continue;
+                }
+                report.Reported=true;
+                int system=SystemAt(report.CrimePosition);
+                if(system<0||galaxy.Stars[system].UniComAuthority<=0)continue;
+                if(playerIncident!=null&&!InJurisdiction(playerIncident,report.CrimePosition)&&playerIncident.Started>report.Started)
+                {
+                    CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported the earlier assault; the newer Wanted incident remains active.");
+                    continue;
+                }
+                ReportIncident(null,null,report.CrimePosition,2);
+                if(playerIncident!=null)
+                {
+                    playerIncident.AssaultVictims.Add(victim);
+                    playerIncident.LastPosition=report.LastKnownAttacker;
+                    playerIncident.Contact=false;
+                }
+                string reason=separated?"outside communications suppression range":expired?"communications suppression expired":"attacker no longer available";
+                CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported an assault to UniCom ("+reason+").");
+            }
+            foreach(var victim in expiredCivilianAssaults)civilianAssaults.Remove(victim);
+        }
         internal bool ReportPlayerAssault(Npc victim,Vector3 attackerPosition,out Npc witness)
         {
             witness=null;
@@ -212,6 +282,12 @@ namespace UniCom.Prototype
             int system=SystemAt(attackerPosition);
             if(system<0||galaxy.Stars[system].UniComAuthority<=0)return false;
             if(playerIncident!=null&&InJurisdiction(playerIncident,attackerPosition)&&playerIncident.AssaultVictims.Contains(victim))return false;
+            CivilianAssaultReport civilianReport=null;
+            if(victim.Authority==Organization.None)
+            {
+                civilianReport=TrackCivilianAssault(victim,attackerPosition);
+                if(civilianReport.Reported)return false;
+            }
             if(victim.Authority!=Organization.None)witness=victim;
             else
             {
@@ -220,7 +296,7 @@ namespace UniCom.Prototype
                 {
                     if(n.Authority==Organization.None||n.TestEnemy||n.TestBattleSide!=0||!ContactAvailable(n)||n.Relativistic||SystemAt(n.Position)!=system)continue;
                     // Strategic sensors reveal contacts, not the details of a distant assault.
-                    float range=Mathf.Min(DirectCrimeWitnessRange,n.Definition.sensorRange);
+                    float range=Mathf.Min(VisualSightRange,n.Definition.sensorRange);
                     float attackerDistance=(n.Position-attackerPosition).sqrMagnitude;
                     if(attackerDistance>range*range||(n.Position-victim.Position).sqrMagnitude>range*range)continue;
                     if(attackerDistance<closest){closest=attackerDistance;witness=n;}
@@ -232,6 +308,7 @@ namespace UniCom.Prototype
             ReportIncident(null,availableWitness,attackerPosition,2);
             if(playerIncident==null)return false;
             playerIncident.AssaultVictims.Add(victim);
+            if(civilianReport!=null)civilianReport.Reported=true;
             return true;
         }
         internal void ReportNpcCrime(Npc suspect,Npc witness)=>ReportIncident(suspect,witness,suspect.Position,2);
@@ -1440,6 +1517,7 @@ namespace UniCom.Prototype
                 simulationTime += Step;
                 ExpireSystems();
                 UpdateStandingRestriction(observer);
+                UpdateCivilianAssaultReports(observer);
                 UpdateSecurity(observer);
                 foreach(var n in ships){n.ChargeProgress=0;n.Cooldown=Mathf.Max(0,n.Cooldown-Step);AssessCombat(n,observer);}
                 foreach(var fleet in fleets){
@@ -1909,6 +1987,7 @@ namespace UniCom.Prototype
         {
             worldTraffic = new WorldTraffic(galaxy, transform, trafficShipsPerStation,
                 trafficVisualLimit, trafficActivationRange, jumpBridgePairs, this, PlayPortalEffect);
+            worldTraffic.CivilianCrimeMessage+=message=>Log(ShipLog.Category.Communications,message);
         }
 
         private float NpcMapAngle(WorldTraffic.Npc npc)
