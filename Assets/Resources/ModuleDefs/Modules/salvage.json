@@ -1,6 +1,6 @@
 {
   "id": "salvage",
-  "name": "Salvage Module",
+  "name": "Salvage Rig",
   "slots": 1,
   "price": 15000,
   "minColony": 2,

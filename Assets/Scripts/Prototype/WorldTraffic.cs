@@ -742,12 +742,12 @@ namespace UniCom.Prototype
                 CivilianCrimeMessage?.Invoke(scanner.Authority+": IFF Scrambler detected. Standing mask compromised for this system visit.");
             }
             int authority=galaxy.Stars[system].UniComAuthority;
-            // Discovery of active masking establishes a minimum Level 1 incident.
+            // Mask discovery is not a crime. Only actual Standing restrictions can establish an incident.
             // Never add administrative CSP to an already active local Wanted incident.
-            if(authority>0&&(exposed||authority*100-PlayerApparentStanding(system)>=1100)&&
+            if(authority>0&&authority*100-PlayerApparentStanding(system)>=1100&&
                 (playerIncident==null||!InJurisdiction(playerIncident,position)))
             {
-                CivilianCrimeMessage?.Invoke(scanner.Authority+(exposed?": IFF violation identified.":": Standing restriction identified by completed security scan."));
+                CivilianCrimeMessage?.Invoke(scanner.Authority+": Standing restriction identified by completed security scan.");
                 ReportIncident(null,scanner,position,CrimeOffence.StandingRestriction);
             }
             return exposed;
@@ -2630,13 +2630,19 @@ namespace UniCom.Prototype
             int count = 0;
             foreach (var npc in worldTraffic.Ships)
             {
-                if ((npc.State == WorldTraffic.State.Docked || npc.State == WorldTraffic.State.Jumping)) continue;
+                if (!WorldTraffic.ContactAvailable(npc)) continue;
                 Vector3 delta = worldTraffic.RenderPosition(npc, Mathf.Max(0f, Time.time - Time.fixedTime)) - ship.position;
                 if (delta.sqrMagnitude > BaseSensorRange * BaseSensorRange) continue;
                 count++;
                 if (!RadarNpcVisible(npc)) continue;
                 delta=SensorDelta(delta);
                 float x = cx + delta.x * scale, y = cy - delta.z * scale;
+                if (worldTraffic.PlayerWantedLevel>0&&npc.Authority!=WorldTraffic.Organization.None&&!npc.TestEnemy&&npc.TestBattleSide==0&&!npc.HailRestrained)
+                {
+                    float radius=Mathf.Min(WorldTraffic.VisualSightRange,npc.Definition.sensorRange)*scale;
+                    if(x+radius>=0&&x-radius<=width&&y+radius>=0&&y-radius<=height)
+                        DrawSensorDottedCircle(x,y,radius,new Color(.65f,.14f,.14f,.56f));
+                }
                 if (x < 0f || y < 0f || x > width || y > height) continue;
                 Color tint = SensorHostile(npc)?new Color(1f,.22f,.22f):npc.Affiliation == WorldTraffic.Npc.Allegiance.UniCom ? UniComMapColor : NeutralMapColor;
                 MapGlyph glyph = ShipMapGlyph(npc.Definition.shipType);

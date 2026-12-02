@@ -75,6 +75,18 @@ namespace UniCom.Prototype
             }
         }
 
+        // Constant screen-space dot size; the radius remains a true world-space range.
+        private void DrawSensorDottedCircle(float x,float y,float radius,Color tint)
+        {
+            if(Event.current.type!=EventType.Repaint||radius<1f)return;
+            int segments=Mathf.Clamp(Mathf.FloorToInt(radius*Mathf.PI*2f/4f),4,360);
+            for(int i=0;i<segments;i++)
+            {
+                float theta=i*Mathf.PI*2f/segments;
+                DrawRadarLine(new Rect(x+Mathf.Cos(theta)*radius-.5f,y+Mathf.Sin(theta)*radius-.5f,1f,1f),tint);
+            }
+        }
+
         private Texture2D radarDiscTexture;
         private Texture2D RadarDiscTexture()
         {
@@ -883,6 +895,8 @@ namespace UniCom.Prototype
             float sensorRadiusPixels = BaseSensorRange * scale;
             if (RadarOn(RadarFilter.Range)) DrawRadarCircle(localCx+playerX, localCy+playerY, sensorRadiusPixels,
                 new Color(0.32f, 0.95f, 0.72f, 0.72f));
+            if(worldTraffic!=null&&worldTraffic.PlayerWantedLevel==0&&worldTraffic.PlayerCrimeSuppressionSeconds(ship.position)>0)
+                DrawSensorDottedCircle(localCx+playerX,localCy+playerY,WorldTraffic.CivilianCommsJamRange*scale,new Color(.65f,.65f,.65f,.38f));
             DrawRecoverableContacts(center,scale,localCx,localCy);
             if(ModuleActive("probe")&&Vector3.Distance(ship.position,probePosition)<=BaseSensorRange){Vector3 pd=SensorDelta(probePosition-center);Vector2 pp=new Vector2(localCx+pd.x*scale,localCy-pd.z*scale);if(ProbeSelected)DrawRadarCircle(pp.x,pp.y,ProbeSensorRange*scale,new Color(.25f,.85f,1f,.65f));DrawProbeMarker(pp);}
             int npcContacts = DrawWorldTrafficContacts(scale, localCx+playerX, localCy+playerY, radar.width, radar.height);

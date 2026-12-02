@@ -224,13 +224,13 @@ namespace UniCom.Prototype
                 {
                     n.InspectionUntil=0;n.InspectionRepeated=false;
                     n.InspectionReady=Time.time+worldTraffic.InspectionCooldown(n);
-                    Log(ShipLog.Category.Systems,"Sensor Jammer: security scan passed; protected signatures concealed.");
+                    Log(ShipLog.Category.Systems,"Scan Blocker: security scan passed; protected signatures concealed.");
                     return;
                 }
                 if(roll<.9f)
                 {
                     n.InspectionRepeated=true;n.InspectionUntil=Time.time+3f;
-                    Log(ShipLog.Category.Systems,"Sensor Jammer: security scan inconclusive. Repeat scan initiated.");
+                    Log(ShipLog.Category.Systems,"Scan Blocker: security scan inconclusive. Repeat scan initiated.");
                     return;
                 }
             }
@@ -457,10 +457,12 @@ namespace UniCom.Prototype
             if(redirect){if(GUI.Button(new Rect(p.x+5,p.yMax-30,p.width-10,25),"Redirect")&&moduleStates.TryGetValue("probe",out var state))ActivateModule("probe",state);}else FillTargetActions(p,0);
         }
         private readonly List<(int system,int stationType)> marketSignals=new List<(int,int)>();
-        private bool ModuleActive(string id)=>moduleStates.TryGetValue(id,out var s)&&s.active&&ModuleConditions(id,s);
+        private static bool ModulePowerActivated(string id)=>id=="iff"||id=="jammer";
+        private bool ModuleActive(string id)=>moduleStates.TryGetValue(id,out var s)&&(ModulePowerActivated(id)||s.active)&&ModuleConditions(id,s);
         private static bool ModuleImplemented(string id)=>id=="cargo_scanner"||id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer"||id=="iff";
         private void ActivateModule(string id,ModuleState s)
         {
+            if(ModulePowerActivated(id))return;
             if(id=="cargo_scanner"){if(s.active){FinishCargoScan("cancelled");return;}if(ModuleConditions(id,s)&&ModuleTargetInRange(id)){cargoScanTarget=selectedNpc;cargoScanEnds=Time.time+3f;s.active=true;Log(ShipLog.Category.Intelligence,"Cargo scan initiated.");}return;}
             if(id=="tractor"){StartTow(s);return;}
             if(id=="interdictor"){StartInterdict(s);return;}
@@ -492,14 +494,6 @@ namespace UniCom.Prototype
             }
             if(!s.active&&!ModuleConditions(id,s))return;
             s.active=!s.active;Log(ShipLog.Category.Systems,ModuleName(id)+(s.active?" activated.":" deactivated."));
-            if(id=="iff"&&worldTraffic!=null)
-            {
-                worldTraffic.PlayerIffActive=ModuleActive("iff");
-                if(s.active)
-                    Log(ShipLog.Category.Systems,worldTraffic.PlayerIffCompromised(worldTraffic.SystemAt(ship.position))?
-                        "IFF Scrambler: Standing mask compromised in this system. Leave the system to restore masking.":
-                        "IFF Scrambler: apparent Standing 0.00. Crime reporting and Wanted incidents unaffected.");
-            }
         }
         private bool HandleModuleMapClick(Rect map,Rect bounds)
         {
@@ -776,6 +770,8 @@ namespace UniCom.Prototype
                     var d=ship.GetComponent<ShipDurability>();
                     if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
                 }
+                if(id=="jammer")
+                    GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),ModuleActive(id)?"Scan protection active":"Scan protection offline",label);
                 if(id=="iff"&&worldTraffic!=null)
                 {
                     bool compromised=worldTraffic.PlayerIffCompromised(worldTraffic.SystemAt(ship.position));
@@ -787,8 +783,14 @@ namespace UniCom.Prototype
                     GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),identity,identityStyle);
                 }
                 bool implemented=ModuleImplemented(id);
-                string status=!implemented?"Effect pending":s.active?(id=="cargo_scanner"?"SCANNING "+Mathf.CeilToInt(Mathf.Max(0,cargoScanEnds-Time.time))+"s":"ACTIVE"):Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
+                bool powerActivated=ModulePowerActivated(id);
+                string status=powerActivated?(ModuleActive(id)?"ACTIVE":"Insufficient power"):!implemented?"Effect pending":s.active?(id=="cargo_scanner"?"SCANNING "+Mathf.CeilToInt(Mathf.Max(0,cargoScanEnds-Time.time))+"s":"ACTIVE"):Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);
+                if(powerActivated)
+                {
+                    GUI.Label(new Rect(p.x+4,p.yMax-32,p.width-8,26),"AUTO / POWER",label);
+                    continue;
+                }
                 bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleTargetInRange(id)&&(id!="tractor"||!TractorShielded)&&ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
                 if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"REDIRECT":"LAUNCH"):s.active?"STOP":id=="cargo_scanner"?"SCAN":"USE"))ActivateModule(id,s);
                 GUI.enabled=old;

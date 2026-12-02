@@ -1,10 +1,10 @@
 {
   "id": "jammer",
-  "name": "Sensor Jammer",
+  "name": "Scan Blocker",
   "slots": 1,
   "price": 30000,
   "minColony": 3,
   "stationType": "HighTechManufacturingFacility",
   "compatibleClasses": [],
-  "description": "Interferes with PACE and ComSec scans to conceal illegal cargo and an active IFF Standing mask."
+  "description": "Automatically operates with 3 reactor power. Counters PACE and ComSec scans of illegal cargo and IFF Standing masking."
 }
