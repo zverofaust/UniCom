@@ -91,7 +91,7 @@ namespace UniCom.Prototype
             decimal value=0;
             foreach(int i in indices)
             {
-                int n=Math.Min(remaining,playerCargo.Quantity((Commodity)i));
+                int n=Math.Min(remaining,playerCargo.Saleable((Commodity)i,dockedStation.SystemIndex,marketTime));
                 excess[i]=n;remaining-=n;value+=n*playerAverageCosts[i]*.5m;
             }
             credit=freeStuff?0:(long)Math.Floor(value);return excess;
@@ -104,6 +104,7 @@ namespace UniCom.Prototype
         private bool CanPurchaseShip(ShipOffer offer,long net)
         {
             if(offer==null||offer.Stock<=0||ship==null||net>AvailablePurchaseCredits||net<0&&playerCredits>long.MaxValue+net)return false;
+            if(playerCargo.StolenIn(dockedStation.SystemIndex,marketTime)>Mathf.FloorToInt(offer.Definition.cargoCapacity))return false;
             var runtime=ship.GetComponent<ShipSpriteRuntime>();
             return runtime!=null&&runtime.HasShip(offer.Definition.id);
         }
@@ -118,7 +119,7 @@ namespace UniCom.Prototype
             if(lifepodActive){lifepodActive=false;recoveryOffer=false;systemPower[0]=systemPower[1]=systemPower[2]=systemPower[3]=systemPower[4]=3;ApplyShipDefinition(activeShipDefinition);droneShipId=null;EnsureDroneShip();droneDurability.Initialize(activeShipDefinition);}
             for(int i=0;i<excess.Length;i++)
             {
-                if(excess[i]>0)playerCargo.Remove((Commodity)i,excess[i]);
+                if(excess[i]>0)playerCargo.RemoveForSale((Commodity)i,excess[i],dockedStation.SystemIndex,marketTime);
                 if(playerCargo.Quantity((Commodity)i)==0)playerAverageCosts[i]=0;
             }
             Log(ShipLog.Category.Commerce,"Acquired "+offer.Definition.displayName+"-class. "+(net<0?"Net reimbursement: "+(-net).ToString("N0"):"Net cost: "+net.ToString("N0"))+" ₵.");

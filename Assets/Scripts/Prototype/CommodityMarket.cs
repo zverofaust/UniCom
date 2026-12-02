@@ -177,7 +177,7 @@ namespace UniCom.Prototype
             if(order.StationSells)
                 return Mathf.Max(0,Mathf.Min(order.Quantity,Mathf.Min(PlayerCargoCapacity-PlayerCargoUsed,
                     (freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,AvailablePurchaseCredits/order.Price)))));
-            return Mathf.Min(order.Quantity,Mathf.Min(playerCargo.Quantity(order.Commodity),(freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,(long.MaxValue-playerCredits)/order.Price))));
+            return Mathf.Min(order.Quantity,Mathf.Min(playerCargo.Saleable(order.Commodity,dockedStation.SystemIndex,marketTime),(freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,(long.MaxValue-playerCredits)/order.Price))));
         }
         private bool ExecuteTransaction(CommodityMarket.Order order,int quantity)
         {
@@ -195,7 +195,7 @@ namespace UniCom.Prototype
             else
             {
                 if(total>long.MaxValue-playerCredits)return false;
-                playerCargo.Remove(order.Commodity,quantity);
+                playerCargo.RemoveForSale(order.Commodity,quantity,dockedStation.SystemIndex,marketTime);
                 playerCredits+=total;
                 if(playerCargo.Quantity(order.Commodity)==0)playerAverageCosts[index]=0;
             }
@@ -254,6 +254,7 @@ namespace UniCom.Prototype
                 transactionOrder=selected;transactionQuantity=1;transactionText="1";
             }
             GUI.enabled=enabled;
+            if(!sells&&selected!=null&&playerCargo.StolenIn(selected.Commodity,dockedStation.SystemIndex,marketTime)>0)QueueHudTooltip(new Rect(rect.x+5,rect.yMax-31,rect.width-10,26),"Locally stolen cargo cannot be sold for five minutes.");
         }
         private void DrawCommodityTransaction(Rect outer)
         {

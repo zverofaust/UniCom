@@ -477,7 +477,7 @@ namespace UniCom.Prototype
                     Mathf.Max(1,Mathf.CeilToInt(order.Quantity*Random.Range(.05f,.15f)*(1f+experience*2f)))));
                 int index=(int)order.Commodity,held=playerCargo.Quantity(order.Commodity);
                 playerAverageCosts[index]=playerAverageCosts[index]*held/(held+quantity);
-                order.Quantity-=quantity;playerCargo.Add(order.Commodity,quantity);
+                order.Quantity-=quantity;playerCargo.AddStolen(order.Commodity,quantity,dockedStation.SystemIndex,marketTime);
                 reward="Stole "+quantity+" "+CommodityMarket.Names[index]+".";
                 Log(ShipLog.Category.Commerce,"Station theft: "+reward);
             }

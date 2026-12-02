@@ -28,18 +28,47 @@ namespace UniCom.Prototype
         public sealed class CargoManifest
         {
             private readonly int[] quantities = new int[Enum.GetValues(typeof(Commodity)).Length];
+            private sealed class StolenLot {internal Commodity Commodity;internal int System,Quantity;internal double Expires;}
+            private readonly List<StolenLot> stolen=new List<StolenLot>();
             public int Quantity(Commodity commodity) => quantities[(int)commodity];
-            public int Total { get { int total = 0; foreach (int quantity in quantities) total += quantity; return total; } }
-            internal void Clear() => Array.Clear(quantities, 0, quantities.Length);
-            internal void Add(Commodity commodity, int quantity) =>
-                quantities[(int)commodity] += Mathf.Max(0, quantity);
-            public int Remove(Commodity commodity, int requested)
+            public int Total { get { int total=0;foreach(int quantity in quantities)total+=quantity;return total; } }
+            internal void Clear(){Array.Clear(quantities,0,quantities.Length);stolen.Clear();}
+            internal void Add(Commodity commodity,int quantity)=>quantities[(int)commodity]+=Mathf.Max(0,quantity);
+            internal void AddStolen(Commodity commodity,int quantity,int system,double now)
             {
-                int index = (int)commodity;
-                int taken = Mathf.Clamp(requested, 0, quantities[index]);
-                quantities[index] -= taken;
-                return taken;
+                if(quantity<=0)return;
+                Add(commodity,quantity);
+                if(system>=0)stolen.Add(new StolenLot{Commodity=commodity,System=system,Quantity=quantity,Expires=now+300});
             }
+            internal void ExpireStolen(double now)=>stolen.RemoveAll(l=>l.Expires<=now||l.Quantity<=0);
+            internal int StolenIn(Commodity commodity,int system,double now)
+            {
+                ExpireStolen(now);int count=0;
+                foreach(var lot in stolen)if(lot.System==system&&lot.Commodity==commodity)count+=lot.Quantity;
+                return count;
+            }
+            internal int StolenIn(int system,double now)
+            {
+                ExpireStolen(now);int count=0;foreach(var lot in stolen)if(lot.System==system)count+=lot.Quantity;return count;
+            }
+            internal int Saleable(Commodity commodity,int system,double now)=>Mathf.Max(0,Quantity(commodity)-StolenIn(commodity,system,now));
+            private int RemoveInternal(Commodity commodity,int requested,int protectedSystem,bool protect)
+            {
+                int index=(int)commodity,taken=Mathf.Clamp(requested,0,quantities[index]),tagged=0,restricted=0;
+                foreach(var lot in stolen)if(lot.Commodity==commodity){tagged+=lot.Quantity;if(protect&&lot.System==protectedSystem)restricted+=lot.Quantity;}
+                taken=Mathf.Min(taken,quantities[index]-restricted);
+                int left=Mathf.Max(0,taken-(quantities[index]-tagged));
+                foreach(var lot in stolen)
+                {
+                    if(left<=0)break;
+                    if(lot.Commodity!=commodity||protect&&lot.System==protectedSystem)continue;
+                    int n=Mathf.Min(left,lot.Quantity);lot.Quantity-=n;left-=n;
+                }
+                stolen.RemoveAll(l=>l.Quantity<=0);quantities[index]-=taken;return taken;
+            }
+            public int Remove(Commodity commodity,int requested)=>RemoveInternal(commodity,requested,-1,false);
+            internal int RemoveForSale(Commodity commodity,int requested,int system,double now)
+            {ExpireStolen(now);return RemoveInternal(commodity,requested,system,true);}
         }
         public enum ReactorProfile { CivilianIdle,CivilianTransit,CivilianAlert,MilitaryIdle,MilitaryTransit,MilitaryPatrol,Interception,StandardCombat,OffensiveCombat,DefensiveCombat,SublightEscape,DriveEscape,Docking,PoweredDown,SecurityTransit,SecurityInterceptor,SecurityEyesOn }
         private static readonly int[,] Profiles={
@@ -207,7 +236,7 @@ namespace UniCom.Prototype
         public bool PlayerSecurityAvailable=true;
         public bool PlayerRelativistic;
         public float PlayerSensorRange=10000f;
-        private int SystemAt(Vector3 p){
+        internal int SystemAt(Vector3 p){
             int best=-1;float distance=float.PositiveInfinity;
             foreach(var star in galaxy.Stars){
                 float d=(p-star.Position).sqrMagnitude,r=galaxy.SystemRadius(star.SystemIndex);

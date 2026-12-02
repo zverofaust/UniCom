@@ -473,7 +473,9 @@ namespace UniCom.Prototype
                 int taken=n.Cargo.Remove(commodity,free);
                 if(taken<=0)continue;
                 playerAverageCosts[i]=playerAverageCosts[i]*held/(held+taken);
-                playerCargo.Add(commodity,taken);free-=taken;total+=taken;
+                if(n.Affiliation==WorldTraffic.Npc.Allegiance.Pirate)playerCargo.Add(commodity,taken);
+                else playerCargo.AddStolen(commodity,taken,worldTraffic.SystemAt(n.Position),marketTime);
+                free-=taken;total+=taken;
                 Log(ShipLog.Category.Commerce,"Received "+taken+" "+CommodityMarket.Names[i]+" from "+n.Definition.displayName+".");
             }
             if(total==0)Log(ShipLog.Category.Communications,n.Definition.displayName+(free==0?": Your cargo hold is full.":": No cargo remains."));
