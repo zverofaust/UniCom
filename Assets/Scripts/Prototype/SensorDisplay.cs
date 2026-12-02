@@ -2193,6 +2193,8 @@ namespace UniCom.Prototype
 
         private bool DirectionMarkerObscured(Vector2 point)
         {
+            // Keep the central flight-status / security notification strip clear.
+            if(Mathf.Abs(point.x-Screen.width*.5f)<190f&&point.y>=Screen.height-HudHeight-56f)return true;
             return WeaponPointerOverHud(point)||WeaponPointerOverHud(point+new Vector2(10,10))||
                 WeaponPointerOverHud(point-new Vector2(10,10))||
                 WeaponPointerOverHud(point+new Vector2(10,-10))||WeaponPointerOverHud(point+new Vector2(-10,10));
