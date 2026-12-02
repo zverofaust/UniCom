@@ -692,13 +692,13 @@ namespace UniCom.Prototype
         }
 
 
-        private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, UnknownSignals, Anomalies, Transport, Freighter, GravityWells }
-        private const uint AllRadarFilters = (1u << ((int)RadarFilter.GravityWells+1)) - 1u;
+        private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, UnknownSignals, Anomalies, Transport, Freighter, GravityWells, PirateHavens }
+        private const uint AllRadarFilters = (1u << ((int)RadarFilter.PirateHavens+1)) - 1u;
         private uint radarFilters = AllRadarFilters;
         private bool RadarOn(RadarFilter filter) => (radarFilters & (1u << (int)filter)) != 0;
         private static readonly string[] RadarSectionNames = { "SHIPS & STATIONS", "AFFILIATION", "CELESTIAL BODIES", "UI", "SIGNALS" };
         private static readonly string[][] RadarSectionLabels = {
-            new[] { "Small Craft", "Medium Ships", "Large Ships", "Transports", "Freighters", "Stations", "Jump Bridges", "Outposts", "Derelicts & Wrecks" },
+            new[] { "Small Craft", "Medium Ships", "Large Ships", "Transports", "Freighters", "Stations", "Pirate Havens", "Jump Bridges", "Outposts", "Derelicts & Wrecks" },
             new[] { "UniCom", "Civilian", "Hostile", "Unidentified" },
             new[] { "Planets", "Moons", "Stars", "Small Objects", "Orbital Lines", "Gravity Wells" },
             new[] { "Sensor Range", "Grid Lines", "Object Labels", "Navigation Route" },
@@ -717,7 +717,7 @@ namespace UniCom.Prototype
             var rect = new Rect(panel.x + 12f, panel.y + 39f,
                 radar.x - panel.x - 24f, panel.height - 101f);
             GUI.Box(rect, GUIContent.none);
-            float row = Mathf.Clamp((rect.height - 38f) / 30f, 10f, 22f);
+            float row = Mathf.Clamp((rect.height - 38f) / 31f, 10f, 22f);
             int font = row < 18f ? 10 : 12;
             var toggle = new GUIStyle(GUI.skin.toggle) { fontSize = font };
             var heading = new GUIStyle(GUI.skin.label) { fontSize = font, fontStyle = FontStyle.Bold };
@@ -729,7 +729,7 @@ namespace UniCom.Prototype
                 y += row;
                 foreach (string label in RadarSectionLabels[section])
                 {
-                    int glyphIndex = label == "Transports" ? (int)RadarFilter.Transport : label == "Freighters" ? (int)RadarFilter.Freighter : label == "Gravity Wells" ? (int)RadarFilter.GravityWells : index++;
+                    int glyphIndex = label == "Transports" ? (int)RadarFilter.Transport : label == "Freighters" ? (int)RadarFilter.Freighter : label == "Gravity Wells" ? (int)RadarFilter.GravityWells : label == "Pirate Havens" ? (int)RadarFilter.PirateHavens : index++;
                     uint bit = 1u << glyphIndex;
                     bool available = label != "Outposts" &&
                         label != "Unidentified" &&
@@ -759,7 +759,9 @@ namespace UniCom.Prototype
                 case GalaxyChunkPrototype.BodyKind.RockyPlanet:
                 case GalaxyChunkPrototype.BodyKind.GasGiant: return RadarOn(RadarFilter.Planets);
                 case GalaxyChunkPrototype.BodyKind.Moon: return RadarOn(RadarFilter.Moons);
-                case GalaxyChunkPrototype.BodyKind.Station: return RadarOn(RadarFilter.Stations);
+                case GalaxyChunkPrototype.BodyKind.Station:
+                    return RadarOn(body.StationType==GalaxyChunkPrototype.StationArchetype.PirateHaven?RadarFilter.PirateHavens:
+                        body.StationType==GalaxyChunkPrototype.StationArchetype.BanditOutpost?RadarFilter.Outposts:RadarFilter.Stations);
                 case GalaxyChunkPrototype.BodyKind.JumpBridge: return RadarOn(RadarFilter.Bridges);
                 default: return RadarOn(RadarFilter.Small);
             }
@@ -907,7 +909,6 @@ namespace UniCom.Prototype
             if(ModuleActive("probe")&&Vector3.Distance(ship.position,probePosition)<=BaseSensorRange){Vector3 pd=SensorDelta(probePosition-center);Vector2 pp=new Vector2(localCx+pd.x*scale,localCy-pd.z*scale);if(ProbeSelected)DrawRadarCircle(pp.x,pp.y,ProbeSensorRange*scale,new Color(.25f,.85f,1f,.65f));DrawProbeMarker(pp);}
             int npcContacts = DrawWorldTrafficContacts(scale, localCx+playerX, localCy+playerY, radar.width, radar.height);
             if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(center, scale, localCx, localCy);
-            DrawMapGlyph(MapGlyph.Player,localCx+playerX,localCy+playerY,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg-SensorHeading);
             foreach (var body in galaxy.Bodies)
             {
                 if (body.Kind!=GalaxyChunkPrototype.BodyKind.Station||!RadarBodyVisible(body)) continue;
@@ -931,6 +932,8 @@ namespace UniCom.Prototype
                 if (body == selectedNavigationBody)
                     DrawSelectionCorners(px, py, Mathf.Max(7f, radius + 4f));
             }
+            // The player marker must be the last object drawn in either Sensor view.
+            DrawMapGlyph(MapGlyph.Player,localCx+playerX,localCy+playerY,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg-SensorHeading);
             GUI.EndGroup();
             if (!sensorExpanded)
             {
@@ -2442,7 +2445,9 @@ namespace UniCom.Prototype
 
         // Process clicks in Update, not IMGUI: IMGUI clickCount and event consumption
         // can differ between layouts and can silently discard clicks.
-        private bool SensorHostile(WorldTraffic.Npc npc)=>engagedNpcs.Contains(npc)||npc.TestAggressive||npc.ModuleHostile;
+        private bool SensorHostile(WorldTraffic.Npc npc)=>engagedNpcs.Contains(npc)||npc.TestAggressive||npc.ModuleHostile||
+            (!npc.TestEnemy&&(npc.Affiliation==WorldTraffic.Npc.Allegiance.Bandit||
+                npc.Affiliation==WorldTraffic.Npc.Allegiance.Pirate&&FederationStanding>-5f));
         private bool WeaponPointerOverHud(Vector2 gui)
         {
             if(WindowBarRect().Contains(gui)||OverGlobalDevtools(gui)||PlayerStatusContains(gui))return true;

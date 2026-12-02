@@ -67,21 +67,24 @@ namespace UniCom.Prototype
         }
         private bool showQuadrants=true;
         private Vector2 starmapFilterScroll;
-        private bool colonizedOnly,stationsOnly;
+        private bool colonizedOnly,stationsOnly,havensOnly;
         private bool showWantedMap=true;
-        private bool showStarmapStations=true,showStandingFleets=true,smoothBorders=true;
+        private bool showStarmapStations=true,showStarmapHavens=true,showStandingFleets=true,smoothBorders=true;
+        private bool StarmapStationTypeVisible(int type)=> (GalaxyChunkPrototype.StationArchetype)type==GalaxyChunkPrototype.StationArchetype.PirateHaven ? showStarmapHavens : showStarmapStations;
         private bool StarmapSystemVisible(GalaxyChunkPrototype.Body star)
         {
             // Do not reveal undiscovered colony or station counts through filters.
-            if(IsUnexploredStar(star))return !stationsOnly&&!colonizedOnly;
-            return (!colonizedOnly||star.ColonyCount>0)&&(!stationsOnly||star.StationCount>0);
+            if(IsUnexploredStar(star))return !stationsOnly&&!havensOnly&&!colonizedOnly;
+            // The two infrastructure-only filters form a union when both are on.
+            bool infrastructureMatch=(!stationsOnly&&!havensOnly)||(stationsOnly&&star.OrdinaryStationCount>0)||(havensOnly&&star.PirateHavenCount>0);
+            return (!colonizedOnly||star.ColonyCount>0)&&infrastructureMatch;
         }
         private void DrawStarmapLegend(Rect panel,Rect map)
         {
             var rect=new Rect(panel.x+12f,panel.y+39f,map.x-panel.x-24f,panel.height-101f);
             GUI.Box(rect,GUIContent.none);
             var viewport=new Rect(rect.x+2,rect.y+2,Mathf.Max(1,rect.width-4),Mathf.Max(1,rect.height-4));
-            float contentHeight=showAuthorityColors?510f:476f;
+            float contentHeight=showAuthorityColors?550f:516f;
             starmapFilterScroll=GUI.BeginScrollView(viewport,starmapFilterScroll,new Rect(0,0,Mathf.Max(1,viewport.width-18),contentHeight));
             rect=new Rect(0,0,Mathf.Max(1,viewport.width-18),contentHeight);
             var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,fontSize=12};
@@ -96,11 +99,13 @@ namespace UniCom.Prototype
             showSectorGrid=Filter(showSectorGrid,"Sectors");
             showChartedWormholes=Filter(showChartedWormholes,"Wormholes");
             showStarmapStations=Filter(showStarmapStations,"Stations");
+            showStarmapHavens=Filter(showStarmapHavens,"Pirate Havens");
             showStandingFleets=Filter(showStandingFleets,"UCN Standing Fleets");
             showWantedMap=Filter(showWantedMap,"Wanted Level");
             y+=6f;
             colonizedOnly=Filter(colonizedOnly,"Show Only Colonized Stars");
             stationsOnly=Filter(stationsOnly,"Show Only Stations");
+            havensOnly=Filter(havensOnly,"Show Only Pirate Havens");
             smoothBorders=Filter(smoothBorders,"Smooth Borders");y+=8f;
             GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,22f),"COLOUR MODE",heading);y+=24f;
             if(GUI.Toggle(new Rect(rect.x+8f,y,rect.width-16f,22f),!showAuthorityColors,"Star Type Colour"))showAuthorityColors=false;y+=24f;
@@ -120,7 +125,7 @@ namespace UniCom.Prototype
             DrawUnknownStar(rect.x+17f,y+13f,true);
             GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Unexplored");y+=30f;
             if(GUI.Button(new Rect(rect.x+8f,y,rect.width-16f,24f),"Reset Filters"))
-            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;showAuthorityColors=false;showWantedMap=showStarmapStations=showStandingFleets=smoothBorders=true;colonizedOnly=stationsOnly=false;}
+            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;showAuthorityColors=false;showWantedMap=showStarmapStations=showStarmapHavens=showStandingFleets=smoothBorders=true;colonizedOnly=stationsOnly=havensOnly=false;}
             GUI.EndScrollView();
         }
     }

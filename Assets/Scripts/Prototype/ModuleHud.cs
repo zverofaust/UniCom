@@ -635,8 +635,8 @@ namespace UniCom.Prototype
                 Vector2 previous=Point(origin+Vector3.right*radius);
                 for(int i=1;i<=96;i++){float a=i*Mathf.PI*2/96;Vector2 next=Point(origin+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*radius);DrawStarmapConnection(previous,next,new Color(.3f,.9f,.7f,.7f));previous=next;}
             }
-            if(showStarmapStations){
-                foreach(var group in galaxy.Bodies.Where(body=>body.Kind==GalaxyChunkPrototype.BodyKind.Station).GroupBy(body=>body.SystemIndex)){
+            if(showStarmapStations||showStarmapHavens){
+                foreach(var group in galaxy.Bodies.Where(body=>body.Kind==GalaxyChunkPrototype.BodyKind.Station&&StarmapStationTypeVisible((int)body.StationType)).GroupBy(body=>body.SystemIndex)){
                     var star=galaxy.Stars[group.Key];if(IsUnexploredStar(star)||!KnownStar(star.SystemIndex)||!StarmapSystemVisible(star))continue;
                     Vector2 p=Point(star.Position);if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;
                     int index=0;var old=GUI.color;GUI.color=new Color(.65f,.65f,.65f);
@@ -654,7 +654,7 @@ namespace UniCom.Prototype
                     GUI.color=old;
                 }
             }
-            if(showStarmapStations&&starmapExpanded&&Time.time<marketPingUntil)foreach(var group in marketSignals.GroupBy(s=>s.system)){
+            if((showStarmapStations||showStarmapHavens)&&starmapExpanded&&Time.time<marketPingUntil)foreach(var group in marketSignals.Where(s=>StarmapStationTypeVisible(s.stationType)).GroupBy(s=>s.system)){
                 var star=galaxy.Stars[group.Key];
                 if(!marketPings.TryGetValue(group.Key,out var reached)||!KnownStar(star.SystemIndex)||!StarmapSystemVisible(star))continue;
                 Vector2 p=Point(star.Position);

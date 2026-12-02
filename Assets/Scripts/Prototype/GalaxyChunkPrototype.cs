@@ -181,6 +181,7 @@ namespace UniCom.Prototype
             public int ColonyLevel;
             // System summary, populated on the star after procedural station placement.
             public int PlanetCount, ColonyCount, StationCount, UniComAuthority;
+            public int OrdinaryStationCount, PirateHavenCount;
             public Transform ArtworkVisual;
             public Sprite ArtworkSprite;
             public SpriteRenderer ShadowRenderer;
@@ -448,13 +449,18 @@ namespace UniCom.Prototype
         {
             var development=new int[Stars.Count];
             foreach(var star in Stars)
-                star.PlanetCount=star.ColonyCount=star.StationCount=0;
+                star.PlanetCount=star.ColonyCount=star.StationCount=star.OrdinaryStationCount=star.PirateHavenCount=0;
             foreach(var body in Bodies)
             {
                 if(body.SystemIndex<0 || body.SystemIndex>=Stars.Count)continue;
                 var star=Stars[body.SystemIndex];
                 if(body.Kind==BodyKind.RockyPlanet || body.Kind==BodyKind.GasGiant)star.PlanetCount++;
-                if(body.Kind==BodyKind.Station)star.StationCount++;
+                if(body.Kind==BodyKind.Station)
+                {
+                    star.StationCount++;
+                    if(body.StationType==StationArchetype.PirateHaven)star.PirateHavenCount++;
+                    else if(!IsOutlawStation(body.StationType))star.OrdinaryStationCount++;
+                }
                 if((body.Kind==BodyKind.RockyPlanet || body.Kind==BodyKind.Moon) && body.ColonyLevel>0)
                 {star.ColonyCount++;development[body.SystemIndex]+=body.ColonyLevel;}
             }
@@ -675,6 +681,7 @@ namespace UniCom.Prototype
                 // Count in the normal map/filter summary without adding authority
                 // or development to the host system.
                 Stars[best].StationCount++;
+                Stars[best].PirateHavenCount++;
                 Debug.Log("UniCom Pirate Haven: "+havenName+" | "+Stars[best].Name+" | "+RegionName(RawRegion(Stars[best].Position)));
             }
             if(placed.Count!=target)

@@ -128,6 +128,9 @@ namespace UniCom.Prototype
                 default: return Mathf.Max(10f,body.Radius*scale*2f);
             }
         }
+        private bool SensorStationHostile(GalaxyChunkPrototype.Body body)=>
+            body.Kind==GalaxyChunkPrototype.BodyKind.Station&&GalaxyChunkPrototype.IsOutlawStation(body.StationType)&&!StationDockPermitted(body);
+        private Color SensorOutlawStationColor(GalaxyChunkPrototype.Body body)=>SensorStationHostile(body)?HostileMapColor:OutlawMapColor;
         private void DrawMapBody(GalaxyChunkPrototype.Body body,float x,float y,float size)
         {
             switch(body.Kind)
@@ -135,7 +138,7 @@ namespace UniCom.Prototype
                 case GalaxyChunkPrototype.BodyKind.Wormhole: DrawMapGlyph(MapGlyph.Anomaly,x,y,size,body.Tint); break;
                 case GalaxyChunkPrototype.BodyKind.Station:
                     bool outlaw=GalaxyChunkPrototype.IsOutlawStation(body.StationType);
-                    DrawMapGlyph(outlaw?MapGlyph.OutlawStation:MapGlyph.Station,x,y,size,outlaw?OutlawMapColor:NeutralMapColor); break;
+                    DrawMapGlyph(outlaw?MapGlyph.OutlawStation:MapGlyph.Station,x,y,size,outlaw?SensorOutlawStationColor(body):NeutralMapColor); break;
                 case GalaxyChunkPrototype.BodyKind.JumpBridge: DrawMapGlyph(MapGlyph.Bridge,x,y,size,NeutralMapColor); break;
                 case GalaxyChunkPrototype.BodyKind.Star: DrawCelestialMapIcon("star",x,y,size,body.Tint); break;
                 default: DrawCelestialMapIcon("planet_"+char.ToLowerInvariant(body.PlanetClass),x,y,size,body.Tint); break;
@@ -172,6 +175,7 @@ namespace UniCom.Prototype
                 case 22: DrawMapGlyph(MapGlyph.Transport,x,y,size,NeutralMapColor); break;
                 case 23: DrawMapGlyph(MapGlyph.Freighter,x,y,size,NeutralMapColor); break;
                 case (int)RadarFilter.GravityWells: DrawGravityWellCircle(x,y,size*.43f); break;
+                case (int)RadarFilter.PirateHavens: DrawMapGlyph(MapGlyph.OutlawStation,x,y,size,FederationStanding>-5f?HostileMapColor:OutlawMapColor); break;
             }
         }
     }
