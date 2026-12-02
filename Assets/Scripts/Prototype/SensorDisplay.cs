@@ -1781,7 +1781,7 @@ namespace UniCom.Prototype
             // Reserve the rightmost portion for the existing Devtools toggle.
             float rightX=location.xMax+2f,rightWidth=Mathf.Max(0,GlobalDevtoolsButton.xMin-rightX-4f);
             float bankWidth=rightWidth*.43f;
-            DrawStatusCell(new Rect(rightX,2,bankWidth-2,p.height-4),"Bank Credits",playerBankCredits.ToString("N0"),caption,valueStyle);
+            DrawStatusCell(new Rect(rightX,2,bankWidth-2,p.height-4),"CGB Balance",playerBankCredits.ToString("N0")+" ₵",caption,valueStyle);
             int wanted=worldTraffic==null?0:worldTraffic.PlayerWantedLevel;
             int alert=worldTraffic==null?0:worldTraffic.PlayerAlertLevel;
             var status=new GUIStyle(valueStyle);
