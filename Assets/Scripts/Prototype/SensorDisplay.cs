@@ -227,7 +227,7 @@ namespace UniCom.Prototype
         private Vector2 hudSelectedScroll,hudCargoScroll;
         private void DrawFloatingSelectedObject()
         {
-            if(hailNpc!=selectedNpc||hailStation!=selectedNavigationBody||(hailNpc!=null&&!CanHailNpc(hailNpc))||(hailStation!=null&&!CanHailStation(hailStation))||ProbeSelected||selectedRecoverable!=null)CloseHail();
+            if(hailNpc!=selectedNpc||hailStation!=selectedNavigationBody||(hailNpc!=null&&!CanHailNpc(hailNpc))||(hailStation!=null&&(!CanHailStation(hailStation)||(hailStation.StationType==GalaxyChunkPrototype.StationArchetype.PirateHaven&&!StationDockPermitted(hailStation))))||ProbeSelected||selectedRecoverable!=null)CloseHail();
             if (!HasSelectedObject && !UnifiedFlight) return;
             Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
             DrawNavigationBackground(panel);
@@ -393,6 +393,12 @@ namespace UniCom.Prototype
         private bool CanHailStation(GalaxyChunkPrototype.Body b)=>b!=null&&b.Kind==GalaxyChunkPrototype.BodyKind.Station&&ship!=null&&!IsDocked&&!playerWrecked&&!jumpTransitActive&&!relativisticDriveEngaged&&Vector3.Distance(ship.position,b.Position)<=HailRange;
         private void OpenHail(WorldTraffic.Npc n,GalaxyChunkPrototype.Body b)
         {
+            if(b!=null && b.StationType==GalaxyChunkPrototype.StationArchetype.PirateHaven && !StationDockPermitted(b))
+            {
+                CloseHail();
+                Log(ShipLog.Category.Communications,b.Name+": Go away.");
+                return;
+            }
             hailNpc=n;hailStation=b;
             string name=n!=null?n.Definition.displayName:b.Name;
             Log(ShipLog.Category.Communications,name+": We read you. Go ahead.");
