@@ -737,16 +737,24 @@ namespace UniCom.Prototype
         }
         public bool PlayerIffActive;
         private int identifiedIffSystem=-1;
-        internal bool PlayerIdentityConcealed(int system)=>PlayerIffActive&&identifiedIffSystem!=system;
+        internal bool PlayerIdentityConcealed(int system)=>PlayerIffActive&&(system<0||identifiedIffSystem!=system);
+        internal bool PlayerIffCompromised(int system)=>system>=0&&identifiedIffSystem==system;
         internal bool CompletePlayerIdentityScan(Vector3 position,Npc scanner)
         {
             int system=SystemAt(position);
             if(system<0||scanner==null)return false;
             bool exposed=PlayerIdentityConcealed(system);
-            if(exposed){identifiedIffSystem=system;CivilianCrimeMessage?.Invoke("ComSec: IFF identity resolved by security scan.");}
+            if(exposed)
+            {
+                identifiedIffSystem=system;
+                CivilianCrimeMessage?.Invoke(scanner.Authority+": "+scanner.Definition.displayName+"-class completed a security scan. IFF identity exposed for this system visit.");
+            }
             int authority=galaxy.Stars[system].UniComAuthority;
             if(authority>0&&authority*100-PlayerStandingTenths>=1100&&(playerIncident==null||!InJurisdiction(playerIncident,position)))
+            {
+                CivilianCrimeMessage?.Invoke(scanner.Authority+": Standing restriction identified by completed security scan.");
                 ReportIncident(null,scanner,position,CrimeOffence.StandingRestriction);
+            }
             return exposed;
         }
         public int PlayerStandingTenths; // Legacy field name: displayed Standing is hundredths.
@@ -763,6 +771,8 @@ namespace UniCom.Prototype
             {
                 if(n.Authority==Organization.None||n.TestEnemy||n.TestBattleSide!=0||n.HailRestrained||!ContactAvailable(n)||SystemAt(n.Position)!=system)continue;
                 if((n.Position-observer).sqrMagnitude>VisualSightRange*VisualSightRange)continue;
+                CivilianCrimeMessage?.Invoke(n.Authority+": Standing restriction identified by visual contact ("+
+                    (PlayerIffActive?"IFF previously exposed":"IFF inactive")+").");
                 ReportIncident(null,n.Incident==null?n:null,observer,CrimeOffence.StandingRestriction);break;
             }
         }
@@ -2104,7 +2114,11 @@ namespace UniCom.Prototype
         public void Tick(float dt, Vector3 observer)
         {
             trafficObserver=observer;
-            if(identifiedIffSystem>=0&&SystemAt(observer)!=identifiedIffSystem)identifiedIffSystem=-1;
+            if(identifiedIffSystem>=0&&SystemAt(observer)!=identifiedIffSystem)
+            {
+                identifiedIffSystem=-1;
+                if(PlayerIffActive)CivilianCrimeMessage?.Invoke("IFF Scrambler: identity concealment restored outside the previous system.");
+            }
             ObservePosition(observer);
             tickAccumulator += dt;
             while (tickAccumulator >= Step)

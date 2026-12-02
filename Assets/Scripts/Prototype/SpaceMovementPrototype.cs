@@ -526,7 +526,11 @@ namespace UniCom.Prototype
             UpdateStellarDiscovery();
             if(worldTraffic!=null){
                 worldTraffic.PlayerStandingTenths=FederationStandingTenths;
+                SyncModuleStates();
                 worldTraffic.PlayerIffActive=ModuleActive("iff");
+                // Inspection eligibility must also be current while UpdateModuleEffects is suspended.
+                worldTraffic.PlayerCloaked=ModuleActive("cloak");
+                worldTraffic.PlayerInspectable=!IsDocked&&!jumpTransitActive&&!stationManeuverActive&&!relativisticDriveEngaged&&!playerWrecked&&!lifepodActive&&!worldTraffic.PlayerCloaked;
                 worldTraffic.PlayerSensorRange=BaseSensorRange;
                 worldTraffic.PlayerRelativistic=relativisticDriveEngaged;
                 worldTraffic.PlayerSecurityAvailable=!IsDocked&&!jumpTransitActive&&!playerWrecked&&!lifepodActive;

@@ -204,7 +204,11 @@ namespace UniCom.Prototype
             }
         }
         private void ResolveInspection(WorldTraffic.Npc n){
-            if(!worldTraffic.PlayerInspectable||n.Retired||Vector3.Distance(n.Position,ship.position)>50f){n.InspectionUntil=0;return;}
+            if(!worldTraffic.PlayerInspectable||!WorldTraffic.ContactAvailable(n)||n.HailRestrained||n.ModuleTowed||
+                n.Relativistic||Time.time<n.ModuleStunnedUntil||
+                (n.Authority!=WorldTraffic.Organization.PACE&&n.Authority!=WorldTraffic.Organization.ComSec)||
+                Vector3.Distance(n.Position,ship.position)>50f)
+            {n.InspectionUntil=0;n.InspectionRepeated=false;return;}
             int system=worldTraffic.SystemAt(ship.position);
             worldTraffic.PlayerIffActive=ModuleActive("iff");
             worldTraffic.CompletePlayerIdentityScan(ship.position,n);
@@ -221,7 +225,7 @@ namespace UniCom.Prototype
         }
         private void UpdateInspectionVisuals(){
             if(worldTraffic==null)return;
-            worldTraffic.PlayerInspectable=!IsDocked&&!relativisticDriveEngaged&&!playerWrecked&&!lifepodActive&&!ModuleActive("cloak");
+            worldTraffic.PlayerInspectable=!IsDocked&&!jumpTransitActive&&!stationManeuverActive&&!relativisticDriveEngaged&&!playerWrecked&&!lifepodActive&&!ModuleActive("cloak");
             worldTraffic.PlayerCloaked=ModuleActive("cloak");
             worldTraffic.PlayerIffActive=ModuleActive("iff");
             foreach(var n in worldTraffic.Ships){
@@ -466,7 +470,16 @@ namespace UniCom.Prototype
                 }
                 s.readyAt=Time.time+600f;Log(ShipLog.Category.Intelligence,"Galactic Market Receiver: "+marketSignals.Count+" station-type signals found.");return;
             }
+            if(!s.active&&!ModuleConditions(id,s))return;
             s.active=!s.active;Log(ShipLog.Category.Systems,ModuleName(id)+(s.active?" activated.":" deactivated."));
+            if(id=="iff"&&worldTraffic!=null)
+            {
+                worldTraffic.PlayerIffActive=ModuleActive("iff");
+                if(s.active)
+                    Log(ShipLog.Category.Systems,worldTraffic.PlayerIffCompromised(worldTraffic.SystemAt(ship.position))?
+                        "IFF Scrambler: identity already exposed in this system. Leave the system to restore concealment.":
+                        "IFF Scrambler: identity concealed. Existing Wanted incidents remain active.");
+            }
         }
         private bool HandleModuleMapClick(Rect map,Rect bounds)
         {
@@ -743,7 +756,16 @@ namespace UniCom.Prototype
                     var d=ship.GetComponent<ShipDurability>();
                     if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
                 }
-                if(id=="iff"&&s.active&&worldTraffic!=null)GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),worldTraffic.PlayerIdentityConcealed(worldTraffic.SystemAt(ship.position))?"Identity concealed":"Identity exposed",label);
+                if(id=="iff"&&worldTraffic!=null)
+                {
+                    bool compromised=worldTraffic.PlayerIffCompromised(worldTraffic.SystemAt(ship.position));
+                    bool powered=ModuleActive("iff");
+                    string identity=powered?(compromised?"Identity exposed\nLeave system to reset":"Identity concealed"):
+                        compromised?"Identity exposed\nLeave system to reset":"Identity broadcasting";
+                    var identityStyle=new GUIStyle(label);
+                    identityStyle.normal.textColor=powered&&!compromised?new Color(.35f,.85f,.7f):compromised?new Color(1f,.65f,.25f):label.normal.textColor;
+                    GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),identity,identityStyle);
+                }
                 bool implemented=ModuleImplemented(id);
                 string status=!implemented?"Effect pending":s.active?(id=="cargo_scanner"?"SCANNING "+Mathf.CeilToInt(Mathf.Max(0,cargoScanEnds-Time.time))+"s":"ACTIVE"):Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);
