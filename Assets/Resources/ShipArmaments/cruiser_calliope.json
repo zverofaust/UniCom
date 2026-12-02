@@ -6,7 +6,7 @@
         {
             "id": 1,
             "salvo": 5,
-            "group": 1,
+            "group": 0,
             "weapon": 5,
             "pivot": {
                 "x": 0.0,
@@ -30,7 +30,7 @@
         {
             "id": 2,
             "salvo": 20,
-            "group": 1,
+            "group": 0,
             "weapon": 5,
             "pivot": {
                 "x": 0.0,
@@ -54,7 +54,7 @@
         {
             "id": 3,
             "salvo": 20,
-            "group": 1,
+            "group": 0,
             "weapon": 5,
             "pivot": {
                 "x": 0.0,
@@ -78,7 +78,7 @@
         {
             "id": 5,
             "salvo": 5,
-            "group": 0,
+            "group": 1,
             "weapon": 1,
             "pivot": {
                 "x": 0.0,
@@ -102,7 +102,7 @@
         {
             "id": 6,
             "salvo": 5,
-            "group": 0,
+            "group": 1,
             "weapon": 1,
             "pivot": {
                 "x": 0.0,
