@@ -100,3 +100,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-02: Restrict skull station-type glyphs to the Starmap. Sensor Outlaw stations use the standard station glyph with relationship-dependent colours; the Pirate Haven filter legend matches. Source implemented, Unity verification pending.
 
 - 2026-12-02: Introduce three Pirate Outfits (The Jolly Rogers, The Reavers, The Void Angels), shared Pirate faction rules, unique supplied station logos and ownership labels. All galaxy sizes target exactly three Havens, one per outfit; seeded assignment preserves existing placement restrictions. Missing eligible sites are logged. Future outfit-specific ship rosters deferred. Source implemented; Unity verification pending.
+
+- 2026-12-02: Seeded station artwork orientation faces orbital host with ±35° variation except Unity Stardock (zero variation). Ordinary stations retain circle collision; Stardock uses a rotated rectangle and matching approach/departure/path clearance. Unity verification pending.

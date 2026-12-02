@@ -730,7 +730,7 @@ namespace UniCom.Prototype
 
         // Runtime-only development controls. These deliberately do not regenerate
         // stations, change the galaxy seed, or affect future economic simulation.
-        private static bool IsUnityStation(Body body)
+        public static bool IsUnityStation(Body body)
         {
             return body != null && body.Kind == BodyKind.Station &&
                 body.Name == "Unity Stardock" && body.SystemIndex == 0;
@@ -1038,6 +1038,16 @@ namespace UniCom.Prototype
                 // points toward the top of the screen and galactic +Z.
                 visual.transform.rotation = Quaternion.Euler(65f, 0f, 0f) *
                     Quaternion.Euler(0f, 180f, 0f);
+                if(kind==BodyKind.Station && parentBody!=null)
+                {
+                    // The artwork's local +Y projects along world +Z at zero yaw.
+                    Vector3 inward=parentBody.Position-position;
+                    float yaw=Mathf.Atan2(inward.x,inward.z)*Mathf.Rad2Deg;
+                    // Independent stable hash: no changes to the galaxy RNG stream.
+                    float variation=IsUnityStation(body)?0f:
+                        ((uint)StableArtHash(system,name,79)/(float)uint.MaxValue*2f-1f)*35f;
+                    visual.transform.rotation=Quaternion.AngleAxis(yaw+variation,Vector3.up)*visual.transform.rotation;
+                }
                 float scale = 2f * radius / Mathf.Max(0.01f,
                     Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y));
                 visual.transform.localScale = Vector3.one * (IsUnityStation(body) ? scale * 1.5f : scale);
@@ -1166,42 +1176,111 @@ namespace UniCom.Prototype
                     output.Add(body);
         }
 
-        // Stardock uses the projected rectangular artwork footprint on the flight plane.
-        private static Vector3 ResolveStardock(Body body, Vector3 from, Vector3 to,
-            float shipRadius, ref Vector3 velocity)
+        // The tilted artwork projects to an oriented rectangle on the XZ plane.
+        // Ordinary stations and stars retain their circular physical footprints.
+        private static bool StardockFootprint(Body body,out Vector3 center,out Vector3 right,out Vector3 forward,out Vector2 half)
         {
-            Bounds bounds = body.ArtworkVisual.GetComponent<SpriteRenderer>().bounds;
-            Vector2 half = new Vector2(bounds.extents.x + shipRadius, bounds.extents.z + shipRadius);
-            Vector2 origin = new Vector2(from.x - bounds.center.x, from.z - bounds.center.z);
-            Vector2 end = new Vector2(to.x - bounds.center.x, to.z - bounds.center.z);
-            Vector2 normal = Vector2.zero;
-            if (Mathf.Abs(origin.x) < half.x && Mathf.Abs(origin.y) < half.y)
+            center=body.Position;right=Vector3.right;forward=Vector3.forward;half=Vector2.one*body.Radius;
+            if(!IsUnityStation(body)||body.ArtworkVisual==null||body.ArtworkSprite==null)return false;
+            Transform visual=body.ArtworkVisual;
+            Bounds bounds=body.ArtworkSprite.bounds;
+            center=visual.TransformPoint(bounds.center);center.y=0f;
+            Vector3 x=visual.TransformVector(Vector3.right*bounds.extents.x);
+            Vector3 z=visual.TransformVector(Vector3.up*bounds.extents.y);
+            x.y=z.y=0f;
+            half=new Vector2(x.magnitude,z.magnitude);
+            if(half.x<.001f||half.y<.001f)return false;
+            right=x/half.x;forward=z/half.y;
+            return true;
+        }
+        private static Vector2 FootprintLocal(Vector3 p,Vector3 center,Vector3 right,Vector3 forward)
+        {
+            Vector3 delta=p-center;
+            return new Vector2(Vector3.Dot(delta,right),Vector3.Dot(delta,forward));
+        }
+        // Conservative radius for route waypoint generation only; actual tests use
+        // the oriented rectangle, not its bounding circle.
+        public static float ObstacleEnvelopeRadius(Body body)
+        {
+            if(!StardockFootprint(body,out var center,out _,out _,out var half))return body.Radius;
+            return Vector3.Distance(center,body.Position)+half.magnitude;
+        }
+        public static float ObstacleSurfaceDistance(Body body,Vector3 direction,float padding=0f)
+        {
+            if(!StardockFootprint(body,out var center,out var right,out var forward,out var half))return body.Radius+padding;
+            direction.y=0f;
+            if(direction.sqrMagnitude<.0001f)direction=Vector3.forward;
+            direction.Normalize();
+            half+=Vector2.one*padding;
+            Vector2 origin=FootprintLocal(body.Position,center,right,forward);
+            Vector2 ray=new Vector2(Vector3.Dot(direction,right),Vector3.Dot(direction,forward));
+            float x=Mathf.Abs(ray.x)<.00001f?float.PositiveInfinity:
+                ((ray.x>0?half.x:-half.x)-origin.x)/ray.x;
+            float y=Mathf.Abs(ray.y)<.00001f?float.PositiveInfinity:
+                ((ray.y>0?half.y:-half.y)-origin.y)/ray.y;
+            return Mathf.Max(0f,Mathf.Min(x,y));
+        }
+        private static bool InsideFootprint(Vector2 p,Vector2 half)=>Mathf.Abs(p.x)<half.x&&Mathf.Abs(p.y)<half.y;
+        private static bool SweepFootprint(Vector2 origin,Vector2 delta,Vector2 half,out float enter,out Vector2 normal)
+        {
+            enter=0f;float exit=1f;normal=Vector2.zero;
+            for(int axis=0;axis<2;axis++)
             {
-                if (half.x - Mathf.Abs(origin.x) < half.y - Mathf.Abs(origin.y))
-                { normal = new Vector2(origin.x >= 0 ? 1 : -1, 0); origin.x = normal.x * (half.x + .001f); }
+                if(Mathf.Abs(delta[axis])<.000001f)
+                {if(Mathf.Abs(origin[axis])>=half[axis])return false;continue;}
+                float a=(-half[axis]-origin[axis])/delta[axis];
+                float b=(half[axis]-origin[axis])/delta[axis];
+                float near=Mathf.Min(a,b),far=Mathf.Max(a,b);
+                if(near>=enter){enter=near;normal=Vector2.zero;normal[axis]=delta[axis]>0?-1:1;}
+                exit=Mathf.Min(exit,far);
+                if(enter>exit)return false;
+            }
+            return normal!=Vector2.zero&&exit>=0f&&enter<=1f;
+        }
+        // Returns true only for Stardock when its rectangular shape is available.
+        public static bool TryStardockSegmentClear(Body body,Vector3 a,Vector3 b,float padding,out bool clear)
+        {
+            clear=true;
+            if(!StardockFootprint(body,out var center,out var right,out var forward,out var half))return false;
+            half+=Vector2.one*padding;
+            Vector2 origin=FootprintLocal(a,center,right,forward);
+            Vector2 end=FootprintLocal(b,center,right,forward);
+            if(InsideFootprint(origin,half))
+            {
+                // Preserve outward departure from an overlapping clearance margin.
+                clear=!InsideFootprint(end,half)&&Vector2.Dot(end-origin,origin)>=0f;
+                return true;
+            }
+            clear=!SweepFootprint(origin,end-origin,half,out _,out _);
+            return true;
+        }
+        private static Vector3 ResolveStardock(Body body,Vector3 from,Vector3 to,float shipRadius,ref Vector3 velocity)
+        {
+            if(!StardockFootprint(body,out var center,out var right,out var forward,out var half))return to;
+            half+=Vector2.one*shipRadius;
+            Vector2 origin=FootprintLocal(from,center,right,forward);
+            Vector2 delta=FootprintLocal(to,center,right,forward)-origin;
+            if(InsideFootprint(origin,half))
+            {
+                Vector2 outward;
+                if(half.x-Mathf.Abs(origin.x)<half.y-Mathf.Abs(origin.y))
+                {outward=new Vector2(origin.x>=0f?1f:-1f,0f);origin.x=outward.x*(half.x+.001f);}
                 else
-                { normal = new Vector2(0, origin.y >= 0 ? 1 : -1); origin.y = normal.y * (half.y + .001f); }
+                {outward=new Vector2(0f,origin.y>=0f?1f:-1f);origin.y=outward.y*(half.y+.001f);}
+                float inward=Vector2.Dot(delta,outward);
+                if(inward<0f)delta-=outward*inward;
+                Vector3 n=right*outward.x+forward*outward.y;
+                float v=Vector3.Dot(velocity,n);if(v<0f)velocity-=n*v;
             }
-            Vector2 delta = end - origin;
-            float enter = 0f, exit = 1f;
-            bool hit = true;
-            for (int axis = 0; axis < 2; axis++)
+            if(SweepFootprint(origin,delta,half,out float enter,out var normal))
             {
-                if (Mathf.Abs(delta[axis]) < .000001f)
-                { if (Mathf.Abs(origin[axis]) > half[axis]) { hit = false; break; } continue; }
-                float a = (-half[axis] - origin[axis]) / delta[axis];
-                float b = (half[axis] - origin[axis]) / delta[axis];
-                float near = Mathf.Min(a,b), far = Mathf.Max(a,b);
-                if (near > enter) { enter = near; normal = Vector2.zero; normal[axis] = delta[axis] > 0 ? -1 : 1; }
-                exit = Mathf.Min(exit,far);
-                if (enter > exit) { hit = false; break; }
+                delta*=Mathf.Max(0f,enter-.0001f);
+                Vector3 n=right*normal.x+forward*normal.y;
+                float v=Vector3.Dot(velocity,n);if(v<0f)velocity-=n*v;
             }
-            if (!hit || normal == Vector2.zero) return to;
-            Vector2 point = origin + delta * Mathf.Max(0f,enter - .0001f);
-            Vector3 n = new Vector3(normal.x,0,normal.y);
-            float inward = Vector3.Dot(velocity,n);
-            if (inward < 0) velocity -= n * inward;
-            return new Vector3(bounds.center.x + point.x,to.y,bounds.center.z + point.y);
+            Vector2 point=origin+delta;
+            Vector3 result=center+right*point.x+forward*point.y;result.y=to.y;
+            return result;
         }
 
         public Vector3 ResolveMovement(Vector3 from, Vector3 to, float shipRadius, ref Vector3 velocity)
@@ -1211,7 +1290,7 @@ namespace UniCom.Prototype
             foreach (var body in Bodies)
             {
                 if(!IsFlightObstacle(body.Kind))continue;
-                if (IsUnityStation(body) && body.ArtworkVisual != null)
+                if (IsUnityStation(body) && body.ArtworkVisual != null && body.ArtworkSprite != null)
                 {
                     to = ResolveStardock(body, from, to, shipRadius, ref velocity);
                     displacement = to - from;

@@ -1579,9 +1579,10 @@ namespace UniCom.Prototype
                 var dest = ports[(i + offset) % ports.Count];
                 if (dest == home) continue;
                 Vector3 dir = (dest.Position - home.Position).normalized;
-                Vector3 a = home.Position + dir * (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 40f : home.Radius + 12f);
+                float approachPadding=Mathf.Max(12f,Mathf.Max(5f,npc.Definition.visualLength*.5f)+2f);
+                Vector3 a = home.Position + dir * (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 40f : GalaxyChunkPrototype.ObstacleSurfaceDistance(home,dir,approachPadding));
                 Vector3 b = dest.Position - dir * (dest.Kind == GalaxyChunkPrototype.BodyKind.Station ?
-                    dest.Radius + 12f : 40f);
+                    GalaxyChunkPrototype.ObstacleSurfaceDistance(dest,-dir,approachPadding) : 40f);
                 if (Vector3.Dot(b-a, dir) < 100f || FindNpcPath(a,b,npc)==null) continue;
                 npc.A = a; npc.B = b; npc.Destination = dest; return true;
             }
@@ -1590,7 +1591,7 @@ namespace UniCom.Prototype
             for (int i = 0; i < 24; i++)
             {
                 Vector3 dir = Quaternion.Euler(0f, angle + i * 15f, 0f) * Vector3.forward;
-                Vector3 a = home.Position + dir * (home.Radius + 12f);
+                Vector3 a = home.Position + dir * GalaxyChunkPrototype.ObstacleSurfaceDistance(home,dir,Mathf.Max(12f,Mathf.Max(5f,npc.Definition.visualLength*.5f)+2f));
                 Vector3 b = a + dir * (350f + (float)random.NextDouble() * 650f);
                 if (!Clear(a,b,npc)) continue;
                 npc.A = a; npc.B = b; npc.Destination = null; return true;
@@ -1639,7 +1640,9 @@ namespace UniCom.Prototype
             {
                 if(!GalaxyChunkPrototype.IsFlightObstacle(body.Kind))continue;
                 float t = Mathf.Clamp01(Vector3.Dot(body.Position-a, ab) / Mathf.Max(.001f, ab.sqrMagnitude));
-                float radius = body.Radius + Mathf.Max(5f, npc.Definition.visualLength * 0.5f);
+                float padding=Mathf.Max(5f,npc.Definition.visualLength*.5f);
+                if(GalaxyChunkPrototype.TryStardockSegmentClear(body,a,b,padding,out bool rectangleClear)){if(!rectangleClear)return false;continue;}
+                float radius = body.Radius + padding;
                 if((a-body.Position).sqrMagnitude<radius*radius&&Vector3.Dot(ab,a-body.Position)>=0&&ab.sqrMagnitude>.001f)continue;
                 if ((body.Position - (a + ab*t)).sqrMagnitude < radius*radius) return false;
             }
@@ -2299,7 +2302,7 @@ namespace UniCom.Prototype
         private bool BeginNpcUndock(Npc npc, GalaxyChunkPrototype.Body station)
         {
             float angle=(float)random.NextDouble()*360f;
-            float radius=station.Radius+Mathf.Max(5f,npc.Definition.visualLength*.5f)+.5f;
+            float padding=Mathf.Max(5f,npc.Definition.visualLength*.5f);
             Vector3 goal=npc.Returning ? npc.A : npc.B;
             Vector3 start=npc.Position,end=npc.Position;
             bool found=false;
@@ -2307,7 +2310,7 @@ namespace UniCom.Prototype
             for(int i=0;i<36;i++)
             {
                 Vector3 dir=Quaternion.Euler(0f,angle+i*10f,0f)*Vector3.forward;
-                start=station.Position+dir*radius;
+                start=station.Position+dir*(GalaxyChunkPrototype.ObstacleSurfaceDistance(station,dir,padding)+.5f);
                 end=start+dir*40f;
                 if(!Clear(start,end,npc) || (path=FindNpcPath(end,goal,npc))==null)continue;
                 found=true;break;
@@ -2316,7 +2319,7 @@ namespace UniCom.Prototype
             {
                 Vector3 dir=(npc.Position-station.Position).normalized;
                 if(dir.sqrMagnitude<.01f)dir=Vector3.forward;
-                start=station.Position+dir*radius;end=start+dir*40f;
+                start=station.Position+dir*(GalaxyChunkPrototype.ObstacleSurfaceDistance(station,dir,padding)+.5f);end=start+dir*40f;
                 if(!Clear(start,end,npc) || (path=FindNpcPath(end,goal,npc))==null)
                 {
                     return false;

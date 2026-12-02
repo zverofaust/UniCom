@@ -22,3 +22,5 @@ Player navigation logs report gravity-well-delayed automatic departure once per 
 **IMPLEMENTED (source; supersedes stationary NPC spool):** routine NPCs, fleeing ships and naval fleets continue conventional forward travel while charging the R-Drive. Alignment, full power-adjusted spool duration, cooldown and gravity clearance remain required; predictive clearance includes remaining spool travel. Runtime verification pending.
 
 **IMPLEMENTED (initial source):** player Follow uses randomized trailing cone slot, lead heading and velocity, synchronized drive countdown and lead speed tracking; gravity and power restrictions remain. Docking and portal transit clear active ship interactions. Runtime verification pending.
+
+**IMPLEMENTED (source):** Shared route planning, direct NPC segment checks, player approach and player/NPC undocking use the rotated Unity Stardock footprint. Ordinary stations retain circular collision and standard route margins. Route waypoint generation uses a conservative enclosing radius for Stardock only; segment checks use the oriented rectangle.

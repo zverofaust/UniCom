@@ -28,7 +28,7 @@ namespace UniCom.Prototype
             var bodies=new List<GalaxyChunkPrototype.Body>();var radii=new List<float>();
             foreach(var body in galaxy.Bodies){
                 if(!Solid(body)&&!(drive&&Well(body)))continue;
-                float radius=Solid(body)?body.Radius+padding:0f;
+                float radius=Solid(body)?GalaxyChunkPrototype.ObstacleEnvelopeRadius(body)+padding:0f;
                 if(drive&&Well(body)){
                     float well=body.Radius*3f+padding+30f;
                     if(Vector3.Distance(start,body.Position)>well&&Vector3.Distance(goal,body.Position)>well)radius=well;
@@ -37,6 +37,7 @@ namespace UniCom.Prototype
             }
             bool Clear(Vector3 a,Vector3 b){
                 for(int i=0;i<bodies.Count;i++){
+                    if(GalaxyChunkPrototype.TryStardockSegmentClear(bodies[i],a,b,padding,out bool rectangleClear)){if(!rectangleClear)return false;continue;}
                     Vector3 c=bodies[i].Position;float r=radii[i];
                     if((a-c).sqrMagnitude<r*r&&Vector3.Dot(b-a,a-c)>=0&&(b-c).sqrMagnitude>(a-c).sqrMagnitude)continue;
                     if(DistanceToSegment(c,a,b)<r)return false;
@@ -296,12 +297,13 @@ namespace UniCom.Prototype
             // including the autopilot's four-unit arrival tolerance.
             if (body.Kind == GalaxyChunkPrototype.BodyKind.Station &&
                 pendingStationDock && pendingInteractionBody == body)
-                return body.Position + outward.normalized * (StationDockRange - 10f);
+                return body.Position + outward.normalized * Mathf.Max(StationDockRange - 10f,
+                    GalaxyChunkPrototype.ObstacleSurfaceDistance(body,outward,5f)+2f);
 
             // Approach close to the actual object, not 200 units short of it.
             // Stars retain a larger exclusion margin for their repulsion field.
             float offset = (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole) ? 35f :
-                body.Radius + (body.Kind == GalaxyChunkPrototype.BodyKind.Star ? 350f :
+                GalaxyChunkPrototype.ObstacleSurfaceDistance(body,outward) + (body.Kind == GalaxyChunkPrototype.BodyKind.Star ? 350f :
                 body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ? 45f : 20f);
             return GalaxyChunkPrototype.IsOffsetPlanet(body.Kind)?body.Position:body.Position + outward.normalized * offset;
         }
@@ -321,6 +323,7 @@ namespace UniCom.Prototype
             foreach (var obstacle in galaxy.Bodies)
             {
                 if(!GalaxyChunkPrototype.IsFlightObstacle(obstacle.Kind))continue;
+                if(GalaxyChunkPrototype.TryStardockSegmentClear(obstacle,a,b,5f,out bool rectangleClear)){if(!rectangleClear)return false;continue;}
                 float safe = NavigationClearance(obstacle);
                 Vector2 center = XZ(obstacle.Position);
                 float t = Mathf.Clamp01(Vector2.Dot(center - p, pq) / len2);

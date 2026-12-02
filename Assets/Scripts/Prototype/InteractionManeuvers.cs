@@ -111,10 +111,10 @@ namespace UniCom.Prototype
             UpdateStellarDiscovery();
             if(!portalIsWormhole)ResumeGalacticAutopilotAfterJump(completedSource);
         }
-        private float StationTouchDistance(GalaxyChunkPrototype.Body station)
+        private float StationTouchDistance(GalaxyChunkPrototype.Body station,Vector3 direction)
         {
             float halfLength=activeShipDefinition!=null ? activeShipDefinition.visualLength*.5f : 2.5f;
-            return (station!=null ? station.Radius : 28f)+halfLength+.5f;
+            return station!=null?GalaxyChunkPrototype.ObstacleSurfaceDistance(station,direction,halfLength)+.5f:28f+halfLength+.5f;
         }
         private void SetPlayerHullVisible(bool visible)
         {
@@ -126,7 +126,7 @@ namespace UniCom.Prototype
             StopForManeuver();
             stationManeuverActive=true;
             Vector3 away=Quaternion.Euler(0f,UnityEngine.Random.Range(0f,360f),0f)*Vector3.forward;
-            ship.position=station.Position+away*StationTouchDistance(station);
+            ship.position=station.Position+away*StationTouchDistance(station,away);
             ship.rotation=Quaternion.LookRotation(away,Vector3.up);
             foreach(var trail in contrails)if(trail!=null)trail.Clear();
             SetPlayerHullVisible(true);

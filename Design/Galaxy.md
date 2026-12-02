@@ -22,3 +22,5 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 **IMPLEMENTED (source):** Starmap Pirate Havens have an independent symbol toggle and Show Only Pirate Havens filter; ordinary Show Only Stations excludes Haven-only systems. Both infrastructure-only toggles together include either type. Discovery and Show All Stellar Objects behavior retained; station totals include Havens.
 
 **IMPLEMENTED (source):** Each generated Pirate Haven belongs to The Jolly Rogers, The Reavers or The Void Angels. A separately seeded shuffled outfit roster is assigned once per successful placement. All galaxy sizes target one Haven per outfit; existing isolation, host, clearance, separation and regional rules remain. If the seed cannot accommodate all three, warn with the missing outfit names rather than violate those rules.
+
+**IMPLEMENTED (source):** Station artwork local +Y faces its orbital host with a seeded yaw variation of ±35 degrees. Unity Stardock has zero variation. Ordinary station physical collision remains a swept circle with the existing radius; Stardock uses the oriented projected rectangular artwork footprint, including after rotation.
