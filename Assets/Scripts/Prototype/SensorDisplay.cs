@@ -1781,6 +1781,14 @@ namespace UniCom.Prototype
 
         private void OnGUI()
         {
+            if(Event.current.type==EventType.Repaint)
+            {
+                stationHoverCandidateSystem=stationHoverCandidateType=-1;
+                stationHoverCandidateNames=null;
+            }
+            if(Event.current.type==EventType.MouseDown||Event.current.type==EventType.ScrollWheel||
+                freecamActive||!galaxyStarted||playerWrecked||injectFundsOpen||(recoveryOffer&&IsDocked))
+                ResetStarmapStationHover();
             if(freecamActive)return;
             if (!galaxyStarted)
             {
@@ -1827,6 +1835,7 @@ namespace UniCom.Prototype
             if(UnifiedFlight)DrawRouted(11,DrawUnifiedHud);
             foreach(int id in windowOrder.ToArray())
                 if(WindowVisible(id))DrawRouted(id,()=>DrawManagedWindow(id));
+            DrawStarmapStationHover();
             // IMGUI paints later controls over earlier controls within this OnGUI.
             // Input routing already gives Devtools priority over other windows.
             DrawRouted(5,DrawGlobalDevtools);

@@ -92,3 +92,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-02: 100-system Pirate Haven generation restricted strictly to the Rim. Seeded unique pirate-themed station names assigned independently of placement. Havens purchase but never sell Black Market Goods; other commodity trading unchanged. Global Developer Tools rendered above HUD and managed windows. Source implementation; Unity runtime verification pending.
 
 - 2026-12-02: Pirate Havens refuse Hail above actual Standing -5.00 with "Go away." and no session. Neutral players retain normal station Hail. Source implemented; Unity verification pending.
+
+- 2026-12-02: Add one-second delayed station-name tooltips to Starmap symbols, including Pirate Havens; shared type symbols list matching names. Respect station filters and discovery; no selection changes. Source implemented, Unity verification pending.
