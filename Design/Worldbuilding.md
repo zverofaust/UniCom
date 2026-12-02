@@ -1,4 +1,4 @@
 # Worldbuilding
-**APPROVED:** UniCom is dominant NPC authority; civilian commerce, security and criminal activity coexist. PACE, ComSec, UCN names and functions as described in CrimeAndLaw. Cedi currency. Sector 001 central origin, Core/Mids/Rim, Alpha/Beta/Gamma/Delta geography.
+**APPROVED:** UniCom is dominant NPC authority; civilian commerce, security and criminal activity coexist. PACE, ComSec, UCN names and functions as described in CrimeAndLaw. Currency: Commonwealth Credits (singular Commonwealth Credit), commonly called C-Creds in dialogue. Approved display symbol: Ȼ (U+023B), replacing ₵. Apply to all monetary displays, prices, balances and transaction logs; retain concise Credits labels where appropriate. UI symbol migration pending coordination with the criminal gameplay branch. Sector 001 central origin, Core/Mids/Rim, Alpha/Beta/Gamma/Delta geography.
 
 **PROPOSED / undecided:** detailed history, political institutions, named factions, pirate organizations, cultural identities, setting chronology. Do not import unrelated worldbuilding projects into UniCom without explicit approval.
