@@ -211,14 +211,34 @@ namespace UniCom.Prototype
             {n.InspectionUntil=0;n.InspectionRepeated=false;return;}
             int system=worldTraffic.SystemAt(ship.position);
             worldTraffic.PlayerIffActive=ModuleActive("iff");
-            worldTraffic.CompletePlayerIdentityScan(ship.position,n);
+            bool masked=worldTraffic.PlayerStandingMasked(system);
             bool blackMarket=playerCargo.Quantity(WorldTraffic.Commodity.BlackMarketGoods)>0;
             bool stolen=system>=0&&playerCargo.StolenIn(system,marketTime)>0;
-            if(!blackMarket&&!stolen){n.InspectionUntil=0;n.InspectionReady=Time.time+worldTraffic.InspectionCooldown(n);return;}
-            float roll=ModuleActive("jammer")?UnityEngine.Random.value:1;
-            if(roll<.7f||n.InspectionRepeated&&roll<.9f){n.InspectionUntil=0;n.InspectionReady=Time.time+worldTraffic.InspectionCooldown(n);return;}
-            if(roll<.9f){n.InspectionRepeated=true;n.InspectionUntil=Time.time+3;return;}
-            n.InspectionUntil=0;n.InspectionReady=Time.time+worldTraffic.InspectionCooldown(n);n.ModuleHostile=true;engagedNpcs.Add(n);
+            bool contraband=blackMarket||stolen;
+            // One scan outcome covers both masked Standing and illegal cargo.
+            // Preserve the existing jammer odds and at most one repeat scan.
+            if((masked||contraband)&&ModuleActive("jammer"))
+            {
+                float roll=UnityEngine.Random.value;
+                if(roll<.7f||n.InspectionRepeated&&roll<.9f)
+                {
+                    n.InspectionUntil=0;n.InspectionRepeated=false;
+                    n.InspectionReady=Time.time+worldTraffic.InspectionCooldown(n);
+                    Log(ShipLog.Category.Systems,"Sensor Jammer: security scan passed; protected signatures concealed.");
+                    return;
+                }
+                if(roll<.9f)
+                {
+                    n.InspectionRepeated=true;n.InspectionUntil=Time.time+3f;
+                    Log(ShipLog.Category.Systems,"Sensor Jammer: security scan inconclusive. Repeat scan initiated.");
+                    return;
+                }
+            }
+            n.InspectionUntil=0;n.InspectionRepeated=false;
+            n.InspectionReady=Time.time+worldTraffic.InspectionCooldown(n);
+            worldTraffic.CompletePlayerIdentityScan(ship.position,n);
+            if(!contraband)return;
+            n.ModuleHostile=true;engagedNpcs.Add(n);
             worldTraffic.ReportPlayerCrime(n,ship.position,WorldTraffic.CrimeOffence.Smuggling);
             AdjustStandingFromGameplay(-1,"Detected contraband");
             Log(ShipLog.Category.Warning,n.Authority+" detected "+(stolen?"locally stolen cargo":"contraband")+". Offence reported.");
@@ -477,8 +497,8 @@ namespace UniCom.Prototype
                 worldTraffic.PlayerIffActive=ModuleActive("iff");
                 if(s.active)
                     Log(ShipLog.Category.Systems,worldTraffic.PlayerIffCompromised(worldTraffic.SystemAt(ship.position))?
-                        "IFF Scrambler: identity already exposed in this system. Leave the system to restore concealment.":
-                        "IFF Scrambler: identity concealed. Existing Wanted incidents remain active.");
+                        "IFF Scrambler: Standing mask compromised in this system. Leave the system to restore masking.":
+                        "IFF Scrambler: apparent Standing 0.00. Crime reporting and Wanted incidents unaffected.");
             }
         }
         private bool HandleModuleMapClick(Rect map,Rect bounds)
@@ -760,8 +780,8 @@ namespace UniCom.Prototype
                 {
                     bool compromised=worldTraffic.PlayerIffCompromised(worldTraffic.SystemAt(ship.position));
                     bool powered=ModuleActive("iff");
-                    string identity=powered?(compromised?"Identity exposed\nLeave system to reset":"Identity concealed"):
-                        compromised?"Identity exposed\nLeave system to reset":"Identity broadcasting";
+                    string identity=powered?(compromised?"Mask compromised\nLeave system to reset":"Standing masked\nApparent: 0.00"):
+                        compromised?"Mask compromised\nLeave system to reset":"Standing unmasked";
                     var identityStyle=new GUIStyle(label);
                     identityStyle.normal.textColor=powered&&!compromised?new Color(.35f,.85f,.7f):compromised?new Color(1f,.65f,.25f):label.normal.textColor;
                     GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),identity,identityStyle);

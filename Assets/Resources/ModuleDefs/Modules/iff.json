@@ -6,5 +6,5 @@
   "minColony": 3,
   "stationType": "HighTechManufacturingFacility",
   "compatibleClasses": [],
-  "description": "Identification concealment"
+  "description": "Masks Standing as 0.00 to UniCom. Security scans can expose the mask; no effect on crime reports or Wanted pursuit."
 }

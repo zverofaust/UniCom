@@ -6,5 +6,5 @@
   "minColony": 3,
   "stationType": "HighTechManufacturingFacility",
   "compatibleClasses": [],
-  "description": "Detection interference"
+  "description": "Interferes with PACE and ComSec scans to conceal illegal cargo and an active IFF Standing mask."
 }

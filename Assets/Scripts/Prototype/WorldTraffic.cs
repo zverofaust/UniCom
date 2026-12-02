@@ -338,7 +338,7 @@ namespace UniCom.Prototype
             internal Vector3 CrimePosition,LastKnownAttacker;
             internal float Started,LastAttack;
             internal bool SuppressionAnnounced;
-            internal CrimeOffence Offences,ReportedOffences,AnonymousOffences;
+            internal CrimeOffence Offences,ReportedOffences;
             internal CrimeOffence Pending=>Offences&~ReportedOffences;
             internal bool Reported=>Pending==CrimeOffence.None;
         }
@@ -368,7 +368,6 @@ namespace UniCom.Prototype
                 // Reporting/suppression is immediate; combat recognition controls escape independently.
             }
             report.LastAttack=simulationTime;
-            if((report.Offences&offence)==0&&PlayerIdentityConcealed(SystemAt(attackerPosition)))report.AnonymousOffences|=offence;
             report.Offences|=offence;
             Retain(victim,PersistenceReason.Attack,CivilianCommsJamDuration+5f);
             return report;
@@ -398,14 +397,6 @@ namespace UniCom.Prototype
                 report.ReportedOffences|=pending;
                 int system=SystemAt(report.CrimePosition);
                 if(system<0||galaxy.Stars[system].UniComAuthority<=0)continue;
-                var anonymous=pending&report.AnonymousOffences;
-                if(anonymous!=CrimeOffence.None)
-                {
-                    RaiseSecurityAlert(system,anonymous);
-                    CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported "+anonymous+" to ComSec; identity unknown.");
-                }
-                pending&=~anonymous;
-                if(pending==CrimeOffence.None)continue;
                 if(playerIncident!=null&&!InJurisdiction(playerIncident,report.CrimePosition)&&playerIncident.Started>report.Started)
                 {
                     RaiseSecurityAlert(system,pending);
@@ -737,22 +728,26 @@ namespace UniCom.Prototype
         }
         public bool PlayerIffActive;
         private int identifiedIffSystem=-1;
-        internal bool PlayerIdentityConcealed(int system)=>PlayerIffActive&&(system<0||identifiedIffSystem!=system);
+        internal bool PlayerStandingMasked(int system)=>PlayerIffActive&&!PlayerIffCompromised(system);
+        internal int PlayerApparentStanding(int system)=>PlayerStandingMasked(system)?0:PlayerStandingTenths;
         internal bool PlayerIffCompromised(int system)=>system>=0&&identifiedIffSystem==system;
         internal bool CompletePlayerIdentityScan(Vector3 position,Npc scanner)
         {
             int system=SystemAt(position);
             if(system<0||scanner==null)return false;
-            bool exposed=PlayerIdentityConcealed(system);
+            bool exposed=PlayerStandingMasked(system);
             if(exposed)
             {
                 identifiedIffSystem=system;
-                CivilianCrimeMessage?.Invoke(scanner.Authority+": "+scanner.Definition.displayName+"-class completed a security scan. IFF identity exposed for this system visit.");
+                CivilianCrimeMessage?.Invoke(scanner.Authority+": IFF Scrambler detected. Standing mask compromised for this system visit.");
             }
             int authority=galaxy.Stars[system].UniComAuthority;
-            if(authority>0&&authority*100-PlayerStandingTenths>=1100&&(playerIncident==null||!InJurisdiction(playerIncident,position)))
+            // Discovery of active masking establishes a minimum Level 1 incident.
+            // Never add administrative CSP to an already active local Wanted incident.
+            if(authority>0&&(exposed||authority*100-PlayerApparentStanding(system)>=1100)&&
+                (playerIncident==null||!InJurisdiction(playerIncident,position)))
             {
-                CivilianCrimeMessage?.Invoke(scanner.Authority+": Standing restriction identified by completed security scan.");
+                CivilianCrimeMessage?.Invoke(scanner.Authority+(exposed?": IFF violation identified.":": Standing restriction identified by completed security scan."));
                 ReportIncident(null,scanner,position,CrimeOffence.StandingRestriction);
             }
             return exposed;
@@ -765,12 +760,13 @@ namespace UniCom.Prototype
             int system=SystemAt(observer);
             if(system<0)return;
             int authority=galaxy.Stars[system].UniComAuthority;
-            if(authority<=0||authority*100-PlayerStandingTenths<1100||PlayerIdentityConcealed(system))return;
+            if(authority<=0||authority*100-PlayerApparentStanding(system)<1100)return;
             if(playerIncident!=null&&InJurisdiction(playerIncident,observer))return;
             foreach(var n in ships)
             {
                 if(n.Authority==Organization.None||n.TestEnemy||n.TestBattleSide!=0||n.HailRestrained||!ContactAvailable(n)||SystemAt(n.Position)!=system)continue;
-                if((n.Position-observer).sqrMagnitude>VisualSightRange*VisualSightRange)continue;
+                float range=Mathf.Min(VisualSightRange,n.Definition.sensorRange);
+                if((n.Position-observer).sqrMagnitude>range*range)continue;
                 CivilianCrimeMessage?.Invoke(n.Authority+": Standing restriction identified by visual contact ("+
                     (PlayerIffActive?"IFF previously exposed":"IFF inactive")+").");
                 ReportIncident(null,n.Incident==null?n:null,observer,CrimeOffence.StandingRestriction);break;
@@ -2117,7 +2113,7 @@ namespace UniCom.Prototype
             if(identifiedIffSystem>=0&&SystemAt(observer)!=identifiedIffSystem)
             {
                 identifiedIffSystem=-1;
-                if(PlayerIffActive)CivilianCrimeMessage?.Invoke("IFF Scrambler: identity concealment restored outside the previous system.");
+                if(PlayerIffActive)CivilianCrimeMessage?.Invoke("IFF Scrambler: Standing mask restored outside the previous system.");
             }
             ObservePosition(observer);
             tickAccumulator += dt;
