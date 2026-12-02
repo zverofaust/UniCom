@@ -78,7 +78,11 @@ namespace UniCom.Prototype
         public sealed class Npc
         {
             public int Id;
-            public ReactorProfile Profile {get;internal set;}=ReactorProfile.CivilianTransit;
+            public ReactorProfile Profile {get;private set;}=ReactorProfile.CivilianTransit;
+            public ReactorProfile RequestedProfile {get;private set;}=ReactorProfile.CivilianTransit;
+            internal bool ProfileInitialized {get;private set;}
+            internal float ProfileReadyAt {get;private set;}=-1f;
+            internal bool InspectionManeuvering;
             public int PropulsionPower=>Profiles[(int)Profile,0];
             public int ShieldPower=>Profiles[(int)Profile,1];
             public int DrivePower=>Profiles[(int)Profile,2];
@@ -112,7 +116,25 @@ namespace UniCom.Prototype
             internal ShipArmament Armament {get{if(!CombatArmamentLoaded){CombatArmament=ShipArmament.Load(Definition.id);CombatArmamentLoaded=true;}return CombatArmament;}}
             internal float FireRange {get{float range=0;var a=Armament;if(a!=null)foreach(var m in a.mounts)range=Mathf.Max(range,WeaponDefinition.Get(m.weapon).Range);return range;}}
             internal Vector3 CombatHeading;
-            internal void SetProfile(ReactorProfile profile){
+            internal void InitializeProfile(ReactorProfile profile)
+            {
+                ProfileInitialized=true;RequestedProfile=profile;ProfileReadyAt=-1f;ApplyProfile(profile);
+            }
+            internal void SetProfile(ReactorProfile profile,float now)
+            {
+                if(!ProfileInitialized){InitializeProfile(profile);return;}
+                if(profile==RequestedProfile)return;
+                RequestedProfile=profile;
+                // A different request supersedes the pending one. Identical requests never restart it.
+                ProfileReadyAt=profile==Profile?-1f:now+UnityEngine.Random.Range(2f,4f);
+            }
+            internal void ApplyDueProfile(float now)
+            {
+                if(ProfileReadyAt<0f||now<ProfileReadyAt)return;
+                ProfileReadyAt=-1f;ApplyProfile(RequestedProfile);
+            }
+            private void ApplyProfile(ReactorProfile profile)
+            {
                 Profile=profile;
                 if(ShieldPower==0&&CombatShields>=0)CombatShields=0;
                 if(DrivePower<2){if(Relativistic)Cooldown=Mathf.Max(Cooldown,Definition.rdCooldown);Relativistic=false;Spool=0;}
@@ -546,7 +568,9 @@ namespace UniCom.Prototype
         internal bool PowerDownSurrendered(Npc n)
         {
             if(!ContactAvailable(n)||!n.HailCompliant||n.HailAbandoned)return false;
-            n.HailPoweredDown=true;StopNpcDrive(n);n.Velocity=Vector3.zero;n.SetProfile(ReactorProfile.PoweredDown);
+            n.HailPoweredDown=true;StopNpcDrive(n);n.Velocity=Vector3.zero;
+            if(!n.ProfileInitialized)n.InitializeProfile(RoutineReactorProfile(n));
+            n.SetProfile(ReactorProfile.PoweredDown,simulationTime);
             return true;
         }
         internal bool TryAbandonSurrendered(Npc n)
@@ -808,23 +832,29 @@ namespace UniCom.Prototype
         private int nextId;
         private float simulationTime;
         public bool PlayerInspectable,PlayerCloaked;
-        private void UpdateReactorProfile(Npc n){
-            if(n.HailPoweredDown||n.HailAbandoned){n.SetProfile(ReactorProfile.PoweredDown);return;}
-            if(n.HailCompliant){n.SetProfile(ReactorProfile.CivilianAlert);return;}
-            if(n.Incident!=null&&n.SecurityTravel){n.SetProfile(n.SecurityTracker?ReactorProfile.SecurityInterceptor:ReactorProfile.SecurityTransit);return;}
-            if(n.Incident!=null&&n.SecurityTracker&&n.Intent!=CombatIntent.Withdraw){n.SetProfile(ReactorProfile.SecurityEyesOn);return;}
+        private static ReactorProfile RoutineReactorProfile(Npc n)
+        {
             bool military=n.Authority!=Organization.None||n.TestEnemy;
-            if(n.Intent!=CombatIntent.Routine){
-                n.SetProfile(n.Intent==CombatIntent.Escape?(n.EscapeDriving?ReactorProfile.DriveEscape:ReactorProfile.SublightEscape):
-                    n.Intent==CombatIntent.Withdraw||n.Intent==CombatIntent.Defend?ReactorProfile.DefensiveCombat:
-                    n.Intent==CombatIntent.Pursue?ReactorProfile.Interception:
-                    n.Intent==CombatIntent.Engage?ReactorProfile.OffensiveCombat:ReactorProfile.StandardCombat);return;
-            }
-            if(n.CombatAlert||n.ModuleHostile||n.TestAggressive){n.SetProfile(ReactorProfile.StandardCombat);return;}
-            if(n.State==State.Docked||n.Undocking){n.SetProfile(ReactorProfile.Docking);return;}
-            if(n.InspectionUntil>0){n.SetProfile(ReactorProfile.MilitaryPatrol);return;}
-            if(n.State==State.Holding||n.TestEnemy){n.SetProfile(military?ReactorProfile.MilitaryIdle:ReactorProfile.CivilianIdle);return;}
-            n.SetProfile(military?(n.Duty==Assignment.Patrol||n.Duty==Assignment.Guard||n.Duty==Assignment.Orbit?ReactorProfile.MilitaryPatrol:ReactorProfile.MilitaryTransit):ReactorProfile.CivilianTransit);
+            if(n.State==State.Docked||n.Undocking)return ReactorProfile.Docking;
+            if(n.InspectionManeuvering)return ReactorProfile.Interception;
+            if(n.InspectionUntil>0)return ReactorProfile.MilitaryPatrol;
+            if(n.State==State.Holding||n.TestEnemy)return military?ReactorProfile.MilitaryIdle:ReactorProfile.CivilianIdle;
+            return military?(n.Duty==Assignment.Patrol||n.Duty==Assignment.Guard||n.Duty==Assignment.Orbit?ReactorProfile.MilitaryPatrol:ReactorProfile.MilitaryTransit):ReactorProfile.CivilianTransit;
+        }
+        private void UpdateReactorProfile(Npc n)
+        {
+            if(n.Retired)return;
+            ReactorProfile desired=RoutineReactorProfile(n);
+            if(n.HailPoweredDown||n.HailAbandoned)desired=ReactorProfile.PoweredDown;
+            else if(n.HailCompliant)desired=ReactorProfile.CivilianAlert;
+            else if(n.Incident!=null&&n.SecurityTravel)desired=n.SecurityTracker?ReactorProfile.SecurityInterceptor:ReactorProfile.SecurityTransit;
+            else if(n.Incident!=null&&n.SecurityTracker&&n.Intent!=CombatIntent.Withdraw)desired=ReactorProfile.SecurityEyesOn;
+            else if(n.Intent!=CombatIntent.Routine)desired=n.Intent==CombatIntent.Escape?(n.EscapeDriving?ReactorProfile.DriveEscape:ReactorProfile.SublightEscape):
+                n.Intent==CombatIntent.Withdraw||n.Intent==CombatIntent.Defend?ReactorProfile.DefensiveCombat:
+                n.Intent==CombatIntent.Pursue?ReactorProfile.Interception:
+                n.Intent==CombatIntent.Engage?ReactorProfile.OffensiveCombat:ReactorProfile.StandardCombat;
+            else if(n.CombatAlert||n.ModuleHostile||n.TestAggressive)desired=ReactorProfile.StandardCombat;
+            n.SetProfile(desired,simulationTime);
         }
         private bool AdvanceInspection(Npc n,float dt,Vector3 observer){
             if(n.ModuleTowed)return true;
@@ -832,7 +862,7 @@ namespace UniCom.Prototype
             if(PlayerCloaked&&distance>25){n.ModuleHostile=false;n.TestAggressive=false;}
             if(n.ModuleHostile){AdvanceTestEnemyPursuit(n,dt,observer);return true;}
             if(!CanInspect(n)||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>InspectionRadius(n)||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;return false;}
-            if(distance>50){n.SetProfile(ReactorProfile.Interception);n.InspectionUntil=0;n.Velocity=SteerVelocity(n,(observer-n.Position).normalized*Mathf.Min(n.Definition.maxSpeed*n.PropulsionFactor,Mathf.Sqrt(20f*(distance-50f))),dt);if(Clear(n.Position,n.Position+n.Velocity*dt,n))n.Position+=n.Velocity*dt;else n.Velocity=Vector3.zero;}
+            if(distance>50){n.InspectionManeuvering=true;n.InspectionUntil=0;n.Velocity=SteerVelocity(n,(observer-n.Position).normalized*Mathf.Min(n.Definition.maxSpeed*n.PropulsionFactor,Mathf.Sqrt(20f*(distance-50f))),dt);if(Clear(n.Position,n.Position+n.Velocity*dt,n))n.Position+=n.Velocity*dt;else n.Velocity=Vector3.zero;}
             else {n.Velocity=Vector3.zero;if(n.InspectionUntil<=0){n.InspectionUntil=Time.time+3;n.InspectionRepeated=false;}}
             return true;
         }
@@ -853,7 +883,7 @@ namespace UniCom.Prototype
                 n.InspectionOpponent=target;
             }
             float distance=Vector3.Distance(n.Position,target.Position);
-            n.SetProfile(ReactorProfile.Interception);
+            n.InspectionManeuvering=true;
             Vector3 delta=target.Position-n.Position;
             CombatMove(n,target.Velocity+delta.normalized*Mathf.Clamp((distance-40f)*.8f,-20f,40f),dt);
             if(distance>50f){n.InspectionUntil=0;return true;}
@@ -1660,7 +1690,7 @@ namespace UniCom.Prototype
                     }
                     if(!found){result="Battle spawn failed: insufficient clear space.";return false;}
                     n.Home=galaxy.Stars[0];foreach(var star in galaxy.Stars)if((star.Position-n.Position).sqrMagnitude<(n.Home.Position-n.Position).sqrMagnitude)n.Home=star;
-                    n.SetProfile(ReactorProfile.OffensiveCombat);pending.Add(n);
+                    n.InitializeProfile(ReactorProfile.OffensiveCombat);pending.Add(n);
                 }
             }
             foreach(var n in pending){n.Id=++nextId;ships.Add(n);}
@@ -1844,21 +1874,34 @@ namespace UniCom.Prototype
             Vector3 delta=n.EscapeRoute!=null&&n.EscapeIndex<n.EscapeRoute.Count?n.EscapeRoute[n.EscapeIndex]-n.Position:away*1000f;
             if(delta.magnitude<20f&&n.EscapeRoute!=null){n.EscapeIndex++;StopNpcDrive(n);CombatMove(n,Vector3.zero,dt);return;}
             Vector3 dir2=delta.normalized;
-            float drive=n.Definition.rdInSystemSpeed*ReactorRules.Factor(6);
-            float spoolDuration=Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(6));
-            float spoolTravel=n.Relativistic?0f:n.Definition.maxSpeed*Mathf.Max(0f,spoolDuration-n.Spool);
-            bool safe=!galaxy.IsInGravityWell(n.Position)&&FlightRoute.WellClearance(galaxy,n.Position,n.Position+delta)>500f+drive*dt+drive*drive/1400f+spoolTravel;
+            // Plan for the intended drive profile, but spool and move using only effective power.
+            float plannedDrive=n.Definition.rdInSystemSpeed*ReactorRules.Factor(6);
+            float plannedSpool=Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(6));
+            float spoolTravel=n.Relativistic?0f:n.Definition.maxSpeed*Mathf.Max(0f,plannedSpool-n.Spool);
+            float clearance=FlightRoute.WellClearance(galaxy,n.Position,n.Position+delta);
+            bool safe=!galaxy.IsInGravityWell(n.Position)&&clearance>500f+plannedDrive*dt+plannedDrive*plannedDrive/1400f+spoolTravel;
             if(!safe||n.Cooldown>0){
-                StopNpcDrive(n);n.SetProfile(ReactorProfile.SublightEscape);
+                StopNpcDrive(n);
                 CombatMove(n,dir2*n.Definition.maxSpeed*n.PropulsionFactor,dt);return;
             }
-            n.EscapeDriving=true;n.SetProfile(ReactorProfile.DriveEscape);
+            n.EscapeDriving=true;
+            float cruise=n.Definition.maxSpeed*n.PropulsionFactor;
+            if(n.DrivePower<2)
+            {
+                if(n.Relativistic)StopNpcDrive(n);
+                n.EscapeDriving=true;n.Spool=0;
+                CombatMove(n,dir2*cruise,dt);return;
+            }
+            float drive=n.Definition.rdInSystemSpeed*n.DriveFactor;
+            float spoolDuration=Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(n.DrivePower));
+            float actualSpoolTravel=n.Relativistic?0f:cruise*Mathf.Max(0f,spoolDuration-n.Spool);
+            bool actualClear=clearance>500f+drive*dt+drive*drive/1400f+actualSpoolTravel;
+            if(n.Relativistic&&!actualClear){StopNpcDrive(n);CombatMove(n,dir2*cruise,dt);return;}
             if(!n.Relativistic){
-                float cruise=n.Definition.maxSpeed*n.PropulsionFactor;
                 CombatMove(n,dir2*cruise,dt);
-                if(Vector3.Angle(n.FlightHeading,dir2)<3f&&n.Velocity.magnitude<=cruise+1f&&!galaxy.IsInGravityWell(n.Position))n.Spool+=dt;else n.Spool=0;
-                n.ChargeProgress=n.Spool>0?Mathf.Clamp01(n.Spool/Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(n.DrivePower))):0f;
-                if(n.Spool>=Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(n.DrivePower))){n.Relativistic=true;n.Spool=0;n.ChargeProgress=0;}
+                if(actualClear&&Vector3.Angle(n.FlightHeading,dir2)<3f&&n.Velocity.magnitude<=cruise+1f&&!galaxy.IsInGravityWell(n.Position))n.Spool+=dt;else n.Spool=0;
+                n.ChargeProgress=n.Spool>0?Mathf.Clamp01(n.Spool/spoolDuration):0f;
+                if(n.Spool>=spoolDuration){n.Relativistic=true;n.Spool=0;n.ChargeProgress=0;}
                 return;
             }
             n.FlightHeading=dir2;n.Velocity=dir2*Mathf.MoveTowards(n.Velocity.magnitude,drive,220f*dt);
@@ -1996,7 +2039,13 @@ namespace UniCom.Prototype
                 UpdateStandingRestriction(observer);
                 UpdateCivilianAssaultReports(observer);
                 UpdateSecurity(observer);
-                foreach(var n in ships){n.ChargeProgress=0;n.Cooldown=Mathf.Max(0,n.Cooldown-Step);AssessCombat(n,observer);}
+                foreach(var n in ships)
+                {
+                    n.ChargeProgress=0;n.Cooldown=Mathf.Max(0,n.Cooldown-Step);
+                    if(!n.ProfileInitialized)n.InitializeProfile(RoutineReactorProfile(n));
+                    n.ApplyDueProfile(simulationTime);
+                    AssessCombat(n,observer);n.InspectionManeuvering=false;
+                }
                 foreach(var fleet in fleets){
                     bool engaged=false,retreat=false;
                     foreach(var n in fleet.Members)if(!n.Retired){engaged|=n.Intent!=CombatIntent.Routine;retreat|=n.Intent==CombatIntent.Withdraw;}
@@ -2007,7 +2056,6 @@ namespace UniCom.Prototype
                         else if(n.Intent==CombatIntent.Routine)n.Intent=CombatIntent.Regroup;
                     }
                 }
-                foreach(var n in ships)UpdateReactorProfile(n);
                 AdvanceFleets(Step);
                 for (int i = ships.Count - 1; i >= 0; i--)
                 {
@@ -2030,6 +2078,8 @@ namespace UniCom.Prototype
                     if (!npc.TestEnemy && npc.Authority == Organization.None) populations[npc.Home.SystemIndex]--;
                     ships.RemoveAt(i);
                 }
+                // One authoritative request per tick, after movement has selected the protocol.
+                foreach(var n in ships)UpdateReactorProfile(n);
                 Replenish(Step);
             }
             visualTimer -= dt;
