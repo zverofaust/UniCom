@@ -300,10 +300,11 @@ namespace UniCom.Prototype
                 menu.width - 16f, 41f), "UNDOCK"))
                 UndockFromStation();
         }
-        private string bankAmountText="",bankWithdrawalAmountText="";
-        private Vector2 bankPageScroll;
+        private string bankAmountText="";
         private static bool HasBank(GalaxyChunkPrototype.Body station)=>station!=null&&station.Kind==GalaxyChunkPrototype.BodyKind.Station&&
             (IsUniversalServiceStation(station)||station.StationType==GalaxyChunkPrototype.StationArchetype.CommercialHub);
+        private string bankWithdrawalAmountText="";
+        private Vector2 bankPageScroll;
 
         private static string BankCreditLabel(long amount)=>amount.ToString("N0")+" ₵";
         private long BankTransferMaximum(bool deposit)
