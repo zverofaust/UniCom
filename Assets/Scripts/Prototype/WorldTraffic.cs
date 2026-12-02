@@ -41,9 +41,9 @@ namespace UniCom.Prototype
                 return taken;
             }
         }
-        public enum ReactorProfile { CivilianIdle,CivilianTransit,CivilianAlert,MilitaryIdle,MilitaryTransit,MilitaryPatrol,Interception,StandardCombat,OffensiveCombat,DefensiveCombat,SublightEscape,DriveEscape,Docking }
+        public enum ReactorProfile { CivilianIdle,CivilianTransit,CivilianAlert,MilitaryIdle,MilitaryTransit,MilitaryPatrol,Interception,StandardCombat,OffensiveCombat,DefensiveCombat,SublightEscape,DriveEscape,Docking,PoweredDown }
         private static readonly int[,] Profiles={
-            {1,0,0,0},{2,1,3,0},{3,3,3,0},{1,3,0,3},{2,3,3,3},{2,3,1,4},{5,3,0,4},{4,4,0,4},{3,3,0,6},{3,6,0,3},{6,6,0,0},{3,3,6,0},{1,1,0,0}
+            {1,0,0,0},{2,1,3,0},{3,3,3,0},{1,3,0,3},{2,3,3,3},{2,3,1,4},{5,3,0,4},{4,4,0,4},{3,3,0,6},{3,6,0,3},{6,6,0,0},{3,3,6,0},{1,1,0,0},{0,0,0,0}
         };
         public enum CombatIntent { Routine, Engage, Pursue, Defend, Withdraw, Escape, Regroup }
         public sealed class Npc
@@ -55,6 +55,10 @@ namespace UniCom.Prototype
             public int DrivePower=>Profiles[(int)Profile,2];
             public int FirePower=>Profiles[(int)Profile,3];
             internal bool CombatAlert;
+            internal bool HailCompliant,HailPoweredDown,HailAbandoned,HailAbandonAttempted;
+            internal float HailNextDemand;
+            internal long HailCredits=-1;
+            internal bool HailRestrained=>HailCompliant||HailPoweredDown||HailAbandoned;
             internal Npc CombatOpponent,InspectionOpponent;
             internal SecurityIncident Incident;
             internal bool DedicatedResponder;
@@ -211,6 +215,7 @@ namespace UniCom.Prototype
             internal Vector3 CrimePosition,LastKnownAttacker;
             internal float Started,LastAttack;
             internal bool Reported,SuppressionAnnounced;
+            internal int Severity=1;
         }
         private readonly Dictionary<Npc,CivilianAssaultReport> civilianAssaults=new Dictionary<Npc,CivilianAssaultReport>();
         private readonly List<Npc> expiredCivilianAssaults=new List<Npc>();
@@ -229,20 +234,21 @@ namespace UniCom.Prototype
             }
             return float.IsPositiveInfinity(remaining)?0:Mathf.CeilToInt(remaining);
         }
-        private CivilianAssaultReport TrackCivilianAssault(Npc victim,Vector3 attackerPosition)
+        private CivilianAssaultReport TrackCivilianAssault(Npc victim,Vector3 attackerPosition,bool violent)
         {
             if(!civilianAssaults.TryGetValue(victim,out var report))
             {
                 report=new CivilianAssaultReport{Started=simulationTime,CrimePosition=attackerPosition,LastKnownAttacker=attackerPosition};
                 civilianAssaults.Add(victim,report);
                 // Commercial victims prioritize escape after a player assault.
-                if((victim.Role==Role.Merchant||victim.Role==Role.Hauler)&&victim.Intent!=CombatIntent.Escape&&!victim.Relativistic)
+                if(violent&&!victim.HailRestrained&&(victim.Role==Role.Merchant||victim.Role==Role.Hauler)&&victim.Intent!=CombatIntent.Escape&&!victim.Relativistic)
                 {
                     StopNpcDrive(victim);victim.Intent=CombatIntent.Escape;victim.EscapeUntil=simulationTime+18f;
                     victim.EscapeRoute=null;victim.EscapeDriving=false;victim.EscapeCompleted=false;victim.Path=null;
                 }
             }
             report.LastAttack=simulationTime;
+            if(violent)report.Severity=2;
             Retain(victim,PersistenceReason.Attack,CivilianCommsJamDuration+5f);
             return report;
         }
@@ -275,7 +281,7 @@ namespace UniCom.Prototype
                     CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported the earlier assault; the newer Wanted incident remains active.");
                     continue;
                 }
-                ReportIncident(null,null,report.CrimePosition,2);
+                ReportIncident(null,null,report.CrimePosition,report.Severity);
                 if(playerIncident!=null)
                 {
                     playerIncident.AssaultVictims.Add(victim);
@@ -283,11 +289,11 @@ namespace UniCom.Prototype
                     playerIncident.Contact=false;
                 }
                 string reason=separated?"outside communications suppression range":expired?"communications suppression expired":"attacker no longer available";
-                CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported an assault to UniCom ("+reason+").");
+                CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported "+(report.Severity>=2?"an assault":"a hold-up")+" to UniCom ("+reason+").");
             }
             foreach(var victim in expiredCivilianAssaults)civilianAssaults.Remove(victim);
         }
-        internal bool ReportPlayerAssault(Npc victim,Vector3 attackerPosition,out Npc witness)
+        internal bool ReportPlayerAssault(Npc victim,Vector3 attackerPosition,out Npc witness,bool violent=true)
         {
             witness=null;
             if(victim==null||victim.Retired||victim.TestEnemy||victim.TestBattleSide!=0||victim.Affiliation==Npc.Allegiance.Pirate)return false;
@@ -297,7 +303,7 @@ namespace UniCom.Prototype
             CivilianAssaultReport civilianReport=null;
             if(victim.Authority==Organization.None)
             {
-                civilianReport=TrackCivilianAssault(victim,attackerPosition);
+                civilianReport=TrackCivilianAssault(victim,attackerPosition,violent);
                 if(civilianReport.Reported)return false;
             }
             if(victim.Authority!=Organization.None)witness=victim;
@@ -306,7 +312,7 @@ namespace UniCom.Prototype
                 float closest=float.PositiveInfinity;
                 foreach(var n in ships)
                 {
-                    if(n.Authority==Organization.None||n.TestEnemy||n.TestBattleSide!=0||!ContactAvailable(n)||n.Relativistic||SystemAt(n.Position)!=system)continue;
+                    if(n.Authority==Organization.None||n.HailRestrained||n.TestEnemy||n.TestBattleSide!=0||!ContactAvailable(n)||n.Relativistic||SystemAt(n.Position)!=system)continue;
                     // Strategic sensors reveal contacts, not the details of a distant assault.
                     float range=Mathf.Min(VisualSightRange,n.Definition.sensorRange);
                     float attackerDistance=(n.Position-attackerPosition).sqrMagnitude;
@@ -325,21 +331,110 @@ namespace UniCom.Prototype
             }
             // Do not pull a witness off an unrelated active incident.
             var availableWitness=witness.Incident==null||witness.Incident==playerIncident?witness:null;
-            ReportIncident(null,availableWitness,attackerPosition,2);
+            ReportIncident(null,availableWitness,attackerPosition,violent?2:1);
             if(playerIncident==null)return false;
             playerIncident.AssaultVictims.Add(victim);
             if(civilianReport!=null)civilianReport.Reported=true;
             return true;
         }
+        internal enum SurrenderResponse { Unavailable, Wait, Surrender, Flee, Ignore, Resist }
+        private static float ThreatStrength(ShipDefinition def,ShipArmament armament,float hull,float shields)
+        {
+            float weapons=0f;
+            if(armament!=null)foreach(var mount in armament.mounts)weapons+=CombatMountWeight(mount);
+            // An unarmed hauler's hull alone should not make it intimidating.
+            return Mathf.Max(1f,Mathf.Sqrt(Mathf.Max(1f,hull+shields))*(1f+Mathf.Sqrt(Mathf.Max(0,weapons))));
+        }
+        internal SurrenderResponse DemandSurrender(Npc n,Vector3 playerPosition,ShipDefinition player, float hull,float shields,int firePower,int propulsionPower)
+        {
+            if(!ContactAvailable(n)||n.HailAbandoned||n.Relativistic||player==null)return SurrenderResponse.Unavailable;
+            if(n.HailCompliant)return SurrenderResponse.Surrender;
+            if(simulationTime<n.HailNextDemand)return SurrenderResponse.Wait;
+            n.HailNextDemand=simulationTime+12f;
+            float playerStrength=ThreatStrength(player,ShipArmament.Load(player.id),hull,shields)*Mathf.Lerp(.25f,1.2f,firePower/6f);
+            float targetHull=n.CombatShields<0?n.Definition.hull:n.CombatHull;
+            float targetShield=n.CombatShields<0?n.Definition.shields:n.CombatShields;
+            float targetStrength=ThreatStrength(n.Definition,n.Armament,targetHull,targetShield);
+            float ratio=playerStrength/targetStrength;
+            float hullFraction=targetHull/Mathf.Max(1,n.Definition.hull);
+            bool civilian=n.Authority==Organization.None&&n.Affiliation==Npc.Allegiance.Civilian;
+            bool trapped=n.ModuleTowed||galaxy.IsInGravityWell(n.Position);
+            float escapeSpeed=n.Definition.maxSpeed*ReactorRules.Factor(6);
+            float chaseSpeed=player.maxSpeed*ReactorRules.Factor(propulsionPower);
+            float mobility=Mathf.Clamp(chaseSpeed/Mathf.Max(1,escapeSpeed),.5f,1.6f);
+            float support=0f;
+            foreach(var ally in ships)
+                if(ally!=n&&ContactAvailable(ally)&&!ally.HailRestrained&&Vector3.Distance(ally.Position,n.Position)<=VisualSightRange&&
+                   (civilian?ally.Authority!=Organization.None:CombatAllies(n,ally)))support+=.25f;
+            float temperament=.85f+((n.Id*37%31)/100f);
+            float reputation=1f+Mathf.Clamp(-PlayerStandingTenths/1000f,-.25f,1f)*.35f;
+            float proximity=Mathf.Lerp(1.2f,.8f,Mathf.Clamp01(Vector3.Distance(n.Position,playerPosition)/500f));
+            float pressure=ratio*temperament*reputation*proximity*(trapped?1.5f:mobility)/(1+support);
+            if(n.ModuleTowed||pressure>=(civilian?1.35f:3.2f)&&(!n.NeverRetreat||hullFraction<.15f))
+            {
+                n.HailCompliant=true;n.HailAbandonAttempted=false;StopNpcDrive(n);
+                n.Intent=CombatIntent.Routine;n.EscapeRoute=null;n.CombatAlert=false;n.ModuleHostile=false;n.TestAggressive=false;
+                n.CombatOpponent=null;n.InspectionOpponent=null;n.InspectionUntil=0;n.Path=null;
+                if(n.FleetId>0)
+                {
+                    foreach(var fleet in fleets)fleet.Members.Remove(n);
+                    n.FleetId=0;n.Duty=Assignment.Guard;
+                }
+                Retain(n,PersistenceReason.Attack,125f);
+                return SurrenderResponse.Surrender;
+            }
+            if(pressure<.35f&&civilian)return SurrenderResponse.Ignore;
+            if(civilian||hullFraction<.25f||pressure>1.6f)
+            {
+                StopNpcDrive(n);n.Intent=CombatIntent.Escape;n.EscapeUntil=simulationTime+18f;
+                n.EscapeRoute=null;n.EscapeDriving=false;n.EscapeCompleted=false;n.Path=null;
+                Retain(n,PersistenceReason.Attack,125f);
+                return SurrenderResponse.Flee;
+            }
+            if(!civilian){n.ModuleHostile=true;n.CombatAlert=true;n.DecisionAt=0;n.Intent=CombatIntent.Engage;return SurrenderResponse.Resist;}
+            return SurrenderResponse.Ignore;
+        }
+        internal bool PowerDownSurrendered(Npc n)
+        {
+            if(!ContactAvailable(n)||!n.HailCompliant||n.HailAbandoned)return false;
+            n.HailPoweredDown=true;StopNpcDrive(n);n.Velocity=Vector3.zero;n.SetProfile(ReactorProfile.PoweredDown);
+            return true;
+        }
+        internal bool TryAbandonSurrendered(Npc n)
+        {
+            if(!ContactAvailable(n)||!n.HailCompliant||n.HailAbandoned||n.HailAbandonAttempted||n.CombatShields<0||n.CombatHull>=n.Definition.hull*.15f)return false;
+            n.HailAbandonAttempted=true;
+            if(random.NextDouble()>=.12)return false;
+            PowerDownSurrendered(n);n.HailAbandoned=true;n.HailCompliant=false;
+            Retain(n,PersistenceReason.Attack,300f);return true;
+        }
+        internal long SurrenderedCredits(Npc n)
+        {
+            if(n.HailCredits<0)n.HailCredits=Mathf.Clamp(Mathf.RoundToInt(n.Definition.cargoCapacity*(.5f+(n.Id%7)*.25f)),10,1000);
+            return n.HailCredits;
+        }
+        internal void ReleaseSurrendered(Npc n)
+        {
+            if(n==null||n.HailAbandoned)return;
+            n.HailCompliant=false;n.HailPoweredDown=false;n.Intent=CombatIntent.Routine;n.DecisionAt=0;n.Path=null;
+        }
+        private void UpdateSurrendered(Npc n,Vector3 observer,float dt)
+        {
+            if(n.HailAbandoned||n.ModuleTowed)return;
+            if(!PlayerSecurityAvailable||(n.Position-observer).sqrMagnitude>500f*500f){ReleaseSurrendered(n);return;}
+            if(n.HailPoweredDown){n.Velocity=Vector3.zero;return;}
+            Vector3 v=Vector3.MoveTowards(n.Velocity,Vector3.zero,Mathf.Max(2f,n.Definition.brakingThrust/Mathf.Max(1,n.Definition.CurrentMass))*dt);
+            n.Position=galaxy.ResolveMovement(n.Position,n.Position+v*dt,Mathf.Max(1.8f,n.Definition.visualLength*.5f),ref v);n.Velocity=v;
+        }
         internal void ReportNpcCrime(Npc suspect,Npc witness)=>ReportIncident(suspect,witness,suspect.Position,2);
         private void AssignIncident(Npc n,SecurityIncident incident){
-            if(n.TestBattleSide!=0||n.Authority==Organization.None||!ContactAvailable(n)||n.Incident==incident)return;
+            if(n.HailRestrained||n.TestBattleSide!=0||n.Authority==Organization.None||!ContactAvailable(n)||n.Incident==incident)return;
             n.Incident=incident;n.CombatOpponent=incident.Suspect;n.DecisionAt=0;
             if(incident.Suspect==null)n.ModuleHostile=true;
         }
         private void ReleaseIncident(Npc n){
             n.Incident=null;n.CombatOpponent=null;n.ModuleHostile=false;n.CombatAlert=false;n.ThreatUntil=0;n.Intent=CombatIntent.Routine;n.Path=null;
-            if(n.DedicatedResponder)n.Retired=true;
+            if(n.DedicatedResponder&&!n.HailRestrained)n.Retired=true;
         }
         private void SpawnResponder(SecurityIncident incident){
             int authority=incident.Authority;
@@ -381,7 +476,7 @@ namespace UniCom.Prototype
                 incident.Contact=false;
                 if(available&&jurisdiction){
                     foreach(var n in ships){
-                        if(n.Authority==Organization.None||!ContactAvailable(n)||!InJurisdiction(incident,n.Position))continue;
+                        if(n.Authority==Organization.None||n.HailRestrained||!ContactAvailable(n)||!InJurisdiction(incident,n.Position))continue;
                         if(SystemAt(n.Position)<0&&(incident.Level<4||n.Authority!=Organization.Navy))continue;
                         float distance=Vector3.Distance(n.Position,position);
                         if(suspect==null&&PlayerCloaked&&distance>25f)continue;
@@ -422,6 +517,8 @@ namespace UniCom.Prototype
         private float simulationTime;
         public bool PlayerInspectable,PlayerCloaked;
         private void UpdateReactorProfile(Npc n){
+            if(n.HailPoweredDown||n.HailAbandoned){n.SetProfile(ReactorProfile.PoweredDown);return;}
+            if(n.HailCompliant){n.SetProfile(ReactorProfile.CivilianAlert);return;}
             bool military=n.Authority!=Organization.None||n.TestEnemy;
             if(n.Intent!=CombatIntent.Routine){
                 n.SetProfile(n.Intent==CombatIntent.Escape?(n.EscapeDriving?ReactorProfile.DriveEscape:ReactorProfile.SublightEscape):
@@ -483,7 +580,7 @@ namespace UniCom.Prototype
         public bool IsPersistent(Npc npc)
         {
             if (npc == null || npc.Retired) return false;
-            if(npc.Incident!=null)return true;
+            if(npc.Incident!=null||npc.HailCompliant||npc.ModuleTowed)return true;
             if (npc.Authority == Organization.Navy && npc.FleetId > 0) return true;
             foreach (float expiry in npc.PersistenceUntil) if (expiry > simulationTime) return true;
             return false;
@@ -1386,6 +1483,7 @@ namespace UniCom.Prototype
         }
         private void AssessCombat(Npc n,Vector3 observer)
         {
+            if(n.HailRestrained)return;
             if(!ContactAvailable(n)){n.CombatOpponent=null;n.InspectionOpponent=null;return;}
             if(!ContactAvailable(n.CombatOpponent)||CombatAllies(n,n.CombatOpponent))n.CombatOpponent=null;
             AssignBattleOpponent(n);
@@ -1394,7 +1492,7 @@ namespace UniCom.Prototype
             float distance=Vector3.Distance(n.Position,observer);
             bool visible=CombatTargetAvailable&&(!PlayerCloaked||distance<=25f);
             bool threatened=n.Incident!=null||opponent!=null||visible&&(n.CombatAlert||n.ModuleHostile||n.TestAggressive||simulationTime<n.ThreatUntil);
-            if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted&&n.Authority==Organization.None)return;
+            if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted&&(n.Authority==Organization.None||n.HailNextDemand>0))return;
             if(!threatened){if(n.Intent!=CombatIntent.Routine){StopNpcDrive(n);n.Path=null;}n.Intent=CombatIntent.Routine;n.EscapeDriving=false;n.EscapeRoute=null;return;}
             if(simulationTime<n.DecisionAt)return;
             n.DecisionAt=simulationTime+2f;
@@ -1557,6 +1655,7 @@ namespace UniCom.Prototype
                     var npc = ships[i];
                     if (npc.Duty == Assignment.Fleet) continue;
                     npc.PreviousPosition = npc.Position;
+                    if(!npc.Retired&&npc.HailRestrained){UpdateSurrendered(npc,observer,Step);if(!npc.HailAbandoned||IsSystemActive(npc.Home.SystemIndex)||IsPersistent(npc))continue;npc.Retired=true;}
                     if(!npc.Retired&&!npc.ModuleTowed&&Time.time>=npc.ModuleStunnedUntil&&npc.Intent!=CombatIntent.Routine){AdvanceTestEnemy(npc,Step,observer);continue;}
                     if(AdvanceCivilianInspection(npc,Step))continue;
                     if(AdvanceInspection(npc,Step,observer))continue;
@@ -1971,6 +2070,10 @@ namespace UniCom.Prototype
 
         private string NpcStatus(WorldTraffic.Npc npc)
         {
+            if(npc.HailAbandoned)return "Abandoned";
+            if(npc.HailPoweredDown)return "Powered down";
+            if(npc.HailCompliant)return "Surrendered";
+            if(npc.Intent==WorldTraffic.CombatIntent.Escape)return "Fleeing";
             if (npc.Duty == WorldTraffic.Assignment.Fleet) return npc.Relativistic ? "Travelling" : npc.Velocity.sqrMagnitude > 1f ? "Patrolling" : "Holding";
             if (npc.Duty == WorldTraffic.Assignment.Guard) return "Guarding";
             if (npc.Duty == WorldTraffic.Assignment.Orbit) return "Orbiting";

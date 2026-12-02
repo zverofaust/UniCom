@@ -150,7 +150,7 @@ namespace UniCom.Prototype
             if(worldTraffic==null)return null;
             WorldTraffic.Npc best=null;float score=float.MaxValue;
             foreach(var n in worldTraffic.Ships){
-                if(!DroneTargetValid(n)||(!manual&&!engagedNpcs.Contains(n)))continue;
+                if(!DroneTargetValid(n)||(!manual&&(n.HailRestrained||!engagedNpcs.Contains(n))))continue;
                 Vector3 delta=n.Visual.position-root.TransformPoint(m.authored.pivot);
                 if(!EnvelopeContains(root,m,n.Visual.position,manual))continue;
                 float d=manual?Vector3.Distance(point,n.Visual.position):delta.magnitude;
@@ -330,7 +330,7 @@ namespace UniCom.Prototype
             foreach(var pair in directionalNpcBatteries)if(pair.Key.Retired)stale.Add(pair.Key);
             foreach(var n in stale)directionalNpcBatteries.Remove(n);
             foreach(var n in worldTraffic.Ships){
-                if(!DroneTargetValid(n)||Time.time<n.ModuleStunnedUntil||n.ModuleTowed)continue;
+                if(!DroneTargetValid(n)||n.HailRestrained||Time.time<n.ModuleStunnedUntil||n.ModuleTowed)continue;
                 var opponent=n.CombatOpponent;
                 bool npcTarget=WorldTraffic.ContactAvailable(opponent);
                 bool playerTarget=!npcTarget&&available&&(engagedNpcs.Contains(n)||n.TestAggressive||n.ModuleHostile)&&(!ModuleActive("cloak")||Vector3.Distance(n.Position,ship.position)<=25f);

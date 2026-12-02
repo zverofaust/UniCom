@@ -353,9 +353,9 @@ namespace UniCom.Prototype
             float dt=Time.deltaTime;
             if(Time.time>=nextWave)defencePool=0;
             if(IsDocked||jumpTransitActive||relativisticDriveEngaged||droneDurability==null||droneDurability.IsDestroyed){engagedNpcs.Clear();defencePool=0;}
-            engagedNpcs.RemoveWhere(n=>!DroneTargetValid(n)||ModuleActive("cloak")&&Vector3.Distance(ship.position,n.Position)>25f||Vector3.Distance(ship.position,n.Visual.position)>Mathf.Max(PlayerFireRange,n.Definition.FireControlRange*1.25f));
+            engagedNpcs.RemoveWhere(n=>n.HailRestrained||!DroneTargetValid(n)||ModuleActive("cloak")&&Vector3.Distance(ship.position,n.Position)>25f||Vector3.Distance(ship.position,n.Visual.position)>Mathf.Max(PlayerFireRange,n.Definition.FireControlRange*1.25f));
             if(worldTraffic!=null&&!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed)
-                foreach(var n in worldTraffic.Ships)if((n.TestEnemy&&n.TestAggressive||n.ModuleHostile||n.CombatOpponent==null&&n.Intent!=WorldTraffic.CombatIntent.Routine&&n.Intent!=WorldTraffic.CombatIntent.Escape)&&DroneTargetValid(n)&&(!ModuleActive("cloak")||Vector3.Distance(ship.position,n.Position)<=25f)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.FireRange))engagedNpcs.Add(n);
+                foreach(var n in worldTraffic.Ships)if(!n.HailRestrained&&(n.TestEnemy&&n.TestAggressive||n.ModuleHostile||n.CombatOpponent==null&&n.Intent!=WorldTraffic.CombatIntent.Routine&&n.Intent!=WorldTraffic.CombatIntent.Escape)&&DroneTargetValid(n)&&(!ModuleActive("cloak")||Vector3.Distance(ship.position,n.Position)<=25f)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.FireRange))engagedNpcs.Add(n);
             if(worldTraffic!=null){
                 worldTraffic.CombatTargetAvailable=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed;
                 worldTraffic.CombatTargetVelocity=velocity;

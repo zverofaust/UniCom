@@ -132,7 +132,7 @@ namespace UniCom.Prototype
         private float towFailureAt, interdictUntil, towIntegrity=100f;
         private float TractorStrength=>moduleStates.TryGetValue("tractor",out var t)?1f+.25f*Mathf.Clamp(t.power-3,0,3):1f;
         private bool TractorShielded=>selectedNpc!=null&&(selectedNpc.CombatShields<0?selectedNpc.Definition.shields:selectedNpc.CombatShields)>0f;
-        private float TractorResistance=>towedNpc==null||Time.time<towedNpc.ModuleStunnedUntil?0f:Mathf.Max(0,towedNpc.Definition.forwardThrust)/Mathf.Max(1f,activeShipDefinition.forwardThrust*TractorStrength);
+        private float TractorResistance=>towedNpc==null||towedNpc.HailPoweredDown||towedNpc.HailAbandoned||Time.time<towedNpc.ModuleStunnedUntil?0f:Mathf.Max(0,towedNpc.Definition.forwardThrust)/Mathf.Max(1f,activeShipDefinition.forwardThrust*TractorStrength);
         private Vector3 interdictCenter;
         private GameObject interdictVisual;
         private Material interdictMaterial;
