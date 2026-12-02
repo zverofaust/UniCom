@@ -204,13 +204,14 @@ namespace UniCom.Prototype
         public void ReportPlayerCrime(Npc witness,Vector3 position,int severity)=>ReportIncident(null,witness,position,severity);
         // Direct witnesses can identify the attacker immediately; unwitnessed
         // civilian assaults will use the separate delayed-report system later.
-        internal bool ReportPlayerAssault(Npc victim,Vector3 attackerPosition)
+        private const float DirectCrimeWitnessRange=150f;
+        internal bool ReportPlayerAssault(Npc victim,Vector3 attackerPosition,out Npc witness)
         {
+            witness=null;
             if(victim==null||victim.Retired||victim.TestEnemy||victim.TestBattleSide!=0||victim.Affiliation==Npc.Allegiance.Pirate)return false;
             int system=SystemAt(attackerPosition);
             if(system<0||galaxy.Stars[system].UniComAuthority<=0)return false;
             if(playerIncident!=null&&InJurisdiction(playerIncident,attackerPosition)&&playerIncident.AssaultVictims.Contains(victim))return false;
-            Npc witness=null;
             if(victim.Authority!=Organization.None)witness=victim;
             else
             {
@@ -218,7 +219,8 @@ namespace UniCom.Prototype
                 foreach(var n in ships)
                 {
                     if(n.Authority==Organization.None||n.TestEnemy||n.TestBattleSide!=0||!ContactAvailable(n)||n.Relativistic||SystemAt(n.Position)!=system)continue;
-                    float range=n.Definition.sensorRange;
+                    // Strategic sensors reveal contacts, not the details of a distant assault.
+                    float range=Mathf.Min(DirectCrimeWitnessRange,n.Definition.sensorRange);
                     float attackerDistance=(n.Position-attackerPosition).sqrMagnitude;
                     if(attackerDistance>range*range||(n.Position-victim.Position).sqrMagnitude>range*range)continue;
                     if(attackerDistance<closest){closest=attackerDistance;witness=n;}
