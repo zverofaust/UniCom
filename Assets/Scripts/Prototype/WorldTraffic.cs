@@ -1793,6 +1793,7 @@ namespace UniCom.Prototype
                 var renderer = visual.AddComponent<SpriteRenderer>();
                 renderer.sprite = npc.Sprite;
                 renderer.sortingOrder = 20;
+                DiffuseSpriteShadow.AttachShip(renderer);
                 npc.WarpEffects = new ShipWarpEffects(npc.Visual, root, effectHost);
                 npc.WarpEffects.Render(npc.Relativistic && npc.State == State.Transit, 0f, true, npc.ChargeProgress);
             }

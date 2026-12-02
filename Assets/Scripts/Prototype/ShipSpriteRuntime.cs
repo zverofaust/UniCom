@@ -25,6 +25,7 @@ namespace UniCom.Prototype
                 .OrderBy(s => s.name, StringComparer.Ordinal).ToArray();
             int cherub = Array.FindIndex(sprites, s => s.name == "ship_shuttle_cherub");
             Select(cherub >= 0 ? cherub : 0);
+            DiffuseSpriteShadow.AttachShip(spriteRenderer);
             if (sprites.Length == 0)
                 Debug.LogWarning("UniCom: no ship sprites found. Copy PNGs into Assets/Resources/Ships and set Texture Type=Sprite.");
         }
