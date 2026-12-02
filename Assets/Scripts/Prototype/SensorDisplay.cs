@@ -160,7 +160,9 @@ namespace UniCom.Prototype
         {
             Vector2 p = position ?? fallback.position;
             fallback.x = Mathf.Clamp(p.x, 0f, Mathf.Max(0f, Screen.width - fallback.width));
-            float minY=Mathf.Min(PlayerStatusFullInset,Mathf.Max(0f,Screen.height-fallback.height));
+            float top=PlayerStatusFullInset;
+            if(PlayerStatusCardVisible&&fallback.x<PlayerStatusPortraitRect().xMax)top=Mathf.Max(top,PlayerStatusPortraitRect().yMax);
+            float minY=Mathf.Min(top,Mathf.Max(0f,Screen.height-fallback.height));
             fallback.y = Mathf.Clamp(p.y, minY, Mathf.Max(minY, Screen.height - fallback.height));
             return fallback;
         }
@@ -1805,6 +1807,11 @@ namespace UniCom.Prototype
         // Fixed top HUD; the central location block uses two row heights.
         private float PlayerStatusBarHeight=>Mathf.Clamp(Screen.height*.026f,19f,24f);
         private Rect PlayerStatusCardRect()=>new Rect(0,0,Screen.width,PlayerStatusBarHeight);
+        private Rect PlayerStatusPortraitRect()
+        {
+            float side=PlayerStatusBarHeight*4f;
+            return new Rect(0,0,side,side);
+        }
         private Rect PlayerLocationRect()
         {
             float width=Mathf.Min(480f,Screen.width*.31f);
@@ -1814,7 +1821,7 @@ namespace UniCom.Prototype
         private float PlayerStatusTopInset=>PlayerStatusCardVisible?PlayerStatusBarHeight:0f;
         private float PlayerStatusFullInset=>PlayerStatusCardVisible?PlayerStatusBarHeight*2f:0f;
         private bool PlayerStatusContains(Vector2 point)=>PlayerStatusCardVisible&&
-            (PlayerStatusCardRect().Contains(point)||PlayerLocationRect().Contains(point));
+            (PlayerStatusCardRect().Contains(point)||PlayerLocationRect().Contains(point)||PlayerStatusPortraitRect().Contains(point));
         private string PlayerAgeLabel()
         {
             long minutes=(long)System.Math.Max(0,marketTime/60d);
@@ -1847,14 +1854,15 @@ namespace UniCom.Prototype
             int previousDepth=GUI.depth;GUI.depth=-50;
             Rect p=PlayerStatusCardRect(),location=PlayerLocationRect();
             DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
-            DrawPlayerPortrait(new Rect(0,0,p.height,p.height));
+            Rect portrait=PlayerStatusPortraitRect();
+            DrawOpaqueDockingBackground(portrait);DrawPlayerPortrait(portrait);
             int smallFont=Screen.width<1100?10:11,largeFont=Screen.width<1100?10:12;
             var caption=new GUIStyle(GUI.skin.label){fontSize=smallFont,alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip};
             caption.normal.textColor=new Color(.62f,.76f,.84f);
             var valueStyle=new GUIStyle(GUI.skin.label){fontSize=largeFont,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip};
-            float leftX=p.height+2f,leftWidth=Mathf.Max(0,location.xMin-leftX-2f);
+            float leftX=portrait.xMax+2f,leftWidth=Mathf.Max(0,location.xMin-leftX-2f);
             float nameWidth=leftWidth*.40f,ageWidth=leftWidth*.30f;
-            DrawStatusCell(new Rect(leftX,2,nameWidth-2,p.height-4),"Pilot","[Player Name]",caption,valueStyle);
+            DrawStatusCell(new Rect(leftX,2,nameWidth-2,p.height-4),"Pilot",pilotName,caption,new GUIStyle(valueStyle){fontStyle=FontStyle.Normal,richText=false});
             DrawStatusCell(new Rect(leftX+nameWidth,2,ageWidth-2,p.height-4),"Age",PlayerAgeLabel(),caption,valueStyle);
             DrawStatusCell(new Rect(leftX+nameWidth+ageWidth,2,leftWidth-nameWidth-ageWidth,p.height-4),"Standing",FederationStanding.ToString("+0.0;-0.0;0.0"),caption,valueStyle);
 
