@@ -11,9 +11,13 @@ namespace UniCom.Prototype
         private const int IllicitStandingThresholdTenths=-20;
         private enum IllicitTab { RobStation, StealCommodities, HackTelematics, JobBoard, Whispers }
         private IllicitTab illicitTab;
+        private int hackSessionFailures;
+        private bool hackSessionAccess;
+        private string hackSessionResult="";
+        private const int HackFailureLimit=3;
         private sealed class IllicitStationRecord
         {
-            public double RobReady,TheftReady;
+            public double RobReady,TheftReady,HackReady;
             public string RobResult="",TheftResult="";
         }
         private readonly Dictionary<GalaxyChunkPrototype.Body,IllicitStationRecord> illicitStationRecords=new Dictionary<GalaxyChunkPrototype.Body,IllicitStationRecord>();
@@ -56,6 +60,7 @@ namespace UniCom.Prototype
             dockPage = DockPage.Overview;
             bankAmountText="";
             illicitTab=IllicitTab.RobStation;
+            ResetHackSession();
             hangarTab=0;
             dockingWindowMinimized = false;
             dockMarketTab = DockMarketTab.Commodities;
@@ -103,6 +108,7 @@ namespace UniCom.Prototype
             ResetMarketSelection();
             Log(ShipLog.Category.Navigation,"Undocking initiated: "+dockedStation.Name+".");
             BeginStationDeparture(dockedStation);
+            ResetHackSession();
             dockedStation = null;
             dockingWindowMinimized = false;
             brakeInput = false;
@@ -329,7 +335,7 @@ namespace UniCom.Prototype
             for(int i=0;i<tabs.Length;i++)
                 if(GUI.Toggle(new Rect(body.x+8+i*tw,body.y+8,tw-2,36),illicitTab==(IllicitTab)i,tabs[i],tabStyle))illicitTab=(IllicitTab)i;
             var area=new Rect(body.x+4,body.y+50,body.width-8,Mathf.Max(1,body.height-54));
-            if(illicitTab==IllicitTab.HackTelematics){DrawSystemTelemetry(area,heading);return;}
+            if(illicitTab==IllicitTab.HackTelematics){DrawHackTelematics(area,heading,paragraph);return;}
             if(illicitTab==IllicitTab.Whispers){DrawContactTopic(area,2);return;}
             float x=area.x+12,y=area.y+12,w=area.width-24;
             if(illicitTab==IllicitTab.JobBoard)
@@ -356,6 +362,73 @@ namespace UniCom.Prototype
             if(GUI.Button(new Rect(x,area.yMax-44,w,32),action))AttemptStationCrime(robbery);
             GUI.enabled=old;
         }
+        // Standing represents outlaw experience. Colony development affects loot, not odds.
+        private float IllicitSuccessChance(float baseChance)
+            =>Mathf.Clamp(baseChance+IllicitExperience*.25f-IllicitAuthority*.022f,.25f,.95f);
+        private float HackDetectionChance
+            =>Mathf.Clamp(.10f+IllicitAuthority*.015f-IllicitExperience*.10f,.01f,.90f);
+        private void ResetHackSession()
+        {
+            hackSessionFailures=0;hackSessionAccess=false;hackSessionResult="";
+            telemetryDragging=false;telemetryZoom=1f;telemetryPan=Vector2.zero;
+        }
+        private void DrawHackTelematics(Rect area,GUIStyle heading,GUIStyle paragraph)
+        {
+            if(!IllicitAccess)return;
+            if(hackSessionAccess){DrawSystemTelemetry(area,heading);return;}
+            var record=CurrentIllicitRecord();
+            bool locked=record.HackReady>marketTime;
+            float x=area.x+12,y=area.y+12,w=area.width-24;
+            GUI.Label(new Rect(x,y,w,26),"Hack System Telematics",heading);
+            GUI.Label(new Rect(x,y+34,w,60),"Attempt unauthorized access to the station's system traffic network. Three failed attempts during this docking session trigger a five-minute lockout.",paragraph);
+            GUI.Label(new Rect(x,y+100,w,24),"Failed attempts this session: "+hackSessionFailures+" / "+HackFailureLimit);
+            if(!string.IsNullOrEmpty(hackSessionResult))
+                GUI.Label(new Rect(x,y+130,w,Mathf.Max(30,area.yMax-y-180)),hackSessionResult,paragraph);
+            bool old=GUI.enabled;GUI.enabled=old&&!locked;
+            if(GUI.Button(new Rect(x,area.yMax-44,w,32),locked?"Locked out — "+IllicitTimeRemaining(record.HackReady-marketTime):"Attempt Hack"))
+                AttemptTelematicsHack();
+            GUI.enabled=old;
+        }
+        private void AttemptTelematicsHack()
+        {
+            if(!IllicitAccess||hackSessionAccess)return;
+            var record=CurrentIllicitRecord();
+            if(record.HackReady>marketTime)return;
+            // Independent rolls: successful access does not imply an undetected attempt.
+            bool success=Random.value<IllicitSuccessChance(.75f);
+            bool detected=Random.value<HackDetectionChance;
+            string result;
+            if(success)
+            {
+                hackSessionAccess=true;
+                result="Access granted. System traffic readout unlocked until undocking.";
+            }
+            else
+            {
+                hackSessionFailures++;
+                result="Access denied.";
+                if(hackSessionFailures>=HackFailureLimit)
+                {
+                    record.HackReady=marketTime+IllicitCooldown;
+                    // Three further failures are required after this lockout expires.
+                    hackSessionFailures=0;
+                    result+=" Three failed attempts: access locked for five minutes.";
+                }
+            }
+            if(detected)
+            {
+                result+=" Station security detected the intrusion.";
+                if(IllicitAuthority>0&&worldTraffic!=null)
+                {
+                    worldTraffic.ReportPlayerCrime(null,dockedStation.Position,WorldTraffic.CrimeOffence.Theft);
+                    result+=" UniCom notified (10 CSP).";
+                }
+                else if(IllicitAuthority==0)result+=" No UniCom authority in this system.";
+            }
+            else result+=" Intrusion undetected.";
+            hackSessionResult=result;
+            Log(detected?ShipLog.Category.Warning:ShipLog.Category.Communications,dockedStation.Name+": "+result);
+        }
         private bool HasStealableStock()
         {
             if(PlayerCargoUsed>=PlayerCargoCapacity)return false;
@@ -372,7 +445,7 @@ namespace UniCom.Prototype
             float experience=IllicitExperience;
             // One roll determines success, then a separate detection roll for a successful attempt.
             // Failures are detected; an authority-free system cannot issue UniCom Wanted status.
-            float successChance=Mathf.Clamp((robbery?.62f:.76f)+experience*.25f-authority*.022f-colony*.012f,.25f,.95f);
+            float successChance=IllicitSuccessChance(robbery?.62f:.76f);
             bool success=Random.value<successChance;
             bool detected=!success||Random.value<Mathf.Clamp((robbery?.45f:.20f)+authority*.035f-experience*.25f,.05f,.9f);
             if(robbery)record.RobReady=marketTime+IllicitCooldown;else record.TheftReady=marketTime+IllicitCooldown;
