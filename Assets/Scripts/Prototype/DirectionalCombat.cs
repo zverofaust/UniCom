@@ -330,7 +330,7 @@ namespace UniCom.Prototype
             foreach(var pair in directionalNpcBatteries)if(pair.Key.Retired)stale.Add(pair.Key);
             foreach(var n in stale)directionalNpcBatteries.Remove(n);
             foreach(var n in worldTraffic.Ships){
-                if(!DroneTargetValid(n)||n.HailRestrained||Time.time<n.ModuleStunnedUntil||n.ModuleTowed)continue;
+                if(!DroneTargetValid(n)||n.HailRestrained||n.SecurityTravel||n.Relativistic||Time.time<n.ModuleStunnedUntil||n.ModuleTowed)continue;
                 var opponent=n.CombatOpponent;
                 bool npcTarget=WorldTraffic.ContactAvailable(opponent);
                 bool playerTarget=!npcTarget&&available&&(engagedNpcs.Contains(n)||n.TestAggressive||n.ModuleHostile)&&(!ModuleActive("cloak")||Vector3.Distance(n.Position,ship.position)<=25f);

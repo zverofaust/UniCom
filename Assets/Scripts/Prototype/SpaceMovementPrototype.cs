@@ -526,6 +526,8 @@ namespace UniCom.Prototype
             UpdateStellarDiscovery();
             if(worldTraffic!=null){
                 worldTraffic.PlayerStandingTenths=FederationStandingTenths;
+                worldTraffic.PlayerSensorRange=BaseSensorRange;
+                worldTraffic.PlayerRelativistic=relativisticDriveEngaged;
                 worldTraffic.PlayerSecurityAvailable=!IsDocked&&!jumpTransitActive&&!playerWrecked&&!lifepodActive;
             }
             worldTraffic?.Tick(Time.fixedDeltaTime, ship.position);
