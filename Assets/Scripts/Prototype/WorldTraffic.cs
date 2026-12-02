@@ -210,7 +210,7 @@ namespace UniCom.Prototype
         {
             internal Vector3 CrimePosition,LastKnownAttacker;
             internal float Started,LastAttack;
-            internal bool Reported;
+            internal bool Reported,SuppressionAnnounced;
         }
         private readonly Dictionary<Npc,CivilianAssaultReport> civilianAssaults=new Dictionary<Npc,CivilianAssaultReport>();
         private readonly List<Npc> expiredCivilianAssaults=new List<Npc>();
@@ -221,8 +221,6 @@ namespace UniCom.Prototype
             {
                 report=new CivilianAssaultReport{Started=simulationTime,CrimePosition=attackerPosition,LastKnownAttacker=attackerPosition};
                 civilianAssaults.Add(victim,report);
-                if((victim.Position-attackerPosition).sqrMagnitude<=CivilianCommsJamRange*CivilianCommsJamRange)
-                    CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" communications suppressed for up to 120 seconds within 500 SU.");
                 // Commercial victims prioritize escape after a player assault.
                 if((victim.Role==Role.Merchant||victim.Role==Role.Hauler)&&victim.Intent!=CombatIntent.Escape&&!victim.Relativistic)
                 {
@@ -302,7 +300,15 @@ namespace UniCom.Prototype
                     if(attackerDistance<closest){closest=attackerDistance;witness=n;}
                 }
             }
-            if(witness==null)return false;
+            if(witness==null)
+            {
+                if(civilianReport!=null&&!civilianReport.SuppressionAnnounced&&(victim.Position-attackerPosition).sqrMagnitude<=CivilianCommsJamRange*CivilianCommsJamRange)
+                {
+                    civilianReport.SuppressionAnnounced=true;
+                    CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" communications suppressed for up to 120 seconds within 500 SU.");
+                }
+                return false;
+            }
             // Do not pull a witness off an unrelated active incident.
             var availableWitness=witness.Incident==null||witness.Incident==playerIncident?witness:null;
             ReportIncident(null,availableWitness,attackerPosition,2);
