@@ -2157,12 +2157,18 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 20f), "Fixed government station");
                 return;
             }
-            string[] options = galaxy.StationVisualNames();
+            string[] options = galaxy.StationVisualNames(station);
             float height = 76f + Mathf.Ceil(options.Length / 2f) * 28f;
             GUI.Box(new Rect(x, y, width, height), "STATION DEVELOPMENT");
             GUI.Label(new Rect(x + 10f, y + 24f, width - 20f, 22f), station.Name);
-            GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 20f), "Station Type (visual)");
+            GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 20f),
+                options.Length>1?"Artwork variant":"Type-specific artwork");
             if (options.Length == 0) return;
+            if (options.Length == 1)
+            {
+                GUI.Label(new Rect(x+10f,y+69f,width-20f,28f),options[0]);
+                return;
+            }
             int chosen = GUI.SelectionGrid(new Rect(x + 10f, y + 69f,
                 width - 20f, Mathf.Ceil(options.Length / 2f) * 28f),
                 station.StationVisualType, options, 2);

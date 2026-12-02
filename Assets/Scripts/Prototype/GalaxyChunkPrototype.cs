@@ -12,14 +12,16 @@ namespace UniCom.Prototype
         {
             MiningStation, VolatileExtractionPlant, ManufacturingFacility,
             HighTechManufacturingFacility, FuelRefinery, AgriculturalStation,
-            Shipyard, ResearchOutpost, CommercialHub, TerminusStation
+            Shipyard, ResearchOutpost, CommercialHub, TerminusStation,
+            PirateHaven, BanditOutpost
         }
 
         public static readonly string[] StationArchetypeNames =
         {
             "Mining Station", "Volatile Extraction Plant", "Manufacturing Facility",
             "High-Tech Manufacturing Facility", "Fuel Refinery", "Agricultural Station",
-            "Shipyard", "Research Outpost", "Commercial Hub", "Terminus Station"
+            "Shipyard", "Research Outpost", "Commercial Hub", "Terminus Station",
+            "Pirate Haven", "Bandit Outpost"
         };
 
         private StationArchetype ChooseStationArchetype(Body host)
@@ -583,39 +585,77 @@ namespace UniCom.Prototype
                 body.Name == "Unity Stardock" && body.SystemIndex == 0;
         }
 
-        private static Sprite[] StandardStationSprites()
+        private static bool IsOutlawStation(StationArchetype type)
+            => type == StationArchetype.PirateHaven || type == StationArchetype.BanditOutpost;
+
+        // Explicit mapping prevents ordinary stations from choosing outlaw artwork.
+        private static string StationSpriteName(StationArchetype type)
         {
-            Sprite[] all = Resources.LoadAll<Sprite>("Stations");
-            var standard = new List<Sprite>();
-            foreach (Sprite sprite in all)
-                if (sprite != null && sprite.name != "Station_Unicom")
-                    standard.Add(sprite);
-            standard.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
-            return standard.ToArray();
+            switch(type)
+            {
+                case StationArchetype.MiningStation: return "Station_Mining";
+                case StationArchetype.VolatileExtractionPlant: return "Station_Volatile";
+                case StationArchetype.ManufacturingFacility: return "Station_Manufacturing";
+                case StationArchetype.HighTechManufacturingFacility: return "Station_Hightech";
+                case StationArchetype.FuelRefinery: return "Station_Fuel";
+                case StationArchetype.AgriculturalStation: return "Station_Agriculture";
+                case StationArchetype.Shipyard: return "Station_Shipyard";
+                case StationArchetype.ResearchOutpost: return "Station_Research";
+                case StationArchetype.CommercialHub: return "Station_Commercial";
+                case StationArchetype.TerminusStation: return "Station_Unicom";
+                default: return null;
+            }
         }
 
-        public string[] StationVisualNames()
+        private static readonly Dictionary<StationArchetype,Sprite[]> stationArtPools =
+            new Dictionary<StationArchetype,Sprite[]>();
+
+        private static Sprite[] StationSprites(Body body)
         {
-            Sprite[] sprites = StandardStationSprites();
-            var names = new string[sprites.Length];
-            for (int i = 0; i < sprites.Length; i++) names[i] = sprites[i].name.Replace('_', ' ');
+            if(body==null||body.Kind!=BodyKind.Station)return Array.Empty<Sprite>();
+            StationArchetype type=IsUnityStation(body)?StationArchetype.TerminusStation:body.StationType;
+            if(stationArtPools.TryGetValue(type,out var cached))return cached;
+            var sprites=new List<Sprite>();
+            if(IsOutlawStation(type))
+            {
+                foreach(var sprite in Resources.LoadAll<Sprite>("Stations"))
+                    if(sprite!=null&&sprite.name.StartsWith("Station_Outlaw_",StringComparison.Ordinal))
+                        sprites.Add(sprite);
+                sprites.Sort((x,y)=>string.CompareOrdinal(x.name,y.name));
+            }
+            else
+            {
+                string name=StationSpriteName(type);
+                if(name!=null)
+                {
+                    var sprite=Resources.Load<Sprite>("Stations/"+name);
+                    if(sprite!=null)sprites.Add(sprite);
+                }
+            }
+            if(sprites.Count==0)Debug.LogWarning("No station sprite found for "+type+".");
+            return stationArtPools[type]=sprites.ToArray();
+        }
+
+        public string[] StationVisualNames(Body body)
+        {
+            Sprite[] sprites=StationSprites(body);
+            var names=new string[sprites.Length];
+            for(int i=0;i<sprites.Length;i++)names[i]=sprites[i].name.Replace('_',' ');
             return names;
         }
 
-        public void SetStationVisualType(Body body, int index)
+        public void SetStationVisualType(Body body,int index)
         {
-            if (body == null || body.Kind != BodyKind.Station) return;
-            Sprite[] sprites = Resources.LoadAll<Sprite>("Stations");
-            System.Array.Sort(sprites, (a, b) => string.CompareOrdinal(a.name, b.name));
-            if (index < 0 || index >= sprites.Length || body.ArtworkVisual == null) return;
-            var renderer = body.ArtworkVisual.GetComponent<SpriteRenderer>();
-            if (renderer == null) return;
-            body.StationVisualType = index;
-            body.ArtworkSprite = sprites[index];
-            renderer.sprite = sprites[index];
-            float size = Mathf.Max(0.01f, Mathf.Max(sprites[index].bounds.size.x,
-                sprites[index].bounds.size.y));
-            body.ArtworkVisual.localScale = Vector3.one * (2f * body.Radius / size);
+            if(body==null||body.Kind!=BodyKind.Station||IsUnityStation(body))return;
+            Sprite[] sprites=StationSprites(body);
+            if(index<0||index>=sprites.Length||body.ArtworkVisual==null)return;
+            var renderer=body.ArtworkVisual.GetComponent<SpriteRenderer>();
+            if(renderer==null)return;
+            body.StationVisualType=index;
+            body.ArtworkSprite=sprites[index];
+            renderer.sprite=sprites[index];
+            float size=Mathf.Max(0.01f,Mathf.Max(sprites[index].bounds.size.x,sprites[index].bounds.size.y));
+            body.ArtworkVisual.localScale=Vector3.one*(2f*body.Radius/size);
         }
 
         public void SetPlanetBiome(Body body, char planetClass)
@@ -760,7 +800,7 @@ namespace UniCom.Prototype
         }
 
         private bool AddStation(Body host, int system, string name, float angleDegrees,
-            float extraOrbit = 0f)
+            float extraOrbit = 0f, StationArchetype? archetype = null)
         {
             if(!AllowsColonies(system))return false;
             float angle = angleDegrees * Mathf.Deg2Rad;
@@ -768,9 +808,10 @@ namespace UniCom.Prototype
             var pos = host.Position + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
             if (!Clearance(pos, 28f, 20f)) return false;
             bool capital = host.Name == "Unity Prime" && host.SystemIndex == 0;
-            Body station = Add(BodyKind.Station, pos, 28f, system,
-                capital ? "Unity Stardock" : name, host);
-            station.StationType = capital ? StationArchetype.TerminusStation : ChooseStationArchetype(host);
+            // Assign the archetype before Add creates its artwork.
+            StationArchetype type=capital?StationArchetype.TerminusStation:
+                archetype??ChooseStationArchetype(host);
+            Add(BodyKind.Station,pos,28f,system,capital?"Unity Stardock":name,host,stationType:type);
             return true;
         }
 
@@ -788,13 +829,14 @@ namespace UniCom.Prototype
         }
 
         private Body Add(BodyKind kind, Vector3 position, float radius, int system, string name,
-            Body parentBody, Color? customTint = null, StellarType stellarType = StellarType.YellowG)
+            Body parentBody, Color? customTint = null, StellarType stellarType = StellarType.YellowG,
+            StationArchetype stationType = StationArchetype.MiningStation)
         {
             Color tint = customTint ?? palette[kind];
             var body = new Body
             {
                 Kind = kind, StarType = stellarType, Position = position, Radius = radius, SystemIndex = system,
-                Name = name, Parent = parentBody, Tint = tint,
+                Name = name, Parent = parentBody, Tint = tint, StationType=stationType,
                 OrbitRadius = parentBody == null ? 0f : Vector3.Distance(position, parentBody.Position)
             };
             Bodies.Add(body);
@@ -810,25 +852,14 @@ namespace UniCom.Prototype
                     classes[(int)((uint)classHash % (uint)classes.Length)];
             }
             Sprite artwork = null;
-            if (kind == BodyKind.Station)
+            if(kind==BodyKind.Station)
             {
-                // Station appearances are interchangeable across all station roles.
-                // A stable hash keeps each station's appearance consistent per galaxy seed.
-                if (IsUnityStation(body))
+                Sprite[] sprites=StationSprites(body);
+                if(sprites.Length>0)
                 {
-                    artwork = Resources.Load<Sprite>("Stations/Station_Unicom");
-                    if (artwork == null)
-                        Debug.LogWarning("Unity Stardock sprite missing: Resources/Stations/Station_Unicom");
-                }
-                else
-                {
-                    Sprite[] stationSprites = StandardStationSprites();
-                    if (stationSprites.Length > 0)
-                    {
-                        body.StationVisualType = (int)((uint)StableArtHash(system, name, 53) %
-                            (uint)stationSprites.Length);
-                        artwork = stationSprites[body.StationVisualType];
-                    }
+                    body.StationVisualType=IsOutlawStation(body.StationType)?
+                        (int)((uint)StableArtHash(system,name,53)%(uint)sprites.Length):0;
+                    artwork=sprites[body.StationVisualType];
                 }
             }
             if (artCatalog != null)

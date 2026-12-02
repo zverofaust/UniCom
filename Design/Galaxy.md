@@ -14,3 +14,5 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 **IMPLEMENTED (source):** sampled map boundaries receive quadratic corner rounding at two-edge same-jurisdiction vertices; multi-sector junctions remain fixed. Visual-only smoothing; logical jurisdiction unchanged. Runtime verification pending.
 
 **IMPLEMENTED (source):** supersede individual grid-corner rounding with shared contour tracing, adaptive Ramer-Douglas-Peucker simplification and bend rounding. Render Sector 001 as an exact circular contour approximation (180 segments), with adjoining borders snapped to it. Visual-only; central circle may differ from protected logical envelopes. Runtime verification pending.
+
+**Station visuals (implemented in source):** station archetype determines its sprite before instantiation. Pirate Haven and Bandit Outpost are appended to the archetype catalogue for future development and share a deterministic outlaw artwork pool; the existing ordinary station-generation weights and colony requirements are unchanged. Unity Stardock keeps its dedicated artwork.
