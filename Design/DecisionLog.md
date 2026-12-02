@@ -110,3 +110,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-02: Neutron haze uses diffuse radially outward travelling waves of cold hues, distinct from protostar dust. Pulsar beam visuals and timing unchanged. Gamma bursts now use normal shield-first damage, with actual shield/hull losses logged; Radiation Dampener still provides full protection. Source implemented; Unity visual and runtime verification pending.
 
 - 2026-12-02: Added Protoplanets as the innermost orbit of protostar systems and restricted neutron-system rocky planets and moons to Class D and Class Y. Neutron-system gas giants remain Class J. See [Galaxy](Galaxy.md) and [Art Direction](ArtDirection.md).
+
+- 2026-12-02: Protostar systems now generate Protoplanets in every planetary orbit. Protostar and neutron systems are ineligible for jump bridges, colonies, stations, Pirate Havens and UniCom Authority. Expanded Sensor dust interference is limited to the map viewport. See [Galaxy](Galaxy.md) and [Art Direction](ArtDirection.md).

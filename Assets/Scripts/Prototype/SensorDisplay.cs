@@ -860,7 +860,6 @@ namespace UniCom.Prototype
         {
             var panel = SensorPanelRect();
             if (!sensorExpanded) panel = DragPanel(panel, 2, ref sensorPosition, 70f);
-            float width = panel.width;
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
             
@@ -869,7 +868,8 @@ namespace UniCom.Prototype
             {
                 sensorPointerDown=sensorDragging=sensorPanned=false;
                 sensorPanOffset=Vector3.zero;
-                DrawProtostarSensorInterference(new Rect(panel.x+3,panel.y+3,panel.width-6,panel.height-6));
+                if (!sensorExpanded)
+                    DrawProtostarSensorInterference(new Rect(panel.x+3,panel.y+3,panel.width-6,panel.height-6));
             }
             if (GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f),
                 sensorExpanded ? "↙" : "↗"))
@@ -878,12 +878,21 @@ namespace UniCom.Prototype
                 if(sensorExpanded) expandedSensorRange=SensorRanges[sensorZoomTier];
                 sensorPanned=false; sensorPointerDown=false; sensorPanOffset=Vector3.zero;
                 if (sensorExpanded) { starmapExpanded = false; starmapPanned=false; starmapPointerDown=false; starmapDragging=false; }
+                return;
             }
-            if(dustInterference)return;
+            if(dustInterference&&!sensorExpanded)return;
             var radar = sensorExpanded ? ExpandedRadarViewport(panel) :
                 new Rect(panel.x+3,panel.y+3,panel.width-6,panel.height-6);
             if (sensorExpanded) DrawRadarLegend(panel, radar);
             GUI.Box(radar, GUIContent.none);
+            if (dustInterference) DrawProtostarSensorInterference(radar);
+            else DrawSensorMap(radar);
+            if(sensorExpanded&&GUI.Button(new Rect(radar.x,radar.yMax+5,120,24),"Center on Ship")){sensorPanned=false;sensorPanOffset=Vector3.zero;}
+            if (sensorExpanded) DrawExpandedSelection(panel, true);
+        }
+
+        private void DrawSensorMap(Rect radar)
+        {
             Event zoomEvent=Event.current;
             if(sensorExpanded && zoomEvent.type==EventType.ScrollWheel &&
                 radar.Contains(zoomEvent.mousePosition) && !OverGlobalDevtools(zoomEvent.mousePosition) &&
@@ -996,8 +1005,6 @@ namespace UniCom.Prototype
                         i == sensorZoomTier ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
                 }
             }
-            if(sensorExpanded&&GUI.Button(new Rect(radar.x,radar.yMax+5,120,24),"Center on Ship")){sensorPanned=false;sensorPanOffset=Vector3.zero;}
-            if (sensorExpanded) DrawExpandedSelection(panel, true);
         }
 
         private Rect ExpandedMapViewport(Rect panel, float footerHeight)

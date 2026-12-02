@@ -52,12 +52,10 @@ namespace UniCom.Prototype
         private double Eligibility(GalaxyChunkPrototype.StellarType type)
         {
             // Density controls how many systems participate, not merely edge count.
-            // Rare stellar remnants and protostars are less likely to have gates.
+            // Eligible stellar remnants and red giants are less likely to have gates.
             double baseChance = 0.32 + density * 0.0064;
             switch (type)
             {
-                case GalaxyChunkPrototype.StellarType.Neutron: return baseChance * 0.18;
-                case GalaxyChunkPrototype.StellarType.Protostar: return baseChance * 0.20;
                 case GalaxyChunkPrototype.StellarType.WhiteDwarf: return baseChance * 0.34;
                 case GalaxyChunkPrototype.StellarType.RedGiant: return baseChance * 0.45;
                 default: return baseChance;
@@ -71,18 +69,22 @@ namespace UniCom.Prototype
             double expected=0;
             var buckets=new List<int>[] {new List<int>(),new List<int>(),new List<int>()};
             var priority=new double[stars.Count];
+            var isolated=new HashSet<int>();
             for(int i=1;i<stars.Count;i++)
             {
+                if(GalaxyChunkPrototype.IsNaturallyIsolated(stars[i].StarType))
+                {
+                    isolated.Add(i);
+                    continue;
+                }
                 expected+=1-Eligibility(stars[i].StarType);
                 var region=galaxy.GetRegion(stars[i].Position);
                 int ring=region==GalaxyChunkPrototype.GalacticRegion.Rim?0:
                     region==GalaxyChunkPrototype.GalacticRegion.Mids?1:2;
                 buckets[ring].Add(i);
-                bool dangerous=stars[i].StarType==GalaxyChunkPrototype.StellarType.Neutron ||
-                    stars[i].StarType==GalaxyChunkPrototype.StellarType.Protostar;
-                priority[i]=(dangerous?2.0:0.0)+rng.NextDouble();
+                priority[i]=rng.NextDouble();
             }
-            int total=Mathf.Clamp(Mathf.RoundToInt((float)(expected*.5)),0,Mathf.Max(0,stars.Count-2));
+            int total=Mathf.Clamp(Mathf.RoundToInt((float)(expected*.5)),0,Mathf.Max(0,stars.Count-isolated.Count-2));
             double[] weights={.70,.25,.05};
             int[] quotas=new int[3];
             // Largest deficit allocation rounds the target shares and redistributes
@@ -96,7 +98,6 @@ namespace UniCom.Prototype
                 if(best<0)break;
                 quotas[best]++;
             }
-            var isolated=new HashSet<int>();
             for(int j=0;j<3;j++)
             {
                 buckets[j].Sort((a,b)=>priority[b].CompareTo(priority[a]));
