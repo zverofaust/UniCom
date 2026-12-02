@@ -155,6 +155,7 @@ namespace UniCom.Prototype
                 case 21: DrawMapGlyph(MapGlyph.Anomaly,x,y,size,NeutralMapColor); break;
                 case 22: DrawMapGlyph(MapGlyph.Transport,x,y,size,NeutralMapColor); break;
                 case 23: DrawMapGlyph(MapGlyph.Freighter,x,y,size,NeutralMapColor); break;
+                case (int)RadarFilter.GravityWells: DrawGravityWellCircle(x,y,size*.43f); break;
             }
         }
     }

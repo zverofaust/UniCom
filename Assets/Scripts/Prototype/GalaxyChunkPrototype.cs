@@ -918,15 +918,22 @@ namespace UniCom.Prototype
         }
 
         // A gravity well extends to 1.5 times the body's diameter from its center.
+        // The Sensor overlay uses this same physical boundary.
+        public static float GravityWellRadius(Body body)
+        {
+            if(body.Kind==BodyKind.Station||body.Kind==BodyKind.JumpBridge||body.Kind==BodyKind.Wormhole)return 0f;
+            return body.Radius*3f;
+        }
+        public const float ModuleGravityWellRadius=150f;
         public Vector3 ModuleWellCenter;
         public float ModuleWellUntil;
         public bool IsInGravityWell(Vector3 position)
         {
-            if(Time.time<ModuleWellUntil&&(position-ModuleWellCenter).sqrMagnitude<=22500f)return true;
+            if(Time.time<ModuleWellUntil&&(position-ModuleWellCenter).sqrMagnitude<=ModuleGravityWellRadius*ModuleGravityWellRadius)return true;
             foreach (var body in Bodies)
             {
-                if (body.Kind == BodyKind.Station || (body.Kind == BodyKind.JumpBridge || body.Kind == BodyKind.Wormhole)) continue;
-                float radius = body.Radius * 3f;
+                float radius=GravityWellRadius(body);
+                if(radius<=0f)continue;
                 if ((body.Position - position).sqrMagnitude <= radius * radius)
                     return true;
             }
