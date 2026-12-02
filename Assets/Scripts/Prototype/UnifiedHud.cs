@@ -219,9 +219,10 @@ namespace UniCom.Prototype
     private Sprite shipInfoSprite;
     private Rect ShipInfoRect()
     {
-        float w=Mathf.Min(650,Screen.width-16),h=Mathf.Max(100,Mathf.Min(650,Screen.height-HudHeight-16));
-        Vector2 pos=shipInfoPosition??new Vector2((Screen.width-w)*.5f,8);
-        return new Rect(Mathf.Clamp(pos.x,0,Mathf.Max(0,Screen.width-w)),Mathf.Clamp(pos.y,0,Mathf.Max(0,Screen.height-HudHeight-h)),w,h);
+        float top=PlayerStatusFullInset+8f;
+        float w=Mathf.Min(650,Screen.width-16),h=Mathf.Max(100,Mathf.Min(650,Screen.height-HudHeight-top-8));
+        Vector2 pos=shipInfoPosition??new Vector2((Screen.width-w)*.5f,top);
+        return new Rect(Mathf.Clamp(pos.x,0,Mathf.Max(0,Screen.width-w)),Mathf.Clamp(pos.y,top,Mathf.Max(top,Screen.height-HudHeight-h)),w,h);
     }
     private static string InfoNumber(float value)=>value.ToString("0.##");
     private void InfoStat(float x,ref float y,float w,string label,string value,Color? comparison=null)
