@@ -299,7 +299,8 @@ namespace UniCom.Prototype
                 UndockFromStation();
         }
         private string bankAmountText="";
-        private static bool HasBank(GalaxyChunkPrototype.Body station)=>station!=null&&station.Kind==GalaxyChunkPrototype.BodyKind.Station&&station.StationType==GalaxyChunkPrototype.StationArchetype.CommercialHub;
+        private static bool HasBank(GalaxyChunkPrototype.Body station)=>station!=null&&station.Kind==GalaxyChunkPrototype.BodyKind.Station&&
+            (IsUniversalServiceStation(station)||station.StationType==GalaxyChunkPrototype.StationArchetype.CommercialHub);
         private void DrawBankPage(Rect area,GUIStyle heading,GUIStyle paragraph)
         {
             float x=area.x,y=area.y,w=area.width;
