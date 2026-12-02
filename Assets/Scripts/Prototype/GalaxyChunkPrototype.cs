@@ -508,6 +508,7 @@ namespace UniCom.Prototype
             }
 
             GenerateSystemAuthority(network);
+            GeneratePirateHavens(network);
             // Summarize actual generated bodies after station placement, not
             // probabilistic targets. Level 0 is uncolonized and excluded.
             int rockyPlanets = 0;
@@ -577,6 +578,86 @@ namespace UniCom.Prototype
             }
         }
 
+        // Independent placement stream: ordinary stars, colonies and stations keep
+        // their original seeded generation. An outlaw station is not a colony.
+        private void GeneratePirateHavens(JumpNetworkPrototype network)
+        {
+            int target=RequestedStarCount>=1000?5:RequestedStarCount>=500?3:RequestedStarCount>=100?1:0;
+            if(target==0)return;
+            var random=new System.Random(unchecked(GalaxySeed ^ 0x50495241));
+            var hosts=new Dictionary<int,List<Body>>();
+            foreach(var body in Bodies)
+            {
+                int system=body.SystemIndex;
+                if(system<=0 || system>=Stars.Count || network.Degree[system]!=0 ||
+                    Stars[system].UniComAuthority!=0 || Stars[system].ColonyCount!=0 ||
+                    Stars[system].StationCount!=0 || Stars[system].StarType==StellarType.Neutron ||
+                    body.ColonyLevel!=0 || body.PlanetClass=='Y' ||
+                    (body.Kind!=BodyKind.RockyPlanet && body.Kind!=BodyKind.Moon))continue;
+                var region=RawRegion(Stars[system].Position);
+                if(region!=GalacticRegion.Rim && region!=GalacticRegion.Mids)continue;
+                if(!hosts.TryGetValue(system,out var list))
+                    hosts.Add(system,list=new List<Body>());
+                list.Add(body);
+            }
+
+            var candidates=new List<int>(hosts.Keys);
+            candidates.Sort();
+            // Seeded shuffle also supplies deterministic tie breaks and initial
+            // placement. Subsequent stations maximize nearest-system distance.
+            for(int i=candidates.Count-1;i>0;i--)
+            {
+                int j=random.Next(i+1);
+                int swap=candidates[i];candidates[i]=candidates[j];candidates[j]=swap;
+            }
+            var placed=new List<int>();
+            bool midsUsed=false;
+            while(placed.Count<target && candidates.Count>0)
+            {
+                bool preferMids=!midsUsed && random.NextDouble()<.20;
+                int best=-1;
+                float bestDistance=-1f;
+                for(int pass=0;pass<2 && best<0;pass++)
+                {
+                    bool wantMids=pass==0?preferMids:!preferMids;
+                    if(wantMids && midsUsed)continue;
+                    foreach(int system in candidates)
+                    {
+                        bool isMids=RawRegion(Stars[system].Position)==GalacticRegion.Mids;
+                        if(isMids!=wantMids)continue;
+                        float distance=float.PositiveInfinity;
+                        foreach(int other in placed)
+                            distance=Mathf.Min(distance,(Stars[system].Position-Stars[other].Position).sqrMagnitude);
+                        if(best<0 || distance>bestDistance){best=system;bestDistance=distance;}
+                    }
+                }
+                if(best<0)break;
+                candidates.Remove(best);
+                var options=hosts[best];
+                int start=random.Next(options.Count);
+                bool success=false;
+                for(int h=0;h<options.Count && !success;h++)
+                {
+                    var host=options[(start+h)%options.Count];
+                    float angle=(float)(random.NextDouble()*360);
+                    for(int attempt=0;attempt<72 && !success;attempt++)
+                        success=AddStation(host,best,host.Name+" Haven",angle+attempt*137.50776f,
+                            (attempt/24)*110f,StationArchetype.PirateHaven);
+                }
+                if(!success)continue;
+                placed.Add(best);
+                if(RawRegion(Stars[best].Position)==GalacticRegion.Mids)midsUsed=true;
+                // Count in the normal map/filter summary without adding authority
+                // or development to the host system.
+                Stars[best].StationCount++;
+                Debug.Log("UniCom Pirate Haven: "+Stars[best].Name+" | "+RegionName(RawRegion(Stars[best].Position)));
+            }
+            if(placed.Count!=target)
+                Debug.LogWarning("UniCom Pirate Haven generation: "+placed.Count+"/"+target+
+                    "; not enough eligible isolated systems or clear orbits.");
+            else Debug.Log("UniCom Pirate Haven generation: "+placed.Count+"/"+target);
+        }
+
         // Runtime-only development controls. These deliberately do not regenerate
         // stations, change the galaxy seed, or affect future economic simulation.
         private static bool IsUnityStation(Body body)
@@ -585,7 +666,7 @@ namespace UniCom.Prototype
                 body.Name == "Unity Stardock" && body.SystemIndex == 0;
         }
 
-        private static bool IsOutlawStation(StationArchetype type)
+        public static bool IsOutlawStation(StationArchetype type)
             => type == StationArchetype.PirateHaven || type == StationArchetype.BanditOutpost;
 
         // Explicit mapping prevents ordinary stations from choosing outlaw artwork.
@@ -803,7 +884,9 @@ namespace UniCom.Prototype
         private bool AddStation(Body host, int system, string name, float angleDegrees,
             float extraOrbit = 0f, StationArchetype? archetype = null)
         {
-            if(!AllowsColonies(system))return false;
+            // Outlaw stations have no colonial host requirement; the separate
+            // generator validates isolation, authority and host eligibility.
+            if(!AllowsColonies(system) && (!archetype.HasValue || !IsOutlawStation(archetype.Value)))return false;
             float angle = angleDegrees * Mathf.Deg2Rad;
             float orbit = host.Radius + 115f + extraOrbit;
             var pos = host.Position + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);

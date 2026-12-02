@@ -195,7 +195,7 @@ namespace UniCom.Prototype
             var rng=new System.Random(unchecked(seed^0x53504157));
             foreach(var station in galaxy.Bodies)
             {
-                if(station.Kind!=GalaxyChunkPrototype.BodyKind.Station)continue;
+                if(station.Kind!=GalaxyChunkPrototype.BodyKind.Station || GalaxyChunkPrototype.IsOutlawStation(station.StationType))continue;
                 var region=galaxy.GetRegion(galaxy.Stars[station.SystemIndex].Position);
                 if(region!=GalaxyChunkPrototype.GalacticRegion.Mids&&region!=GalaxyChunkPrototype.GalacticRegion.Rim)continue;
                 // Find a clear point near the station, outside all solid bodies.

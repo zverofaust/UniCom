@@ -130,6 +130,7 @@ namespace UniCom.Prototype
             bool isGate = jumpBridgePairs.ContainsKey(target) || wormholePairs.ContainsKey(target);
             bool isStation = target.Kind == GalaxyChunkPrototype.BodyKind.Station;
             if (!isGate && !isStation) return;
+            if (isStation && !CheckStationDockPermission(target)) return;
             Log(ShipLog.Category.Navigation,(isStation?"Docking initiated: ":wormholePairs.ContainsKey(target)?"Traversal initiated: ":"Jump initiated: ")+ChartedObjectName(target)+".");
             pendingInteractionBody = target;
             pendingStationDock = isStation;

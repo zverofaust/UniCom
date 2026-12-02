@@ -40,7 +40,7 @@ namespace UniCom.Prototype
             this.station=station;rng=new System.Random(seed);
             Generate(0);
         }
-        private bool Wildcard=>station.StationType==Archetype.CommercialHub || (station.SystemIndex==0 && station.Name=="Unity Stardock");
+        private bool Wildcard=>station.StationType==Archetype.PirateHaven || station.StationType==Archetype.CommercialHub || (station.SystemIndex==0 && station.Name=="Unity Stardock");
         private bool PrimaryExport(Commodity c)
         {
             switch(station.StationType)
@@ -70,7 +70,7 @@ namespace UniCom.Prototype
         }
         private Order Create(Commodity c,bool sells,double now)
         {
-            int level=Mathf.Clamp(station.Parent==null?0:station.Parent.ColonyLevel,0,5);
+            int level=station.StationType==Archetype.PirateHaven?3:Mathf.Clamp(station.Parent==null?0:station.Parent.ColonyLevel,0,5);
             int roll=rng.Next(100),tier=0;
             while(tier<4 && roll>=Weights[level,tier]){roll-=Weights[level,tier];tier++;}
             int capacity=rng.Next(Minimum[tier],Maximum[tier]+1);
@@ -154,7 +154,7 @@ namespace UniCom.Prototype
             commodityMarkets.Clear();stationContactRecords.Clear();illicitStationRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=0;playerBankCredits=500;marketTime=0;ResetShipLog();
             var rng=new System.Random(unchecked(seed^0x4D41524B));
             foreach(var body in galaxy.Bodies)
-                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station)
+                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station && body.StationType!=GalaxyChunkPrototype.StationArchetype.BanditOutpost)
                     commodityMarkets.Add(body,new CommodityMarket(body,rng.Next()));
             InitializeShipMarkets(seed);
             ResetMarketSelection();

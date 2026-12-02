@@ -163,7 +163,7 @@ namespace UniCom.Prototype
             internal float TestManeuverUntil;
             internal int TestManeuver, TestOrbitSign=1;
             public GalaxyChunkPrototype.Body Home, Destination;
-            public enum Allegiance { Civilian, UniCom, Pirate }
+            public enum Allegiance { Civilian, UniCom, Pirate, Bandit }
             public Allegiance Affiliation = Allegiance.Civilian;
             public Vector3 Position, PreviousPosition, Velocity, A, B;
             internal Vector3 MapHeading, FlightHeading;
@@ -992,6 +992,7 @@ namespace UniCom.Prototype
             {
                 if (body.Kind != GalaxyChunkPrototype.BodyKind.Station &&
                     body.Kind != GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                if (body.Kind==GalaxyChunkPrototype.BodyKind.Station && GalaxyChunkPrototype.IsOutlawStation(body.StationType)) continue;
                 if (!ports.TryGetValue(body.SystemIndex, out var list))
                     ports.Add(body.SystemIndex, list = new List<GalaxyChunkPrototype.Body>());
                 list.Add(body);
@@ -999,6 +1000,7 @@ namespace UniCom.Prototype
             foreach (var body in galaxy.Bodies)
             {
                 if (body.Kind != GalaxyChunkPrototype.BodyKind.Station && body.ColonyLevel <= 0) continue;
+                if (body.Kind==GalaxyChunkPrototype.BodyKind.Station && GalaxyChunkPrototype.IsOutlawStation(body.StationType)) continue;
                 if (!authoritySites.TryGetValue(body.SystemIndex, out var sites))
                     authoritySites.Add(body.SystemIndex, sites = new List<GalaxyChunkPrototype.Body>());
                 sites.Add(body);

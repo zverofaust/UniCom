@@ -517,6 +517,10 @@ namespace UniCom.Prototype
         }
         private readonly Dictionary<int,Texture2D> specialStationIcons=new Dictionary<int,Texture2D>();
         private void DrawSpecialStationIcon(Rect rect,int type){
+            if(GalaxyChunkPrototype.IsOutlawStation((GalaxyChunkPrototype.StationArchetype)type)){
+                DrawMapGlyph(MapGlyph.OutlawStation,rect.center.x,rect.center.y,rect.width,OutlawMapColor);
+                return;
+            }
             if(!specialStationIcons.TryGetValue(type,out var texture)){
                 const int size=64;
                 texture=new Texture2D(size,size,TextureFormat.RGBA32,false);texture.filterMode=FilterMode.Bilinear;texture.wrapMode=TextureWrapMode.Clamp;

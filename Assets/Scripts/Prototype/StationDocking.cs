@@ -55,9 +55,21 @@ namespace UniCom.Prototype
             int actual=federationStandingTenths-before;
             if(actual!=0)Log(ShipLog.Category.Intelligence,"Standing "+(actual/100f).ToString("+0.00;-0.00")+" ("+reason+").");
         }
+        private bool StationDockPermitted(GalaxyChunkPrototype.Body station)
+        {
+            if(station==null || station.Kind!=GalaxyChunkPrototype.BodyKind.Station)return false;
+            if(station.StationType==GalaxyChunkPrototype.StationArchetype.BanditOutpost)return false;
+            return station.StationType!=GalaxyChunkPrototype.StationArchetype.PirateHaven || FederationStanding<=-5f;
+        }
+        private bool CheckStationDockPermission(GalaxyChunkPrototype.Body station)
+        {
+            if(StationDockPermitted(station))return true;
+            Log(ShipLog.Category.Warning,"Docking refused: "+station.Name+".");
+            return false;
+        }
         private void EnterStationDock(GalaxyChunkPrototype.Body station)
         {
-            if (station == null || station.Kind != GalaxyChunkPrototype.BodyKind.Station) return;
+            if (station == null || station.Kind != GalaxyChunkPrototype.BodyKind.Station || !CheckStationDockPermission(station)) return;
             bankWithdrawalAmountText="";
             bankPageScroll=Vector2.zero;
             EndShipInteractions(true);
@@ -147,6 +159,9 @@ namespace UniCom.Prototype
                     return "Logo_Station_Research";
                 case GalaxyChunkPrototype.StationArchetype.CommercialHub:
                     return "Logo_Station_Commercial";
+                case GalaxyChunkPrototype.StationArchetype.PirateHaven:
+                case GalaxyChunkPrototype.StationArchetype.BanditOutpost:
+                    return "Logo_Outlaw"; // optional artwork; existing fallback if unavailable
                 default:
                     return "Logo_Unicom";
             }
@@ -166,6 +181,8 @@ namespace UniCom.Prototype
                 case GalaxyChunkPrototype.StationArchetype.Shipyard: return "Ironclad Inc.";
                 case GalaxyChunkPrototype.StationArchetype.ResearchOutpost: return "GAIA Biomedical";
                 case GalaxyChunkPrototype.StationArchetype.CommercialHub: return "Trade Dominion";
+                case GalaxyChunkPrototype.StationArchetype.PirateHaven: return "Pirates";
+                case GalaxyChunkPrototype.StationArchetype.BanditOutpost: return "Bandits";
                 default: return "UniCom";
             }
         }
@@ -234,13 +251,14 @@ namespace UniCom.Prototype
             GUI.Box(body, GUIContent.none);
             string[] menuNames = { "Overview", "Market", "Hangar", "Contacts", "Illicit Activities", "Bank" };
             bool hasBank=HasBank(dockedStation);
-            int shown=3+(HasHangar(dockedStation)?1:0)+(federationStandingTenths<=IllicitStandingThresholdTenths?1:0)+(hasBank?1:0);
+            bool hasIllicit=IllicitAccess;
+            int shown=3+(HasHangar(dockedStation)?1:0)+(hasIllicit?1:0)+(hasBank?1:0);
             int menuRow=0;
             float menuPitch=Mathf.Min(40f,Mathf.Max(1f,(menu.height-65f)/shown));
             for (int i = 0; i < menuNames.Length; i++)
             {
                 var item = (DockPage)i;
-                if(item==DockPage.Hangar&&!HasHangar(dockedStation)||item==DockPage.IllicitActivities&&federationStandingTenths>IllicitStandingThresholdTenths||item==DockPage.Bank&&!hasBank)continue;
+                if(item==DockPage.Hangar&&!HasHangar(dockedStation)||item==DockPage.IllicitActivities&&!hasIllicit||item==DockPage.Bank&&!hasBank)continue;
                 if (GUI.Toggle(new Rect(menu.x+8f,menu.y+12f+menuRow*menuPitch,menu.width-16f,Mathf.Min(34f,Mathf.Max(1f,menuPitch-4f))),dockPage==item,menuNames[i],"Button"))
                     dockPage=item;
                 menuRow++;
@@ -258,7 +276,7 @@ namespace UniCom.Prototype
                 var host = dockedStation.Parent;
                 string stationType = dockedStation.Name == "Unity Stardock" ? "Terminus Station" :
                     GalaxyChunkPrototype.StationArchetypeNames[(int)dockedStation.StationType];
-                string economy = host == null ? "Unknown" : host.ColonyLevel == 0 ?
+                string economy = dockedStation.StationType==GalaxyChunkPrototype.StationArchetype.PirateHaven ? "Level 3" : host == null ? "Unknown" : host.ColonyLevel == 0 ?
                     "Uncolonized" : "Level " + host.ColonyLevel;
                 GUI.Label(new Rect(x, y + 38f, w, 22f), "NAME: " + dockedStation.Name);
                 GUI.Label(new Rect(x, y + 65f, w, 22f), "TYPE: " + stationType);
@@ -306,7 +324,7 @@ namespace UniCom.Prototype
             {
                 DrawStationContacts(body);
             }
-            else if (dockPage == DockPage.IllicitActivities&&federationStandingTenths<=IllicitStandingThresholdTenths)
+            else if (dockPage == DockPage.IllicitActivities&&hasIllicit)
             {
                 DrawIllicitActivities(body,heading,paragraph);
             }
@@ -330,7 +348,7 @@ namespace UniCom.Prototype
         private int IllicitColonyLevel=>dockedStation.Parent==null?0:Mathf.Clamp(dockedStation.Parent.ColonyLevel,0,5);
         private int IllicitAuthority=>Mathf.Clamp(galaxy.Stars[dockedStation.SystemIndex].UniComAuthority,0,10);
         private float IllicitExperience=>Mathf.Clamp01(-FederationStanding/10f);
-        private bool IllicitAccess=>IsDocked&&!lifepodActive&&federationStandingTenths<=IllicitStandingThresholdTenths;
+        private bool IllicitAccess=>IsDocked&&!lifepodActive&&!GalaxyChunkPrototype.IsOutlawStation(dockedStation.StationType)&&federationStandingTenths<=IllicitStandingThresholdTenths;
         private static string IllicitTimeRemaining(double seconds)
         {
             int t=Mathf.Max(0,Mathf.CeilToInt((float)seconds));
