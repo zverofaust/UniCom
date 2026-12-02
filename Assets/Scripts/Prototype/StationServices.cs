@@ -4,11 +4,16 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
+        // Unity Stardock retains its Terminus archetype but provides every
+        // station-type/colony-gated service during development. Standing and
+        // other player-specific restrictions are independent of this override.
+        private static bool IsUniversalServiceStation(Body b)=>b!=null&&
+            b.Kind==GalaxyChunkPrototype.BodyKind.Station&&IsUnityMarket(b);
         private static int Colony(Body b)=>b==null||b.Parent==null?0:b.Parent.ColonyLevel;
         private static bool HasHangar(Body b)
         {
             if(b==null)return false;
-            if(IsUnityMarket(b)||b.StationType==GalaxyChunkPrototype.StationArchetype.Shipyard)return true;
+            if(IsUniversalServiceStation(b)||b.StationType==GalaxyChunkPrototype.StationArchetype.Shipyard)return true;
             int level=Mathf.Clamp(Colony(b),0,5);
             int[] chance={0,10,25,45,70,90};
             uint hash=2166136261u;
@@ -18,7 +23,7 @@ namespace UniCom.Prototype
         private static bool StationOffersUpgrade(Body b,int category)
         {
             if(!HasHangar(b))return false;
-            if(IsUnityMarket(b))return true;
+            if(IsUniversalServiceStation(b))return true;
             switch(b.StationType.ToString())
             {
                 case "Shipyard":return true;
@@ -33,7 +38,7 @@ namespace UniCom.Prototype
         private static bool StationSellsHull(Body b,int tier)
         {
             if(!HasHangar(b))return false;
-            if(IsUnityMarket(b))return true;
+            if(IsUniversalServiceStation(b))return true;
             int l=Colony(b);
             if(b.StationType.ToString()=="Shipyard")return tier<= (l>=4?7:l==3?5:l==2?3:1);
             if(b.StationType.ToString()=="CommercialHub")return tier==0||l>=2&&(tier==1||tier==2)||l>=3&&tier==3;
@@ -42,7 +47,7 @@ namespace UniCom.Prototype
         private static bool StationOffersModule(Body b,ModuleDefinition m)
         {
             if(!HasHangar(b))return false;
-            if(IsUnityMarket(b))return m.minColony<4;
+            if(IsUniversalServiceStation(b))return true;
             return Colony(b)>=m.minColony&&(b.StationType.ToString()==m.stationType||b.StationType.ToString()=="Shipyard"&&m.minColony<=3);
         }
     }
