@@ -1040,13 +1040,15 @@ namespace UniCom.Prototype
                     Quaternion.Euler(0f, 180f, 0f);
                 if(kind==BodyKind.Station && parentBody!=null)
                 {
-                    // The artwork's local +Y projects along world +Z at zero yaw.
+                    // Put stations on the flight plane so the artwork's +Y
+                    // points at the projected host even at oblique camera angles.
+                    Quaternion flat=Quaternion.Euler(90f,0f,0f)*Quaternion.Euler(0f,180f,0f);
                     Vector3 inward=parentBody.Position-position;
                     float yaw=Mathf.Atan2(inward.x,inward.z)*Mathf.Rad2Deg;
                     // Independent stable hash: no changes to the galaxy RNG stream.
                     float variation=IsUnityStation(body)?0f:
                         ((uint)StableArtHash(system,name,79)/(float)uint.MaxValue*2f-1f)*35f;
-                    visual.transform.rotation=Quaternion.AngleAxis(yaw+variation,Vector3.up)*visual.transform.rotation;
+                    visual.transform.rotation=Quaternion.AngleAxis(yaw+variation,Vector3.up)*flat;
                 }
                 float scale = 2f * radius / Mathf.Max(0.01f,
                     Mathf.Max(artwork.bounds.size.x, artwork.bounds.size.y));
@@ -1176,7 +1178,7 @@ namespace UniCom.Prototype
                     output.Add(body);
         }
 
-        // The tilted artwork projects to an oriented rectangle on the XZ plane.
+        // The artwork defines an oriented rectangle on the XZ plane.
         // Ordinary stations and stars retain their circular physical footprints.
         private static bool StardockFootprint(Body body,out Vector3 center,out Vector3 right,out Vector3 forward,out Vector2 half)
         {

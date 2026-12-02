@@ -297,8 +297,7 @@ namespace UniCom.Prototype
             // including the autopilot's four-unit arrival tolerance.
             if (body.Kind == GalaxyChunkPrototype.BodyKind.Station &&
                 pendingStationDock && pendingInteractionBody == body)
-                return body.Position + outward.normalized * Mathf.Max(StationDockRange - 10f,
-                    GalaxyChunkPrototype.ObstacleSurfaceDistance(body,outward,5f)+2f);
+                return body.Position + outward.normalized * (StationDockRangeFor(body,outward)-10f);
 
             // Approach close to the actual object, not 200 units short of it.
             // Stars retain a larger exclusion margin for their repulsion field.

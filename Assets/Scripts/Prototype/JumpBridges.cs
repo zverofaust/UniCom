@@ -123,6 +123,14 @@ namespace UniCom.Prototype
         private bool pendingStationDock;
         private GalaxyChunkPrototype.Body dockedStation;
         private const float StationDockRange = 50f;
+        private static float StationDockRangeFor(GalaxyChunkPrototype.Body station,Vector3 direction)
+        {
+            // A corner of the enlarged Stardock can reach beyond the normal
+            // center-based interaction range. Keep a reachable approach margin.
+            return GalaxyChunkPrototype.IsUnityStation(station)?
+                Mathf.Max(StationDockRange,GalaxyChunkPrototype.ObstacleSurfaceDistance(station,direction,5f)+12f):
+                StationDockRange;
+        }
 
         private void RequestObjectInteraction(GalaxyChunkPrototype.Body target)
         {
@@ -138,7 +146,7 @@ namespace UniCom.Prototype
             selectedNpc = null;
             selectedNavigationBody = target;
             if (Vector3.Distance(ship.position, target.Position) <=
-                (isGate ? JumpBridgeActivationRange : StationDockRange))
+                (isGate ? JumpBridgeActivationRange : StationDockRangeFor(target,ship.position-target.Position)))
             {
                 CompletePendingInteraction();
                 return;
@@ -180,7 +188,7 @@ namespace UniCom.Prototype
                 return;
             }
             if (Vector3.Distance(ship.position, pendingInteractionBody.Position) <=
-                (pendingStationDock ? StationDockRange : JumpBridgeActivationRange))
+                (pendingStationDock ? StationDockRangeFor(pendingInteractionBody,ship.position-pendingInteractionBody.Position) : JumpBridgeActivationRange))
                 CompletePendingInteraction();
         }
 
