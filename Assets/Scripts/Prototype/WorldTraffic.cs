@@ -215,6 +215,20 @@ namespace UniCom.Prototype
         private readonly Dictionary<Npc,CivilianAssaultReport> civilianAssaults=new Dictionary<Npc,CivilianAssaultReport>();
         private readonly List<Npc> expiredCivilianAssaults=new List<Npc>();
         public event Action<string> CivilianCrimeMessage;
+        public int PlayerCrimeSuppressionSeconds(Vector3 playerPosition)
+        {
+            if(!PlayerSecurityAvailable)return 0;
+            float remaining=float.PositiveInfinity;
+            foreach(var pair in civilianAssaults)
+            {
+                var victim=pair.Key;var report=pair.Value;
+                if(victim.Retired||report.Reported)continue;
+                if((victim.Position-playerPosition).sqrMagnitude>CivilianCommsJamRange*CivilianCommsJamRange)continue;
+                float seconds=CivilianCommsJamDuration-(simulationTime-report.Started);
+                if(seconds>0f)remaining=Mathf.Min(remaining,seconds);
+            }
+            return float.IsPositiveInfinity(remaining)?0:Mathf.CeilToInt(remaining);
+        }
         private CivilianAssaultReport TrackCivilianAssault(Npc victim,Vector3 attackerPosition)
         {
             if(!civilianAssaults.TryGetValue(victim,out var report))

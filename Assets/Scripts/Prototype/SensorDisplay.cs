@@ -1680,6 +1680,22 @@ namespace UniCom.Prototype
                 var timerStyle=new GUIStyle(pursuitStyle){fontStyle=FontStyle.Normal,alignment=TextAnchor.MiddleLeft};
                 GUI.Label(new Rect(Screen.width*.5f+labelWidth*.5f+8,top-26,80,24),WantedCountdown(),timerStyle);
             }
+            else if(worldTraffic!=null&&ship!=null)
+            {
+                int seconds=worldTraffic.PlayerCrimeSuppressionSeconds(ship.position);
+                if(seconds>0)
+                {
+                    float top=UnifiedHudRect().y;
+                    var crimeStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=15};
+                    crimeStyle.normal.textColor=new Color(1f,.72f,.25f);
+                    const string crime="CRIME IN PROGRESS";
+                    float labelWidth=crimeStyle.CalcSize(new GUIContent(crime)).x;
+                    GUI.Label(new Rect(Screen.width*.5f-labelWidth*.5f,top-26,labelWidth,24),crime,crimeStyle);
+                    var timerStyle=new GUIStyle(crimeStyle){fontStyle=FontStyle.Normal,fontSize=11,alignment=TextAnchor.MiddleLeft};
+                    string countdown=(seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
+                    GUI.Label(new Rect(Screen.width*.5f+labelWidth*.5f+8,top-26,80,24),countdown,timerStyle);
+                }
+            }
             BeginWindowInput();
             DrawRouted(5,DrawGlobalDevtools);
             if(injectFundsOpen){EndWindowInput();return;}
