@@ -52,7 +52,7 @@ namespace UniCom.Prototype
         private float protostarHaze,neutronHaze;
         private Vector2 protostarDustScroll;
         private float protostarDustTwist;
-        private GalaxyChunkPrototype.Body radiationStar;
+        private GalaxyChunkPrototype.Body radiationStar,neutronAtmosphereSource;
         private bool gammaContact;
         private float lastGammaContact=float.NegativeInfinity;
 
@@ -100,8 +100,14 @@ namespace UniCom.Prototype
             }
             var durability=ship.GetComponent<ShipDurability>();
             if(durability==null||durability.IsDestroyed)return;
-            durability.ApplyHullDamage(GammaDamage);
-            Log(ShipLog.Category.Warning,"Gamma radiation burst: "+GammaDamage.ToString("0")+" hull damage.");
+            float shieldsBefore=durability.Shields,hullBefore=durability.Hull;
+            // Incoming direction points back toward the source, matching
+            // projectile shield flashes; normal damage consumes shields first.
+            Vector3 incoming=delta.sqrMagnitude>.0001f?-delta.normalized:ship.forward;
+            durability.ApplyDamage(GammaDamage,incoming);
+            float shieldLoss=Mathf.Max(0f,shieldsBefore-durability.Shields);
+            float hullLoss=Mathf.Max(0f,hullBefore-durability.Hull);
+            Log(ShipLog.Category.Warning,"Gamma radiation burst: "+shieldLoss.ToString("0.#")+" shield damage, "+hullLoss.ToString("0.#")+" hull damage.");
         }
         private void CreateStellarAtmosphere()
         {
@@ -165,12 +171,18 @@ namespace UniCom.Prototype
             stellarAtmosphereMaterial.SetFloat("_Aspect",viewCamera.aspect);
             stellarAtmosphereMaterial.SetFloat("_Clock",Time.unscaledTime);
             stellarAtmosphereMaterial.SetFloat("_BeamEnabled",neutron?1f:0f);
-            if(neutron)
+            if(neutron)neutronAtmosphereSource=star;
+            if(neutronHaze<=0f)neutronAtmosphereSource=null;
+            // Keep the radial field moving during the exit fade. Beam activation
+            // is still governed by actual system membership, exactly as before.
+            if(neutronAtmosphereSource!=null)
             {
-                float radius=galaxy.SystemRadius(star.SystemIndex);
+                var source=neutronAtmosphereSource;
+                float radius=galaxy.SystemRadius(source.SystemIndex);
                 Vector3 a=AtmospherePlanePoint(0,0),b=AtmospherePlanePoint(1,0),c=AtmospherePlanePoint(0,1);
-                Vector3 o=(a-star.Position)/radius,u=(b-a)/radius,v=(c-a)/radius;
-                Vector3 dir=GammaBeamDirection(star);
+                Vector3 o=(a-source.Position)/radius,u=(b-a)/radius,v=(c-a)/radius;
+                Vector3 dir=GammaBeamDirection(source);
+                stellarAtmosphereMaterial.SetFloat("_RadiationRadius",radius);
                 stellarAtmosphereMaterial.SetVector("_PlaneOrigin",new Vector4(o.x,o.z,0,0));
                 stellarAtmosphereMaterial.SetVector("_PlaneU",new Vector4(u.x,u.z,0,0));
                 stellarAtmosphereMaterial.SetVector("_PlaneV",new Vector4(v.x,v.z,0,0));

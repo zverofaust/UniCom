@@ -106,3 +106,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-02: Introduce system-wide protostar dust and neutron radiation atmosphere filters, two-second boundary transitions and visible rotating gamma beams. Replace radial placeholder neutron damage with 100 hull damage per beam passage, protected by active Radiation Dampener. Initial beam range/width and visual tuning provisional. Source implemented; Unity validation pending.
 
 - 2026-12-02: Protostar tangential scrolling dust, compact/expanded Sensor interference, dense local asteroid spawning, and system-wide R-Drive exclusion for player/NPC navigation. Initial dust density/scroll speed provisional; Unity verification pending.
+
+- 2026-12-02: Neutron haze uses diffuse radially outward travelling waves of cold hues, distinct from protostar dust. Pulsar beam visuals and timing unchanged. Gamma bursts now use normal shield-first damage, with actual shield/hull losses logged; Radiation Dampener still provides full protection. Source implemented; Unity visual and runtime verification pending.

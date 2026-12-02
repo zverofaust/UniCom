@@ -6,6 +6,7 @@ Shader "UniCom/Stellar Atmosphere"
         _DustScroll ("Disk flow", Vector) = (0,0,0,0)
         _DustTwist ("Disk twist", Float) = 0
         _Radiation ("Neutron haze", Float) = 0
+        _RadiationRadius ("Radiation system radius", Float) = 23000
         _BeamEnabled ("Beam active", Float) = 0
         _BeamCos ("Beam edge", Float) = .9961947
         _Aspect ("Viewport aspect", Float) = 1
@@ -28,7 +29,7 @@ Shader "UniCom/Stellar Atmosphere"
             #include "UnityCG.cginc"
             float _Dust,_Radiation,_BeamEnabled,_BeamCos,_Aspect,_Clock;
             float4 _PlaneOrigin,_PlaneU,_PlaneV,_BeamAxis,_DustScroll;
-            float _DustTwist;
+            float _DustTwist,_RadiationRadius;
             struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; };
             struct v2f { float4 vertex:SV_POSITION; float2 uv:TEXCOORD0; };
             v2f vert(appdata v)
@@ -78,10 +79,25 @@ Shader "UniCom/Stellar Atmosphere"
                 float2 offset=frac(cell)-float2(hash(floor(cell)+3),hash(floor(cell)+11));
                 float speck=(1-smoothstep(.025,.09,length(offset)))*step(.93,mote);
                 dustAlpha=saturate(dustAlpha+_Dust*speck*.12);
-                float blueAlpha=_Radiation*(.055+.10*cloud+.025*wisps+.035*edge);
-                float3 blueColor=lerp(float3(.055,.12,.29),float3(.23,.45,.73),wisps);
                 float2 plane=_PlaneOrigin.xy+i.uv.x*_PlaneU.xy+i.uv.y*_PlaneV.xy;
                 float r=length(plane);
+                // Radiation is a smooth, radially travelling field, not tinted dust.
+                // Sample real flight-plane distance to retain direction when the
+                // source is offscreen and avoid motion tied to the camera or zoom.
+                float dist=r*_RadiationRadius;
+                float2 radial=plane/max(r,.000001);
+                float angularBlend=dist/(dist+120.0);
+                float warp=(radial.x*.85+radial.y*.55+radial.x*radial.y*.65)*angularBlend;
+                // Overlapping broad wavelengths and slightly different velocities
+                // prevent evenly spaced, hard-edged rings or particulate structure.
+                float waveA=.5+.5*sin((dist-t*33.0)*.018+warp*1.6);
+                float waveB=.5+.5*sin((dist-t*51.0)*.0075-warp*2.3+1.2);
+                float waveC=.5+.5*sin((dist-t*24.0)*.0038+warp*3.1+2.4);
+                float field=.46*waveA+.34*waveB+.20*waveC;
+                float blueAlpha=_Radiation*(.032+.12*field);
+                float3 blueColor=lerp(float3(.085,.13,.34),float3(.19,.43,.66),waveB);
+                blueColor=lerp(blueColor,float3(.34,.23,.57),waveC*.32);
+                blueColor=lerp(blueColor,float3(.26,.57,.72),waveA*.22);
                 float aim=abs(dot(plane/max(r,.000001),_BeamAxis.xy));
                 // Soft, visible approach edges and a narrower luminous core.
                 // The inner edge coincides with the actual damaging cone.
