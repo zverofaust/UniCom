@@ -423,7 +423,7 @@ namespace UniCom.Prototype
                 if(IllicitAuthority>0&&worldTraffic!=null)
                 {
                     worldTraffic.ReportPlayerCrime(null,dockedStation.Position,WorldTraffic.CrimeOffence.Theft);
-                    result+=" UniCom notified (10 CSP).";
+                    result+=" ComSec notified (10 CSP).";
                 }
                 else if(IllicitAuthority==0)result+=" No UniCom authority in this system.";
             }
@@ -478,7 +478,7 @@ namespace UniCom.Prototype
             if(detected&&authority>0&&worldTraffic!=null)
             {
                 worldTraffic.ReportPlayerCrime(null,dockedStation.Position,robbery?WorldTraffic.CrimeOffence.StationRobbery:WorldTraffic.CrimeOffence.Theft);
-                result+=" UniCom has been notified.";
+                result+=" ComSec has been notified.";
             }
             else if(detected&&authority==0)result+=" No UniCom authority in this system.";
             if(robbery)record.RobResult=result;else record.TheftResult=result;
