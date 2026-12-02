@@ -92,10 +92,10 @@ namespace UniCom.Prototype
             public int DrivePower=>Profiles[(int)Profile,2];
             public int FirePower=>Profiles[(int)Profile,3];
             internal bool CombatAlert;
-            internal bool HailCompliant,HailPoweredDown,HailAbandoned,HailAbandonAttempted;
+            internal bool HailCompliant,HailPoweredDown,HailAbandoned,HailAbandonAttempted,HailEscapePending,HailForcedEscape;
             internal float HailNextDemand;
             internal long HailCredits=-1;
-            internal bool HailRestrained=>HailCompliant||HailPoweredDown||HailAbandoned;
+            internal bool HailRestrained=>HailCompliant||HailPoweredDown||HailAbandoned||HailEscapePending;
             internal Npc CombatOpponent,InspectionOpponent;
             internal SecurityIncident Incident;
             internal bool DedicatedResponder,SecurityTravel,SecurityTracker;
@@ -510,6 +510,7 @@ namespace UniCom.Prototype
         internal SurrenderResponse DemandSurrender(Npc n,Vector3 playerPosition,ShipDefinition player, float hull,float shields,int firePower,int propulsionPower)
         {
             if(!ContactAvailable(n)||n.HailAbandoned||n.Relativistic||player==null)return SurrenderResponse.Unavailable;
+            if(n.HailEscapePending)return SurrenderResponse.Wait;
             if(n.HailCompliant)return SurrenderResponse.Surrender;
             if(simulationTime<n.HailNextDemand)return SurrenderResponse.Wait;
             n.HailNextDemand=simulationTime+12f;
@@ -534,7 +535,7 @@ namespace UniCom.Prototype
             float pressure=ratio*temperament*reputation*proximity*(trapped?1.5f:mobility)/(1+support);
             if(n.ModuleTowed||pressure>=(civilian?1.35f:3.2f)&&(!n.NeverRetreat||hullFraction<.15f))
             {
-                n.HailCompliant=true;n.HailAbandonAttempted=false;ClearCombatReaction(n);StopNpcDrive(n);
+                n.HailCompliant=true;n.HailAbandonAttempted=false;n.HailForcedEscape=false;ClearCombatReaction(n);StopNpcDrive(n);
                 n.Intent=CombatIntent.Routine;n.EscapeRoute=null;n.CombatAlert=false;n.ModuleHostile=false;n.TestAggressive=false;
                 n.CombatOpponent=null;n.InspectionOpponent=null;n.InspectionUntil=0;n.Path=null;
                 if(n.FleetId>0)
@@ -578,13 +579,13 @@ namespace UniCom.Prototype
         }
         internal void ReleaseSurrendered(Npc n)
         {
-            if(n==null||n.HailAbandoned)return;
+            if(n==null||n.HailAbandoned||n.HailEscapePending)return;
             n.HailCompliant=false;n.HailPoweredDown=false;n.Intent=CombatIntent.Routine;n.DecisionAt=0;n.Path=null;ClearCombatReaction(n);
         }
         private void UpdateSurrendered(Npc n,Vector3 observer,float dt)
         {
             if(n.HailAbandoned||n.ModuleTowed)return;
-            if(!PlayerSecurityAvailable||(n.Position-observer).sqrMagnitude>500f*500f){ReleaseSurrendered(n);return;}
+            if(!n.HailEscapePending&&(!PlayerSecurityAvailable||(n.Position-observer).sqrMagnitude>500f*500f)){ReleaseSurrendered(n);return;}
             if(n.HailPoweredDown){n.Velocity=Vector3.zero;return;}
             Vector3 v=Vector3.MoveTowards(n.Velocity,Vector3.zero,Mathf.Max(2f,n.Definition.brakingThrust/Mathf.Max(1,n.Definition.CurrentMass))*dt);
             n.Position=galaxy.ResolveMovement(n.Position,n.Position+v*dt,Mathf.Max(1.8f,n.Definition.visualLength*.5f),ref v);n.Velocity=v;
@@ -855,7 +856,7 @@ namespace UniCom.Prototype
             if(n.Retired)return;
             ReactorProfile desired=RoutineReactorProfile(n);
             if(n.HailPoweredDown||n.HailAbandoned)desired=ReactorProfile.PoweredDown;
-            else if(n.HailCompliant)desired=ReactorProfile.CivilianAlert;
+            else if(n.HailCompliant||n.HailEscapePending)desired=ReactorProfile.CivilianAlert;
             else if(n.CanRespondToCombat&&n.Incident!=null&&n.SecurityTravel)desired=n.SecurityTracker?ReactorProfile.SecurityInterceptor:ReactorProfile.SecurityTransit;
             else if(n.CanRespondToCombat&&n.Incident!=null&&n.SecurityTracker&&n.Intent!=CombatIntent.Withdraw&&n.Intent!=CombatIntent.Escape)desired=ReactorProfile.SecurityEyesOn;
             else if(n.CanRespondToCombat&&n.Intent!=CombatIntent.Routine)desired=n.Intent==CombatIntent.Escape?(n.EscapeDriving?ReactorProfile.DriveEscape:ReactorProfile.SublightEscape):
@@ -1860,7 +1861,20 @@ namespace UniCom.Prototype
         }
         internal void NoticeNpcThreat(Npc victim,Npc attacker,bool attacked)
         {
-            if(victim==null||victim.Retired||victim.HailRestrained||attacker!=null&&(attacker.Retired||CombatAllies(victim,attacker)))return;
+            if(victim==null||victim.Retired||victim.HailAbandoned||attacker!=null&&(attacker.Retired||CombatAllies(victim,attacker)))return;
+            if(victim.HailEscapePending)return; // Repeated hits cannot restart recognition.
+            if(victim.HailCompliant||victim.HailPoweredDown)
+            {
+                if(!attacked)return;
+                // Break the agreement on actual attack, but retain the physical hold until recognition.
+                victim.HailCompliant=false;victim.HailEscapePending=true;
+                ClearCombatReaction(victim);
+                victim.ReactionReadyAt=simulationTime+UnityEngine.Random.Range(2f,4f);
+                victim.CombatOpponent=attacker;victim.CombatAlert=attacker==null;
+                Retain(victim,PersistenceReason.Attack,125f);
+                CivilianCrimeMessage?.Invoke(victim.Definition.displayName+": You violated our surrender! We are breaking off.");
+                return;
+            }
             if(attacker!=null)
             {
                 if(victim.CombatOpponent!=attacker&&victim.CanRespondToCombat)victim.DecisionAt=0;
@@ -1874,6 +1888,14 @@ namespace UniCom.Prototype
         }
         private void AssessCombat(Npc n,Vector3 observer)
         {
+            if(n.HailEscapePending)
+            {
+                if(n.Retired||!ContactAvailable(n))return;
+                if(simulationTime<n.ReactionReadyAt)return;
+                n.HailEscapePending=false;n.HailPoweredDown=false;n.HailForcedEscape=true;
+                n.ReactionReadyAt=-1f;n.CombatRecognized=true;n.ForceEscapeAfterReaction=false;n.DecisionAt=0;
+                BeginEscape(n);return;
+            }
             if(n.HailRestrained)return;
             if(!ContactAvailable(n)){n.CombatOpponent=null;n.InspectionOpponent=null;ClearCombatReaction(n);return;}
             if(!ContactAvailable(n.CombatOpponent)||CombatAllies(n,n.CombatOpponent))n.CombatOpponent=null;
@@ -1884,7 +1906,7 @@ namespace UniCom.Prototype
             bool visible=CombatTargetAvailable&&(!PlayerCloaked||distance<=25f);
             bool directThreat=n.Incident!=null||opponent!=null||visible&&(n.CombatAlert||n.ModuleHostile||n.TestAggressive||simulationTime<n.ThreatUntil);
             bool threatened=directThreat||n.FleetSupport;
-            if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted&&(n.Authority==Organization.None||n.HailNextDemand>0))return;
+            if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted&&(n.HailForcedEscape||n.Authority==Organization.None||n.HailNextDemand>0))return;
             if(!threatened&&!n.ForceEscapeAfterReaction)
             {
                 // A brief loss of contact cannot restart recognition after repeated attacks.
@@ -1944,7 +1966,7 @@ namespace UniCom.Prototype
         private void AdvanceEscape(Npc n,float dt,Vector3 observer)
         {
             Vector3 away=n.Position-observer;away.y=0;if(away.sqrMagnitude<.01f)away=Vector3.forward;away.Normalize();
-            if(n.EscapeRoute!=null&&n.EscapeIndex>=n.EscapeRoute.Count){StopNpcDrive(n);CombatMove(n,Vector3.zero,dt);if(n.Velocity.magnitude<2f){n.EscapeCompleted=true;n.Intent=CombatIntent.Routine;n.CombatAlert=false;n.ThreatUntil=0;n.Path=null;n.DecisionAt=simulationTime+3f;}return;}
+            if(n.EscapeRoute!=null&&n.EscapeIndex>=n.EscapeRoute.Count){StopNpcDrive(n);CombatMove(n,Vector3.zero,dt);if(n.Velocity.magnitude<2f){n.EscapeCompleted=true;n.HailForcedEscape=false;n.Intent=CombatIntent.Routine;n.CombatAlert=false;n.ThreatUntil=0;n.Path=null;n.DecisionAt=simulationTime+3f;}return;}
             if(n.EscapeRoute==null){
                 n.EscapeIndex=0;
                 for(int i=0;i<7;i++){
@@ -2083,7 +2105,7 @@ namespace UniCom.Prototype
         {
             if(npc.Incident!=null)observer=npc.Incident.LastPosition;else if(ContactAvailable(npc.CombatOpponent))observer=npc.CombatOpponent.Position;
             if(npc.Incident!=null&&npc.SecurityTravel){AdvanceSecurityPursuit(npc,dt);return;}
-            if(npc.NeverRetreat&&(npc.Intent==CombatIntent.Escape||npc.Intent==CombatIntent.Withdraw)){StopNpcDrive(npc);npc.EscapeRoute=null;npc.Intent=CombatIntent.Engage;}
+            if(npc.NeverRetreat&&!npc.HailForcedEscape&&(npc.Intent==CombatIntent.Escape||npc.Intent==CombatIntent.Withdraw)){StopNpcDrive(npc);npc.EscapeRoute=null;npc.Intent=CombatIntent.Engage;}
             if(npc.Intent==CombatIntent.Escape){AdvanceEscape(npc,dt,observer);return;}
             if(npc.Relativistic)StopNpcDrive(npc);
             if(npc.Intent==CombatIntent.Routine){CombatMove(npc,Vector3.zero,dt);return;}
@@ -2572,6 +2594,7 @@ namespace UniCom.Prototype
         private string NpcStatus(WorldTraffic.Npc npc)
         {
             if(npc.HailAbandoned)return "Abandoned";
+            if(npc.HailEscapePending)return "Breaking surrender";
             if(npc.HailPoweredDown)return "Powered down";
             if(npc.HailCompliant)return "Surrendered";
             if(npc.Intent==WorldTraffic.CombatIntent.Escape)return "Fleeing";
@@ -2628,6 +2651,7 @@ namespace UniCom.Prototype
         {
             if (worldTraffic == null) return 0;
             int count = 0;
+            bool showSightRanges=worldTraffic.PlayerWantedLevel>0||worldTraffic.PlayerCrimeSuppressionSeconds(ship.position)>0;
             foreach (var npc in worldTraffic.Ships)
             {
                 if (!WorldTraffic.ContactAvailable(npc)) continue;
@@ -2637,7 +2661,7 @@ namespace UniCom.Prototype
                 if (!RadarNpcVisible(npc)) continue;
                 delta=SensorDelta(delta);
                 float x = cx + delta.x * scale, y = cy - delta.z * scale;
-                if (worldTraffic.PlayerWantedLevel>0&&npc.Authority!=WorldTraffic.Organization.None&&!npc.TestEnemy&&npc.TestBattleSide==0&&!npc.HailRestrained)
+                if (showSightRanges&&npc.Authority!=WorldTraffic.Organization.None&&!npc.TestEnemy&&npc.TestBattleSide==0&&!npc.HailRestrained&&!npc.Relativistic)
                 {
                     float radius=Mathf.Min(WorldTraffic.VisualSightRange,npc.Definition.sensorRange)*scale;
                     if(x+radius>=0&&x-radius<=width&&y+radius>=0&&y-radius<=height)
