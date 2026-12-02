@@ -305,7 +305,7 @@ namespace UniCom.Prototype
         }
         private void StartNpcCycle(WorldTraffic.Npc n)
         {
-            if(Time.time<n.ModuleStunnedUntil||ModuleActive("cloak")&&Vector3.Distance(ship.position,n.Position)>25f)return;
+            if(!n.CanRespondToCombat||Time.time<n.ModuleStunnedUntil||ModuleActive("cloak")&&Vector3.Distance(ship.position,n.Position)>25f)return;
             n.CombatAlert=true;
             if(n.Intent==WorldTraffic.CombatIntent.Escape||n.Relativistic)return;
             InitDroneNpc(n);
@@ -327,7 +327,7 @@ namespace UniCom.Prototype
             if(worldTraffic==null)return;
             foreach(var n in worldTraffic.Ships){
                 var target=n.CombatOpponent;
-                if(n.Incident!=null&&!n.Incident.Contact||!WorldTraffic.ContactAvailable(n)||!WorldTraffic.ContactAvailable(target)||n.Relativistic||target.Relativistic||n.Intent==WorldTraffic.CombatIntent.Escape||Time.time<n.ModuleStunnedUntil||Vector3.Distance(n.Position,target.Position)>n.FireRange)continue;
+                if(!n.CanRespondToCombat||n.Incident!=null&&!n.Incident.Contact||!WorldTraffic.ContactAvailable(n)||!WorldTraffic.ContactAvailable(target)||n.Relativistic||target.Relativistic||n.Intent==WorldTraffic.CombatIntent.Escape||Time.time<n.ModuleStunnedUntil||Vector3.Distance(n.Position,target.Position)>n.FireRange)continue;
                 InitDroneNpc(n);InitDroneNpc(target);
                 if(Time.time<n.CombatNextAttack||n.CombatDrones<=0)continue;
                 var order=n.Intent==WorldTraffic.CombatIntent.Engage?CombatOrder.Attack:n.Intent==WorldTraffic.CombatIntent.Defend||n.Intent==WorldTraffic.CombatIntent.Withdraw?CombatOrder.Defend:CombatOrder.Balanced;
@@ -340,6 +340,7 @@ namespace UniCom.Prototype
                 var defence=npcOrders.TryGetValue(target,out var existing)?existing:CombatOrder.Attack;
                 float damage=ResolveFire(attack*n.Definition.offensiveEfficiency,ref target.CombatDefencePool,defence,order)*PenetratingDamageMultiplier;
                 if(damage<=0)continue;
+                worldTraffic.NoticeNpcThreat(target,n,true);
                 if(target.Authority!=WorldTraffic.Organization.None&&n.Authority==WorldTraffic.Organization.None)worldTraffic.ReportNpcCrime(n,target);
                 if(target.Visual!=null)HitDroneNpc(target,damage,n.Position-target.Position);
                 else{

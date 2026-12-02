@@ -331,6 +331,18 @@ namespace UniCom.Prototype
             foreach(var n in stale)directionalNpcBatteries.Remove(n);
             foreach(var n in worldTraffic.Ships){
                 if(!DroneTargetValid(n)||n.HailRestrained||n.SecurityTravel||n.Relativistic||Time.time<n.ModuleStunnedUntil||n.ModuleTowed)continue;
+                if(!n.CanRespondToCombat)
+                {
+                    // An incoming targeted guided weapon can be recognized before impact, without reporting a crime.
+                    if(!n.ReactionPending)foreach(var incoming in directionalShots)
+                    {
+                        if(incoming.target!=n||incoming.turn<=0||incoming.delay>0||incoming.remaining<=0||incoming.owner==n)continue;
+                        if(incoming.owner!=null&&(incoming.owner.Retired||WorldTraffic.CombatAllies(n,incoming.owner)))continue;
+                        if(Vector3.Distance(n.Position,incoming.position)>Mathf.Min(n.Definition.sensorRange,n.FireRange))continue;
+                        worldTraffic.NoticeNpcThreat(n,incoming.owner,false);break;
+                    }
+                    continue;
+                }
                 var opponent=n.CombatOpponent;
                 bool npcTarget=WorldTraffic.ContactAvailable(opponent);
                 bool playerTarget=!npcTarget&&available&&(engagedNpcs.Contains(n)||n.TestAggressive||n.ModuleHostile)&&(!ModuleActive("cloak")||Vector3.Distance(n.Position,ship.position)<=25f);
@@ -401,7 +413,11 @@ namespace UniCom.Prototype
                             if(newlyEngaged){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.TestEnemy)hit.TestAggressive=true;}
                             if(damage>0&&worldTraffic.ReportPlayerAssault(hit,ship.position,out var witness))Log(ShipLog.Category.Warning,witness.Authority+" "+witness.Definition.displayName+" witnessed an unlawful attack ("+Vector3.Distance(ship.position,witness.Position).ToString("0")+" SU). Wanted status applied.");
                         }
-                        else if(!shot.owner.Retired&&hit.CombatOpponent!=shot.owner&&!WorldTraffic.CombatAllies(hit,shot.owner)){hit.CombatOpponent=shot.owner;hit.DecisionAt=0;worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.Authority!=WorldTraffic.Organization.None&&shot.owner.Authority==WorldTraffic.Organization.None&&!(hit.TestBattleSide!=0&&shot.owner.TestBattleSide!=0))worldTraffic.ReportNpcCrime(shot.owner,hit);}
+                        else if(!shot.owner.Retired&&!WorldTraffic.CombatAllies(hit,shot.owner)){
+                            bool newOpponent=hit.CombatOpponent!=shot.owner;
+                            if(damage>0)worldTraffic.NoticeNpcThreat(hit,shot.owner,true);
+                            if(newOpponent){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.Authority!=WorldTraffic.Organization.None&&shot.owner.Authority==WorldTraffic.Organization.None&&!(hit.TestBattleSide!=0&&shot.owner.TestBattleSide!=0))worldTraffic.ReportNpcCrime(shot.owner,hit);}
+                        }
                         HitDroneNpc(hit,damage,-shot.direction,shot.owner==null);
                     }else if(!interceptedShot&&shot.owner!=null&&available)droneDurability.ApplyDamage(damage,-shot.direction);
                 }

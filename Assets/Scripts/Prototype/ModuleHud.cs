@@ -200,6 +200,7 @@ namespace UniCom.Prototype
             if(worldTraffic!=null)foreach(var n in worldTraffic.Ships){
                 if(n.Retired||!n.Relativistic||Vector3.Distance(n.Position,interdictCenter)>150)continue;
                 n.Relativistic=false;n.Spool=0;n.ModuleStunnedUntil=Time.time+2;n.ModuleHostile=true;
+                worldTraffic.NoticeNpcThreat(n,null,false);
             }
         }
         private void ResolveInspection(WorldTraffic.Npc n){
@@ -216,7 +217,7 @@ namespace UniCom.Prototype
             n.InspectionUntil=0;n.InspectionReady=Time.time+worldTraffic.InspectionCooldown(n);n.ModuleHostile=true;engagedNpcs.Add(n);
             worldTraffic.ReportPlayerCrime(n,ship.position,WorldTraffic.CrimeOffence.Smuggling);
             AdjustStandingFromGameplay(-1,"Detected contraband");
-            Log(ShipLog.Category.Warning,n.Authority+" detected "+(stolen?"locally stolen cargo":"contraband")+". Hostile response initiated.");
+            Log(ShipLog.Category.Warning,n.Authority+" detected "+(stolen?"locally stolen cargo":"contraband")+". Offence reported.");
         }
         private void UpdateInspectionVisuals(){
             if(worldTraffic==null)return;
