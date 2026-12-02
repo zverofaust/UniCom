@@ -1289,7 +1289,6 @@ namespace UniCom.Prototype
                 
                 false) return;
             Vector2 local = e.mousePosition - radar.position;
-            selectedProbe=false;
             if(ModuleActive("probe")&&Vector3.Distance(ship.position,probePosition)<=BaseSensorRange){Vector3 pd=SensorDelta(probePosition-center);if(Vector2.Distance(local,new Vector2(radar.width*.5f+pd.x*scale,radar.height*.5f-pd.z*scale))<=7f){SelectProbe(true);e.Use();return;}}
             GalaxyChunkPrototype.Body nearest = null;
             float best = float.MaxValue;
@@ -1307,25 +1306,26 @@ namespace UniCom.Prototype
                 nearest = body;
                 best = dist;
             }
-            if((nearest==null||nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station)&&SelectRecoverableAt(local,center,scale,radar)){e.Use();return;}
+            var previousRecoverable=selectedRecoverable;
+            if((nearest==null||nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station)&&SelectRecoverableAt(local,center,scale,radar)){
+                selectedProbe=false;selectionFromSensors=true;e.Use();return;
+            }
+            selectedRecoverable=previousRecoverable;
             var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f+(ship.position.x-center.x)*scale, radar.height * 0.5f-(ship.position.z-center.z)*scale, BaseSensorRange, radarFiltersOnly: true);
             if (npc != null && (nearest==null||nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station))
             {
+                selectedRecoverable=null;selectedProbe=false;
                 SelectNpc(npc);
                 selectionFromSensors = true;
                 e.Use(); return;
             }
-            selectedNpc = null;
-            selectionFromSensors = true;
             if (nearest == null)
             {
-                selectedNavigationBody = null;
                 if (!DirectionalManual && (sensorExpanded ? sensorClickCount : e.clickCount) >= 2)
                 {
                     Vector3 point = center + Quaternion.Euler(0,SensorHeading,0)*new Vector3(
                         (local.x - radar.width * 0.5f) / scale, 0f,
                         -(local.y - radar.height * 0.5f) / scale);
-                    selectedNavigationBody = null;
                     if (teleportEnabled && !IsDocked) TeleportTo(point);
                     else NavigateToPoint(point);
                     e.Use();
@@ -1333,6 +1333,7 @@ namespace UniCom.Prototype
                 e.Use();
                 return;
             }
+            selectedNpc=null;selectedRecoverable=null;selectedProbe=false;selectionFromSensors=true;
             if (teleportEnabled && (sensorExpanded ? sensorClickCount : e.clickCount) >= 2 && !IsDocked)
             {
                 selectedNavigationBody = nearest;
@@ -1348,7 +1349,6 @@ namespace UniCom.Prototype
             if (e.type != (starmapExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
                 !map.Contains(e.mousePosition) || (!starmapExpanded&&e.mousePosition.x>map.xMax-22) || OverGlobalDevtools(e.mousePosition)) return;
             if(HandleModuleMapClick(map,bounds))return;
-            selectedProbe=false;
             if(ModuleActive("probe")){Vector2 pp=new Vector2(map.x+(probePosition.x-bounds.xMin)/bounds.width*map.width,map.y+(bounds.yMax-probePosition.z)/bounds.height*map.height);if(Vector2.Distance(e.mousePosition,pp)<=7f){SelectProbe(false);e.Use();return;}}
             GalaxyChunkPrototype.Body nearest = null;
             float best = 7f;
@@ -1368,26 +1368,16 @@ namespace UniCom.Prototype
                 float dist = Vector2.Distance(e.mousePosition, p);
                 if (dist < best) { best = dist; nearest = end; }
             }
-            selectedNpc = null;
-            selectionFromSensors = false;
+            if (nearest!=null){selectedNpc=null;selectedRecoverable=null;selectedProbe=false;selectionFromSensors=false;selectedNavigationBody=nearest;}
             if (teleportEnabled && (starmapExpanded ? starmapClickCount : e.clickCount) >= 2 && !IsDocked)
             {
-                selectedNavigationBody=nearest;
                 Vector3 point=new Vector3(bounds.xMin+(e.mousePosition.x-map.x)/map.width*bounds.width,
                     0f,bounds.yMax-(e.mousePosition.y-map.y)/map.height*bounds.height);
                 TeleportTo(nearest!=null?ArrivalPoint(nearest):point);
                 e.Use();
                 return;
             }
-            if (nearest == null)
-            {
-                selectedNavigationBody = null;
-                e.Use();
-                return;
-            }
-            selectedRecoverable=null;
-            // The starmap selects systems; autopilot is engaged by its button.
-            selectedNavigationBody = nearest;
+            // Empty map clicks leave the previous selection intact.
             e.Use();
         }
 
@@ -1774,6 +1764,7 @@ namespace UniCom.Prototype
             if(sensorExpanded || starmapExpanded || (IsDocked&&!dockingWindowMinimized))return;
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
             DrawWorldSelectionIndicator();
+            if(Event.current.type==EventType.Repaint)DrawWorldDirectionIndicators();
 
         }
         private bool developmentNightShadows = true;
@@ -2094,6 +2085,136 @@ namespace UniCom.Prototype
             return bestBody;
         }
 
+        // RMB is a tap-to-clear or a sustained/dragged steering gesture.
+        private const float RightMouseHoldTime=.18f;
+        private const float RightMouseDragPixels=8f;
+        private bool rightSelectionDown,rightSelectionWorld,rightSelectionHeld;
+        private float rightSelectionTime;
+        private Vector2 rightSelectionStart;
+        private bool RightMouseSteering=>rightSelectionDown&&rightSelectionWorld&&rightSelectionHeld&&
+            Mouse.current!=null&&Mouse.current.rightButton.isPressed;
+
+        private bool SelectionMapPointer(Vector2 gui)
+        {
+            if(OverGlobalDevtools(gui)||hudEditing)return false;
+            // Respect the topmost floating window before considering a HUD map.
+            for(int i=windowOrder.Count-1;i>=0;i--){
+                int id=windowOrder[i];
+                if(!WindowVisible(id)||!WindowRect(id).Contains(gui))continue;
+                return (id==1||id==2)&&ExpandedRadarViewport(WindowRect(id)).Contains(gui);
+            }
+            if(!UnifiedFlight)return false;
+            Rect sensor=SensorPanelRect(),star=StarmapPanelRect();
+            return new Rect(sensor.x+3,sensor.y+3,Mathf.Max(0,sensor.width-6),Mathf.Max(0,sensor.height-6)).Contains(gui)||
+                informationTab==1&&new Rect(star.x+3,star.y+3,Mathf.Max(0,star.width-6),Mathf.Max(0,star.height-6)).Contains(gui);
+        }
+
+        private bool SelectionWorldPointer(Vector2 gui)
+        {
+            return !IsDocked&&!sensorExpanded&&!starmapExpanded&&!hudEditing&&
+                new Rect(0,0,Screen.width,Mathf.Max(0,Screen.height-HudHeight)).Contains(gui)&&
+                !WeaponPointerOverHud(gui);
+        }
+
+        private void UpdateSelectionRightClick()
+        {
+            var mouse=Mouse.current;
+            if(mouse==null||!Application.isFocused||!galaxyStarted||ship==null||freecamActive||
+                playerWrecked||jumpTransitActive||stationManeuverActive||injectFundsOpen){
+                rightSelectionDown=rightSelectionWorld=rightSelectionHeld=false;return;
+            }
+            Vector2 pointer=mouse.position.ReadValue();
+            Vector2 gui=new Vector2(pointer.x,Screen.height-pointer.y);
+            if(mouse.rightButton.wasPressedThisFrame){
+                rightSelectionWorld=SelectionWorldPointer(gui);
+                rightSelectionDown=rightSelectionWorld||SelectionMapPointer(gui);
+                rightSelectionHeld=false;rightSelectionTime=Time.unscaledTime;rightSelectionStart=pointer;
+            }
+            if(!rightSelectionDown)return;
+            if(Time.unscaledTime-rightSelectionTime>=RightMouseHoldTime||
+                (pointer-rightSelectionStart).sqrMagnitude>=RightMouseDragPixels*RightMouseDragPixels)
+                rightSelectionHeld=true;
+            if(mouse.rightButton.wasReleasedThisFrame){
+                if(!rightSelectionHeld&&(rightSelectionWorld?SelectionWorldPointer(gui):SelectionMapPointer(gui))){
+                    selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectedProbe=false;
+                    selectionFromSensors=false;lastWorldClickTime=-10f;
+                }
+                rightSelectionDown=rightSelectionWorld=rightSelectionHeld=false;
+            }else if(!mouse.rightButton.isPressed)
+                rightSelectionDown=rightSelectionWorld=rightSelectionHeld=false;
+        }
+
+        private void DrawWorldDirectionIndicators()
+        {
+            if(!UnifiedFlight||hudEditing||jumpTransitActive||viewCamera==null||ship==null||radarPixel==null)return;
+            Rect viewport=new Rect(0,0,Screen.width,Mathf.Max(0,Screen.height-HudHeight));
+            if(viewport.width<80||viewport.height<80)return;
+            float rangeSquared=BaseSensorRange*BaseSensorRange;
+            Color hostile=new Color(1f,.22f,.22f,.95f);
+            bool selectedHostile=false;
+            if(worldTraffic!=null)
+                foreach(var npc in worldTraffic.Ships){
+                    if(!ShipContactAvailable(npc)||!SensorHostile(npc))continue;
+                    Vector3 point=NpcPosition(npc);
+                    if((point-ship.position).sqrMagnitude>rangeSquared)continue;
+                    if(npc==selectedNpc){selectedHostile=true;continue;}
+                    DrawOffscreenChevron(viewport,point,npc.Definition.visualLength*.5f,hostile,false);
+                }
+            if(ProbeSelected)DrawOffscreenChevron(viewport,probePosition,0f,Color.white,false);
+            else if(selectedRecoverable!=null)DrawOffscreenChevron(viewport,selectedRecoverable.position,0f,Color.white,false);
+            else if(ShipContactAvailable(selectedNpc)&&worldTraffic!=null)
+                DrawOffscreenChevron(viewport,NpcPosition(selectedNpc),selectedNpc.Definition.visualLength*.5f,Color.white,selectedHostile);
+            else if(selectedNavigationBody!=null)
+                DrawOffscreenChevron(viewport,selectedNavigationBody.Position,selectedNavigationBody.Radius,Color.white,false);
+        }
+
+        private void DrawOffscreenChevron(Rect viewport,Vector3 world,float radius,Color tint,bool selectedHostile)
+        {
+            Vector3 projected=viewCamera.WorldToScreenPoint(world);
+            Vector2 point=new Vector2(projected.x,Screen.height-projected.y);
+            if(float.IsNaN(point.x)||float.IsNaN(point.y)||float.IsInfinity(point.x)||float.IsInfinity(point.y))return;
+            float pixels=radius>0f?Mathf.Abs(viewCamera.WorldToScreenPoint(world+viewCamera.transform.right*radius).x-projected.x):0f;
+            // Do not mark contacts which are still partly visible in the flight viewport.
+            if(projected.z>0f&&projected.z<viewCamera.farClipPlane&&
+                point.x+pixels>=viewport.xMin&&point.x-pixels<=viewport.xMax&&
+                point.y+pixels>=viewport.yMin&&point.y-pixels<=viewport.yMax)return;
+            Vector2 delta=point-viewport.center;
+            if(delta.sqrMagnitude<.01f)return;
+            Vector2 direction=delta.normalized;
+            float x=(viewport.width*.5f-22f)/Mathf.Max(.0001f,Mathf.Abs(direction.x));
+            float y=(viewport.height*.5f-22f)/Mathf.Max(.0001f,Mathf.Abs(direction.y));
+            Vector2 center=viewport.center+direction*Mathf.Min(x,y);
+            // Move inward along the same bearing when floating panels obscure an edge.
+            for(int i=0;i<24&&DirectionMarkerObscured(center);i++)center-=direction*14f;
+            if(!viewport.Contains(center)||Vector2.Dot(center-viewport.center,direction)<0f||DirectionMarkerObscured(center))return;
+            if(selectedHostile)DrawDirectionChevron(center-direction*13f,direction,new Color(1f,.22f,.22f,.95f));
+            DrawDirectionChevron(center,direction,tint);
+        }
+
+        private bool DirectionMarkerObscured(Vector2 point)
+        {
+            return WeaponPointerOverHud(point)||WeaponPointerOverHud(point+new Vector2(10,10))||
+                WeaponPointerOverHud(point-new Vector2(10,10))||
+                WeaponPointerOverHud(point+new Vector2(10,-10))||WeaponPointerOverHud(point+new Vector2(-10,10));
+        }
+
+        private void DrawDirectionChevron(Vector2 center,Vector2 direction,Color tint)
+        {
+            Vector2 side=new Vector2(-direction.y,direction.x);
+            Vector2 tip=center+direction*7f,left=center-direction*7f+side*7f,right=center-direction*7f-side*7f;
+            DrawDirectionSegment(left,tip,4f,Color.black);DrawDirectionSegment(right,tip,4f,Color.black);
+            DrawDirectionSegment(left,tip,2f,tint);DrawDirectionSegment(right,tip,2f,tint);
+        }
+
+        private void DrawDirectionSegment(Vector2 a,Vector2 b,float width,Color tint)
+        {
+            int steps=Mathf.Max(1,Mathf.CeilToInt(Vector2.Distance(a,b)));
+            for(int i=0;i<=steps;i++){
+                Vector2 point=Vector2.Lerp(a,b,i/(float)steps);
+                DrawRadarLine(new Rect(point.x-width*.5f,point.y-width*.5f,width,width),tint);
+            }
+        }
+
         private float lastWorldClickTime = -10f;
         private Vector2 lastWorldClickPosition;
         private const float WorldDoubleClickWindow = 0.5f;
@@ -2140,7 +2261,9 @@ namespace UniCom.Prototype
                 Vector2.Distance(position, lastWorldClickPosition) <= WorldDoubleClickTolerance;
             lastWorldClickTime = DirectionalManual?-10f:now;
             lastWorldClickPosition = position;
-            if(SelectWorldRecoverable(position)){lastWorldClickTime=-10f;return;}
+            var previousRecoverable=selectedRecoverable;
+            if(SelectWorldRecoverable(position)){selectedProbe=false;lastWorldClickTime=-10f;return;}
+            selectedRecoverable=previousRecoverable;
             if (worldTraffic != null)
             {
                 WorldTraffic.Npc closest = null;
@@ -2159,21 +2282,21 @@ namespace UniCom.Prototype
                 }
                 if (closest != null)
                 {
+                    selectedRecoverable=null;selectedProbe=false;selectionFromSensors=false;
                     SelectNpc(closest);
                     lastWorldClickTime = -10f;
                     return;
                 }
             }
-            selectedNpc = null;
             GalaxyChunkPrototype.Body clickedBody = WorldBodyAt(position);
             if (clickedBody != null)
             {
+                selectedRecoverable=null;selectedProbe=false;selectionFromSensors=false;
                 SelectNavigationBody(clickedBody, doubleClick && !relativisticDriveEngaged &&
                     !relativisticDecelerating);
                 if (doubleClick) lastWorldClickTime = -10f;
                 return;
             }
-            selectedNavigationBody = null;
             if (!doubleClick) return;
             lastWorldClickTime = -10f;
             // Object inspection remains available at FTL, but world-space
@@ -2192,7 +2315,6 @@ namespace UniCom.Prototype
                 if (Vector3.Distance(point, body.Position) < body.Radius + 5f)
                     return;
             }
-            selectedNavigationBody = null;
             NavigateToPoint(point);
         }
 
