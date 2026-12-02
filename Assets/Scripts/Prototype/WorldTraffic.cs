@@ -606,6 +606,7 @@ namespace UniCom.Prototype
         private void AssignIncident(Npc n,SecurityIncident incident){
             if(n.HailRestrained||n.TestBattleSide!=0||n.Authority==Organization.None||!ContactAvailable(n)||n.Incident==incident)return;
             n.Incident=incident;n.CombatOpponent=incident.Suspect;
+            if(n.CanRespondToCombat)n.DecisionAt=0;
             RequestCombatReaction(n);
             n.SecurityTracker=n.Definition.shipType=="corvette"||n.Definition.shipType=="frigate";
             n.SecurityRoute=null;n.SecurityNextPlan=0;n.SecuritySearchIndex=0;
@@ -850,7 +851,7 @@ namespace UniCom.Prototype
             if(n.HailPoweredDown||n.HailAbandoned)desired=ReactorProfile.PoweredDown;
             else if(n.HailCompliant)desired=ReactorProfile.CivilianAlert;
             else if(n.CanRespondToCombat&&n.Incident!=null&&n.SecurityTravel)desired=n.SecurityTracker?ReactorProfile.SecurityInterceptor:ReactorProfile.SecurityTransit;
-            else if(n.CanRespondToCombat&&n.Incident!=null&&n.SecurityTracker&&n.Intent!=CombatIntent.Withdraw)desired=ReactorProfile.SecurityEyesOn;
+            else if(n.CanRespondToCombat&&n.Incident!=null&&n.SecurityTracker&&n.Intent!=CombatIntent.Withdraw&&n.Intent!=CombatIntent.Escape)desired=ReactorProfile.SecurityEyesOn;
             else if(n.CanRespondToCombat&&n.Intent!=CombatIntent.Routine)desired=n.Intent==CombatIntent.Escape?(n.EscapeDriving?ReactorProfile.DriveEscape:ReactorProfile.SublightEscape):
                 n.Intent==CombatIntent.Withdraw||n.Intent==CombatIntent.Defend?ReactorProfile.DefensiveCombat:
                 n.Intent==CombatIntent.Pursue?ReactorProfile.Interception:
@@ -1836,6 +1837,7 @@ namespace UniCom.Prototype
         {
             if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted)return;
             StopNpcDrive(n);n.Intent=CombatIntent.Escape;n.EscapeUntil=simulationTime+18f;
+            n.SecurityTravel=false;n.SecurityRoute=null;
             n.EscapeRoute=null;n.EscapeDriving=false;n.EscapeCompleted=false;n.Path=null;
         }
         private void RequestCombatReaction(Npc n,bool forceEscape=false)
@@ -1853,7 +1855,11 @@ namespace UniCom.Prototype
         internal void NoticeNpcThreat(Npc victim,Npc attacker,bool attacked)
         {
             if(victim==null||victim.Retired||victim.HailRestrained||attacker!=null&&(attacker.Retired||CombatAllies(victim,attacker)))return;
-            if(attacker!=null)victim.CombatOpponent=attacker;
+            if(attacker!=null)
+            {
+                if(victim.CombatOpponent!=attacker&&victim.CanRespondToCombat)victim.DecisionAt=0;
+                victim.CombatOpponent=attacker;
+            }
             else victim.CombatAlert=true;
             victim.ThreatUntil=Mathf.Max(victim.ThreatUntil,simulationTime+6f);
             bool commercialEscape=attacked&&victim.Authority==Organization.None&&!victim.TestEnemy&&victim.Affiliation!=Npc.Allegiance.Pirate&&

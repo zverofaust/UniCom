@@ -341,18 +341,18 @@ namespace UniCom.Prototype
                         if(Vector3.Distance(n.Position,incoming.position)>Mathf.Min(n.Definition.sensorRange,n.FireRange))continue;
                         worldTraffic.NoticeNpcThreat(n,incoming.owner,false);break;
                     }
-                    continue;
+                    // Existing mounts still tick reloads/beam timers with firing disabled.
                 }
                 var opponent=n.CombatOpponent;
                 bool npcTarget=WorldTraffic.ContactAvailable(opponent);
                 bool playerTarget=!npcTarget&&available&&(engagedNpcs.Contains(n)||n.TestAggressive||n.ModuleHostile)&&(!ModuleActive("cloak")||Vector3.Distance(n.Position,ship.position)<=25f);
-                bool attack=(npcTarget&&DroneTargetValid(opponent)||playerTarget)&&n.Intent!=WorldTraffic.CombatIntent.Escape&&(n.Incident==null||n.Incident.Contact);
+                bool attack=n.CanRespondToCombat&&(npcTarget&&DroneTargetValid(opponent)||playerTarget)&&n.Intent!=WorldTraffic.CombatIntent.Escape&&(n.Incident==null||n.Incident.Contact);
                 if(!attack&&!directionalNpcBatteries.ContainsKey(n))continue;
                 if(!directionalNpcBatteries.TryGetValue(n,out var battery)){battery=new DirectionalBattery(n.Definition.id);directionalNpcBatteries[n]=battery;}
                 Vector3 targetPoint=npcTarget&&opponent.Visual!=null?opponent.Visual.position:ship.position;
                 foreach(var m in battery.mounts){
                     Vector3 aim=targetPoint;var target=npcTarget?opponent:null;bool enabled=attack;
-                    if(m.authored.weapon==WeaponKind.Flak&&n.Intent!=WorldTraffic.CombatIntent.Escape){
+                    if(n.CanRespondToCombat&&m.authored.weapon==WeaponKind.Flak&&n.Intent!=WorldTraffic.CombatIntent.Escape){
                         float best=m.state.Definition.Range;
                         foreach(var incoming in directionalShots){
                             if(incoming.owner==n||incoming.turn<=0||incoming.delay>0||incoming.remaining<=0)continue;
