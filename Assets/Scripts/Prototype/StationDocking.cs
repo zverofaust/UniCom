@@ -160,6 +160,7 @@ namespace UniCom.Prototype
                 case GalaxyChunkPrototype.StationArchetype.CommercialHub:
                     return "Logo_Station_Commercial";
                 case GalaxyChunkPrototype.StationArchetype.PirateHaven:
+                    return GalaxyChunkPrototype.PirateOutfitLogoName(station.Outfit);
                 case GalaxyChunkPrototype.StationArchetype.BanditOutpost:
                     return "Logo_Outlaw"; // optional artwork; existing fallback if unavailable
                 default:
@@ -181,7 +182,7 @@ namespace UniCom.Prototype
                 case GalaxyChunkPrototype.StationArchetype.Shipyard: return "Ironclad Inc.";
                 case GalaxyChunkPrototype.StationArchetype.ResearchOutpost: return "GAIA Biomedical";
                 case GalaxyChunkPrototype.StationArchetype.CommercialHub: return "Trade Dominion";
-                case GalaxyChunkPrototype.StationArchetype.PirateHaven: return "Pirates";
+                case GalaxyChunkPrototype.StationArchetype.PirateHaven: return GalaxyChunkPrototype.PirateOutfitName(station.Outfit);
                 case GalaxyChunkPrototype.StationArchetype.BanditOutpost: return "Bandits";
                 default: return "UniCom";
             }

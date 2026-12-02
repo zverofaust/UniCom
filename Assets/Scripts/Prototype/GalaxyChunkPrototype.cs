@@ -8,6 +8,29 @@ namespace UniCom.Prototype
     public sealed class GalaxyChunkPrototype
     {
         public enum BodyKind { Star, RockyPlanet, GasGiant, Moon, Station, JumpBridge, Wormhole }
+        // Organizational identity within the Pirate faction, never a separate
+        // Standing, allegiance or hostility category.
+        public enum PirateOutfit { None, JollyRogers, Reavers, VoidAngels }
+        public static string PirateOutfitName(PirateOutfit outfit)
+        {
+            switch(outfit)
+            {
+                case PirateOutfit.JollyRogers:return "The Jolly Rogers";
+                case PirateOutfit.Reavers:return "The Reavers";
+                case PirateOutfit.VoidAngels:return "The Void Angels";
+                default:return "Pirates";
+            }
+        }
+        public static string PirateOutfitLogoName(PirateOutfit outfit)
+        {
+            switch(outfit)
+            {
+                case PirateOutfit.JollyRogers:return "Logo_Pirate_JollyRogers";
+                case PirateOutfit.Reavers:return "Logo_Pirate_Reavers";
+                case PirateOutfit.VoidAngels:return "Logo_Pirate_VoidAngels";
+                default:return "Logo_Outlaw";
+            }
+        }
         public enum StationArchetype
         {
             MiningStation, VolatileExtractionPlant, ManufacturingFacility,
@@ -177,6 +200,7 @@ namespace UniCom.Prototype
             public char PlanetClass;
             public int StationVisualType;
             public StationArchetype StationType;
+            public PirateOutfit Outfit;
             // 0 = uncolonized; 1-5 = development level. Station.Parent references this body.
             public int ColonyLevel;
             // System summary, populated on the star after procedural station placement.
@@ -603,11 +627,20 @@ namespace UniCom.Prototype
 
         private void GeneratePirateHavens(JumpNetworkPrototype network)
         {
-            int target=RequestedStarCount>=1000?5:RequestedStarCount>=500?3:RequestedStarCount>=100?1:0;
-            if(target==0)return;
+            // Every galaxy size has one Haven per Pirate Outfit.
+            const int target=3;
             var random=new System.Random(unchecked(GalaxySeed ^ 0x50495241));
             // Keep names independent of the orbital and system-selection rolls.
             var nameRandom=new System.Random(unchecked(GalaxySeed ^ 0x48415645));
+            // Shuffle a separate outfit roster; assignment cannot perturb placement
+            // or name rolls, and successful placements cannot duplicate outfits.
+            var outfitRandom=new System.Random(unchecked(GalaxySeed ^ 0x4F555446));
+            var outfits=new[]{PirateOutfit.JollyRogers,PirateOutfit.Reavers,PirateOutfit.VoidAngels};
+            for(int i=outfits.Length-1;i>0;i--)
+            {
+                int j=outfitRandom.Next(i+1);
+                var swap=outfits[i];outfits[i]=outfits[j];outfits[j]=swap;
+            }
             var availableNames=new List<string>(PirateHavenNames);
             var usedNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var body in Bodies)usedNames.Add(body.Name);
@@ -664,6 +697,7 @@ namespace UniCom.Prototype
                 var options=hosts[best];
                 int nameIndex=nameRandom.Next(availableNames.Count);
                 string havenName=availableNames[nameIndex];
+                PirateOutfit outfit=outfits[placed.Count];
                 int start=random.Next(options.Count);
                 bool success=false;
                 for(int h=0;h<options.Count && !success;h++)
@@ -672,7 +706,7 @@ namespace UniCom.Prototype
                     float angle=(float)(random.NextDouble()*360);
                     for(int attempt=0;attempt<72 && !success;attempt++)
                         success=AddStation(host,best,havenName,angle+attempt*137.50776f,
-                            (attempt/24)*110f,StationArchetype.PirateHaven);
+                            (attempt/24)*110f,StationArchetype.PirateHaven,outfit);
                 }
                 if(!success)continue;
                 availableNames.RemoveAt(nameIndex);
@@ -682,11 +716,15 @@ namespace UniCom.Prototype
                 // or development to the host system.
                 Stars[best].StationCount++;
                 Stars[best].PirateHavenCount++;
-                Debug.Log("UniCom Pirate Haven: "+havenName+" | "+Stars[best].Name+" | "+RegionName(RawRegion(Stars[best].Position)));
+                Debug.Log("UniCom Pirate Haven: "+havenName+" | "+PirateOutfitName(outfit)+" | "+Stars[best].Name+" | "+RegionName(RawRegion(Stars[best].Position)));
             }
             if(placed.Count!=target)
+            {
+                var missing=new List<string>();
+                for(int i=placed.Count;i<outfits.Length;i++)missing.Add(PirateOutfitName(outfits[i]));
                 Debug.LogWarning("UniCom Pirate Haven generation: "+placed.Count+"/"+target+
-                    "; not enough eligible isolated systems or clear orbits.");
+                    "; not enough eligible isolated systems or clear orbits. Missing outfits: "+string.Join(", ",missing));
+            }
             else Debug.Log("UniCom Pirate Haven generation: "+placed.Count+"/"+target);
         }
 
@@ -914,7 +952,7 @@ namespace UniCom.Prototype
         }
 
         private bool AddStation(Body host, int system, string name, float angleDegrees,
-            float extraOrbit = 0f, StationArchetype? archetype = null)
+            float extraOrbit = 0f, StationArchetype? archetype = null, PirateOutfit outfit = PirateOutfit.None)
         {
             // Outlaw stations have no colonial host requirement; the separate
             // generator validates isolation, authority and host eligibility.
@@ -927,7 +965,8 @@ namespace UniCom.Prototype
             // Assign the archetype before Add creates its artwork.
             StationArchetype type=capital?StationArchetype.TerminusStation:
                 archetype??ChooseStationArchetype(host);
-            Add(BodyKind.Station,pos,28f,system,capital?"Unity Stardock":name,host,stationType:type);
+            Body station=Add(BodyKind.Station,pos,28f,system,capital?"Unity Stardock":name,host,stationType:type);
+            if(type==StationArchetype.PirateHaven)station.Outfit=outfit;
             return true;
         }
 

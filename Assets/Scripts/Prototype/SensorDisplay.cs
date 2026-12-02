@@ -548,7 +548,8 @@ namespace UniCom.Prototype
         private void DrawCompactNpc(Rect p)
         {
             var n=selectedNpc;InitDroneNpc(n);bool identified=identifiedShips.Contains(n);
-            string affiliation=n.Authority==WorldTraffic.Organization.None?n.Affiliation.ToString():
+            string affiliation=n.Authority==WorldTraffic.Organization.None?
+                (n.Affiliation==WorldTraffic.Npc.Allegiance.Pirate?GalaxyChunkPrototype.PirateOutfitName(n.Outfit):n.Affiliation.ToString()):
                 n.Authority==WorldTraffic.Organization.Navy?"UniCom Navy":
                 n.Authority.ToString().ToUpperInvariant()=="PACE"?"PACE":"ComSec";
             DrawTargetHeading(p,n.Definition.displayName+"-Class",ShipTypeLabel(n.Definition),affiliation,droneLock==n);
@@ -1523,7 +1524,7 @@ namespace UniCom.Prototype
             bool planet = body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
                 body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
                 body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
-            return (star ? (body.SystemIndex == 0 ? 236f : 258f) : bridge ? 112f : planet ? 90f : 70f) +
+            return (star ? (body.SystemIndex == 0 ? 236f : 258f) : bridge ? 112f : planet ? 90f : body.Kind==GalaxyChunkPrototype.BodyKind.Station ? 92f : 70f) +
                 (showDistance && !bridge ? 23f : 0f);
         }
 
@@ -1587,6 +1588,11 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
                     "CLASSIFICATION: " + classification, style);
                 y += 22f;
+            }
+            if(body.Kind==GalaxyChunkPrototype.BodyKind.Station)
+            {
+                GUI.Label(new Rect(info.x+10f,y,info.width-20f,20f),"OWNERSHIP: "+StationOwnerName(body),style);
+                y+=22f;
             }
             if (planet)
             {

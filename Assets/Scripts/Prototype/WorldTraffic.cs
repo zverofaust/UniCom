@@ -165,6 +165,8 @@ namespace UniCom.Prototype
             public GalaxyChunkPrototype.Body Home, Destination;
             public enum Allegiance { Civilian, UniCom, Pirate, Bandit }
             public Allegiance Affiliation = Allegiance.Civilian;
+            // Optional identity for future outfit-specific pirate traffic.
+            public GalaxyChunkPrototype.PirateOutfit Outfit=GalaxyChunkPrototype.PirateOutfit.None;
             public Vector3 Position, PreviousPosition, Velocity, A, B;
             internal Vector3 MapHeading, FlightHeading;
             internal float AngularVelocity;
