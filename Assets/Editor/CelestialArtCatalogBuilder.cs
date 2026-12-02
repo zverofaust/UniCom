@@ -41,6 +41,7 @@ public static class CelestialArtCatalogBuilder
             catalog.classM = Pool('M');
             catalog.classO = Pool('O');
             catalog.classY = Pool('Y');
+            catalog.protoplanets = Pool(GalaxyChunkPrototype.ProtoplanetClass);
             catalog.yellowDwarf = SpriteAt("Stars/Yellow_Dwarf.png");
             catalog.orangeDwarf = SpriteAt("Stars/Orange_Dwarf.png");
             catalog.redDwarf = SpriteAt("Stars/Red_Dwarf.png");

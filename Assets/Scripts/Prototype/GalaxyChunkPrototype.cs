@@ -72,6 +72,10 @@ namespace UniCom.Prototype
         }
 
         public enum StellarType { YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar, BlueGiant }
+        public const char ProtoplanetClass = 'P';
+        public static bool IsNaturallyIsolated(StellarType type) =>
+            type == StellarType.Neutron || type == StellarType.Protostar;
+        private static Material protoplanetMaterial;
         public static string StellarTypeName(StellarType type)
         {
             switch (type)
@@ -99,6 +103,7 @@ namespace UniCom.Prototype
                 case 'M': return "CLASS-M TEMPERATE PLANET";
                 case 'O': return "CLASS-O OCEANIC PLANET";
                 case 'Y': return "CLASS-Y EXTREME PLANET";
+                case ProtoplanetClass: return "PROTOPLANET";
                 default: return "UNCLASSIFIED PLANET";
             }
         }
@@ -407,7 +412,7 @@ namespace UniCom.Prototype
                 int planetCount = rng.Next(2, 6);
                 for (int p = 0; p < planetCount; p++)
                 {
-                    bool giant = p >= Mathf.Max(1, planetCount - 2);
+                    bool giant = type != StellarType.Protostar && p >= Mathf.Max(1, planetCount - 2);
                     float orbit = (1100f + p * 750f) * 5f;
                     float theta = RandomRange(0f, Mathf.PI * 2f);
                     var pos = center + new Vector3(Mathf.Cos(theta) * orbit, 0f, Mathf.Sin(theta) * orbit);
@@ -436,7 +441,11 @@ namespace UniCom.Prototype
         private JumpNetworkPrototype colonyNetwork;
         private bool AllowsColonies(int system) =>
             system==0 || (colonyNetwork!=null && system>=0 &&
-                system<colonyNetwork.Degree.Length && colonyNetwork.Degree[system]>0);
+                system<colonyNetwork.Degree.Length && colonyNetwork.Degree[system]>0 &&
+                !IsNaturallyIsolated(Stars[system].StarType));
+
+        private static bool IsSettlementBiome(char planetClass) =>
+            planetClass != 'Y' && planetClass != ProtoplanetClass;
 
         private void AssignNetworkStarNames(JumpNetworkPrototype network)
         {
@@ -493,7 +502,7 @@ namespace UniCom.Prototype
             {
                 var star=Stars[i];
                 if(i==0){star.UniComAuthority=10;continue;}
-                if(network.Degree[i]==0){star.UniComAuthority=0;continue;}
+                if(network.Degree[i]==0 || IsNaturallyIsolated(star.StarType)){star.UniComAuthority=0;continue;}
                 var region=GetRegion(star.Position);
                 int low=region==GalacticRegion.Rim?1:region==GalacticRegion.Mids?4:8;
                 int high=region==GalacticRegion.Rim?4:region==GalacticRegion.Mids?8:10;
@@ -512,7 +521,7 @@ namespace UniCom.Prototype
             {
                 if(body.Kind!=BodyKind.RockyPlanet && body.Kind!=BodyKind.Moon)continue;
                 bool establishesColony=((uint)StableArtHash(body.SystemIndex,body.Name,101)%100u)<50u;
-                body.ColonyLevel=!AllowsColonies(body.SystemIndex) || body.PlanetClass=='Y' ? 0 :
+                body.ColonyLevel=!AllowsColonies(body.SystemIndex) || !IsSettlementBiome(body.PlanetClass) ? 0 :
                     body==secondRocky ? 5 : establishesColony ? RollColonyLevel(body) : 0;
                 CreateColonyOverlays(body);
             }
@@ -653,8 +662,8 @@ namespace UniCom.Prototype
                 int system=body.SystemIndex;
                 if(system<=0 || system>=Stars.Count || network.Degree[system]!=0 ||
                     Stars[system].UniComAuthority!=0 || Stars[system].ColonyCount!=0 ||
-                    Stars[system].StationCount!=0 || Stars[system].StarType==StellarType.Neutron ||
-                    body.ColonyLevel!=0 || body.PlanetClass=='Y' ||
+                    Stars[system].StationCount!=0 || IsNaturallyIsolated(Stars[system].StarType) ||
+                    body.ColonyLevel!=0 || !IsSettlementBiome(body.PlanetClass) ||
                     (body.Kind!=BodyKind.RockyPlanet && body.Kind!=BodyKind.Moon))continue;
                 var region=RawRegion(Stars[system].Position);
                 if(region!=GalacticRegion.Rim && (rimOnly || region!=GalacticRegion.Mids))continue;
@@ -815,6 +824,7 @@ namespace UniCom.Prototype
         {
             if (body == null || (body.Kind != BodyKind.RockyPlanet &&
                 body.Kind != BodyKind.Moon) || artCatalog == null) return;
+            if (body.PlanetClass == ProtoplanetClass || planetClass == ProtoplanetClass) return;
             Sprite[] pool = artCatalog.PlanetPool(planetClass);
             if (pool == null || pool.Length == 0) return;
             body.PlanetClass = planetClass;
@@ -841,7 +851,7 @@ namespace UniCom.Prototype
         {
             if (body == null || (body.Kind != BodyKind.RockyPlanet &&
                 body.Kind != BodyKind.Moon)) return;
-            body.ColonyLevel = !AllowsColonies(body.SystemIndex) || body.PlanetClass == 'Y' ? 0 : Mathf.Clamp(level, 0, 5);
+            body.ColonyLevel = !AllowsColonies(body.SystemIndex) || !IsSettlementBiome(body.PlanetClass) ? 0 : Mathf.Clamp(level, 0, 5);
             CreateColonyOverlays(body);
         }
 
@@ -875,6 +885,8 @@ namespace UniCom.Prototype
 
         private void CreateColonyOverlays(Body body)
         {
+            // Protoplanets use their own surface shader and cannot host colonies.
+            if (body.PlanetClass == ProtoplanetClass) return;
             if (body.ArtworkVisual == null || body.ArtworkSprite == null ||
                 artCatalog == null || artCatalog.colonyLevels == null) return;
             var planetRenderer = body.ArtworkVisual.GetComponent<SpriteRenderer>();
@@ -955,6 +967,7 @@ namespace UniCom.Prototype
         private bool AddStation(Body host, int system, string name, float angleDegrees,
             float extraOrbit = 0f, StationArchetype? archetype = null, PirateOutfit outfit = PirateOutfit.None)
         {
+            if (IsNaturallyIsolated(Stars[system].StarType)) return false;
             // Outlaw stations have no colonial host requirement; the separate
             // generator validates isolation, authority and host eligibility.
             if(!AllowsColonies(system) && (!archetype.HasValue || !IsOutlawStation(archetype.Value)))return false;
@@ -1006,9 +1019,10 @@ namespace UniCom.Prototype
             if (kind == BodyKind.RockyPlanet || kind == BodyKind.GasGiant ||
                 kind == BodyKind.Moon)
             {
-                const string classes = "DHKLMOY";
+                StellarType hostType = Stars[system].StarType;
+                string classes = hostType == StellarType.Neutron ? "DY" : "DHKLMOY";
                 int classHash = StableArtHash(system, name, 17);
-                body.PlanetClass = kind == BodyKind.GasGiant ? 'J' :
+                body.PlanetClass = hostType == StellarType.Protostar ? ProtoplanetClass : kind == BodyKind.GasGiant ? 'J' :
                     classes[(int)((uint)classHash % (uint)classes.Length)];
             }
             Sprite artwork = null;
@@ -1063,9 +1077,18 @@ namespace UniCom.Prototype
                 var renderer = visual.AddComponent<SpriteRenderer>();
                 renderer.sprite = artwork;
                 renderer.color = Color.white;
+                if (body.PlanetClass == ProtoplanetClass)
+                {
+                    if (protoplanetMaterial == null)
+                    {
+                        Shader shader = Resources.Load<Shader>("FX/Protoplanet");
+                        if (shader != null) protoplanetMaterial = new Material(shader);
+                    }
+                    if (protoplanetMaterial != null) renderer.sharedMaterial = protoplanetMaterial;
+                }
                 if(IsOffsetPlanet(kind))renderer.sortingOrder=-100;
                 if(kind==BodyKind.Station)DiffuseSpriteShadow.RefreshStation(renderer);
-                if (kind != BodyKind.Star && kind != BodyKind.Station &&
+                if (kind != BodyKind.Star && kind != BodyKind.Station && body.PlanetClass != ProtoplanetClass &&
                     artCatalog != null && artCatalog.shadingMask != null)
                 {
                     var shade = new GameObject("Stellar Shading");
@@ -1286,7 +1309,8 @@ namespace UniCom.Prototype
             half+=Vector2.one*shipRadius;
             Vector2 origin=FootprintLocal(from,center,right,forward);
             Vector2 delta=FootprintLocal(to,center,right,forward)-origin;
-            if(InsideFootprint(origin,half))
+            bool startedInside=InsideFootprint(origin,half);
+            if(startedInside)
             {
                 Vector2 outward;
                 if(half.x-Mathf.Abs(origin.x)<half.y-Mathf.Abs(origin.y))
@@ -1303,6 +1327,12 @@ namespace UniCom.Prototype
                 delta*=Mathf.Max(0f,enter-.0001f);
                 Vector3 n=right*normal.x+forward*normal.y;
                 float v=Vector3.Dot(velocity,n);if(v<0f)velocity-=n*v;
+            }
+            else if(!startedInside)
+            {
+                // Preserve the exact world position on a miss. Round trips through
+                // Stardock's rotated axes can accumulate drift far from the station.
+                return to;
             }
             Vector2 point=origin+delta;
             Vector3 result=center+right*point.x+forward*point.y;result.y=to.y;

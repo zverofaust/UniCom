@@ -154,6 +154,8 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 67668474f757648428624c825b06084d, type: 3}
   - {fileID: 21300000, guid: ef8587673e2cf204fa0aaa8399a83368, type: 3}
   - {fileID: 21300000, guid: 95395ed7bda385d408de6e36ee7fe812, type: 3}
+  protoplanets:
+  - {fileID: 21300000, guid: 814cc2b9fb5f4f169dfcfd972930b4c4, type: 3}
   yellowDwarf: {fileID: 21300000, guid: 05150bd0b5ac43745805cb57c5e76637, type: 3}
   orangeDwarf: {fileID: 21300000, guid: d28bfd5b2ef82f54293e1831e3119685, type: 3}
   redDwarf: {fileID: 21300000, guid: a9b116a05c86fcf4e81db737db98ea94, type: 3}

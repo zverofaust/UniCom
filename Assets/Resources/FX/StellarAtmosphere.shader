@@ -67,9 +67,8 @@ Shader "UniCom/Stellar Atmosphere"
                 float cs=cos(_DustTwist),sn=sin(_DustTwist);
                 float2 rotated=mul(float2x2(cs,-sn,sn,cs),p);
                 float2 dustP=rotated+_DustScroll.xy;
-                float2 flowing=lerp(p+float2(t*.022,-t*.009),dustP,saturate(_Dust*2));
-                float cloud=clouds(flowing*3.6);
-                float wisps=clouds(lerp(p+float2(-t*.035,t*.016),rotated+_DustScroll.xy*1.65,saturate(_Dust*2))*9.0);
+                float cloud=clouds(dustP*3.6);
+                float wisps=clouds((rotated+_DustScroll.xy*1.65)*9.0);
                 float grain=noise2(dustP*210);
                 float edge=saturate(dot(p/float2(max(_Aspect,1),1),p/float2(max(_Aspect,1),1))*2.6);
                 float dustAlpha=_Dust*saturate(.13+.40*cloud+.075*wisps+.035*grain+.045*edge);

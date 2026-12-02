@@ -7,6 +7,7 @@ namespace UniCom.Prototype
     {
         public Sprite[] asteroids, comets;
         public Sprite[] classD, classH, classJ, classK, classL, classM, classO, classY;
+        public Sprite[] protoplanets;
         public Sprite yellowDwarf, orangeDwarf, redDwarf, redGiant;
         public Sprite whiteDwarf, neutron, protostar, blueGiant;
         public Sprite shadingMask;
@@ -25,6 +26,7 @@ namespace UniCom.Prototype
                 case 'M': return classM;
                 case 'O': return classO;
                 case 'Y': return classY;
+                case GalaxyChunkPrototype.ProtoplanetClass: return protoplanets;
                 default: return classD;
             }
         }
