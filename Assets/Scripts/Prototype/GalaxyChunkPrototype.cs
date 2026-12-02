@@ -656,6 +656,7 @@ namespace UniCom.Prototype
             renderer.sprite=sprites[index];
             float size=Mathf.Max(0.01f,Mathf.Max(sprites[index].bounds.size.x,sprites[index].bounds.size.y));
             body.ArtworkVisual.localScale=Vector3.one*(2f*body.Radius/size);
+            DiffuseSpriteShadow.RefreshStation(renderer);
         }
 
         public void SetPlanetBiome(Body body, char planetClass)
@@ -892,6 +893,7 @@ namespace UniCom.Prototype
                 renderer.sprite = artwork;
                 renderer.color = Color.white;
                 if(IsOffsetPlanet(kind))renderer.sortingOrder=-100;
+                if(kind==BodyKind.Station)DiffuseSpriteShadow.RefreshStation(renderer);
                 if (kind != BodyKind.Star && kind != BodyKind.Station &&
                     artCatalog != null && artCatalog.shadingMask != null)
                 {
