@@ -1967,12 +1967,9 @@ namespace UniCom.Prototype
                 if(GUI.Button(new Rect(panel.x+10,panel.y+412,250,25),"Freecam"))BeginFreecam();
                 GUI.Label(new Rect(panel.x+10,panel.y+443,250,20),"Weapon muffling: "+Mathf.RoundToInt(weaponMuffling*100)+"%");
                 weaponMuffling=GUI.HorizontalSlider(new Rect(panel.x+12,panel.y+468,246,18),weaponMuffling,0f,1f);
-                GUI.Label(new Rect(panel.x+10,panel.y+489,250,20),"Standing: "+FederationStanding.ToString("+0.0;-0.0;0.0"));
-                string[] standingButtons={"-1","-0.1","Reset","+0.1","+1"};
-                float[] standingSteps={-1f,-.1f,0f,.1f,1f};
-                for(int i=0;i<standingButtons.Length;i++)
-                    if(GUI.Button(new Rect(panel.x+10+i*50f,panel.y+515,48,25),standingButtons[i]))
-                        SetFederationStanding(i==2?0f:FederationStanding+standingSteps[i]);
+                GUI.Label(new Rect(panel.x+10,panel.y+489,250,20),"Adjust Standing");
+                if(GUI.Button(new Rect(panel.x+10,panel.y+515,123,25),"-"))SetFederationStanding(FederationStanding-1f);
+                if(GUI.Button(new Rect(panel.x+137,panel.y+515,123,25),"+"))SetFederationStanding(FederationStanding+1f);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }
             else {teleportEnabled=false;combatTestDropdown=playerShipDropdown=false;if(draggingPanel==5)draggingPanel=0;}

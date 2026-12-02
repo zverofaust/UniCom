@@ -17,11 +17,11 @@ private int contactTopicIndex;
 private bool prospectBuy=true;
 private ContactTopic CurrentContactTopic(){
 if(!stationContactRecords.TryGetValue(dockedStation,out var topics)){
-topics=new ContactTopic[2];var rng=new System.Random(unchecked(dockedStation.SystemIndex*397+dockedStation.Name.GetHashCode()));
-for(int i=0;i<2;i++)topics[i]=new ContactTopic{NeedsBribe=rng.NextDouble()<.4};
+topics=new ContactTopic[3];var rng=new System.Random(unchecked(dockedStation.SystemIndex*397+dockedStation.Name.GetHashCode()));
+for(int i=0;i<topics.Length;i++)topics[i]=new ContactTopic{NeedsBribe=rng.NextDouble()<.4};
 stationContactRecords.Add(dockedStation,topics);}
 return topics[contactTopicIndex];}
-private sealed class ContactLead {public int System;public string Key,Message;public float Distance;}
+private sealed class ContactLead {public int System;public string Key,Message;public float Distance;public WorldTraffic.Npc Ship;}
 private string ProspectKey()=>prospectCommodity+":"+prospectBuy;
 private List<ContactLead> RumourLeads(Vector3 origin){
  var result=new List<ContactLead>();
@@ -34,8 +34,38 @@ int system=ClosestStarIndex(near.Position);if(!systems.Add(system))continue;
 result.Add(new ContactLead{System=system,Key="R:"+system,Distance=distance,Message="I hear there's some kind of anomaly near "+galaxy.Stars[system].Name+"."});}
 
  result.Sort((a,b)=>a.Distance.CompareTo(b.Distance));return result;}
+private List<ContactLead> WhisperLeads(){
+ var result=new List<ContactLead>();Vector3 origin=dockedStation.Position;
+ const float range=150000f;
+ foreach(var pair in commodityMarkets){
+ float distance=(pair.Key.Position-origin).sqrMagnitude;if(distance>range*range)continue;
+ pair.Value.Advance(marketTime);
+ foreach(var order in pair.Value.Orders){
+ if(order.Commodity!=Commodity.BlackMarketGoods||order.Quantity<=0)continue;
+ result.Add(new ContactLead{System=pair.Key.SystemIndex,Key="BM:"+pair.Key.SystemIndex+":"+pair.Key.Name+":"+order.StationSells+":"+order.Expiry,Distance=distance,
+ Message=pair.Key.Name+" in "+galaxy.Stars[pair.Key.SystemIndex].Name+(order.StationSells?" is selling ":" is buying ")+"Black Market Goods. Last known offer: "+order.Price+" ₵ per unit."});
+ }}
+ if(worldTraffic!=null)foreach(var npc in worldTraffic.Ships){
+ if(!WorldTraffic.ContactAvailable(npc)||npc.TestEnemy||npc.Authority!=WorldTraffic.Organization.None||npc.Affiliation!=WorldTraffic.Npc.Allegiance.Civilian||
+ (npc.Role!=WorldTraffic.Role.Merchant&&npc.Role!=WorldTraffic.Role.Hauler)||npc.HailAbandoned)continue;
+ float distance=(npc.Position-origin).sqrMagnitude;if(distance>range*range)continue;
+ int system=ClosestStarIndex(npc.Position);if(system<0||(npc.Position-galaxy.Stars[system].Position).sqrMagnitude>galaxy.SystemRadius(system)*galaxy.SystemRadius(system))continue;
+ long value=0,bestValue=0;int best=-1;
+ for(int i=0;i<CommodityMarket.Names.Length;i++){
+ long v=(long)npc.Cargo.Quantity((Commodity)i)*CommodityMarket.ReferencePrice((Commodity)i);
+ value+=v;if(v>bestValue){bestValue=v;best=i;}
+ }
+ if(value<1000||best<0)continue;
+ var destination=npc.Returning?npc.Home:npc.Destination;
+ string route=destination!=null&&destination.Kind==GalaxyChunkPrototype.BodyKind.Station?" heading towards "+destination.Name:"";
+ result.Add(new ContactLead{System=system,Key="CARGO:"+npc.Id,Distance=distance,Ship=npc,
+ Message="A "+npc.Definition.displayName+"-class vessel in "+galaxy.Stars[system].Name+route+" was carrying valuable cargo, mainly "+CommodityMarket.Names[best]+". Estimated manifest value: "+value.ToString("N0")+" ₵."});
+ }
+ result.Sort((a,b)=>a.Distance.CompareTo(b.Distance));return result;
+}
  private List<ContactLead> ContactLeads(){
  if(contactTopicIndex==0)return RumourLeads(dockedStation.Position);
+ if(contactTopicIndex==2)return WhisperLeads();
  var result=new List<ContactLead>();Vector3 origin=dockedStation.Position;
  {
 Commodity c=(Commodity)prospectCommodity;int reference=CommodityMarket.ReferencePrice(c);
@@ -57,7 +87,8 @@ if(!bribe){topic.Waiting=true;ContactLine(topic,"I might have heard something, i
 if(!topic.Waiting||playerCredits<50)return;
 playerCredits-=50;topic.Paid=true;Log(ShipLog.Category.Commerce,"Contact bribe paid: 50 ₵.");}
 topic.Waiting=false;topic.Given.Add(lead.Key);knownSystems.Add(lead.System);ContactLine(topic,lead.Message);
-Log(ShipLog.Category.Intelligence,(contactTopicIndex==0?"Rumour":"Trade lead")+" ("+dockedStation.Name+"): "+lead.Message);}
+if(lead.Ship!=null&&worldTraffic!=null)worldTraffic.Retain(lead.Ship,WorldTraffic.PersistenceReason.Contract,300f);
+Log(ShipLog.Category.Intelligence,(contactTopicIndex==0?"Rumour":contactTopicIndex==2?"Whisper":"Trade lead")+" ("+dockedStation.Name+"): "+lead.Message);}
 private void DrawStationContacts(Rect body){
 string[] tabs={"Rumours","Job Board","Commissions"};float tw=(body.width-16)/3;
 for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(body.x+8+i*tw,body.y+8,tw-2,26),contactsTab==i,tabs[i],"Button"))contactsTab=i;
@@ -82,7 +113,7 @@ var style=new GUIStyle(GUI.skin.label){wordWrap=true,fontSize=12};float width=Ma
 foreach(string line in topic.Lines)height+=Mathf.Max(22,style.CalcHeight(new GUIContent(line),width-4)+5);
 topic.Scroll=GUI.BeginScrollView(view,topic.Scroll,new Rect(0,0,width,Mathf.Max(height,view.height)));
 float yy=0;foreach(string line in topic.Lines){float h=Mathf.Max(22,style.CalcHeight(new GUIContent(line),width-4)+5);GUI.Label(new Rect(4,yy,width-4,h),line,style);yy+=h;}GUI.EndScrollView();
-if(GUI.Button(new Rect(x,body.yMax-34,w*.6f-3,26),contactTopicIndex==0?"Ask about rumours":"Request Info"))RequestContactInfo(topic,false);
+if(GUI.Button(new Rect(x,body.yMax-34,w*.6f-3,26),contactTopicIndex==0?"Ask about rumours":contactTopicIndex==2?"Ask for whispers":"Request Info"))RequestContactInfo(topic,false);
 bool old=GUI.enabled;GUI.enabled=old&&topic.Waiting&&!topic.Paid&&playerCredits>=50;
 if(GUI.Button(new Rect(x+w*.6f,body.yMax-34,w*.4f,26),"Bribe 50 ₵"))RequestContactInfo(topic,true);GUI.enabled=old;
 }

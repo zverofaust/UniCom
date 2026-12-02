@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace UniCom.Prototype
@@ -6,7 +7,17 @@ namespace UniCom.Prototype
     // the navigation window and from the future station economy implementation.
     public sealed partial class SpaceMovementPrototype
     {
-        private enum DockPage { Overview, Market, Hangar, Contacts, SystemTelemetry, CriminalActivity, Bank }
+        private enum DockPage { Overview, Market, Hangar, Contacts, IllicitActivities, Bank }
+        private const int IllicitStandingThresholdTenths=-20;
+        private enum IllicitTab { RobStation, StealCommodities, HackTelematics, JobBoard, Whispers }
+        private IllicitTab illicitTab;
+        private sealed class IllicitStationRecord
+        {
+            public double RobReady,TheftReady;
+            public string RobResult="",TheftResult="";
+        }
+        private readonly Dictionary<GalaxyChunkPrototype.Body,IllicitStationRecord> illicitStationRecords=new Dictionary<GalaxyChunkPrototype.Body,IllicitStationRecord>();
+        private const double IllicitCooldown=300;
         private enum DockMarketTab { Commodities, Consumables, Ships, MarketLeads }
         private int hangarTab;
         private DockPage dockPage = DockPage.Overview;
@@ -29,7 +40,7 @@ namespace UniCom.Prototype
         public void SetFederationStanding(float standing)
         {
             federationStandingTenths = Mathf.RoundToInt(Mathf.Clamp(standing, -100f, 100f) * 10f);
-            if (federationStandingTenths > -250 && dockPage == DockPage.CriminalActivity)
+            if (federationStandingTenths > IllicitStandingThresholdTenths && dockPage == DockPage.IllicitActivities)
                 dockPage = DockPage.Overview;
         }
 
@@ -44,6 +55,7 @@ namespace UniCom.Prototype
             ResetMarketSelection();
             dockPage = DockPage.Overview;
             bankAmountText="";
+            illicitTab=IllicitTab.RobStation;
             hangarTab=0;
             dockingWindowMinimized = false;
             dockMarketTab = DockMarketTab.Commodities;
@@ -205,15 +217,15 @@ namespace UniCom.Prototype
                 width - menuWidth - 32f, contentHeight);
             GUI.Box(menu, GUIContent.none);
             GUI.Box(body, GUIContent.none);
-            string[] menuNames = { "Overview", "Market", "Hangar", "Contacts", "System Telemetry", "Criminal Activity", "Bank" };
+            string[] menuNames = { "Overview", "Market", "Hangar", "Contacts", "Illicit Activities", "Bank" };
             bool hasBank=HasBank(dockedStation);
-            int shown=4+(HasHangar(dockedStation)?1:0)+(federationStandingTenths<=-250?1:0)+(hasBank?1:0);
+            int shown=3+(HasHangar(dockedStation)?1:0)+(federationStandingTenths<=IllicitStandingThresholdTenths?1:0)+(hasBank?1:0);
             int menuRow=0;
             float menuPitch=Mathf.Min(40f,Mathf.Max(1f,(menu.height-65f)/shown));
             for (int i = 0; i < menuNames.Length; i++)
             {
                 var item = (DockPage)i;
-                if(item==DockPage.Hangar&&!HasHangar(dockedStation)||item==DockPage.CriminalActivity&&federationStandingTenths>-250||item==DockPage.Bank&&!hasBank)continue;
+                if(item==DockPage.Hangar&&!HasHangar(dockedStation)||item==DockPage.IllicitActivities&&federationStandingTenths>IllicitStandingThresholdTenths||item==DockPage.Bank&&!hasBank)continue;
                 if (GUI.Toggle(new Rect(menu.x+8f,menu.y+12f+menuRow*menuPitch,menu.width-16f,Mathf.Min(34f,Mathf.Max(1f,menuPitch-4f))),dockPage==item,menuNames[i],"Button"))
                     dockPage=item;
                 menuRow++;
@@ -279,24 +291,123 @@ namespace UniCom.Prototype
             {
                 DrawStationContacts(body);
             }
-            else if (dockPage == DockPage.SystemTelemetry)
+            else if (dockPage == DockPage.IllicitActivities&&federationStandingTenths<=IllicitStandingThresholdTenths)
             {
-                DrawSystemTelemetry(body, heading);
+                DrawIllicitActivities(body,heading,paragraph);
             }
             else if(dockPage==DockPage.Bank&&hasBank)
             {
                 DrawBankPage(new Rect(x,y,w,body.yMax-y-8f),heading,paragraph);
             }
-            else
-            {
-                GUI.Label(new Rect(x, y, w, 26f), "Criminal Activity", heading);
-                GUI.Label(new Rect(x, y + 38f, w, 110f),
-                    "Credit robbery, commodity theft, black market access and illegal " +
-                    "missions will be available here once the criminal systems exist.", paragraph);
-            }
+            else dockPage=DockPage.Overview;
             if (GUI.Button(new Rect(menu.x + 8f, menu.yMax - 49f,
                 menu.width - 16f, 41f), "UNDOCK"))
                 UndockFromStation();
+        }
+        private IllicitStationRecord CurrentIllicitRecord()
+        {
+            if(!illicitStationRecords.TryGetValue(dockedStation,out var record))
+            {
+                record=new IllicitStationRecord();illicitStationRecords.Add(dockedStation,record);
+            }
+            return record;
+        }
+        private int IllicitColonyLevel=>dockedStation.Parent==null?0:Mathf.Clamp(dockedStation.Parent.ColonyLevel,0,5);
+        private int IllicitAuthority=>Mathf.Clamp(galaxy.Stars[dockedStation.SystemIndex].UniComAuthority,0,10);
+        private float IllicitExperience=>Mathf.Clamp01(-FederationStanding/100f);
+        private bool IllicitAccess=>IsDocked&&!lifepodActive&&federationStandingTenths<=IllicitStandingThresholdTenths;
+        private static string IllicitTimeRemaining(double seconds)
+        {
+            int t=Mathf.Max(0,Mathf.CeilToInt((float)seconds));
+            return (t/60).ToString("00")+":"+(t%60).ToString("00");
+        }
+        private void DrawIllicitActivities(Rect body,GUIStyle heading,GUIStyle paragraph)
+        {
+            string[] tabs={"Rob Station","Steal Commodities","Hack System\nTelematics","Job Board","Whispers"};
+            float tw=(body.width-16)/5;
+            var tabStyle=new GUIStyle(GUI.skin.button){wordWrap=true,fontSize=11};
+            for(int i=0;i<tabs.Length;i++)
+                if(GUI.Toggle(new Rect(body.x+8+i*tw,body.y+8,tw-2,36),illicitTab==(IllicitTab)i,tabs[i],tabStyle))illicitTab=(IllicitTab)i;
+            var area=new Rect(body.x+4,body.y+50,body.width-8,Mathf.Max(1,body.height-54));
+            if(illicitTab==IllicitTab.HackTelematics){DrawSystemTelemetry(area,heading);return;}
+            if(illicitTab==IllicitTab.Whispers){DrawContactTopic(area,2);return;}
+            float x=area.x+12,y=area.y+12,w=area.width-24;
+            if(illicitTab==IllicitTab.JobBoard)
+            {
+                GUI.Label(new Rect(x,y,w,26),"Illicit Job Board",heading);
+                GUI.Label(new Rect(x,y+34,w,75),"Smuggling, assassination and other illegal contracts will be listed here. No contracts available.",paragraph);
+                return;
+            }
+            bool robbery=illicitTab==IllicitTab.RobStation;
+            var record=CurrentIllicitRecord();
+            GUI.Label(new Rect(x,y,w,26),robbery?"Rob Station":"Steal Commodities",heading);
+            GUI.Label(new Rect(x,y+36,w,58),robbery?
+                "Attempt to seize station funds. More developed colonies and higher-Authority systems offer larger potential rewards, but stronger security increases the risk of detection.":
+                "Attempt to steal commodities from the station's available sales inventory. Stolen goods occupy normal cargo space; the amount depends on stock, capacity and criminal experience.",paragraph);
+            double ready=robbery?record.RobReady:record.TheftReady;
+            bool canSteal=robbery||HasStealableStock();
+            GUI.Label(new Rect(x,y+102,w,24),"Cargo space: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
+            string result=robbery?record.RobResult:record.TheftResult;
+            if(!string.IsNullOrEmpty(result))GUI.Label(new Rect(x,y+132,w,Mathf.Max(40,area.yMax-y-180)),result,paragraph);
+            string action=robbery?"Attempt Robbery":"Attempt Theft";
+            if(ready>marketTime)action="Available in "+IllicitTimeRemaining(ready-marketTime);
+            else if(!canSteal)action="No available stock or cargo space";
+            bool old=GUI.enabled;GUI.enabled=old&&IllicitAccess&&ready<=marketTime&&canSteal;
+            if(GUI.Button(new Rect(x,area.yMax-44,w,32),action))AttemptStationCrime(robbery);
+            GUI.enabled=old;
+        }
+        private bool HasStealableStock()
+        {
+            if(PlayerCargoUsed>=PlayerCargoCapacity)return false;
+            var market=CurrentMarket();
+            return market!=null&&market.Orders.Exists(o=>o.StationSells&&o.Quantity>0);
+        }
+        private void AttemptStationCrime(bool robbery)
+        {
+            if(!IllicitAccess)return;
+            var record=CurrentIllicitRecord();
+            if((robbery?record.RobReady:record.TheftReady)>marketTime)return;
+            if(!robbery&&!HasStealableStock())return;
+            int authority=IllicitAuthority,colony=IllicitColonyLevel;
+            float experience=IllicitExperience;
+            // One roll determines success, then a separate detection roll for a successful attempt.
+            // Failures are detected; an authority-free system cannot issue UniCom Wanted status.
+            float successChance=Mathf.Clamp((robbery?.62f:.76f)+experience*.25f-authority*.022f-colony*.012f,.25f,.95f);
+            bool success=Random.value<successChance;
+            bool detected=!success||Random.value<Mathf.Clamp((robbery?.45f:.20f)+authority*.035f-experience*.25f,.05f,.9f);
+            if(robbery)record.RobReady=marketTime+IllicitCooldown;else record.TheftReady=marketTime+IllicitCooldown;
+            string reward="";
+            if(success&&robbery)
+            {
+                long amount=System.Math.Min(long.MaxValue-playerCredits,
+                    (long)Mathf.RoundToInt((100f+colony*150f+authority*60f)*(1f+experience*2f)*Random.Range(.65f,1.35f)));
+                playerCredits+=amount;
+                reward="Seized "+amount.ToString("N0")+" ₵.";
+                Log(ShipLog.Category.Commerce,"Station robbery: "+reward);
+            }
+            else if(success)
+            {
+                var market=CurrentMarket();
+                var stock=market.Orders.FindAll(o=>o.StationSells&&o.Quantity>0);
+                var order=stock[Random.Range(0,stock.Count)];
+                int quantity=Mathf.Min(PlayerCargoCapacity-PlayerCargoUsed,Mathf.Min(order.Quantity,
+                    Mathf.Max(1,Mathf.CeilToInt(order.Quantity*Random.Range(.05f,.15f)*(1f+experience*2f)))));
+                int index=(int)order.Commodity,held=playerCargo.Quantity(order.Commodity);
+                playerAverageCosts[index]=playerAverageCosts[index]*held/(held+quantity);
+                order.Quantity-=quantity;playerCargo.Add(order.Commodity,quantity);
+                reward="Stole "+quantity+" "+CommodityMarket.Names[index]+".";
+                Log(ShipLog.Category.Commerce,"Station theft: "+reward);
+            }
+            if(success)SetFederationStanding(FederationStanding-(robbery?.2f:.1f));
+            string result=(success?reward+" ":"Attempt failed. ")+(detected?"Station security detected the offence.":"You escaped detection.");
+            if(detected&&authority>0&&worldTraffic!=null)
+            {
+                worldTraffic.ReportPlayerCrime(null,dockedStation.Position,robbery?WorldTraffic.CrimeOffence.StationRobbery:WorldTraffic.CrimeOffence.Theft);
+                result+=" UniCom has been notified.";
+            }
+            else if(detected&&authority==0)result+=" No UniCom authority in this system.";
+            if(robbery)record.RobResult=result;else record.TheftResult=result;
+            Log(detected?ShipLog.Category.Warning:ShipLog.Category.Communications,dockedStation.Name+": "+result);
         }
         private string bankAmountText="";
         private static bool HasBank(GalaxyChunkPrototype.Body station)=>station!=null&&station.Kind==GalaxyChunkPrototype.BodyKind.Station&&
