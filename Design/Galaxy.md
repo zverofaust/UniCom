@@ -25,7 +25,7 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 
 **IMPLEMENTED (source):** Station artwork local +Y faces its orbital host with a seeded yaw variation of ±35 degrees. Unity Stardock has zero variation. Ordinary station physical collision remains a swept circle with the existing radius; Stardock uses the oriented projected rectangular artwork footprint, including after rotation. Stations lie on the XZ flight plane so exact zero-variation alignment is preserved in the camera projection.
 
-**IMPLEMENTED (source):** Hazardous stellar environments use the nearest containing finalized system boundary. Protostar dust is visual only. Neutron systems have low-opacity blue haze and a rotating pair of opposing gamma cones extending to their system boundary. Fixed-step exposure deals 100 damage per crossing, absorbed by shields first with overflow to hull unless the Radiation Dampener is active; existing 10s stationary-bearing cadence retained. No NPC damage introduced.
+**IMPLEMENTED (source):** Hazardous stellar environments use the nearest containing finalized system boundary. Protostar dust is visual only. Neutron systems have low-opacity blue haze and a rotating pair of opposing gamma cones extending to their system boundary. Fixed-step exposure deals damage on beam entry, absorbed by shields first with overflow to hull unless the Radiation Dampener is active. Damage and rotation timing are tuned in StellarCorona.cs. No NPC damage introduced.
 
 **IMPLEMENTED (source):** Protostar haze disables Sensor map contacts/interaction and R-Drive throughout finalized system boundaries; asteroids are substantially denser. Normal Starmap discovery and direct viewport interaction retained.
 

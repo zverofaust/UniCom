@@ -112,3 +112,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-02: Added Protoplanets as the innermost orbit of protostar systems and restricted neutron-system rocky planets and moons to Class D and Class Y. Neutron-system gas giants remain Class J. See [Galaxy](Galaxy.md) and [Art Direction](ArtDirection.md).
 
 - 2026-12-02: Protostar systems now generate Protoplanets in every planetary orbit. Protostar and neutron systems are ineligible for jump bridges, colonies, stations, Pirate Havens and UniCom Authority. Expanded Sensor dust interference is limited to the map viewport. See [Galaxy](Galaxy.md) and [Art Direction](ArtDirection.md).
+
+- 2026-12-02: Neutron gamma beams rotate five times faster and deal one fifth of the damage per hit. The beam-edge cooldown scales with the pass interval. Visuals and exposure share the same rotation clock.

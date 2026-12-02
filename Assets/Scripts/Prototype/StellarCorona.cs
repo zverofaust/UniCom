@@ -43,9 +43,10 @@ namespace UniCom.Prototype
         }
         // System-wide environmental atmosphere, composited over the world camera
         // but behind IMGUI. The hazard and visual share the same deterministic beam.
-        private const float GammaPassInterval=10f;
+        private const float GammaPassInterval=2f;
+        private const float GammaRecontactInterval=GammaPassInterval*.15f;
         private const float GammaHalfAngle=5f;
-        private const float GammaDamage=100f;
+        private const float GammaDamage=20f;
         private MeshRenderer stellarAtmosphereRenderer;
         private Material stellarAtmosphereMaterial;
         private Mesh stellarAtmosphereMesh;
@@ -72,7 +73,7 @@ namespace UniCom.Prototype
         }
         private Vector3 GammaBeamDirection(GalaxyChunkPrototype.Body star)
         {
-            // Opposed beams make one pass per ten seconds at a stationary bearing.
+            // Opposed beams sweep a stationary bearing twice per revolution.
             uint phase=unchecked((uint)galaxy.GalaxySeed*2654435761u+(uint)star.SystemIndex*2246822519u);
             float angle=(phase%36000u)*.01f+(float)(marketTime%(GammaPassInterval*2f))*180f/GammaPassInterval;
             return Quaternion.AngleAxis(angle,Vector3.up)*Vector3.forward;
@@ -92,7 +93,7 @@ namespace UniCom.Prototype
             if(gammaContact)return;
             gammaContact=true;
             // Avoid repeat hits from tiny movements across a beam edge.
-            if(marketTime-lastGammaContact<1.5)return;
+            if(marketTime-lastGammaContact<GammaRecontactInterval)return;
             lastGammaContact=(float)marketTime;
             if(ModuleActive("radiation"))
             {
