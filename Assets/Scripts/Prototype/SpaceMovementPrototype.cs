@@ -513,6 +513,7 @@ namespace UniCom.Prototype
             if(freecamActive&&viewCamera!=null)viewCamera.transform.position=freecamPosition;else PositionCamera(true);
             UpdateStellarCoronae();
             UpdateScrollingBackground();
+            UpdateStellarAtmosphere();
             // Read thrust outputs after FixedUpdate: autopilot writes these inputs in
             // the physics step, not during Update.
             if(!playerWrecked)UpdateMovementVisuals();
@@ -539,6 +540,7 @@ namespace UniCom.Prototype
             TickRecoverables(Time.fixedDeltaTime);
             UpdateTow(Time.fixedDeltaTime);
             EndShipInteractions();
+            UpdateGammaRadiation();
             if(playerWrecked)return;
             if (IsDocked)
             {

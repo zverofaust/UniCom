@@ -437,7 +437,7 @@ namespace UniCom.Prototype
             selectedNpc=null;selectedNavigationBody=null;return true;
         }
         private string moduleMapMode;
-        private float nextRadiationBurst, marketPingUntil;
+        private float marketPingUntil;
         private Vector3 marketPingOrigin, probePosition, probeDestination;
         private float probeExpires;
         private const float ProbeSensorRange=6000f;
@@ -686,12 +686,6 @@ namespace UniCom.Prototype
         {
             UpdateMapSweeps();
             if(!starmapExpanded)moduleMapMode=null;
-            if(Time.time>=nextRadiationBurst){
-                nextRadiationBurst=Time.time+10f;
-                foreach(var star in galaxy.Stars)if(star.StarType==GalaxyChunkPrototype.StellarType.Neutron&&Vector3.Distance(star.Position,ship.position)<=star.Radius*12f){
-                    if(!ModuleActive("radiation"))ship.GetComponent<ShipDurability>()?.ApplyHullDamage(100f);break;
-                }
-            }
             if(moduleStates.TryGetValue("probe",out var p)&&p.active){
                 if(Time.time>=probeExpires){p.active=false;p.readyAt=Time.time+600f;}
                 else{

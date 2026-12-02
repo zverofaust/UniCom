@@ -1,0 +1,98 @@
+Shader "UniCom/Stellar Atmosphere"
+{
+    Properties
+    {
+        _Dust ("Protostar dust", Float) = 0
+        _Radiation ("Neutron haze", Float) = 0
+        _BeamEnabled ("Beam active", Float) = 0
+        _BeamCos ("Beam edge", Float) = .9961947
+        _Aspect ("Viewport aspect", Float) = 1
+        _Clock ("Atmosphere clock", Float) = 0
+        _PlaneOrigin ("Flight plane origin", Vector) = (0,0,0,0)
+        _PlaneU ("Flight plane U", Vector) = (1,0,0,0)
+        _PlaneV ("Flight plane V", Vector) = (0,1,0,0)
+        _BeamAxis ("Gamma beam axis", Vector) = (0,1,0,0)
+    }
+    SubShader
+    {
+        Tags { "Queue"="Overlay+100" "RenderType"="Transparent" "IgnoreProjector"="True" }
+        Cull Off ZWrite Off ZTest Always
+        Blend One OneMinusSrcAlpha
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+            float _Dust,_Radiation,_BeamEnabled,_BeamCos,_Aspect,_Clock;
+            float4 _PlaneOrigin,_PlaneU,_PlaneV,_BeamAxis;
+            struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; };
+            struct v2f { float4 vertex:SV_POSITION; float2 uv:TEXCOORD0; };
+            v2f vert(appdata v)
+            {
+                v2f o; o.vertex=UnityObjectToClipPos(v.vertex); o.uv=v.uv; return o;
+            }
+            float hash(float2 p)
+            {
+                p=frac(p*float2(123.34,456.21));
+                p+=dot(p,p+45.32);
+                return frac(p.x*p.y);
+            }
+            float noise2(float2 p)
+            {
+                float2 i=floor(p),f=frac(p);
+                f=f*f*(3-2*f);
+                return lerp(lerp(hash(i),hash(i+float2(1,0)),f.x),
+                            lerp(hash(i+float2(0,1)),hash(i+1),f.x),f.y);
+            }
+            float clouds(float2 p)
+            {
+                float n=0, a=.56;
+                [unroll] for(int j=0;j<4;j++)
+                {
+                    n+=a*noise2(p);
+                    p=mul(float2x2(1.6,-1.2,1.2,1.6),p)+19.3;
+                    a*=.48;
+                }
+                return n;
+            }
+            float4 frag(v2f i):SV_Target
+            {
+                float2 p=(i.uv-.5)*float2(_Aspect,1);
+                float t=_Clock;
+                float cloud=clouds(p*3.6+float2(t*.022,-t*.009));
+                float wisps=clouds(p*9.0+float2(-t*.035,t*.016));
+                float grain=noise2(p*210+float2(t*.13,t*.08));
+                float edge=saturate(dot(p/float2(max(_Aspect,1),1),p/float2(max(_Aspect,1),1))*2.6);
+                float dustAlpha=_Dust*saturate(.13+.40*cloud+.075*wisps+.035*grain+.045*edge);
+                float3 dustColor=lerp(float3(.20,.115,.105),float3(.68,.43,.30),saturate(cloud+.14*wisps));
+                float2 cell=p*95+float2(t*.36,-t*.18);
+                float mote=hash(floor(cell));
+                float2 offset=frac(cell)-float2(hash(floor(cell)+3),hash(floor(cell)+11));
+                float speck=(1-smoothstep(.025,.09,length(offset)))*step(.93,mote);
+                dustAlpha=saturate(dustAlpha+_Dust*speck*.12);
+                float blueAlpha=_Radiation*(.055+.10*cloud+.025*wisps+.035*edge);
+                float3 blueColor=lerp(float3(.055,.12,.29),float3(.23,.45,.73),wisps);
+                float2 plane=_PlaneOrigin.xy+i.uv.x*_PlaneU.xy+i.uv.y*_PlaneV.xy;
+                float r=length(plane);
+                float aim=abs(dot(plane/max(r,.000001),_BeamAxis.xy));
+                // Soft, visible approach edges and a narrower luminous core.
+                // The inner edge coincides with the actual damaging cone.
+                float cone=smoothstep(_BeamCos-.011,_BeamCos,aim);
+                float core=smoothstep(_BeamCos,.9998,aim);
+                float beam=_BeamEnabled*(1-smoothstep(.97,1.0,r))*saturate(cone*.14+core*.23);
+                float beamTexture=.74+.26*noise2(plane*80+float2(t*.55,0));
+                beam*=beamTexture;
+                float3 beamColor=lerp(float3(.19,.39,.85),float3(.64,.86,1),core);
+                float3 rgb=dustColor*dustAlpha;
+                float alpha=dustAlpha;
+                rgb=blueColor*blueAlpha+rgb*(1-blueAlpha);
+                alpha=blueAlpha+alpha*(1-blueAlpha);
+                rgb=beamColor*beam+rgb*(1-beam);
+                alpha=beam+alpha*(1-beam);
+                return float4(rgb,alpha);
+            }
+            ENDCG
+        }
+    }
+}

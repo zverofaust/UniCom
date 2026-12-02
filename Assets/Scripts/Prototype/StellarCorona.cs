@@ -41,6 +41,127 @@ namespace UniCom.Prototype
                 renderer.enabled=nearby;
             }
         }
+        // System-wide environmental atmosphere, composited over the world camera
+        // but behind IMGUI. The hazard and visual share the same deterministic beam.
+        private const float GammaPassInterval=10f;
+        private const float GammaHalfAngle=5f;
+        private const float GammaDamage=100f;
+        private MeshRenderer stellarAtmosphereRenderer;
+        private Material stellarAtmosphereMaterial;
+        private Mesh stellarAtmosphereMesh;
+        private float protostarHaze,neutronHaze;
+        private GalaxyChunkPrototype.Body radiationStar;
+        private bool gammaContact;
+        private float lastGammaContact=float.NegativeInfinity;
+
+        private GalaxyChunkPrototype.Body AtmosphereSystem(Vector3 position)
+        {
+            if(galaxy==null)return null;
+            GalaxyChunkPrototype.Body closest=null;
+            float nearest=float.PositiveInfinity;
+            foreach(var star in galaxy.Stars)
+            {
+                float d=(star.Position-position).sqrMagnitude;
+                float radius=galaxy.SystemRadius(star.SystemIndex);
+                if(d<=radius*radius&&d<nearest){closest=star;nearest=d;}
+            }
+            return closest;
+        }
+        private Vector3 GammaBeamDirection(GalaxyChunkPrototype.Body star)
+        {
+            // Opposed beams make one pass per ten seconds at a stationary bearing.
+            uint phase=unchecked((uint)galaxy.GalaxySeed*2654435761u+(uint)star.SystemIndex*2246822519u);
+            float angle=(phase%36000u)*.01f+(float)(marketTime%(GammaPassInterval*2f))*180f/GammaPassInterval;
+            return Quaternion.AngleAxis(angle,Vector3.up)*Vector3.forward;
+        }
+        private void UpdateGammaRadiation()
+        {
+            if(ship==null||galaxy==null||playerWrecked||lifepodActive||IsDocked||jumpTransitActive)
+            {radiationStar=null;gammaContact=false;return;}
+            var star=AtmosphereSystem(ship.position);
+            if(star==null||star.StarType!=GalaxyChunkPrototype.StellarType.Neutron)
+            {radiationStar=null;gammaContact=false;return;}
+            if(radiationStar!=star){radiationStar=star;gammaContact=false;}
+            Vector3 delta=ship.position-star.Position;delta.y=0f;
+            bool exposed=delta.sqrMagnitude<.0001f||
+                Mathf.Abs(Vector3.Dot(delta.normalized,GammaBeamDirection(star)))>=Mathf.Cos(GammaHalfAngle*Mathf.Deg2Rad);
+            if(!exposed){gammaContact=false;return;}
+            if(gammaContact)return;
+            gammaContact=true;
+            // Avoid repeat hits from tiny movements across a beam edge.
+            if(marketTime-lastGammaContact<1.5)return;
+            lastGammaContact=(float)marketTime;
+            if(ModuleActive("radiation"))
+            {
+                Log(ShipLog.Category.Systems,"Radiation Dampener absorbed a gamma radiation burst.");
+                return;
+            }
+            var durability=ship.GetComponent<ShipDurability>();
+            if(durability==null||durability.IsDestroyed)return;
+            durability.ApplyHullDamage(GammaDamage);
+            Log(ShipLog.Category.Warning,"Gamma radiation burst: "+GammaDamage.ToString("0")+" hull damage.");
+        }
+        private void CreateStellarAtmosphere()
+        {
+            Shader shader=Resources.Load<Shader>("FX/StellarAtmosphere");
+            if(shader==null){Debug.LogWarning("UniCom: StellarAtmosphere shader missing.");return;}
+            var obj=new GameObject("Stellar system atmosphere");
+            obj.transform.SetParent(viewCamera.transform,false);
+            obj.transform.localPosition=new Vector3(0f,0f,2f);
+            stellarAtmosphereMesh=new Mesh{name="Atmosphere viewport quad"};
+            stellarAtmosphereMesh.vertices=new[]{new Vector3(-1,-1,0),new Vector3(1,-1,0),new Vector3(1,1,0),new Vector3(-1,1,0)};
+            stellarAtmosphereMesh.uv=new[]{Vector2.zero,Vector2.right,Vector2.one,Vector2.up};
+            stellarAtmosphereMesh.triangles=new[]{0,2,1,0,3,2};
+            stellarAtmosphereMesh.RecalculateBounds();
+            obj.AddComponent<MeshFilter>().sharedMesh=stellarAtmosphereMesh;
+            stellarAtmosphereRenderer=obj.AddComponent<MeshRenderer>();
+            stellarAtmosphereMaterial=new Material(shader);
+            stellarAtmosphereRenderer.sharedMaterial=stellarAtmosphereMaterial;
+            stellarAtmosphereRenderer.sortingOrder=30000;
+            stellarAtmosphereRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            stellarAtmosphereRenderer.receiveShadows=false;
+        }
+        private Vector3 AtmospherePlanePoint(float u,float v)
+        {
+            Ray ray=viewCamera.ViewportPointToRay(new Vector3(u,v,0f));
+            if(Mathf.Abs(ray.direction.y)<.00001f)return ship.position;
+            return ray.GetPoint(-ray.origin.y/ray.direction.y);
+        }
+        private void UpdateStellarAtmosphere()
+        {
+            if(ship==null||galaxy==null||viewCamera==null)return;
+            var star=AtmosphereSystem(ship.position);
+            bool dust=star!=null&&star.StarType==GalaxyChunkPrototype.StellarType.Protostar;
+            bool neutron=star!=null&&star.StarType==GalaxyChunkPrototype.StellarType.Neutron;
+            // Two seconds at full strength; no discontinuous jump at a boundary.
+            float step=Time.unscaledDeltaTime*.5f;
+            protostarHaze=Mathf.MoveTowards(protostarHaze,dust?1f:0f,step);
+            neutronHaze=Mathf.MoveTowards(neutronHaze,neutron?1f:0f,step);
+            bool visible=protostarHaze>0f||neutronHaze>0f;
+            if(stellarAtmosphereRenderer==null&&visible)CreateStellarAtmosphere();
+            if(stellarAtmosphereRenderer==null)return;
+            stellarAtmosphereRenderer.enabled=visible;
+            if(!visible)return;
+            float height=viewCamera.orthographic?viewCamera.orthographicSize:2f*Mathf.Tan(viewCamera.fieldOfView*.5f*Mathf.Deg2Rad);
+            stellarAtmosphereRenderer.transform.localScale=new Vector3(height*viewCamera.aspect,height,1f);
+            stellarAtmosphereMaterial.SetFloat("_Dust",protostarHaze);
+            stellarAtmosphereMaterial.SetFloat("_Radiation",neutronHaze);
+            stellarAtmosphereMaterial.SetFloat("_Aspect",viewCamera.aspect);
+            stellarAtmosphereMaterial.SetFloat("_Clock",Time.unscaledTime);
+            stellarAtmosphereMaterial.SetFloat("_BeamEnabled",neutron?1f:0f);
+            if(neutron)
+            {
+                float radius=galaxy.SystemRadius(star.SystemIndex);
+                Vector3 a=AtmospherePlanePoint(0,0),b=AtmospherePlanePoint(1,0),c=AtmospherePlanePoint(0,1);
+                Vector3 o=(a-star.Position)/radius,u=(b-a)/radius,v=(c-a)/radius;
+                Vector3 dir=GammaBeamDirection(star);
+                stellarAtmosphereMaterial.SetVector("_PlaneOrigin",new Vector4(o.x,o.z,0,0));
+                stellarAtmosphereMaterial.SetVector("_PlaneU",new Vector4(u.x,u.z,0,0));
+                stellarAtmosphereMaterial.SetVector("_PlaneV",new Vector4(v.x,v.z,0,0));
+                stellarAtmosphereMaterial.SetVector("_BeamAxis",new Vector4(dir.x,dir.z,0,0));
+                stellarAtmosphereMaterial.SetFloat("_BeamCos",Mathf.Cos(GammaHalfAngle*Mathf.Deg2Rad));
+            }
+        }
         private static Sprite stellarCoronaSprite;
         private static Sprite StellarCoronaSprite()
         {
