@@ -46,13 +46,14 @@ namespace UniCom.Prototype
         public Vector2 localPosition;
         public float bearing;
         [Range(0,360)] public float autonomousArc=90;
-        public static float ManualArcFor(float arc) => arc >= 360f ? 360f : Mathf.Clamp(arc,0f,360f)*.66f;
+        public static float ManualArcFor(float arc) => Mathf.Clamp(arc,0f,360f);
         public float manualArc => ManualArcFor(autonomousArc);
         [Min(1)] public int salvoSize=1;
 
         public bool ContainsBearing(float localBearing, bool manual)
         {
-            float arc=Mathf.Clamp(manual?Mathf.Min(manualArc,autonomousArc):autonomousArc,0,360);
+            // Manual precision affects dispersion, not physical traverse.
+            float arc=Mathf.Clamp(autonomousArc,0f,360f);
             return Mathf.Abs(Mathf.DeltaAngle(bearing,localBearing))<=arc*.5f;
         }
     }
