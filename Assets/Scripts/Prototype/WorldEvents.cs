@@ -1,0 +1,562 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace UniCom.Prototype
+{
+    // World events: outlaw raids, piracy against transports and interstellar fleet battles.
+    public sealed partial class WorldTraffic
+    {
+        private enum WorldEventKind { StationRaid, HeavyRaid, BridgeRaid, TransportPiracy, FleetBattle }
+        private enum PiracyVariant { Scan, Chase, Duel }
+        private sealed class WorldEvent
+        {
+            internal WorldEventKind Kind;
+            internal GalaxyChunkPrototype.Body Site;
+            internal Npc Transport,Pirate;
+            internal PiracyVariant Piracy;
+            internal float ContactAt=-1f,PirateClearAt=-1f,BattleOpenedAt=-1f;
+            internal int System, ResponseTier;
+            internal float Started;
+            internal Vector3 Anchor;
+            internal bool ReinforcementTried;
+            internal GalaxyChunkPrototype.PirateOutfit Outfit;
+            internal readonly List<Npc> Ships = new List<Npc>();
+        }
+
+        private readonly System.Random eventRandom;
+        private readonly List<Npc> departingEventShips = new List<Npc>();
+        private WorldEvent activeWorldEvent;
+        private float nextWorldEvent;
+
+        internal static GalaxyChunkPrototype.Body RaidStationTarget(Npc npc) =>
+            npc.EventOutlaw && !npc.EventDeparting && npc.CombatOpponent==null && !npc.RaidRetaliates ? npc.RaidStation : null;
+
+        private bool CanRaidStation(GalaxyChunkPrototype.Body station) =>
+            station.Kind==GalaxyChunkPrototype.BodyKind.Station && !GalaxyChunkPrototype.IsOutlawStation(station.StationType) &&
+            galaxy.Stars[station.SystemIndex].UniComAuthority>0;
+
+        private bool CanRaidBridge(GalaxyChunkPrototype.Body bridge) =>
+            bridge.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge&&galaxy.Stars[bridge.SystemIndex].UniComAuthority>0;
+
+        private void UpdateWorldEvents(Vector3 observer)
+        {
+            for(int i=departingEventShips.Count-1;i>=0;i--)
+            {
+                var departing=departingEventShips[i];
+                float trackingRange=Mathf.Max(PlayerSensorRange,activationRange);
+                if(departing.EventUsedDrive && (departing.Position-observer).sqrMagnitude>trackingRange*trackingRange &&
+                    (departing.EventSystem<0 || SystemAt(departing.Position)!=departing.EventSystem))departing.Retired=true;
+                if(departing.Retired)departingEventShips.RemoveAt(i);
+            }
+            if(activeWorldEvent==null)
+            {
+                if(simulationTime<nextWorldEvent)return;
+                nextWorldEvent=simulationTime+eventRandom.Next(75,151);
+                TryStartWorldEvent(observer);
+                return;
+            }
+
+            var current=activeWorldEvent;
+            if(current.Kind==WorldEventKind.TransportPiracy)UpdateTransportPiracy(current);
+            else UpdateWorldCombat(current,observer);
+
+            if(current.Ships.Exists(n=>!n.Retired&&!n.EventDeparting))return;
+            activeWorldEvent=null;
+            nextWorldEvent=simulationTime+eventRandom.Next(75,151);
+        }
+
+        private void UpdateWorldCombat(WorldEvent current,Vector3 observer)
+        {
+            float elapsed=simulationTime-current.Started;
+            bool fleetBattle=current.Kind==WorldEventKind.FleetBattle;
+            bool activeOutlaws=current.Ships.Exists(n=>n.EventOutlaw&&FightingWorldEvent(n));
+            bool activeUniCom=current.Ships.Exists(n=>n.Authority!=Organization.None&&FightingWorldEvent(n));
+            if(fleetBattle)
+            {
+                if(current.BattleOpenedAt<0f&&current.Ships.Exists(n=>n.EventOutlaw&&n.BattleShotFired)&&
+                    current.Ships.Exists(n=>n.Authority!=Organization.None&&n.BattleShotFired))current.BattleOpenedAt=simulationTime;
+                elapsed=current.BattleOpenedAt<0f?0f:simulationTime-current.BattleOpenedAt;
+            }
+            if(fleetBattle && elapsed>=50f && activeOutlaws && activeUniCom && !current.ReinforcementTried)
+            {
+                current.ReinforcementTried=true;
+                if(eventRandom.Next(3)==0)TryAddFleetReinforcements(current,observer);
+            }
+
+            if(current.Site!=null && activeOutlaws)EscalateWorldEventResponse(current,elapsed);
+            foreach(var n in current.Ships)
+            {
+                if(n.Retired||n.EventDeparting)continue;
+
+                bool lowHull=n.CombatShields>=0f && n.CombatHull<n.Definition.hull*.55f;
+                bool finished=fleetBattle ? elapsed>=180f || !activeUniCom || !activeOutlaws : elapsed>=150f;
+                bool woundedWithdrawal=lowHull&&(fleetBattle?elapsed>=20f:n.EventOutlaw);
+                if(n.Intent==CombatIntent.Escape || finished || woundedWithdrawal)
+                {
+                    BeginEventDeparture(n);
+                    continue;
+                }
+                if(n.EventOutlaw || fleetBattle)SelectEventOpponent(current,n,observer);
+            }
+        }
+
+        private static bool FightingWorldEvent(Npc n) => !n.Retired&&!n.EventDeparting&&n.Intent!=CombatIntent.Escape;
+
+        private void BeginEventDeparture(Npc n)
+        {
+            if(n.Retired||n.EventDeparting)return;
+            n.EventDeparting=true;
+            n.CombatOpponent=null;
+            n.PiracyShadowTarget=null;
+            n.PiracyScanning=n.PiracyHolding=n.RaidRetaliates=false;
+            BeginEscape(n);
+            n.ReactionReadyAt=-1f;n.CombatRecognized=true;
+            if(n.EventExitBridge==null)departingEventShips.Add(n);
+        }
+
+        private void TryStartWorldEvent(Vector3 observer)
+        {
+            int system=SystemAt(observer);
+            if(system<0)
+            {
+                TryStartFleetBattle(observer);
+                return;
+            }
+            var options=new List<WorldEventKind>();
+            var stations=new List<GalaxyChunkPrototype.Body>();
+            var bridges=new List<GalaxyChunkPrototype.Body>();
+            if(galaxy.Stars[system].UniComAuthority>0 && ports.TryGetValue(system,out var local))
+            {
+                foreach(var port in local)
+                {
+                    if((port.Position-observer).sqrMagnitude>5000f*5000f)continue;
+                    if(CanRaidStation(port))stations.Add(port);
+                    if(port.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge)bridges.Add(port);
+                }
+            }
+            if(stations.Count>0){options.Add(WorldEventKind.StationRaid);options.Add(WorldEventKind.HeavyRaid);}
+            if(bridges.Count>0)options.Add(WorldEventKind.BridgeRaid);
+            if(galaxy.Stars[system].UniComAuthority>0)options.Add(WorldEventKind.TransportPiracy);
+            while(options.Count>0)
+            {
+                int index=eventRandom.Next(options.Count);
+                var kind=options[index];
+                options.RemoveAt(index);
+                if(kind==WorldEventKind.TransportPiracy)
+                {
+                    if(TryStartTransportPiracy(system,observer))return;
+                    continue;
+                }
+                var sites=kind==WorldEventKind.BridgeRaid?bridges:stations;
+                if(TryStartSiteRaid(kind,sites[eventRandom.Next(sites.Count)],observer))return;
+            }
+        }
+
+        private void EscalateWorldEventResponse(WorldEvent current,float elapsed)
+        {
+            int tier=elapsed>=90f?2:elapsed>=40f?1:0;
+            if(tier<=current.ResponseTier)return;
+            current.ResponseTier=tier;
+            foreach(var incident in incidents)
+            {
+                if(incident.Suspect==null||!current.Ships.Contains(incident.Suspect)||!FightingWorldEvent(incident.Suspect))continue;
+                incident.CriminalSeverityPoints=Mathf.Max(incident.CriminalSeverityPoints,tier==1?100:300);
+                incident.NextResponse=Mathf.Min(incident.NextResponse,simulationTime);
+            }
+        }
+
+        public bool TriggerOutlawRaid(Vector3 observer,out string message,bool heavy=false)
+        {
+            GalaxyChunkPrototype.Body site=null;
+            float nearest=500f*500f;
+            foreach(var body in galaxy.Bodies)
+            {
+                if(!CanRaidStation(body)&&!CanRaidBridge(body))continue;
+                float distance=(body.Position-observer).sqrMagnitude;
+                if(distance>nearest)continue;
+                site=body;nearest=distance;
+            }
+            if(site==null)
+            {
+                message="Move within 500 SU of a UniCom station or jump bridge to trigger an Outlaw raid.";
+                return false;
+            }
+            if(activeWorldEvent!=null){message="A world event is already underway.";return false;}
+            var kind=heavy?WorldEventKind.HeavyRaid:site.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge?WorldEventKind.BridgeRaid:WorldEventKind.StationRaid;
+            if(!TryStartSiteRaid(kind,site,observer))
+            {message="Outlaw raid could not start. No clear approach or suitable raider hulls were available.";return false;}
+            message="Outlaw raid triggered at "+site.Name+".";
+            return true;
+        }
+
+        public bool TriggerPiracy(Vector3 observer,out string message)
+        {
+            if(activeWorldEvent!=null){message="A world event is already underway.";return false;}
+            int system=SystemAt(observer);
+            if(system>=0&&galaxy.Stars[system].UniComAuthority>0&&TryStartTransportPiracy(system,observer,forced:true))
+            {message=EventLocationMessage("Piracy event triggered",observer);return true;}
+            var nearby=galaxy.Stars.FindAll(star=>star.SystemIndex!=system&&star.UniComAuthority>0&&ports.ContainsKey(star.SystemIndex));
+            nearby.Sort((a,b)=>(a.Position-observer).sqrMagnitude.CompareTo((b.Position-observer).sqrMagnitude));
+            foreach(var star in nearby)
+            {
+                if(!TryStartTransportPiracy(star.SystemIndex,observer,forced:true))continue;
+                message=EventLocationMessage("Piracy event triggered in "+star.Name,observer);
+                return true;
+            }
+            message="Could not place a piracy event in open space in a UniCom system with a jump bridge.";
+            return false;
+        }
+
+        private string EventLocationMessage(string label,Vector3 observer)
+        {
+            Vector3 offset=activeWorldEvent.Anchor-observer;
+            float bearing=Mathf.Repeat(Mathf.Atan2(offset.x,offset.z)*Mathf.Rad2Deg,360f);
+            return label+". "+offset.magnitude.ToString("N0")+" SU, bearing "+bearing.ToString("000")+"°.";
+        }
+
+        private WorldEvent CreateWorldEvent(WorldEventKind kind,int system,Vector3 anchor) =>
+            new WorldEvent{Kind=kind,System=system,Anchor=anchor,Started=simulationTime,
+                Outfit=(GalaxyChunkPrototype.PirateOutfit)eventRandom.Next(1,4)};
+
+        private void ActivateWorldEvent(WorldEvent current)
+        {
+            activeWorldEvent=current;
+            foreach(var n in current.Ships){n.Id=++nextId;ships.Add(n);}
+        }
+
+        private bool TryStartSiteRaid(WorldEventKind kind,GalaxyChunkPrototype.Body site,Vector3 observer)
+        {
+            var current=CreateWorldEvent(kind,site.SystemIndex,site.Position);
+            current.Site=site;
+            bool heavy=kind==WorldEventKind.HeavyRaid;
+            bool pirates=eventRandom.Next(2)==0;
+            int lightCount=heavy?eventRandom.Next(4,7):eventRandom.Next(2,4);
+            if(!TryPlaceEventGroup(current,site.Position,observer,pirates?Npc.Allegiance.Pirate:Npc.Allegiance.Bandit,
+                lightCount,heavy?"cruiser":null,0))return false;
+            ActivateWorldEvent(current);
+
+            if(SystemAt(observer)==current.System)
+            {
+                CivilianCrimeMessage?.Invoke("Outlaw lead: This is a raid! Power down and you won't get hurt!");
+                CivilianCrimeMessage?.Invoke(site.Name+": Mayday! Outlaw ships inbound. Requesting immediate assistance.");
+            }
+            foreach(var raider in current.Ships)
+            {
+                var incident=ReportIncident(raider,null,raider.Position,CrimeOffence.CivilianAssault,raiseAlert:false);
+                if(incident!=null)incident.NextResponse=simulationTime;
+            }
+            RaiseSecurityAlert(site.SystemIndex,CrimeOffence.CivilianAssault,quiet:true);
+            return true;
+        }
+
+        private bool TryStartTransportPiracy(int system,Vector3 observer,bool forced=false)
+        {
+            if(!TryFindEventAnchor(system,observer,out var anchor)&&(!forced||!TryFindPiracyTestAnchor(system,observer,out anchor)))return false;
+            var bridge=FindPiracyExit(system,anchor);
+            if(bridge==null)return false;
+            var current=CreateWorldEvent(WorldEventKind.TransportPiracy,system,anchor);
+            current.Piracy=(PiracyVariant)eventRandom.Next(3);
+            var transport=PickEventHull(catalog,"transport");
+            if(transport==null)return false;
+            var victim=CreateEventShip(current,transport,Npc.Allegiance.Civilian,Organization.None);
+            victim.Role=Role.Hauler;
+            victim.EventExitBridge=bridge;
+            Vector3 course=Vector3.Cross(Vector3.up,anchor-galaxy.Stars[system].Position).normalized;
+            if(!PlaceEventShip(current,victim,anchor,anchor+course*1800f,observer))return false;
+            current.Transport=victim;
+            if(!TryPlaceEventGroup(current,anchor,observer,Npc.Allegiance.Pirate,1,null,0))return false;
+            ActivateWorldEvent(current);
+            victim.Cargo.Add(Commodity.ManufacturedGoods,Mathf.FloorToInt(victim.Definition.cargoCapacity*.5f));
+            current.Pirate=current.Ships.Find(n=>n.EventOutlaw);
+            current.Pirate.PiracyShadowTarget=victim;
+            return true;
+        }
+
+        private GalaxyChunkPrototype.Body FindPiracyExit(int system,Vector3 position)
+        {
+            GalaxyChunkPrototype.Body nearest=null;
+            float best=float.PositiveInfinity;
+            if(!ports.TryGetValue(system,out var local))return null;
+            foreach(var port in local)
+            {
+                if(port.Kind!=GalaxyChunkPrototype.BodyKind.JumpBridge||!bridgePairs.ContainsKey(port))continue;
+                float distance=(port.Position-position).sqrMagnitude;
+                if(distance<best){nearest=port;best=distance;}
+            }
+            return nearest;
+        }
+
+        private void SendPiracyTransportToBridge(Npc transport)
+        {
+            if(transport.Retired||transport.EventDeparting)return;
+            transport.EventExitBridge=FindPiracyExit(transport.EventSystem,transport.Position)??transport.EventExitBridge;
+            BeginEventDeparture(transport);
+            transport.Duty=Assignment.Commercial;
+            transport.State=State.Transit;
+            transport.Destination=transport.EventExitBridge;
+            transport.A=transport.Position;
+            transport.B=transport.EventExitBridge.Position;
+            transport.GravityIntervals.Clear();BuildGravityIntervals(transport);
+        }
+
+        private void UpdateTransportPiracy(WorldEvent current)
+        {
+            var pirate=current.Pirate;
+            var transport=current.Transport;
+            if(transport.Retired){BeginEventDeparture(pirate);return;}
+            if(pirate.Retired){SendPiracyTransportToBridge(transport);return;}
+            float distance=(pirate.Position-transport.Position).sqrMagnitude;
+            if(current.ContactAt<0f)
+            {
+                if(distance>90f*90f)return;
+                current.ContactAt=simulationTime;
+                if(SystemAt(trafficObserver)==current.System)
+                {
+                    CivilianCrimeMessage?.Invoke("Pirate: Cut your drive and hand over your cargo.");
+                    CivilianCrimeMessage?.Invoke(transport.Definition.displayName+" transport: Mayday! We're being intercepted.");
+                }
+                if(current.Piracy==PiracyVariant.Scan)
+                {
+                    pirate.PiracyScanning=eventRandom.Next(4)!=0;
+                    transport.PiracyHolding=true;
+                }
+                else
+                {
+                    pirate.PiracyShadowTarget=null;
+                    SetEventOpponent(pirate,transport);
+                    if(current.Piracy==PiracyVariant.Chase)SendPiracyTransportToBridge(transport);
+                    else SetEventOpponent(transport,pirate);
+                    var incident=ReportIncident(pirate,null,pirate.Position,CrimeOffence.CivilianAssault,raiseAlert:false);
+                    if(incident!=null)incident.NextResponse=simulationTime+15f;
+                    RaiseSecurityAlert(current.System,CrimeOffence.CivilianAssault,quiet:true);
+                }
+            }
+
+            float elapsed=simulationTime-current.ContactAt;
+            if(current.Piracy==PiracyVariant.Scan)
+            {
+                if(elapsed>=30f)BeginEventDeparture(pirate);
+                if(!pirate.EventDeparting||distance<120f*120f)return;
+                if(current.PirateClearAt<0f)current.PirateClearAt=simulationTime;
+                if(simulationTime-current.PirateClearAt>=4f)SendPiracyTransportToBridge(transport);
+            }
+            else if(current.Piracy==PiracyVariant.Chase)
+            {
+                if(transport.Relativistic||elapsed>=30f)BeginEventDeparture(pirate);
+            }
+            else if(elapsed>=60f)
+            {
+                BeginEventDeparture(pirate);
+                SendPiracyTransportToBridge(transport);
+            }
+        }
+
+        public bool TriggerBattle(Vector3 observer,out string message)
+        {
+            if(activeWorldEvent!=null){message="A world event is already underway.";return false;}
+            Vector3 anchor=FindNearestBattleAnchor(observer);
+            if(PlaceFleetBattle(anchor,observer)) { message=EventLocationMessage("Interstellar battle triggered",observer);return true; }
+            message="Could not place an interstellar battle. No clear space or suitable hulls were available.";
+            return false;
+        }
+
+        private Vector3 FindNearestBattleAnchor(Vector3 observer)
+        {
+            int system=SystemAt(observer);
+            Vector3 outward=system<0?Vector3.forward:observer-galaxy.Stars[system].Position;
+            outward.y=0f;
+            if(outward.sqrMagnitude<.001f)outward=Vector3.forward;
+            Vector3 best=observer;
+            float bestDistance=float.PositiveInfinity;
+            for(int sample=0;sample<72;sample++)
+            {
+                Vector3 ray=Quaternion.AngleAxis(sample*5f,Vector3.up)*outward.normalized;
+                float distance=900f;
+                float previous;
+                do
+                {
+                    previous=distance;
+                    foreach(var star in galaxy.Stars)
+                    {
+                        Vector3 relative=star.Position-observer;
+                        float projection=Vector3.Dot(relative,ray);
+                        float radius=galaxy.SystemRadius(star.SystemIndex)+800f;
+                        float halfChordSquared=radius*radius-(relative-ray*projection).sqrMagnitude;
+                        if(halfChordSquared<=0f)continue;
+                        float halfChord=Mathf.Sqrt(halfChordSquared);
+                        if(distance>=projection-halfChord&&distance<=projection+halfChord)distance=projection+halfChord+2f;
+                    }
+                    // Continue through any overlapping system envelopes.
+                }while(distance>previous&&distance<bestDistance);
+                if(distance>=bestDistance)continue;
+                best=observer+ray*distance;bestDistance=distance;
+            }
+            return best;
+        }
+
+        private void TryStartFleetBattle(Vector3 observer)
+        {
+            if(TryFindEventAnchor(-1,observer,out var anchor))PlaceFleetBattle(anchor,observer);
+        }
+
+        private bool PlaceFleetBattle(Vector3 anchor,Vector3 observer)
+        {
+            var current=CreateWorldEvent(WorldEventKind.FleetBattle,-1,anchor);
+            var side=Quaternion.AngleAxis((float)eventRandom.NextDouble()*360f,Vector3.up)*Vector3.right;
+            string heavy=eventRandom.Next(16)==0?"battlecruiser":eventRandom.Next(2)==0?"cruiser":null;
+            if(!TryPlaceEventGroup(current,anchor+side*330f,observer,Npc.Allegiance.Pirate,eventRandom.Next(2,6),heavy,0)||
+                !TryPlaceEventGroup(current,anchor-side*330f,observer,Npc.Allegiance.UniCom,eventRandom.Next(2,5),
+                    eventRandom.Next(3)==0?"cruiser":null,0))return false;
+            ActivateWorldEvent(current);
+            return true;
+        }
+
+        private void TryAddFleetReinforcements(WorldEvent current,Vector3 observer)
+        {
+            int first=current.Ships.Count;
+            var side=Quaternion.AngleAxis((float)eventRandom.NextDouble()*360f,Vector3.up)*Vector3.right;
+            if(!TryPlaceEventGroup(current,current.Anchor+side*900f,observer,Npc.Allegiance.UniCom,0,"battleship",3))return;
+            for(int i=first;i<current.Ships.Count;i++){var n=current.Ships[i];n.Id=++nextId;ships.Add(n);}
+        }
+
+        private bool TryFindEventAnchor(int system,Vector3 observer,out Vector3 anchor)
+        {
+            for(int i=0;i<24;i++)
+            {
+                var direction=Quaternion.AngleAxis((float)eventRandom.NextDouble()*360f,Vector3.up)*Vector3.forward;
+                anchor=observer+direction*eventRandom.Next(900,2200);
+                if(SystemAt(anchor)!=system||galaxy.IsInGravityWell(anchor))continue;
+                if(system<0||IsMidSystemPiracyAnchor(system,anchor))return true;
+            }
+            anchor=default;
+            return false;
+        }
+
+        private bool IsMidSystemPiracyAnchor(int system,Vector3 anchor)
+        {
+            float radius=galaxy.SystemRadius(system);
+            float fraction=(anchor-galaxy.Stars[system].Position).sqrMagnitude/(radius*radius);
+            return fraction>=.25f*.25f&&fraction<=.85f*.85f&&ports.TryGetValue(system,out var local)&&
+                !local.Exists(p=>(p.Position-anchor).sqrMagnitude<2500f*2500f);
+        }
+
+        private bool TryFindPiracyTestAnchor(int system,Vector3 observer,out Vector3 anchor)
+        {
+            anchor=default;
+            var star=galaxy.Stars[system];
+            float radius=galaxy.SystemRadius(system);
+            Vector3 outward=(observer-star.Position).normalized;
+            if(outward.sqrMagnitude<.001f)outward=Vector3.forward;
+            float nearest=float.PositiveInfinity;
+            for(int ring=0;ring<6;ring++)
+            for(int step=0;step<24;step++)
+            {
+                Vector3 p=star.Position+Quaternion.AngleAxis(step*15f,Vector3.up)*outward*(radius*(.3f+ring*.1f));
+                float distance=(p-observer).sqrMagnitude;
+                if(distance<900f*900f||distance>=nearest||!IsMidSystemPiracyAnchor(system,p)||
+                    SystemAt(p)!=system||galaxy.IsInGravityWell(p))continue;
+                anchor=p;nearest=distance;
+            }
+            return nearest<float.PositiveInfinity;
+        }
+
+        private Sprite PickEventHull(List<Sprite> pool,string type)
+        {
+            var choices=pool.FindAll(s=>type==null?
+                s.name.StartsWith("ship_corvette_",StringComparison.Ordinal)||s.name.StartsWith("ship_frigate_",StringComparison.Ordinal):
+                s.name.StartsWith("ship_"+type+"_",StringComparison.Ordinal));
+            return choices.Count>0?choices[eventRandom.Next(choices.Count)]:null;
+        }
+
+        private bool TryPlaceEventGroup(WorldEvent current,Vector3 center,Vector3 observer,Npc.Allegiance faction,
+            int lightCount,string heavyClass,int heavyCount)
+        {
+            bool authority=faction==Npc.Allegiance.UniCom;
+            if(heavyClass!=null&&heavyCount==0)heavyCount=1;
+            float bearing=(float)eventRandom.NextDouble()*360f;
+            int first=current.Ships.Count;
+            for(int i=0;i<lightCount+heavyCount;i++)
+            {
+                var sprite=PickEventHull(authority?authorityCatalog:catalog,i<heavyCount?heavyClass:null);
+                // Rare outlaw heavy hulls are not in the ordinary civilian catalogue.
+                if(sprite==null&&i<heavyCount&&!authority)
+                    sprite=PickEventHull(new List<Sprite>(Resources.LoadAll<Sprite>("Ships")).FindAll(s=>!s.name.EndsWith("_unicom",StringComparison.Ordinal)),heavyClass);
+                if(sprite==null){current.Ships.RemoveRange(first,current.Ships.Count-first);return false;}
+                var organization=!authority?Organization.None:heavyClass=="battleship"?Organization.Navy:Organization.ComSec;
+                var n=CreateEventShip(current,sprite,faction,organization);
+                bool placed=false;
+                for(int attempt=0;attempt<48;attempt++)
+                {
+                    Vector3 outward=Quaternion.AngleAxis(bearing+i*21f+attempt*15f,Vector3.up)*Vector3.forward;
+                    float radius=current.Site!=null?400f+attempt/24*150f:current.Transport!=null?260f:160f+attempt/24*120f;
+                    if(PlaceEventShip(current,n,center+outward*radius,current.Anchor,observer)){placed=true;break;}
+                }
+                if(!placed){current.Ships.RemoveRange(first,current.Ships.Count-first);return false;}
+            }
+            return true;
+        }
+
+        private Npc CreateEventShip(WorldEvent current,Sprite sprite,Npc.Allegiance faction,Organization organization)
+        {
+            var home=current.System>=0?galaxy.Stars[current.System]:galaxy.Stars[0];
+            var n=new Npc{Home=home,Sprite=sprite,Definition=ShipDefinition.Resolve(sprite.name.Substring(5)),
+                Affiliation=faction,Authority=organization,RaidStation=current.Site,EventParticipant=true,
+                EventScriptedCombat=current.Kind==WorldEventKind.FleetBattle||current.Kind==WorldEventKind.TransportPiracy,
+                Outfit=faction==Npc.Allegiance.Pirate?current.Outfit:GalaxyChunkPrototype.PirateOutfit.None,
+                EventOutlaw=faction==Npc.Allegiance.Pirate||faction==Npc.Allegiance.Bandit,EventSystem=current.System,
+                EventAnchor=current.Anchor,Duty=Assignment.Guard,State=State.Holding};
+            n.InitializeProfile(faction==Npc.Allegiance.Civilian?ReactorProfile.CivilianIdle:ReactorProfile.MilitaryIdle);
+            return n;
+        }
+
+        private bool PlaceEventShip(WorldEvent current,Npc n,Vector3 p,Vector3 target,Vector3 observer)
+        {
+            if(SystemAt(p)!=current.System||!Clear(p,p,n)||(p-observer).sqrMagnitude<300f*300f||
+                ships.Exists(other=>!other.Retired&&(other.Position-p).sqrMagnitude<80f*80f)||
+                current.Ships.Exists(other=>(other.Position-p).sqrMagnitude<80f*80f))return false;
+            n.Position=n.PreviousPosition=n.A=p;n.B=target;n.FlightHeading=(target-p).normalized;
+            current.Ships.Add(n);
+            return true;
+        }
+
+        private void SelectEventOpponent(WorldEvent current,Npc n,Vector3 observer)
+        {
+            float rangeSquared=n.Definition.sensorRange*n.Definition.sensorRange;
+            float playerDistance=(n.Position-observer).sqrMagnitude;
+            if(!CombatTargetAvailable||playerDistance>rangeSquared||SystemAt(observer)!=current.System||
+                PlayerCloaked&&playerDistance>25f*25f)n.RaidRetaliates=false;
+            Npc target=null;
+            int bestPriority=int.MaxValue;
+            float bestDistance=rangeSquared;
+            var candidates=current.Kind==WorldEventKind.FleetBattle?current.Ships:ships;
+            foreach(var other in candidates)
+            {
+                if(other==n||other.TestEnemy||other.Relativistic||other.HailRestrained||!ContactAvailable(other))continue;
+                int priority;
+                if(current.Kind==WorldEventKind.FleetBattle)
+                {
+                    if(other.EventOutlaw==n.EventOutlaw||!FightingWorldEvent(other))continue;
+                    priority=0;
+                }
+                else
+                {
+                    if(other.EventOutlaw)continue;
+                    priority=other.Authority!=Organization.None?0:other.Affiliation==Npc.Allegiance.Civilian?1:2;
+                }
+                float distance=(other.Position-n.Position).sqrMagnitude;
+                bool fleetBattle=current.Kind==WorldEventKind.FleetBattle;
+                if(priority==2||priority>bestPriority||priority==bestPriority&&distance>=bestDistance||
+                    !fleetBattle&&(distance>rangeSquared||SystemAt(other.Position)!=current.System))continue;
+                target=other;bestPriority=priority;bestDistance=distance;
+            }
+            SetEventOpponent(n,target);
+        }
+
+        private static void SetEventOpponent(Npc n,Npc target)
+        {
+            if(n.CombatOpponent!=target)n.DecisionAt=0;
+            n.CombatOpponent=target;
+        }
+    }
+}

@@ -7,7 +7,8 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 |---|---|
 | Startup, flight, main loop | SpaceMovementPrototype.cs |
 | Combat | DirectionalCombat.cs (mounts, aiming, shots), ShipCombat.cs (shared state, per-frame update, NPC damage), ShipDestruction.cs (destruction, recovery, explosions), ShipDurability.cs, WeaponDefinition.cs, WeaponMagazine.cs, ShipArmament.cs, WeaponEffects.cs, WeaponAudio.cs |
-| NPCs, traffic, crime, world events | WorldTraffic.cs |
+| NPCs, traffic, crime | WorldTraffic.cs |
+| World events (outlaw raids, piracy, fleet battles) | WorldEvents.cs (part of the WorldTraffic class); the per-tick call is in WorldTraffic.cs |
 | Economy and stations | CommodityMarket.cs, ShipMarket.cs, StationServices.cs, StationContacts.cs, StationDocking.cs (docking, station window, bank, illicit activities) |
 | Docking and transit requests | JumpBridges.cs, Wormholes.cs |
 | Navigation | NavigationAutopilot.cs, GalacticAutopilot.cs, InteractionManeuvers.cs |
@@ -29,7 +30,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 ## PROPOSED split order
 Each step only moves code, changes no behaviour, and is playtested before the next.
 1. SensorDisplay.cs: ~~Devtools~~ (moved 2026-12-02); ~~Hail~~ (moved 2026-12-02); ~~Starmap~~ (moved 2026-12-02); ~~Sensor~~ (moved 2026-12-02); ~~target panels~~ (moved 2026-12-02). This completes the planned SensorDisplay.cs split.
-2. WorldTraffic.cs: world events; then security and crime; then NPC combat and movement.
+2. WorldTraffic.cs: ~~world events~~ (moved 2026-12-02); then security and crime; then NPC combat and movement.
 3. StationDocking.cs: bank; then illicit activities.
 4. Later: turn self-contained areas (market, bank, Standing) into their own classes. This also prepares for [Persistence](Persistence.md).
 
