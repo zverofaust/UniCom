@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,443f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,476f));
         private void DrawGlobalDevtools()
         {
             int previousDepth=GUI.depth;
@@ -23,7 +23,10 @@ namespace UniCom.Prototype
                 Rect panel=DragPanel(GlobalDevtoolsPanel,5,ref devtoolsPosition,0f);
                 DrawOpaqueDockingBackground(panel);
                 GUI.Box(panel,"DEVELOPER TOOLS");
-                Rect Row(float y)=>new Rect(panel.x+10,panel.y+y,250,25);
+                // Kept below the 32-pixel drag handle so that Copy stays clickable.
+                DrawDevtoolsSeedRow(new Rect(panel.x+10,panel.y+33,250,25));
+                float controlsTop=panel.y+33;
+                Rect Row(float y)=>new Rect(panel.x+10,controlsTop+y,250,25);
                 teleportEnabled=GUI.Toggle(Row(25),teleportEnabled,"Teleport","Button");
                 showAllStellarObjects=GUI.Toggle(Row(53),showAllStellarObjects,"Show All Stellar Objects","Button");
                 if(GUI.Button(Row(81),"Inject Funds")){injectFundsOpen=true;injectFundsText="1000";}
@@ -62,9 +65,9 @@ namespace UniCom.Prototype
                     Log(ShipLog.Category.Warning,result);
                 }
                 GUI.enabled=enabled;
-                GUI.Label(new Rect(panel.x+10,panel.y+389,250,20),"Adjust Standing");
-                if(GUI.Button(new Rect(panel.x+10,panel.y+411,123,25),"-"))SetFederationStanding(FederationStanding-1f);
-                if(GUI.Button(new Rect(panel.x+137,panel.y+411,123,25),"+"))SetFederationStanding(FederationStanding+1f);
+                GUI.Label(new Rect(panel.x+10,controlsTop+389,250,20),"Adjust Standing");
+                if(GUI.Button(new Rect(panel.x+10,controlsTop+411,123,25),"-"))SetFederationStanding(FederationStanding-1f);
+                if(GUI.Button(new Rect(panel.x+137,controlsTop+411,123,25),"+"))SetFederationStanding(FederationStanding+1f);
                 if(playerShipDropdown)DrawDeveloperShipSelection(panel);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }
@@ -74,6 +77,22 @@ namespace UniCom.Prototype
                 if(draggingPanel==5)draggingPanel=0;
             }
             GUI.depth=previousDepth;
+        }
+
+        private float seedCopiedUntil;
+        private void DrawDevtoolsSeedRow(Rect row)
+        {
+            var label=new Rect(row.x,row.y,row.width-76f,row.height);
+            var button=new Rect(row.xMax-72f,row.y,72f,row.height);
+            GUI.Label(label,galaxy==null?"Seed: no galaxy yet":"Seed: "+galaxy.GalaxySeed);
+            bool enabled=GUI.enabled;
+            GUI.enabled=enabled&&galaxy!=null;
+            if(GUI.Button(button,Time.unscaledTime<seedCopiedUntil?"Copied":"Copy"))
+            {
+                GUIUtility.systemCopyBuffer=galaxy.GalaxySeed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                seedCopiedUntil=Time.unscaledTime+2f;
+            }
+            GUI.enabled=enabled;
         }
 
         private bool playerShipDropdown;
