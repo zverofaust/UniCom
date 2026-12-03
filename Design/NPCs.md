@@ -3,7 +3,7 @@
 
 **APPROVED:** Core densest traffic, Mids intermediate, Rim sparse. PACE customs at stations/gates, cutters and small craft; ComSec mid-tier security; UCN capital fleets and escorts, roaming via gates only. Fleet types Cruiser Squadron, Battle Group, Battle Fleet; typically 3–5 escorts. Interacted NPCs persist longer; special missions may roam long routes. Criminal traffic, pursuit, bounty hunters and full security responses pending. Avoid NPC trade consuming player economy.
 
-Sources: WorldTraffic.cs, DroneCombat.cs.
+Sources: WorldTraffic.cs, DirectionalCombat.cs, ShipCombat.cs.
 
 **IMPLEMENTED (source):** centralized NPC reactor profiles (12-point budget, four systems, 0–6), shared player power factors, activity-based idle/transit/patrol/docking/interception/combat allocation. NPC acceleration, cruise, drive speed/spool, shield regeneration/resistance/visuals and fire capacity/range respond to allocations. Offensive/defensive/escape profiles defined but advanced threat-driven switching and escape navigation remain pending. Fleet and docking motion retain simplified kinematics.
 
@@ -25,7 +25,7 @@ Flight correction: combat and formation steering apply drive-exit braking to res
 
 **IMPLEMENTED (initial source):** quadrant-bound roaming fleet destinations and gate routes; civilian contract cargo includes capacity-limited rare contraband. NPC inspections, autonomous combat and incident responders remain pending.
 
-**IMPLEMENTED (initial source):** PACE can select nearby civilian NPCs, approach and scan for three seconds, then establish reciprocal combat opponents on contraband detection. NPC-vs-NPC cycles use existing ordnance/interception rules with immediate logical resolution; no projectile presentation yet. Civilian retreat choice provisional. Shared incidents, dedicated responders and Wanted levels pending.
+**IMPLEMENTED (initial source):** PACE can select nearby civilian NPCs, approach and scan for three seconds, then establish reciprocal combat opponents on contraband detection. NPC-vs-NPC fire uses the same directional mounts and projectiles as player combat and requires both ships to be present in the scene; there is no separate off-screen damage resolution. Civilian retreat choice provisional. Shared incidents, dedicated responders and Wanted levels pending.
 
 **IMPLEMENTED (source):** UniCom PACE, ComSec and Navy do not choose outright Escape. Tactical withdrawal maintains a standoff beyond opponent effective fire range, with role-dependent hull and strength thresholds and shield recovery hysteresis. Civilian and pirate escape remains available. Naval fleet members no longer collectively enter Escape. Reinforcement requests and persistent contact tracking remain pending.
 

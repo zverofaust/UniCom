@@ -23,6 +23,11 @@ Status: **IMPLEMENTED** = present in source; **APPROVED** = accepted design, not
 - [ArtDirection](./ArtDirection.md)
 - [Roadmap](./Roadmap.md)
 - [DecisionLog](./DecisionLog.md)
+- [CodeMap](./CodeMap.md)
+- [Persistence](./Persistence.md)
+
+## Testing
+The project owner playtests every iteration in Unity and is the testing loop. Older "verification pending" notes in these files are not by themselves a backlog; ask the owner what is actually outstanding.
 
 ## Maintenance
 Read relevant files before work; update them alongside approved decisions and code. Record major changes in DecisionLog. Source paths below are relative to repository root. Prototype C# lives in Assets/Scripts/Prototype/. Exact class stats live in Assets/Resources/ShipDefs/. Do not duplicate balance data unnecessarily. No runtime validation was performed for this initial documentation pass.

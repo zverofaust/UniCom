@@ -36,10 +36,7 @@ namespace UniCom.Prototype
         public int auxiliarySlots = 0;
         public string[] installedModules = new string[0];
         public long moduleInvestment;
-        public int maximumDrones = -1, droneControlCapacity = -1, defensiveDroneCapacity = -1;
-        public int ordnanceCapacity=-1, fireControlCapacity=-1;
-        public float offensiveEfficiency=1f, defensiveEfficiency=1f;
-        public int OrdnanceCapacity=>ordnanceCapacity>=0?ordnanceCapacity:Mathf.Max(2*Mathf.Max(0,maximumDrones),10*Mathf.CeilToInt((hull+shields)*2f/.875f/10f));
+        public int fireControlCapacity=-1;
         public float FireControlRange
         {
             get
@@ -56,7 +53,7 @@ namespace UniCom.Prototype
                 }
             }
         }
-        public int FireControlCapacity=>fireControlCapacity>=0?fireControlCapacity:Mathf.Max(droneControlCapacity,Mathf.CeilToInt((hull+shields)/(.875f*12f)));
+        public int FireControlCapacity=>fireControlCapacity>=0?fireControlCapacity:Mathf.CeilToInt((hull+shields)/(.875f*12f));
         public bool unicomVariant;
         public string specializedCargo = "";
         // Instance-only upgrade progress; fresh Resolve always returns factory specifications.
@@ -70,7 +67,7 @@ namespace UniCom.Prototype
             // Global -> type -> class. JsonUtility.FromJsonOverwrite leaves omitted fields untouched.
             if(id=="cutter_osiris")id="corvette_osiris";
             if(id=="transport_Herakles")id="transport_herakles";
-            if(id=="lifepod")return new ShipDefinition{id="lifepod",displayName="Lifepod",shipType="lifepod",sprite="ship_lifepod",mass=10,hull=1,shields=0,cargoCapacity=0,auxiliarySlots=0,ordnanceCapacity=0,fireControlCapacity=0,visualLength=1.8f};
+            if(id=="lifepod")return new ShipDefinition{id="lifepod",displayName="Lifepod",shipType="lifepod",sprite="ship_lifepod",mass=10,hull=1,shields=0,cargoCapacity=0,auxiliarySlots=0,fireControlCapacity=0,visualLength=1.8f};
             var def = new ShipDefinition();
             var global = Resources.Load<TextAsset>("ShipDefs/defaults");
             if (global != null) JsonUtility.FromJsonOverwrite(global.text, def);
@@ -130,7 +127,6 @@ namespace UniCom.Prototype
             if(unicom)
             {
                 def.hull*=1.5f;def.shields*=1.5f;
-                if(def.ordnanceCapacity>=0)def.ordnanceCapacity=Mathf.RoundToInt(def.ordnanceCapacity*1.5f);
                 if(def.fireControlCapacity>=0)def.fireControlCapacity=Mathf.RoundToInt(def.fireControlCapacity*1.25f);
                 def.shieldRegenRate*=1.5f;def.shieldRegenDelay*=.75f;
                 def.forwardThrust*=1.5f;def.reverseThrust*=1.5f;def.lateralThrust*=1.5f;
@@ -138,26 +134,23 @@ namespace UniCom.Prototype
                 def.maxSpeed*=1.25f;def.angularAcceleration*=1.5f;def.maxTurnRate*=1.25f;def.angularBraking*=1.5f;
                 def.sensorRange*=1.5f;def.rdSpoolTime*=.6f;def.rdCooldown*=.6f;
             }
-            int max=80, attack=20, defence=20;
+            // Minimum Fire Control by hull type, for classes that do not author their own value.
+            int minimumFireControl=20;
             switch(def.shipType)
             {
-                case "shuttle":max=30;attack=10;defence=10;break;
-                case "cutter":max=80;attack=30;defence=20;break;
-                case "merchant":max=150;attack=20;defence=50;break;
-                case "transport":max=250;attack=25;defence=100;break;
-                case "freighter":max=400;attack=30;defence=150;break;
-                case "corvette":max=200;attack=100;defence=40;break;
-                case "frigate":max=400;attack=150;defence=100;break;
-                case "cruiser":max=800;attack=250;defence=200;break;
-                case "battlecruiser":max=1200;attack=350;defence=300;break;
-                case "battleship":max=2000;attack=500;defence=500;break;
+                case "shuttle":minimumFireControl=10;break;
+                case "cutter":minimumFireControl=30;break;
+                case "merchant":minimumFireControl=20;break;
+                case "transport":minimumFireControl=25;break;
+                case "freighter":minimumFireControl=30;break;
+                case "corvette":minimumFireControl=100;break;
+                case "frigate":minimumFireControl=150;break;
+                case "cruiser":minimumFireControl=250;break;
+                case "battlecruiser":minimumFireControl=350;break;
+                case "battleship":minimumFireControl=500;break;
             }
-            if(def.maximumDrones<0)def.maximumDrones=max;
-            if(def.droneControlCapacity<0)def.droneControlCapacity=attack;
-            if(def.defensiveDroneCapacity<0)def.defensiveDroneCapacity=defence;
+            if(def.fireControlCapacity<0)def.fireControlCapacity=Mathf.Max(minimumFireControl,def.FireControlCapacity);
             def.shieldRegenDelay=Mathf.Max(5f,def.shieldRegenDelay);
-            def.ordnanceCapacity=def.OrdnanceCapacity;
-            def.fireControlCapacity=def.FireControlCapacity;
             return def;
         }
 

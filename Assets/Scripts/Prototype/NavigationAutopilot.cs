@@ -109,7 +109,6 @@ namespace UniCom.Prototype
         // sublight realignment before the drive may be engaged again.
         private const float FtlCourseCorrectionAngle = 12f;
         private const float FtlEngageAngle = 3f;
-        private bool autopilotFtlRealignment;
         private float autoDriveRetryAfter;
         private bool autoDriveSpool;
 
@@ -134,7 +133,6 @@ namespace UniCom.Prototype
                 ? Mathf.Abs(Vector3.SignedAngle(ship.forward, heading, Vector3.up)) : 0f;
             if (deviation > FtlCourseCorrectionAngle || !DestinationOutsideInnerRing())
             {
-                autopilotFtlRealignment = true;
                 DisengageRelativisticDrive();
             }
         }
@@ -243,7 +241,6 @@ namespace UniCom.Prototype
                 Mathf.Abs(Vector3.SignedAngle(ship.forward, delta, Vector3.up)) >
                     FtlCourseCorrectionAngle)
             {
-                autopilotFtlRealignment = true;
                 DisengageRelativisticDrive();
                 autoSpeedDeparturePending = DestinationOutsideInnerRing();
             }

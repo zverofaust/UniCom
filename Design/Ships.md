@@ -7,6 +7,6 @@ UniCom variants have enhanced characteristics; source rules authoritative. Ship 
 
 Sources: ShipDefinition.cs, UnifiedHud.cs, ShipMarket.cs.
 
-**APPROVED:** permanent stat upgrades restricted to Propulsion, R-Drive, Shields, Sensors and Cargohold. Hull, ordnance capacity, Fire Control, reactor and specialist slot capacity remain inherent to class for upgrade purposes. See [ShipSystems](ShipSystems.md).
+**APPROVED:** permanent stat upgrades restricted to Propulsion, R-Drive, Shields, Sensors and Cargohold. Hull, Fire Control, reactor and specialist slot capacity remain inherent to class for upgrade purposes. See [ShipSystems](ShipSystems.md).
 
 **APPROVED:** class-specific module compatibility and fixed 0–3 Module Slots; modules ship-bound, not transferable. Authored slot allocations in ModuleDefs/hull_slots.json; individual compatibility in module JSON. Integrated capabilities remain future work.

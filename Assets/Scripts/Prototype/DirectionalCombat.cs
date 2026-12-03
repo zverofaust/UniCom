@@ -151,7 +151,7 @@ namespace UniCom.Prototype
             if(worldTraffic==null)return null;
             WorldTraffic.Npc best=null;float score=float.MaxValue;
             foreach(var n in worldTraffic.Ships){
-                if(!DroneTargetValid(n)||(!manual&&(n.HailRestrained||!engagedNpcs.Contains(n))))continue;
+                if(!CombatTargetValid(n)||(!manual&&(n.HailRestrained||!engagedNpcs.Contains(n))))continue;
                 Vector3 delta=n.Visual.position-root.TransformPoint(m.authored.pivot);
                 if(!EnvelopeContains(root,m,n.Visual.position,manual))continue;
                 float d=manual?Vector3.Distance(point,n.Visual.position):delta.magnitude;
@@ -215,7 +215,7 @@ namespace UniCom.Prototype
                 Vector3 p=root.TransformPoint(local);p.y=.8f;
                 float spread=manual?m.state.CurrentDispersion:d.Dispersion;
                 Vector3 dir=root.rotation*Quaternion.Euler(0,guided?m.authored.bearing:m.bearing+Random.Range(-spread,spread),0)*Vector3.forward;
-                var line=DroneLine(d.Kind.ToString());line.positionCount=2;line.enabled=false;
+                var line=CombatLine(d.Kind.ToString());line.positionCount=2;line.enabled=false;
                 ConfigureDirectionalVisual(line,d.Kind,out float tracerLength);
 
                 directionalShots.Add(new DirectionalShot{position=p,direction=dir,launchTime=d.Kind==WeaponKind.Missile?missileLaunchTime:guided?torpedoLaunchTime:0f,spreadDuration=d.Kind==WeaponKind.Missile?missileSpreadTime:torpedoSpreadTime,launchSpread=d.Kind==WeaponKind.Missile?((i+j)%2==0?1f:-1f)*Random.Range(missileSpread*.25f,missileSpread):guided?(Random.value<.5f?-1f:1f)*Random.Range(torpedoSpread*.25f,torpedoSpread):0f,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=d.Range,delay=i*m.authored.salvoInterval*.5f,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,stationTarget=stationTarget,protectObserver=protectObserver,line=line,beamTime=d.BeamDuration});
@@ -241,7 +241,7 @@ namespace UniCom.Prototype
         }
         private void DirectionalFlash(Vector3 p,Vector3 direction,Color color,float width)
         {
-            var l=DroneLine("Weapon flash");l.positionCount=2;l.startWidth=width*2;l.endWidth=0;l.startColor=color;l.endColor=new Color(color.r,color.g,color.b,0);l.SetPosition(0,p);l.SetPosition(1,p+direction*Mathf.Max(.6f,width*4));Destroy(l.gameObject,.12f);
+            var l=CombatLine("Weapon flash");l.positionCount=2;l.startWidth=width*2;l.endWidth=0;l.startColor=color;l.endColor=new Color(color.r,color.g,color.b,0);l.SetPosition(0,p);l.SetPosition(1,p+direction*Mathf.Max(.6f,width*4));Destroy(l.gameObject,.12f);
         }
         private readonly List<MeshFilter> directionalArcMeshes=new List<MeshFilter>();
         private Material directionalArcMaterial;
@@ -286,7 +286,7 @@ namespace UniCom.Prototype
             }
             for(int i=used;i<directionalArcMeshes.Count;i++)directionalArcMeshes[i].gameObject.SetActive(false);
             if(visible){
-                if(directionalReticle==null)directionalReticle=DroneLine("Manual aim reticle");
+                if(directionalReticle==null)directionalReticle=CombatLine("Manual aim reticle");
                 var line=directionalReticle;line.enabled=true;line.loop=true;line.positionCount=48;line.startWidth=line.endWidth=.13f;line.startColor=line.endColor=Color.white;
                 float radius=1f;foreach(var m in directionalPlayer.mounts)if(directionalGroups.AllowsManual(m.authored.group)&&EnvelopeContains(ship,m,point,true,false))radius=Mathf.Max(radius,Vector3.Distance(point,ship.position)*Mathf.Tan(m.state.CurrentDispersion*Mathf.Deg2Rad));
                 point.y=1.1f;for(int j=0;j<48;j++){float angle=j*Mathf.PI*2/48;line.SetPosition(j,point+new Vector3(Mathf.Cos(angle)*radius,0,Mathf.Sin(angle)*radius));}
@@ -307,7 +307,7 @@ namespace UniCom.Prototype
             UpdateWeaponAudio();
             EnsureDirectionalPlayer();
             if(directionalPlayer==null||worldTraffic==null)return;
-            bool available=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!playerWrecked&&!lifepodActive&&droneDurability!=null&&!droneDurability.IsDestroyed;
+            bool available=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!playerWrecked&&!lifepodActive&&playerDurability!=null&&!playerDurability.IsDestroyed;
             if(!freecamActive&&Keyboard.current!=null&&!IsDocked){
                 if(Keyboard.current.digit1Key.wasPressedThisFrame)CycleDirectionalGroup(WeaponGroup.Primary);
                 if(Keyboard.current.digit2Key.wasPressedThisFrame)CycleDirectionalGroup(WeaponGroup.Secondary);
@@ -335,7 +335,7 @@ namespace UniCom.Prototype
             foreach(var pair in directionalNpcBatteries)if(pair.Key.Retired)stale.Add(pair.Key);
             foreach(var n in stale)directionalNpcBatteries.Remove(n);
             foreach(var n in worldTraffic.Ships){
-                if(!DroneTargetValid(n)||n.HailRestrained||n.SecurityTravel||n.Relativistic||Time.time<n.ModuleStunnedUntil||n.ModuleTowed)continue;
+                if(!CombatTargetValid(n)||n.HailRestrained||n.SecurityTravel||n.Relativistic||Time.time<n.ModuleStunnedUntil||n.ModuleTowed)continue;
                 if(!n.CanRespondToCombat)
                 {
                     // An incoming targeted guided weapon can be recognized before impact, without reporting a crime.
@@ -352,7 +352,7 @@ namespace UniCom.Prototype
                 bool npcTarget=WorldTraffic.ContactAvailable(opponent);
                 var stationTarget=WorldTraffic.RaidStationTarget(n);
                 bool playerTarget=!npcTarget&&available&&(n.EventParticipant?n.RaidRetaliates:engagedNpcs.Contains(n)||n.TestAggressive||n.ModuleHostile)&&(!ModuleActive("cloak")||Vector3.Distance(n.Position,ship.position)<=25f);
-                bool attack=n.CanRespondToCombat&&(npcTarget&&DroneTargetValid(opponent)||playerTarget||stationTarget!=null)&&n.Intent!=WorldTraffic.CombatIntent.Escape&&(n.Incident==null||n.Incident.Contact);
+                bool attack=n.CanRespondToCombat&&(npcTarget&&CombatTargetValid(opponent)||playerTarget||stationTarget!=null)&&n.Intent!=WorldTraffic.CombatIntent.Escape&&(n.Incident==null||n.Incident.Contact);
                 if(!attack&&!directionalNpcBatteries.ContainsKey(n))continue;
                 if(!directionalNpcBatteries.TryGetValue(n,out var battery)){battery=new DirectionalBattery(n.Definition.id);directionalNpcBatteries[n]=battery;}
                 Vector3 targetPoint=npcTarget&&opponent.Visual!=null?opponent.Visual.position:stationTarget!=null?stationTarget.Position:ship.position;
@@ -378,17 +378,17 @@ namespace UniCom.Prototype
                 if(shot.turn>0&&shot.launchTime>0){shot.launchTime-=dt;if(shot.launchTime<=0){shot.direction=Quaternion.Euler(0,shot.launchSpread,0)*shot.direction;shot.launchTime=-shot.spreadDuration;}}
                 else if(shot.turn>0&&shot.launchTime<0){shot.launchTime=Mathf.Min(0,shot.launchTime+dt);}
                 else if(shot.turn>0){
-                    Vector3 dest=shot.stationTarget!=null?shot.stationTarget.Position:DroneTargetValid(shot.target)?shot.target.Visual.position:shot.owner!=null&&shot.target==null&&available&&!shot.protectObserver?ship.position:shot.position+shot.direction;
+                    Vector3 dest=shot.stationTarget!=null?shot.stationTarget.Position:CombatTargetValid(shot.target)?shot.target.Visual.position:shot.owner!=null&&shot.target==null&&available&&!shot.protectObserver?ship.position:shot.position+shot.direction;
                     Vector3 delta=dest-shot.position;delta.y=0;
                     shot.direction=Vector3.RotateTowards(shot.direction,delta.normalized,shot.turn*Mathf.Deg2Rad*dt,0);
                 }
                 bool beam=shot.beamDuration>0;
                 if(beam){
-                    if(shot.root==null||shot.owner==null&&!available||shot.owner!=null&&!DroneTargetValid(shot.owner)){if(shot.beamAudio!=null)shot.beamAudio.Stop();Destroy(shot.line.gameObject);directionalShots.RemoveAt(i);continue;}
+                    if(shot.root==null||shot.owner==null&&!available||shot.owner!=null&&!CombatTargetValid(shot.owner)){if(shot.beamAudio!=null)shot.beamAudio.Stop();Destroy(shot.line.gameObject);directionalShots.RemoveAt(i);continue;}
                     var m=shot.mount;var pivot=shot.root.TransformPoint(m.authored.pivot);
                     float desired=shot.localBearing;
                     if(shot.owner==null&&shot.manualBeam&&manual&&hasPoint&&EnvelopeContains(shot.root,m,point,true,false))desired=DirectionalBearing(shot.root,point-pivot);
-                    else if(!shot.manualBeam&&DroneTargetValid(shot.target)&&EnvelopeContains(shot.root,m,shot.target.Visual.position,false))desired=DirectionalBearing(shot.root,shot.target.Visual.position-pivot);
+                    else if(!shot.manualBeam&&CombatTargetValid(shot.target)&&EnvelopeContains(shot.root,m,shot.target.Visual.position,false))desired=DirectionalBearing(shot.root,shot.target.Visual.position-pivot);
                     else if(shot.stationTarget!=null&&EnvelopeContains(shot.root,m,shot.stationTarget.Position,false))desired=DirectionalBearing(shot.root,shot.stationTarget.Position-pivot);
                     else if(shot.stationTarget==null&&shot.owner!=null&&shot.target==null&&available&&!shot.protectObserver&&EnvelopeContains(shot.root,m,ship.position,false))desired=DirectionalBearing(shot.root,ship.position-pivot);
                     shot.localBearing=Mathf.MoveTowardsAngle(shot.localBearing,desired,Mathf.Min(m.authored.traverse,m.state.Definition.Tracking)*dt*(shot.owner==null?PowerFactor(4):1f));
@@ -399,7 +399,7 @@ namespace UniCom.Prototype
                 Vector3 step=shot.direction*distance;
                 WorldTraffic.Npc hit=null;float nearest=2f;
                 foreach(var n in worldTraffic.Ships){
-                    if(n==shot.owner||!DroneTargetValid(n))continue;
+                    if(n==shot.owner||!CombatTargetValid(n))continue;
                     if(DirectionalIntersection(shot.position,step,n.Visual.position,n.Definition.visualLength,out float t)&&t<nearest){nearest=t;hit=n;}
                 }
                 float playerT=0f;
@@ -437,8 +437,8 @@ namespace UniCom.Prototype
                                     worldTraffic.ReportNpcCrime(shot.owner,hit);
                             }
                         }
-                        HitDroneNpc(hit,damage,-shot.direction,shot.owner==null);
-                    }else if(!interceptedShot&&hitPlayer)droneDurability.ApplyDamage(damage,-shot.direction);
+                        DamageNpc(hit,damage,-shot.direction,shot.owner==null);
+                    }else if(!interceptedShot&&hitPlayer)playerDurability.ApplyDamage(damage,-shot.direction);
                 }
                 if(beam){shot.beamTime-=dt;}else{shot.position=end;shot.remaining-=distance;}
                 if(beam?shot.beamTime<=0:impact||shot.remaining<=0){FinishShotFx(shot);directionalShots.RemoveAt(i);}
@@ -450,7 +450,6 @@ namespace UniCom.Prototype
             t=Mathf.Clamp01(Vector3.Dot(delta,step)/Mathf.Max(.0001f,step.sqrMagnitude));
             return (delta-step*t).sqrMagnitude<=Mathf.Pow(Mathf.Max(.6f,length*.35f),2);
         }
-        private void DrawDirectionalSupply(float x,float y,float w) { }
         private void CycleDirectionalGroup(WeaponGroup group)
         {
             if(directionalPlayer.mounts.Exists(m=>m.authored.group==group))
@@ -473,7 +472,7 @@ namespace UniCom.Prototype
         private void DrawDirectionalCombat()
         {
             EnsureDirectionalPlayer();if(directionalPlayer==null)return;
-            Rect p=DroneCombatRect();DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
+            Rect p=WeaponPanelRect();DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
             float x=p.x+4,y=p.y+3,w=p.width-8;
             int groupCount=0;
             for(int i=0;i<3;i++)if(directionalPlayer.mounts.Exists(m=>m.authored.group==(WeaponGroup)i))groupCount++;

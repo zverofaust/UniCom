@@ -517,7 +517,7 @@ namespace UniCom.Prototype
             // Read thrust outputs after FixedUpdate: autopilot writes these inputs in
             // the physics step, not during Update.
             if(!playerWrecked)UpdateMovementVisuals();
-            UpdateDroneCombat();
+            UpdateCombat();
         }
 
         private void FixedUpdate()
@@ -592,7 +592,6 @@ namespace UniCom.Prototype
                 !relativisticDriveCharging && !galaxy.IsInGravityWell(ship.position) &&
                 AutopilotAlignedForFtl() && Time.time>=autoDriveRetryAfter && AutopilotDriveLegSafe(true))
             {
-                autopilotFtlRealignment = false;
                 ToggleRelativisticDrive();
                 autoDriveSpool=relativisticDriveCharging;
             }

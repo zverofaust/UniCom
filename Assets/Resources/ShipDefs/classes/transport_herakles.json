@@ -4,6 +4,5 @@
   "shields": 160,
   "cargoCapacity": 260,
   "maxSpeed": 46,
-  "ordnanceCapacity": 1200,
   "fireControlCapacity": 60
 }

@@ -116,7 +116,7 @@ namespace UniCom.Prototype
             long net=EffectiveShipPrice(offer)-TradeInValue()-credit;
             if(!CanPurchaseShip(offer,net))return false;
             if(!ship.GetComponent<ShipSpriteRuntime>().SelectShip(offer.Definition.id))return false;
-            if(lifepodActive){lifepodActive=false;recoveryOffer=false;systemPower[0]=systemPower[1]=systemPower[2]=systemPower[3]=systemPower[4]=3;ApplyShipDefinition(activeShipDefinition);droneShipId=null;EnsureDroneShip();droneDurability.Initialize(activeShipDefinition);}
+            if(lifepodActive){lifepodActive=false;recoveryOffer=false;systemPower[0]=systemPower[1]=systemPower[2]=systemPower[3]=systemPower[4]=3;ApplyShipDefinition(activeShipDefinition);combatShipId=null;EnsureCombatShip();playerDurability.Initialize(activeShipDefinition);}
             for(int i=0;i<excess.Length;i++)
             {
                 if(excess[i]>0)playerCargo.RemoveForSale((Commodity)i,excess[i],dockedStation.SystemIndex,marketTime);

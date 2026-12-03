@@ -21,12 +21,12 @@ namespace UniCom.Prototype
         private bool WindowVisible(int id)=>WindowEligible(id);
         private Rect WindowRect(int id)
         {
-            switch(id){case 13:return PlayerStatusCardRect();case 12:return ShipInfoRect();case 11:return UnifiedHudRect();case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return DroneCombatRect();default:return WindowBarRect();}
+            switch(id){case 13:return PlayerStatusCardRect();case 12:return ShipInfoRect();case 11:return UnifiedHudRect();case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return WeaponPanelRect();default:return WindowBarRect();}
         }
         private void RaiseWindow(int id){if(windowOrder.Remove(id))windowOrder.Add(id);}
         private void DrawManagedWindow(int id)
         {
-            switch(id){case 13:DrawPlayerStatusCard();break;case 12:DrawShipInfo();break;case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDroneCombat();break;}
+            switch(id){case 13:DrawPlayerStatusCard();break;case 12:DrawShipInfo();break;case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDirectionalCombat();break;}
         }
         private Rect WindowBarRect()
         {

@@ -57,7 +57,7 @@ namespace UniCom.Prototype
             var n=identificationTarget;
             if(IsDocked||playerWrecked||relativisticDriveEngaged||jumpTransitActive||n.Retired||n.State==WorldTraffic.State.Docked||Vector3.Distance(ship.position,n.Position)>IdentificationScanRange){FinishIdentificationScan(false);return;}
             if(Time.time>=identificationScanEnds){FinishIdentificationScan(true);return;}
-            if(identificationRay==null)identificationRay=DroneLine("Identification scanner beam");
+            if(identificationRay==null)identificationRay=CombatLine("Identification scanner beam");
             identificationRay.enabled=true;identificationRay.positionCount=2;
             identificationRay.startWidth=.065f;identificationRay.endWidth=.12f;
             identificationRay.startColor=identificationRay.endColor=new Color(1,1,1,.32f);
@@ -72,7 +72,7 @@ namespace UniCom.Prototype
             if(!moduleStates.TryGetValue("cargo_scanner",out var s)||!s.active||!ModuleConditions("cargo_scanner",s)||IsDocked||playerWrecked||relativisticDriveEngaged){FinishCargoScan("scan interrupted");return;}
             if(n.Retired||n.State==WorldTraffic.State.Docked||Vector3.Distance(ship.position,n.Position)>120f){FinishCargoScan("target lost or out of range");return;}
             if(Time.time>=cargoScanEnds){if(UnityEngine.Random.value<CargoScanChance(s,n))ReportCargoScan(n);else Log(ShipLog.Category.Intelligence,"Cargo scan failed: unable to resolve target cargo manifest.");FinishCargoScan();return;}
-            if(cargoScanRay==null)cargoScanRay=DroneLine("Cargo scanner beam");
+            if(cargoScanRay==null)cargoScanRay=CombatLine("Cargo scanner beam");
             cargoScanRay.enabled=true;cargoScanRay.positionCount=2;cargoScanRay.startWidth=.2f;cargoScanRay.endWidth=.5f;cargoScanRay.startColor=cargoScanRay.endColor=new Color(.15f,.65f,1,.85f);
             Vector3 side=Vector3.Cross(Vector3.up,(n.Position-ship.position).normalized);
             float sweep=Mathf.PingPong((3f-(cargoScanEnds-Time.time))*2f/3f,1f);
@@ -86,7 +86,7 @@ namespace UniCom.Prototype
                 if(extractionSparks!=null&&extractionSparks.isEmitting)extractionSparks.Stop(true,ParticleSystemStopBehavior.StopEmitting);
                 return;
             }
-            if(salvageRay==null)salvageRay=DroneLine("Salvage beam");
+            if(salvageRay==null)salvageRay=CombatLine("Salvage beam");
             salvageRay.enabled=true;salvageRay.positionCount=2;salvageRay.startWidth=.12f;salvageRay.endWidth=.18f;
             salvageRay.startColor=salvageRay.endColor=extractionKind=="mining"?new Color(1,.12f,.08f,.95f):new Color(1,.86f,.15f,.9f);
             Vector3 side=Vector3.Cross(Vector3.up,(extractionTarget.position-ship.position).normalized);
@@ -177,7 +177,7 @@ namespace UniCom.Prototype
             Vector3 target=towedWreck!=null?towedWreck.position:towedNpc.Position;
             float width=towedWreck!=null?towedWreck.visualSize:towedNpc.Definition.visualLength;
             Vector3 side=Vector3.Cross(Vector3.up,(target-ship.position).normalized);
-            while(tractorRays.Count<9)tractorRays.Add(DroneLine("Tractor ray"));
+            while(tractorRays.Count<9)tractorRays.Add(CombatLine("Tractor ray"));
             for(int i=0;i<tractorRays.Count;i++){
                 var ray=tractorRays[i];float phase=Time.time*7+i*1.7f;ray.enabled=true;ray.positionCount=2;ray.startWidth=.12f;ray.endWidth=.22f;
                 ray.startColor=ray.endColor=new Color(.25f,.85f,1,.2f+.55f*Mathf.Abs(Mathf.Sin(phase)));
@@ -252,7 +252,7 @@ namespace UniCom.Prototype
                 var transport=n.PiracyScanning?n.PiracyShadowTarget:null;
                 if(n.Visual!=null&&WorldTraffic.ContactAvailable(transport)&&transport.Visual!=null)
                 {
-                    if(!inspectionRays.TryGetValue(n,out var scan)){scan=DroneLine("Pirate cargo scan");inspectionRays[n]=scan;}
+                    if(!inspectionRays.TryGetValue(n,out var scan)){scan=CombatLine("Pirate cargo scan");inspectionRays[n]=scan;}
                     scan.enabled=true;scan.positionCount=2;scan.startWidth=.2f;scan.endWidth=.5f;
                     scan.startColor=scan.endColor=new Color(.15f,.65f,1f,.85f);
                     Vector3 start=n.Visual.position+Vector3.up,end=transport.Visual.position+Vector3.up;
@@ -263,7 +263,7 @@ namespace UniCom.Prototype
                 }
                 if(n.InspectionOpponent==null&&n.InspectionUntil>0&&Time.time>=n.InspectionUntil)ResolveInspection(n);
                 if(n.InspectionOpponent!=null||n.InspectionUntil<=0||!worldTraffic.PlayerInspectable){if(inspectionRays.TryGetValue(n,out var old))old.enabled=false;continue;}
-                if(!inspectionRays.TryGetValue(n,out var ray)){ray=DroneLine("PACE inspection beam");inspectionRays[n]=ray;}
+                if(!inspectionRays.TryGetValue(n,out var ray)){ray=CombatLine("PACE inspection beam");inspectionRays[n]=ray;}
                 ray.enabled=true;ray.positionCount=2;ray.startWidth=.2f;ray.endWidth=.5f;ray.startColor=ray.endColor=new Color(.15f,.65f,1,.85f);
                 Vector3 side=Vector3.Cross(Vector3.up,(ship.position-n.Position).normalized);
                 ray.SetPosition(0,n.Position+Vector3.up);ray.SetPosition(1,ship.position+side*Mathf.Lerp(-activeShipDefinition.visualLength*.35f,activeShipDefinition.visualLength*.35f,Mathf.Clamp01(1-(n.InspectionUntil-Time.time)/3))+Vector3.up);
@@ -497,7 +497,7 @@ namespace UniCom.Prototype
         private void SelectProbe(bool sensors){selectedProbe=true;selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectionFromSensors=sensors;}
         private void DrawProbeMarker(Vector2 p){DrawRadarDisc(p.x,p.y,4f,Color.cyan);if(ProbeSelected)DrawSelectionCorners(p.x,p.y,7f);}
         private void DrawProbeInfo(Rect p,bool redirect){
-            DrawTargetHeading(p,"Reconnaissance Probe","Probe","",false);
+            DrawTargetHeading(p,"Reconnaissance Probe","Probe","");
             Rect art=TargetPortraitRect(p);DrawReadoutInset(art);DrawRadarDisc(art.center.x,art.center.y,Mathf.Min(art.width,art.height)*.2f,Color.cyan);
             float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);var style=new GUIStyle(GUI.skin.label){fontSize=10};
             GUI.Label(new Rect(x,y,w,r),Vector3.Distance(probePosition,probeDestination)>1f?"Travelling":"Surveying",style);y+=r;
@@ -521,17 +521,17 @@ namespace UniCom.Prototype
                 extractionTarget=selectedRecoverable;extractionKind=id;extractionAttempts=0;extractionCycle=Time.time+5;s.active=true;Log(ShipLog.Category.Systems,ModuleName(id)+" activated on "+extractionTarget.name+".");return;
             }
             if(id=="cartography"||id=="transwarp"||id=="probe"){
-                moduleMapMode=id;showStarmap=true;starmapExpanded=true;sensorExpanded=false;starmapPanned=false;return;
+                moduleMapMode=id;starmapExpanded=true;sensorExpanded=false;starmapPanned=false;return;
             }
             if(id=="emp"){
                 if(worldTraffic!=null)foreach(var n in worldTraffic.Ships)
                     if(!n.Retired&&(n.TestAggressive||engagedNpcs.Contains(n)||n.Affiliation==WorldTraffic.Npc.Allegiance.Pirate)&&Vector3.Distance(n.Position,ship.position)<=100f){
-                        n.ModuleStunnedUntil=Time.time+5f;n.CombatNextAttack=Mathf.Max(n.CombatNextAttack,Time.time+5f);
+                        n.ModuleStunnedUntil=Time.time+5f;
                     }
                 s.readyAt=Time.time+300f;Log(ShipLog.Category.Systems,"EMP pulse emitted.");return;
             }
             if(id=="market_receiver"){
-                showStarmap=true;starmapExpanded=true;sensorExpanded=false;starmapPanned=false;moduleMapMode=null;
+                starmapExpanded=true;sensorExpanded=false;starmapPanned=false;moduleMapMode=null;
                 marketSignals.Clear();marketPings.Clear();marketPingOrigin=ship.position;marketPingUntil=Time.time+60f;
                 foreach(var station in galaxy.Bodies){
                     if(station.Kind!=GalaxyChunkPrototype.BodyKind.Station)continue;
@@ -923,7 +923,6 @@ namespace UniCom.Prototype
         private void DrawModuleConsumables(Rect area)
         {
             SyncModuleStates();
-            DrawDroneSupply(area.x,area.y,area.width);
             if(!moduleStates.TryGetValue("probe",out var s))return;
             int unitPrice=freeStuff?0:1000;
             GUI.Label(new Rect(area.x,area.y+100,area.width,24),"Reconnaissance probes: "+s.charges+" / 5   Unit price: "+unitPrice.ToString("N0")+" ₵");

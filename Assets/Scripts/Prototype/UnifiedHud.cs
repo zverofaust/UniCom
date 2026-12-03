@@ -186,7 +186,7 @@ namespace UniCom.Prototype
         DrawCargoInventory();
         DrawIntegrityBars();
         DrawSensorWindow();
-        DrawDroneCombat();
+        DrawDirectionalCombat();
         DrawModuleHud();
         DrawFloatingSelectedObject();
         Rect nav=HudSection(2);
@@ -256,12 +256,12 @@ namespace UniCom.Prototype
     private Texture2D shipRadarTexture;
     private static float[] ShipRadarValues(ShipDefinition d)
     {
-        return d.id=="lifepod"?new float[5]:new float[]{d.maxSpeed,d.hull+d.shields,d.FireControlCapacity,d.OrdnanceCapacity,d.cargoCapacity};
+        return d.id=="lifepod"?new float[4]:new float[]{d.maxSpeed,d.hull+d.shields,d.FireControlCapacity,d.cargoCapacity};
     }
     private float[] ShipRadarMaximum(ShipDefinition d)
     {
         if(shipRadarMaxima.TryGetValue("all",out var maximum))return maximum;
-        maximum=new float[]{1,1,1,1,1};
+        maximum=new float[]{1,1,1,1};
         foreach(var sprite in Resources.LoadAll<Sprite>("Ships"))
         {
             if(!sprite.name.StartsWith("ship_",System.StringComparison.Ordinal))continue;
@@ -270,14 +270,14 @@ namespace UniCom.Prototype
             if(type=="dreadnought")type="battleship";
             if(id=="lifepod")continue;
             var values=ShipRadarValues(ShipDefinition.Resolve(id));
-            for(int i=0;i<5;i++)maximum[i]=Mathf.Max(maximum[i],values[i]);
+            for(int i=0;i<4;i++)maximum[i]=Mathf.Max(maximum[i],values[i]);
         }
         shipRadarMaxima["all"]=maximum;
         return maximum;
     }
     private static Vector2 RadarVertex(int i,float radius)
     {
-        float a=i*Mathf.PI*2/5;
+        float a=i*Mathf.PI*2/4;
         return new Vector2(Mathf.Sin(a),Mathf.Cos(a))*radius;
     }
     private static float RadarSegmentDistance(Vector2 p,Vector2 a,Vector2 b)
@@ -302,30 +302,30 @@ namespace UniCom.Prototype
         var otherMax=other==null?null:ShipRadarMaximum(other);
         // Fixed global factory reference; upgraded values saturate at the outer ring.
         string key=d.id+"|"+(other==null?"":other.id);
-        for(int i=0;i<5;i++)key+="|"+values[i].ToString("R")+"|"+maximum[i].ToString("R")+"|"+(comparison==null?"":comparison[i].ToString("R"));
+        for(int i=0;i<4;i++)key+="|"+values[i].ToString("R")+"|"+maximum[i].ToString("R")+"|"+(comparison==null?"":comparison[i].ToString("R"));
         if(shipRadarId==key&&shipRadarTexture!=null)return;
         shipRadarId=key;
         const int size=256;const float radius=116;
-        var profile=new Vector2[5];
-        for(int i=0;i<5;i++)profile[i]=RadarVertex(i,radius*Mathf.Sqrt(Mathf.Clamp01(values[i]/maximum[i])));
-        var current=new Vector2[5];
-        if(comparison!=null)for(int i=0;i<5;i++)current[i]=RadarVertex(i,radius*Mathf.Sqrt(Mathf.Clamp01(comparison[i]/maximum[i])));
-        var grid=new Vector2[4,5];
-        for(int ring=0;ring<4;ring++)for(int i=0;i<5;i++)grid[ring,i]=RadarVertex(i,radius*(ring+1)/4);
+        var profile=new Vector2[4];
+        for(int i=0;i<4;i++)profile[i]=RadarVertex(i,radius*Mathf.Sqrt(Mathf.Clamp01(values[i]/maximum[i])));
+        var current=new Vector2[4];
+        if(comparison!=null)for(int i=0;i<4;i++)current[i]=RadarVertex(i,radius*Mathf.Sqrt(Mathf.Clamp01(comparison[i]/maximum[i])));
+        var grid=new Vector2[4,4];
+        for(int ring=0;ring<4;ring++)for(int i=0;i<4;i++)grid[ring,i]=RadarVertex(i,radius*(ring+1)/4);
         var pixels=new Color32[size*size];
         for(int y=0;y<size;y++)for(int x=0;x<size;x++)
         {
             Vector2 p=new Vector2(x-(size-1)*.5f,y-(size-1)*.5f);
             Color c=Color.clear;
-            for(int i=0;i<5;i++)
+            for(int i=0;i<4;i++)
             {
                 if(RadarSegmentDistance(p,Vector2.zero,grid[3,i])<.7f)c=new Color(.38f,.55f,.65f,.4f);
-                for(int ring=0;ring<4;ring++)if(RadarSegmentDistance(p,grid[ring,i],grid[ring,(i+1)%5])<.8f)c=new Color(.38f,.55f,.65f,.5f);
+                for(int ring=0;ring<4;ring++)if(RadarSegmentDistance(p,grid[ring,i],grid[ring,(i+1)%4])<.8f)c=new Color(.38f,.55f,.65f,.5f);
             }
             if(comparison!=null&&RadarInside(p,current))c=Color.Lerp(c,new Color(.12f,.65f,.85f,.48f),.8f);
             if(RadarInside(p,profile))c=Color.Lerp(c,comparison==null?new Color(.12f,.65f,.85f,.48f):new Color(.15f,.85f,.35f,.42f),.8f);
-            if(comparison!=null)for(int i=0;i<5;i++)if(RadarSegmentDistance(p,current[i],current[(i+1)%5])<1.8f)c=new Color(.3f,.85f,1f,1f);
-            for(int i=0;i<5;i++)if(RadarSegmentDistance(p,profile[i],profile[(i+1)%5])<1.1f||Vector2.Distance(p,profile[i])<2.8f)c=comparison==null?new Color(.3f,.85f,1f,1f):new Color(.35f,1f,.48f,1f);
+            if(comparison!=null)for(int i=0;i<4;i++)if(RadarSegmentDistance(p,current[i],current[(i+1)%4])<1.8f)c=new Color(.3f,.85f,1f,1f);
+            for(int i=0;i<4;i++)if(RadarSegmentDistance(p,profile[i],profile[(i+1)%4])<1.1f||Vector2.Distance(p,profile[i])<2.8f)c=comparison==null?new Color(.3f,.85f,1f,1f):new Color(.35f,1f,.48f,1f);
             pixels[y*size+x]=c;
         }
         if(shipRadarTexture==null){shipRadarTexture=new Texture2D(size,size,TextureFormat.RGBA32,false);shipRadarTexture.hideFlags=HideFlags.HideAndDontSave;shipRadarTexture.filterMode=FilterMode.Bilinear;}
@@ -340,8 +340,8 @@ namespace UniCom.Prototype
         float side=Mathf.Max(1,Mathf.Min(p.width-104,p.height-66));
         Vector2 center=new Vector2(p.center.x,p.y+28+side*.5f);
         GUI.DrawTexture(new Rect(center.x-side*.5f,center.y-side*.5f,side,side),shipRadarTexture,ScaleMode.ScaleToFit,true);
-        string[] labels={"Speed","Durability","Fire Control","Ordnance","Cargo"};
-        for(int i=0;i<5;i++)
+        string[] labels={"Speed","Durability","Fire Control","Cargo"};
+        for(int i=0;i<4;i++)
         {
             Vector2 v=RadarVertex(i,side*.5f+9);v.y=-v.y;
             float x=Mathf.Clamp(center.x+v.x-43,p.x,p.xMax-86);
@@ -384,9 +384,8 @@ namespace UniCom.Prototype
         InfoHeading(x,ref y,half,ShipTypeLabel(d).ToUpperInvariant()+(d.unicomVariant?" | UNICOM":""));
         DrawObjectPortrait(new Rect(x+half*.375f,y,half*.25f,58),shipInfoSprite);
         y+=64;
-        InfoProfileMeter(x,ref y,half,"Hull",!purchase&&droneDurability!=null?droneDurability.Hull:d.hull,d.hull,reference.hull,new Color(.25f,.85f,.4f),purchase);
-        InfoProfileMeter(x,ref y,half,"Shields",!purchase&&droneDurability!=null?droneDurability.Shields:d.shields,d.shields,reference.shields,new Color(.2f,.6f,1f),purchase);
-        InfoProfileMeter(x,ref y,half,"Ordnance",purchase?d.OrdnanceCapacity:droneStock,d.OrdnanceCapacity,reference.OrdnanceCapacity,new Color(.9f,.65f,.25f),purchase);
+        InfoProfileMeter(x,ref y,half,"Hull",!purchase&&playerDurability!=null?playerDurability.Hull:d.hull,d.hull,reference.hull,new Color(.25f,.85f,.4f),purchase);
+        InfoProfileMeter(x,ref y,half,"Shields",!purchase&&playerDurability!=null?playerDurability.Shields:d.shields,d.shields,reference.shields,new Color(.2f,.6f,1f),purchase);
         DrawProfileModuleSlots(new Rect(x,y,half,94),d);
         y=Mathf.Max(240,y+100);float statsY=y;x=0;
         InfoHeading(x,ref y,half,"FLIGHT");
@@ -402,8 +401,6 @@ namespace UniCom.Prototype
         InfoHeading(x,ref y,half,"COMBAT");
         ComparedStat(x,ref y,half,"Fire Control",d.FireControlCapacity,reference.FireControlCapacity);
         ComparedStat(x,ref y,half,"Range",d.FireControlRange,reference.FireControlRange," SU");
-        ComparedStat(x,ref y,half,"Offensive Efficiency",d.offensiveEfficiency*100,reference.offensiveEfficiency*100,"%");
-        ComparedStat(x,ref y,half,"Defensive Efficiency",d.defensiveEfficiency*100,reference.defensiveEfficiency*100,"%");
         InfoStat(x,ref y,half,"Shield Resistance","0%");
         InfoHeading(x,ref y,half,"HULL & SYSTEMS");
         InfoStat(x,ref y,half,"Mass",InfoNumber(d.mass),purchase?null:InfoComparison(d.mass,reference.mass,true));
@@ -475,19 +472,18 @@ namespace UniCom.Prototype
     }
     private void DrawHangarMaintenance(Rect area)
     {
-        EnsureDroneShip();var d=activeShipDefinition;if(d==null||droneDurability==null)return;
+        EnsureCombatShip();var d=activeShipDefinition;if(d==null||playerDurability==null)return;
         SyncModuleStates();
-        float damage=Mathf.Max(0,droneDurability.MaxHull-droneDurability.Hull);
+        float damage=Mathf.Max(0,playerDurability.MaxHull-playerDurability.Hull);
         long repair=freeStuff?0:System.Math.Max(0L,(long)System.Math.Ceiling(damage*5f));
-        int missing=Mathf.Max(0,d.OrdnanceCapacity-droneStock);
         moduleStates.TryGetValue("probe",out var probe);
         int probes=probe==null?0:Mathf.Max(0,5-probe.charges);
-        long replenish=freeStuff?0:(long)missing*DronePrice+probes*1000L;
+        long replenish=freeStuff?0:probes*1000L;
         float bw=(area.width-6)/2;
         bool old=GUI.enabled;GUI.enabled=old&&damage>0&&AvailablePurchaseCredits>=repair;
-        if(GUI.Button(new Rect(area.x,area.y,bw,32),"Repair Hull for "+repair.ToString("N0")+" ₵")&&TrySpendCredits(repair)){droneDurability.RepairHull(damage);Log(ShipLog.Category.Commerce,"Hull repaired for "+repair.ToString("N0")+" ₵.");}
-        GUI.enabled=old&&(missing>0||probes>0)&&AvailablePurchaseCredits>=replenish;
-        if(GUI.Button(new Rect(area.x+bw+6,area.y,bw,32),"Replenish Consumables for "+replenish.ToString("N0")+" ₵")&&TrySpendCredits(replenish)){droneStock+=missing;if(probe!=null)probe.charges+=probes;Log(ShipLog.Category.Commerce,"Consumables replenished for "+replenish.ToString("N0")+" ₵.");}
+        if(GUI.Button(new Rect(area.x,area.y,bw,32),"Repair Hull for "+repair.ToString("N0")+" ₵")&&TrySpendCredits(repair)){playerDurability.RepairHull(damage);Log(ShipLog.Category.Commerce,"Hull repaired for "+repair.ToString("N0")+" ₵.");}
+        GUI.enabled=old&&probes>0&&AvailablePurchaseCredits>=replenish;
+        if(GUI.Button(new Rect(area.x+bw+6,area.y,bw,32),"Replenish Consumables for "+replenish.ToString("N0")+" ₵")&&TrySpendCredits(replenish)){if(probe!=null)probe.charges+=probes;Log(ShipLog.Category.Commerce,"Consumables replenished for "+replenish.ToString("N0")+" ₵.");}
         GUI.enabled=old;
         GUI.Label(new Rect(area.x,area.y+34,area.width,24),d.displayName+"-class   |   Available Credits: "+AvailablePurchaseCredits.ToString("N0")+" ₵");
         if(infoBaseId!=d.id||infoBase==null){infoBaseId=d.id;infoBase=ShipDefinition.Resolve(d.id);}
@@ -517,7 +513,7 @@ namespace UniCom.Prototype
             case 0:return systemPower[i]==0?"Propulsion offline":change+" sublight speed and acceleration";
             case 1:return change+" shield recharge | "+((ShieldDamageFactor-1)*100).ToString("+0.#;-0.#;0")+"% shield damage";
             case 2:return change+" sensor range and lock acquisition rate";
-            case 4:return change+" ordnance commitment capacity | Range "+PlayerFireRange.ToString("0.#")+" SU";
+            case 4:return change+" weapon reload and tracking speed | Range "+PlayerFireRange.ToString("0.#")+" SU";
             default:
                 if(systemPower[i]<2)return "R-Drive offline (minimum 2 power)";
                 int spool=Mathf.RoundToInt((SpoolFactor()-1)*100);
@@ -533,16 +529,16 @@ namespace UniCom.Prototype
     {
         Rect b=HudSection(9);float column=Mathf.Max(1,(b.width-9)*.5f);
         DrawReadoutInset(b);
-        if(droneDurability==null)return;
-        float sh=droneDurability.Shields/Mathf.Max(1,droneDurability.MaxShields),hu=droneDurability.Hull/Mathf.Max(1,droneDurability.MaxHull);
+        if(playerDurability==null)return;
+        float sh=playerDurability.Shields/Mathf.Max(1,playerDurability.MaxShields),hu=playerDurability.Hull/Mathf.Max(1,playerDurability.MaxHull);
         Color hull=hu>.65f?new Color(.25f,.85f,.4f):hu>.3f?new Color(.95f,.8f,.2f):new Color(.95f,.25f,.2f);
         for(int i=0;i<20;i++){float h=(b.height-16)/20;float y=b.yMax-13-(i+1)*h;DrawRadarLine(new Rect(b.x+3,y,column,Mathf.Max(1,h-1)),sh*20>i?new Color(.2f,.6f,1):new Color(.12f,.18f,.23f));DrawRadarLine(new Rect(b.x+6+column,y,column,Mathf.Max(1,h-1)),hu*20>i?hull:new Color(.12f,.18f,.23f));}
         var label=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleCenter};
         GUI.Label(new Rect(b.x,b.yMax-15,b.width*.5f,15),"S",label);
         GUI.Label(new Rect(b.center.x,b.yMax-15,b.width*.5f,15),"H",label);
-        string shieldStatus=droneDurability.Shields>=droneDurability.MaxShields?"Full":droneDurability.ShieldRechargeRate<=0?"Offline":droneDurability.ShieldRechargeDelayRemaining>0?"Recharge in "+droneDurability.ShieldRechargeDelayRemaining.ToString("0.0")+"s":"+"+droneDurability.ShieldRechargeRate.ToString("0.0")+" HP/s";
-        QueueHudTooltip(new Rect(b.x,b.y,b.width*.5f,b.height),"Shields: "+droneDurability.Shields.ToString("0.0")+" / "+droneDurability.MaxShields.ToString("0")+" ("+(sh*100).ToString("0.0")+"%) | "+shieldStatus+" | "+((1-ShieldDamageFactor)*100).ToString("+0.#;-0.#;0")+"% resistance");
-        QueueHudTooltip(new Rect(b.center.x,b.y,b.width*.5f,b.height),"Hull: "+droneDurability.Hull.ToString("0.0")+" / "+droneDurability.MaxHull.ToString("0")+" ("+(hu*100).ToString("0.0")+"%)");
+        string shieldStatus=playerDurability.Shields>=playerDurability.MaxShields?"Full":playerDurability.ShieldRechargeRate<=0?"Offline":playerDurability.ShieldRechargeDelayRemaining>0?"Recharge in "+playerDurability.ShieldRechargeDelayRemaining.ToString("0.0")+"s":"+"+playerDurability.ShieldRechargeRate.ToString("0.0")+" HP/s";
+        QueueHudTooltip(new Rect(b.x,b.y,b.width*.5f,b.height),"Shields: "+playerDurability.Shields.ToString("0.0")+" / "+playerDurability.MaxShields.ToString("0")+" ("+(sh*100).ToString("0.0")+"%) | "+shieldStatus+" | "+((1-ShieldDamageFactor)*100).ToString("+0.#;-0.#;0")+"% resistance");
+        QueueHudTooltip(new Rect(b.center.x,b.y,b.width*.5f,b.height),"Hull: "+playerDurability.Hull.ToString("0.0")+" / "+playerDurability.MaxHull.ToString("0")+" ("+(hu*100).ToString("0.0")+"%)");
     }
     private GUIStyle FitPowerLabel(GUIStyle source,string value,float width,float height)
     {

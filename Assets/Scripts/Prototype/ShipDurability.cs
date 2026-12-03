@@ -37,7 +37,7 @@ namespace UniCom.Prototype
                 Shields + ShieldRechargeRate * Time.deltaTime);
         }
 
-        /// <summary>Apply penetrating damage to shields, then hull. Ordnance interception is resolved before this method.</summary>
+        /// <summary>Apply penetrating damage to shields, then hull.</summary>
         public void ApplyDamage(float amount) => ApplyDamage(amount, transform.forward);
         public void ApplyDamage(float amount, Vector3 incomingDirection)
         {

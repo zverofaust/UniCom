@@ -1,0 +1,257 @@
+using UnityEngine;
+
+namespace UniCom.Prototype
+{
+    // Developer tools for the project owner; to be removed for production.
+    // TeleportTo stays in SensorDisplay.cs because the TransWarp module also uses it.
+    public sealed partial class SpaceMovementPrototype
+    {
+        private bool developmentNightShadows = true;
+        private bool devtoolsVisible;
+        private bool showAllStellarObjects;
+        private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
+        private bool freeStuff;
+        private Vector2? devtoolsPosition;
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,443f));
+        private void DrawGlobalDevtools()
+        {
+            int previousDepth=GUI.depth;
+            GUI.depth=-100;
+            devtoolsVisible=GUI.Toggle(GlobalDevtoolsButton,devtoolsVisible,"Devtools","Button");
+            if(devtoolsVisible)
+            {
+                Rect panel=DragPanel(GlobalDevtoolsPanel,5,ref devtoolsPosition,0f);
+                DrawOpaqueDockingBackground(panel);
+                GUI.Box(panel,"DEVELOPER TOOLS");
+                Rect Row(float y)=>new Rect(panel.x+10,panel.y+y,250,25);
+                teleportEnabled=GUI.Toggle(Row(25),teleportEnabled,"Teleport","Button");
+                showAllStellarObjects=GUI.Toggle(Row(53),showAllStellarObjects,"Show All Stellar Objects","Button");
+                if(GUI.Button(Row(81),"Inject Funds")){injectFundsOpen=true;injectFundsText="1000";}
+                freeStuff=GUI.Toggle(Row(109),freeStuff,"Free Stuff","Button");
+                bool enabled=GUI.enabled;
+                var durability=ship!=null?ship.GetComponent<ShipDurability>():null;
+                GUI.enabled=enabled&&durability!=null;
+                bool invincible=GUI.Toggle(Row(137),durability!=null&&durability.Invincible,"Invincible","Button");
+                if(durability!=null)durability.Invincible=invincible;
+                GUI.enabled=enabled;
+                if(GUI.Button(Row(165),"Wreck Cleanup"))CleanupDestroyedShipWrecks();
+                if(GUI.Button(Row(193),"Freecam"))BeginFreecam();
+
+                GUI.enabled=enabled&&ship!=null&&activeShipDefinition!=null&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive;
+                if(GUI.Button(Row(221),"Ship: "+(activeShipDefinition!=null?activeShipDefinition.displayName:"None")+"  ▼"))
+                    playerShipDropdown=!playerShipDropdown;
+                GUI.enabled=enabled&&worldTraffic!=null&&ship!=null&&!playerWrecked&&!jumpTransitActive;
+                if(GUI.Button(Row(249),"Trigger Outlaw Raid")&&!worldTraffic.TriggerOutlawRaid(ship.position,out string raidResult))
+                    Log(ShipLog.Category.Communications,raidResult);
+                if(GUI.Button(Row(277),"Trigger Outlaw Attack")&&!worldTraffic.TriggerOutlawRaid(ship.position,out string attackResult,heavy:true))
+                    Log(ShipLog.Category.Communications,attackResult);
+                if(GUI.Button(Row(305),"Trigger Battle"))
+                {
+                    worldTraffic.TriggerBattle(ship.position,out string result);
+                    Log(ShipLog.Category.Systems,result);
+                }
+                if(GUI.Button(Row(333),"Trigger Piracy"))
+                {
+                    worldTraffic.TriggerPiracy(ship.position,out string result);
+                    Log(ShipLog.Category.Systems,result);
+                }
+                GUI.enabled=GUI.enabled&&!IsDocked&&!relativisticDriveEngaged;
+                if(GUI.Button(Row(361),"Spawn a Battle"))
+                {
+                    worldTraffic.SpawnTestBattle(ship.position,out string result);
+                    Log(ShipLog.Category.Warning,result);
+                }
+                GUI.enabled=enabled;
+                GUI.Label(new Rect(panel.x+10,panel.y+389,250,20),"Adjust Standing");
+                if(GUI.Button(new Rect(panel.x+10,panel.y+411,123,25),"-"))SetFederationStanding(FederationStanding-1f);
+                if(GUI.Button(new Rect(panel.x+137,panel.y+411,123,25),"+"))SetFederationStanding(FederationStanding+1f);
+                if(playerShipDropdown)DrawDeveloperShipSelection(panel);
+                if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
+            }
+            else
+            {
+                playerShipDropdown=false;
+                if(draggingPanel==5)draggingPanel=0;
+            }
+            GUI.depth=previousDepth;
+        }
+
+        private bool playerShipDropdown;
+        private Sprite[] developerShipSprites;
+        private string[] developerShipLabels;
+        private Vector2 developerShipScroll;
+        private Rect DeveloperShipDropdownRect(Rect panel)
+        {
+            float bottom=Screen.height-HudHeight-8f;
+            float width=Mathf.Min(310f,Mathf.Max(1f,panel.x-12f));
+            float height=Mathf.Min(480f,Mathf.Max(1f,bottom-12f));
+            return new Rect(Mathf.Max(4f,panel.x-width-6f),Mathf.Clamp(panel.y+40f,8f,Mathf.Max(8f,bottom-height)),width,height);
+        }
+
+        private void DrawDeveloperShipSelection(Rect panel)
+        {
+            if(developerShipSprites==null)
+            {
+                var sprites=new System.Collections.Generic.List<Sprite>();
+                foreach(var sprite in Resources.LoadAll<Sprite>("Ships"))
+                    if(sprite.name.StartsWith("ship_",System.StringComparison.Ordinal))sprites.Add(sprite);
+                sprites.Sort((a,b)=>string.CompareOrdinal(a.name,b.name));
+                developerShipSprites=sprites.ToArray();
+                developerShipLabels=new string[sprites.Count];
+                for(int i=0;i<sprites.Count;i++)
+                {
+                    var definition=ShipDefinition.Resolve(sprites[i].name.Substring(5));
+                    developerShipLabels[i]=definition.displayName+"-class ("+definition.shipType+")"+
+                        (sprites[i].name.EndsWith("_unicom",System.StringComparison.Ordinal)?" [UniCom]":"");
+                }
+            }
+
+            Rect list=DeveloperShipDropdownRect(panel);
+            DrawOpaqueDockingBackground(list);GUI.Box(list,GUIContent.none);
+            float contentWidth=Mathf.Max(1,list.width-20);
+            developerShipScroll=GUI.BeginScrollView(list,developerShipScroll,new Rect(0,0,contentWidth,developerShipLabels.Length*24));
+            bool enabled=GUI.enabled;
+            GUI.enabled=enabled&&ship!=null&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive;
+            for(int i=0;i<developerShipLabels.Length;i++)
+            {
+                if(!GUI.Button(new Rect(0,i*24,contentWidth,23),developerShipLabels[i]))continue;
+                var runtime=ship.GetComponent<ShipSpriteRuntime>();
+                if(runtime.SelectShip(developerShipSprites[i].name.Substring(5)))
+                {
+                    lifepodActive=false;recoveryOffer=false;playerWrecked=false;
+                    for(int power=0;power<systemPower.Length;power++)systemPower[power]=3;
+                    ApplyShipDefinition(activeShipDefinition);
+                    ClearCombatState();StopFlight();
+                    combatShipId=null;EnsureCombatShip();
+                    directionalShipId=null;playerMagazineCache.Clear();EnsureDirectionalPlayer();
+                    runtime.SetShipVisible(true);
+                }
+                playerShipDropdown=false;
+            }
+            GUI.enabled=enabled;
+            GUI.EndScrollView();
+            if(Event.current.isMouse&&list.Contains(Event.current.mousePosition))Event.current.Use();
+        }
+
+        private bool injectFundsOpen;
+        private string injectFundsText="1000";
+        private void DrawInjectFunds()
+        {
+            float w=Mathf.Min(320f,Screen.width-20f);
+            var rect=new Rect((Screen.width-w)*.5f,(Screen.height-154f)*.5f,w,154f);
+            DrawOpaqueDockingBackground(rect);
+            GUI.Box(rect,"INJECT FUNDS");
+            GUI.Label(new Rect(rect.x+12f,rect.y+28f,w-24f,22f),"Credits to add:");
+            injectFundsText=GUI.TextField(new Rect(rect.x+12f,rect.y+52f,w-24f,28f),injectFundsText,19);
+            bool valid=long.TryParse(injectFundsText,out long amount)&&amount>0&&amount<=long.MaxValue-playerCredits;
+            bool enabled=GUI.enabled;GUI.enabled=enabled&&valid;
+            if(GUI.Button(new Rect(rect.x+12f,rect.y+92f,(w-30f)*.5f,32f),"Inject"))
+            {playerCredits+=amount;injectFundsOpen=false;}
+            GUI.enabled=enabled;
+            if(GUI.Button(new Rect(rect.center.x+3f,rect.y+92f,(w-30f)*.5f,32f),"Cancel"))injectFundsOpen=false;
+            if(Event.current.isMouse)Event.current.Use();
+        }
+        private bool OverGlobalDevtools(Vector2 point) =>
+            injectFundsOpen || draggingPanel==5 || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && (GlobalDevtoolsPanel.Contains(point)||(playerShipDropdown&&DeveloperShipDropdownRect(GlobalDevtoolsPanel).Contains(point))));
+        private void DrawFleetDebugOverlay(Rect map, Rect bounds)
+        {
+            if (!showStandingFleets || !showAllStellarObjects || worldTraffic == null) return;
+
+            foreach (var fleet in worldTraffic.RoamingFleetPositions())
+            {
+                float x = (fleet.x-bounds.xMin)/bounds.width*map.width;
+                float y = (bounds.yMax-fleet.z)/bounds.height*map.height;
+                if (x<0 || y<0 || x>map.width || y>map.height) continue;
+                DrawMapGlyph(MapGlyph.Large,x,y,11f,UniComMapColor);
+            }
+        }
+        private bool teleportEnabled;
+        public bool DevtoolsVisible => devtoolsVisible;
+        private static readonly char[] DevelopmentBiomes = { 'D', 'H', 'K', 'L', 'M', 'O', 'Y' };
+        private static readonly string[] DevelopmentBiomeLabels =
+            { "D Airless", "H Desert", "K Barren", "L Ice", "M Temp.", "O Ocean", "Y Extreme" };
+
+        private void DrawPlanetDevelopmentTools()
+        {
+            if (galaxy == null || selectedNavigationBody == null) return;
+            var body = selectedNavigationBody;
+            if (body.Kind == GalaxyChunkPrototype.BodyKind.Station)
+            {
+                DrawStationDevelopmentTools(body);
+                return;
+            }
+            if (body.Kind != GalaxyChunkPrototype.BodyKind.RockyPlanet &&
+                body.Kind != GalaxyChunkPrototype.BodyKind.Moon) return;
+
+            const float x = 14f, width = 230f;
+            float y = 174f;
+            GUI.Box(new Rect(x, y, width, 290f), "PLANET DEVELOPMENT");
+            GUI.Label(new Rect(x + 10f, y + 23f, width - 20f, 20f),
+                body.Name);
+            GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 18f), "Biome");
+            int selectedBiome = System.Array.IndexOf(DevelopmentBiomes, body.PlanetClass);
+            int chosenBiome = GUI.SelectionGrid(new Rect(x + 10f, y + 65f, width - 20f, 49f),
+                selectedBiome, DevelopmentBiomeLabels, 4);
+            if (chosenBiome >= 0 && chosenBiome < DevelopmentBiomes.Length &&
+                chosenBiome != selectedBiome)
+                galaxy.SetPlanetBiome(body, DevelopmentBiomes[chosenBiome]);
+
+            GUI.Label(new Rect(x + 10f, y + 121f, width - 20f, 18f),
+                "Colony Level: " + body.ColonyLevel);
+            int chosenLevel = GUI.SelectionGrid(new Rect(x + 10f, y + 141f, width - 20f, 25f),
+                body.ColonyLevel, new[] { "0", "1", "2", "3", "4", "5" }, 6);
+            if (chosenLevel >= 0 && chosenLevel <= 5 &&
+                chosenLevel != body.ColonyLevel)
+                galaxy.SetColonyLevel(body, chosenLevel);
+
+            GUI.Label(new Rect(x + 10f, y + 173f, width - 20f, 20f),
+                "Overlay Strength: " + Mathf.RoundToInt(galaxy.ColonyOverlayStrength * 100f) + "%");
+            float overlay = GUI.HorizontalSlider(new Rect(x + 10f, y + 196f, width - 20f, 18f),
+                galaxy.ColonyOverlayStrength, 0f, 1f);
+            GUI.Label(new Rect(x + 10f, y + 215f, width - 20f, 20f),
+                "City Light Emission: " + Mathf.RoundToInt(galaxy.ColonyEmissionStrength * 100f) + "%");
+            float emission = GUI.HorizontalSlider(new Rect(x + 10f, y + 238f, width - 20f, 18f),
+                galaxy.ColonyEmissionStrength, 0f, 1f);
+            if (!Mathf.Approximately(overlay, galaxy.ColonyOverlayStrength) ||
+                !Mathf.Approximately(emission, galaxy.ColonyEmissionStrength))
+                galaxy.SetColonyBlendSettings(overlay, emission);
+
+            bool shadows = GUI.Toggle(new Rect(x + 10f, y + 260f, width - 20f, 22f),
+                developmentNightShadows, "Night Shadows");
+            if (shadows != developmentNightShadows)
+            {
+                developmentNightShadows = shadows;
+                galaxy.SetNightShadows(shadows);
+            }
+        }
+        private void DrawStationDevelopmentTools(GalaxyChunkPrototype.Body station)
+        {
+            const float x = 14f, width = 230f;
+            float y = 174f;
+            if (station.Name == "Unity Stardock" && station.SystemIndex == 0)
+            {
+                GUI.Box(new Rect(x, y, width, 76f), "STATION DEVELOPMENT");
+                GUI.Label(new Rect(x + 10f, y + 24f, width - 20f, 22f), "Unity Stardock");
+                GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 20f), "Fixed government station");
+                return;
+            }
+            string[] options = galaxy.StationVisualNames(station);
+            float height = 76f + Mathf.Ceil(options.Length / 2f) * 28f;
+            GUI.Box(new Rect(x, y, width, height), "STATION DEVELOPMENT");
+            GUI.Label(new Rect(x + 10f, y + 24f, width - 20f, 22f), station.Name);
+            GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 20f),
+                options.Length>1?"Artwork variant":"Type-specific artwork");
+            if (options.Length == 0) return;
+            if (options.Length == 1)
+            {
+                GUI.Label(new Rect(x+10f,y+69f,width-20f,28f),options[0]);
+                return;
+            }
+            int chosen = GUI.SelectionGrid(new Rect(x + 10f, y + 69f,
+                width - 20f, Mathf.Ceil(options.Length / 2f) * 28f),
+                station.StationVisualType, options, 2);
+            if (chosen != station.StationVisualType && chosen >= 0)
+                galaxy.SetStationVisualType(station, chosen);
+        }
+    }
+}

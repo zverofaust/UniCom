@@ -15,8 +15,6 @@ namespace UniCom.Prototype
         private ShipWarpEffects playerWarpEffects;
         [Header("Movement visualization")]
         [SerializeField, Min(0.1f)] private float contrailLifetime = 1.8f;
-        [SerializeField, Min(0.1f)] private float mainFlameLength = 3.2f;
-        [SerializeField, Min(0.01f)] private float auxiliaryFlameLength = 1.4f;
         private void CreateShip()
         {
             var root = new GameObject("Player Ship");

@@ -6,7 +6,7 @@ namespace UniCom.Prototype
         private const int Segments=64;
         private static Material material;
         private Mesh mesh;
-        private MeshRenderer renderer;
+        private MeshRenderer meshRenderer;
         private readonly Vector3[] vertices=new Vector3[(Segments+1)*3];
         private readonly Color[] colors=new Color[(Segments+1)*3];
         private float length,width,flashTime=-100f,flashAngle;
@@ -29,7 +29,7 @@ namespace UniCom.Prototype
             var obj=new GameObject("Shield field");obj.transform.SetParent(transform,false);
             mesh=new Mesh{name="Shield ellipse"};mesh.MarkDynamic();
             obj.AddComponent<MeshFilter>().sharedMesh=mesh;
-            renderer=obj.AddComponent<MeshRenderer>();renderer.sharedMaterial=material;renderer.sortingOrder=25;
+            meshRenderer=obj.AddComponent<MeshRenderer>();meshRenderer.sharedMaterial=material;meshRenderer.sortingOrder=25;
             var triangles=new int[Segments*12];
             for(int i=0;i<Segments;i++)for(int j=0;j<2;j++)
             {
@@ -46,9 +46,9 @@ namespace UniCom.Prototype
         }
         public void Draw(float shields,float maximum,bool visible,int power=3)
         {
-            if(renderer==null)return;
-            renderer.enabled=power>0&&visible&&shields>0&&maximum>0;
-            if(!renderer.enabled)return;
+            if(meshRenderer==null)return;
+            meshRenderer.enabled=power>0&&visible&&shields>0&&maximum>0;
+            if(!meshRenderer.enabled)return;
             float strength=Mathf.Clamp01(shields/maximum);
             float flash=Mathf.Clamp01(1-(Time.time-flashTime)/.65f);
             for(int i=0;i<=Segments;i++)

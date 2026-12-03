@@ -34,7 +34,7 @@ namespace UniCom.Prototype
         public void SelectLifepod(){
             definition=ShipDefinition.Resolve("shuttle_cherub");
             definition.id="lifepod";definition.displayName="Lifepod";definition.shipType="lifepod";
-            definition.visualLength=1.8f;definition.mass=10;definition.hull=1;definition.shields=0;definition.cargoCapacity=0;definition.auxiliarySlots=0;definition.ordnanceCapacity=0;definition.fireControlCapacity=0;
+            definition.visualLength=1.8f;definition.mass=10;definition.hull=1;definition.shields=0;definition.cargoCapacity=0;definition.auxiliarySlots=0;definition.fireControlCapacity=0;
             spriteRenderer.sprite=Resources.Load<Sprite>("Ships/ship_lifepod");
             definition.sprite="ship_lifepod";
             if(spriteRenderer.sprite!=null){float scale=definition.visualLength/Mathf.Max(.01f,spriteRenderer.sprite.bounds.size.y);spriteRenderer.transform.localScale=new Vector3(scale,scale,1);}

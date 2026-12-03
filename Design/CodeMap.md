@@ -1,0 +1,31 @@
+# Code map
+
+Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one class, `SpaceMovementPrototype` (a C# partial class), so they share state.
+
+## By topic
+| Topic | Files |
+|---|---|
+| Startup, flight, main loop | SpaceMovementPrototype.cs |
+| Combat | DirectionalCombat.cs (mounts, aiming, shots), ShipCombat.cs (shared state, per-frame update, NPC damage), ShipDestruction.cs (destruction, recovery, explosions), ShipDurability.cs, WeaponDefinition.cs, WeaponMagazine.cs, ShipArmament.cs, WeaponEffects.cs, WeaponAudio.cs |
+| NPCs, traffic, crime, world events | WorldTraffic.cs |
+| Economy and stations | CommodityMarket.cs, ShipMarket.cs, StationServices.cs, StationContacts.cs, StationDocking.cs (docking, station window, bank, illicit activities) |
+| Docking and transit requests | JumpBridges.cs, Wormholes.cs |
+| Navigation | NavigationAutopilot.cs, GalacticAutopilot.cs, InteractionManeuvers.cs |
+| Maps, selection, Hail, Devtools | SensorDisplay.cs |
+| HUD and windows | UnifiedHud.cs, ModuleHud.cs, WindowManager.cs |
+| Galaxy generation | GalaxyChunkPrototype.cs, JumpNetworkPrototype.cs |
+| Ships and equipment | ShipDefinition.cs, ShipUpgrades.cs, ShipModules.cs, ModuleDefinition.cs |
+
+## Rules for new code
+- Put new features in a file named for the feature; do not grow WorldTraffic.cs or SensorDisplay.cs.
+- One statement per line in new or touched code.
+- Remove superseded code in the same change that replaces it.
+
+## PROPOSED split order
+Each step only moves code, changes no behaviour, and is playtested before the next.
+1. SensorDisplay.cs: Devtools; then Hail; then Starmap; then Sensor; then target panels.
+2. WorldTraffic.cs: world events; then security and crime; then NPC combat and movement.
+3. StationDocking.cs: bank; then illicit activities.
+4. Later: turn self-contained areas (market, bank, Standing) into their own classes. This also prepares for [Persistence](Persistence.md).
+
+Move methods and types first and leave fields where they are unless they have no initializer: C# does not guarantee the order in which initializers in different partial files run.

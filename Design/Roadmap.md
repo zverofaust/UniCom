@@ -14,9 +14,9 @@ Contextual Hail and player status are parallel early UI foundations. Hail reuses
 
 Continue Unity compile/regression testing throughout. Later priorities: durable discovery/player state and save architecture; upgrades and specialist modules; exploration POIs, salvage, intelligence and economic balance; authoritative multiplayer persistence; art iteration. No fixed schedule.
 
-**2026-12-02 progress:** Initial Standing progression (-10.00 to +10.00), IFF Scrambler (Standing mask only), independent Security Alert and temporary local stolen-cargo flags implemented in source. Bounties, captured-ship disposition, actual pirate infrastructure/traffic, contracts and ammunition work remain outstanding. Unity compile and regression testing pending.
+**2026-12-02 progress:** Initial Standing progression (-10.00 to +10.00), IFF Scrambler (Standing mask only), independent Security Alert and temporary local stolen-cargo flags implemented in source. Bounties, captured-ship disposition, Outlaw traffic, contracts and ammunition work remain outstanding. Unity compile and regression testing pending.
 
-**Deferred criminal work:** Nonviolent Level 1 ComSec apprehension and fine settlement (resolve current incident; details TBD), civilian bounties and hunters, ownership/disposal of captured hulls, actual pirate havens/outposts and traffic, lawful and illicit mission framework, complete lawful Standing progression and ammo economy. Do not implement fines as part of the module/Sensor polish pass.
+**Deferred criminal work:** Nonviolent Level 1 ComSec apprehension and fine settlement (resolve current incident; details TBD), civilian bounties and hunters, ownership/disposal of captured hulls, Bandit Outposts and Outlaw traffic, lawful and illicit mission framework, complete lawful Standing progression and ammo economy. Do not implement fines as part of the module/Sensor polish pass.
 
 **Outlaw follow-up:** Pirate Haven placement, access and core services are implemented in source. Ambient Pirate/Bandit traffic, Bandit Outpost generation and broader faction relationships and persistence remain to be designed and implemented. See Worldbuilding.md, NPCs.md and Economy.md.
 

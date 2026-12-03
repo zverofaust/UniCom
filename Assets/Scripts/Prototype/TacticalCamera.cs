@@ -11,11 +11,8 @@ namespace UniCom.Prototype
         [SerializeField, Range(15f, 35f)] private float minimumZoom = 25f;
         [SerializeField, Range(75f, 1000f)] private float maximumZoom = 375f;
         [SerializeField, Min(1f)] private float zoomStep = 6.25f;
-        [SerializeField, Min(5f)] private float arcRadius = 28f;
-        [SerializeField, Min(25f)] private float sensorRange = 1500f;
         private readonly MeshRenderer[] arcSectors = new MeshRenderer[4];
         private Material[] arcMaterials;
-        private int hoveredArc = -1;
         private Vector2 combatCameraPan;
         private int combatCameraFrame = -1;
         // Fractions of the unobstructed viewport half-extents. The ship remains
@@ -52,7 +49,7 @@ namespace UniCom.Prototype
         private void ReadZoomAndArcHover()
         {
             var mouse = Mouse.current;
-            if (mouse == null) { hoveredArc = -1; return; }
+            if (mouse == null) return;
 
             float scroll = mouse.scroll.ReadValue().y;
             Vector2 pointer=mouse.position.ReadValue();
@@ -93,7 +90,7 @@ namespace UniCom.Prototype
                 !jumpTransitActive && !relativisticDriveEngaged &&
                 !relativisticDriveCharging && !playerWrecked && !lifepodActive &&
                 !hudEditing && !injectFundsOpen && directionalPlayer != null &&
-                worldTraffic != null && droneDurability != null && !droneDurability.IsDestroyed;
+                worldTraffic != null && playerDurability != null && !playerDurability.IsDestroyed;
 
             // Freecam bypasses PositionCamera in LateUpdate; discard an old offset
             // when normal camera updates resume.

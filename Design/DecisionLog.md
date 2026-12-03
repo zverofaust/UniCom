@@ -122,3 +122,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-02: Transport piracy now starts encounter timing at close contact and selects an inspection standoff, chase or duel. Transport survivors use the nearest local jump bridge. Interstellar event fleets commit to combat before event-managed withdrawal. See [NPCs](NPCs.md).
 
 - 2026-12-02: Devtools gained live world-event triggers, destroyed-wreck cleanup and player invincibility. Teleport stays active when the window closes. NPC weapon audio now muffles with distance. Interstellar battle timers start when both sides fire.
+
+- 2026-12-02: Removed the superseded abstract Ordnance system (attack waves, defence orbits, target lock, Ordnance and efficiency readouts, ordnance replenishment charge, ship ordnance data). DroneCombat.cs split into ShipCombat.cs and ShipDestruction.cs. Ship design radar now has four axes. Fire Control values unchanged. Owner confirmed they playtest every iteration; Devtools remains until production. See [CodeMap](CodeMap.md).

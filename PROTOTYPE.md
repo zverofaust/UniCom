@@ -1,3 +1,5 @@
+> **Historical (early flight prototype).** Current design and code layout: [Design/README.md](Design/README.md).
+
 # UniCom — Prototype 02A: Assisted Inertial Flight
 
 The prototype starts automatically in `Assets/Scenes/SampleScene.unity`. No scene editing is required.

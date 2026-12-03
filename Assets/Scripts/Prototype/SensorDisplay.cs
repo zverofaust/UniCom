@@ -7,7 +7,6 @@ namespace UniCom.Prototype
     public sealed partial class SpaceMovementPrototype
     {
         private Texture2D radarPixel;
-        private bool showStarmap;
         private bool showSectorGrid = true;
         private int sensorZoomTier = 1;
         private float expandedSensorRange = 8000f;
@@ -262,7 +261,7 @@ namespace UniCom.Prototype
         private static bool ShipContactAvailable(WorldTraffic.Npc n)=>n!=null&&!n.Retired&&n.State!=WorldTraffic.State.Docked&&n.State!=WorldTraffic.State.Jumping;
         private void StartNpcTracking(WorldTraffic.Npc n,bool follow)
         {
-            if(!DroneTargetValid(n))return;
+            if(!CombatTargetValid(n))return;
             trackingNpc=n;continuousFollow=follow;followDrive=false;
             followAngle=Random.Range(-35f,35f);followDistance=Mathf.Max(50f,n.Definition.visualLength+activeShipDefinition.visualLength)+Random.Range(0f,30f);
             if(relativisticDriveEngaged||relativisticDriveCharging)DisengageRelativisticDrive();
@@ -309,9 +308,6 @@ namespace UniCom.Prototype
         private void EndShipInteractions(bool all=false){
             if(all||!ShipContactAvailable(trackingNpc))StopShipTracking();
             if(all||!ShipContactAvailable(selectedNpc))selectedNpc=null;
-            if(all||!ShipContactAvailable(droneLock))droneLock=null;
-            if(all||!ShipContactAvailable(pendingDroneLock)){pendingDroneLock=null;droneLockProgress=0;}
-            if(all||!ShipContactAvailable(autoAttackTarget)){autoAttack=false;autoAttackTarget=null;}
             if(identificationTarget!=null&&(all||!ShipContactAvailable(identificationTarget)))FinishIdentificationScan(false);
             if(cargoScanTarget!=null&&(all||!ShipContactAvailable(cargoScanTarget)))FinishCargoScan("target unavailable");
             if(towedNpc!=null&&(all||!ShipContactAvailable(towedNpc)))ReleaseTow("target unavailable");
@@ -331,7 +327,7 @@ namespace UniCom.Prototype
             float side=Mathf.Max(1,Mathf.Min((p.width-12)*.25f,p.height-25-2*TargetActionHeight(p)-12));
             return new Rect(p.x+4,p.y+25,side,side);
         }
-        private void DrawTargetHeading(Rect p,string name,string type,string affiliation,bool locked)
+        private void DrawTargetHeading(Rect p,string name,string type,string affiliation)
         {
             float x=p.x+4,w=p.width-8;
             var title=new GUIStyle(GUI.skin.label){fontSize=14,fontStyle=FontStyle.Bold,richText=true,clipping=TextClipping.Clip};
@@ -456,9 +452,9 @@ namespace UniCom.Prototype
         }
         private void RequestSurrender(WorldTraffic.Npc n)
         {
-            if(!CanHailNpc(n)||worldTraffic==null||droneDurability==null)return;
-            InitDroneNpc(n);
-            var response=worldTraffic.DemandSurrender(n,ship.position,activeShipDefinition,droneDurability.Hull,droneDurability.Shields,systemPower[4],systemPower[0]);
+            if(!CanHailNpc(n)||worldTraffic==null||playerDurability==null)return;
+            InitCombatNpc(n);
+            var response=worldTraffic.DemandSurrender(n,ship.position,activeShipDefinition,playerDurability.Hull,playerDurability.Shields,systemPower[4],systemPower[0]);
             string name=n.Definition.displayName;
             if(response==WorldTraffic.SurrenderResponse.Wait){Log(ShipLog.Category.Communications,name+": Our answer has not changed.");return;}
             if(response==WorldTraffic.SurrenderResponse.Unavailable)return;
@@ -531,7 +527,7 @@ namespace UniCom.Prototype
         }
         private void DrawCompactRecoverable(Rect p){
             var o=selectedRecoverable;
-            DrawTargetHeading(p,o.name,o.kind,"",false);
+            DrawTargetHeading(p,o.name,o.kind,"");
             Rect art=TargetPortraitRect(p);var renderer=o.visual.GetComponentInChildren<SpriteRenderer>();
             var old=GUI.color;if(o.kind=="wreck")GUI.color=new Color(.55f,.55f,.55f);
             DrawObjectPortrait(art,renderer!=null?renderer.sprite:null);GUI.color=old;
@@ -547,12 +543,12 @@ namespace UniCom.Prototype
         private readonly System.Collections.Generic.HashSet<WorldTraffic.Npc> identifiedShips=new System.Collections.Generic.HashSet<WorldTraffic.Npc>();
         private void DrawCompactNpc(Rect p)
         {
-            var n=selectedNpc;InitDroneNpc(n);bool identified=identifiedShips.Contains(n);
+            var n=selectedNpc;InitCombatNpc(n);bool identified=identifiedShips.Contains(n);
             string affiliation=n.Authority==WorldTraffic.Organization.None?
                 (n.Affiliation==WorldTraffic.Npc.Allegiance.Pirate?GalaxyChunkPrototype.PirateOutfitName(n.Outfit):n.Affiliation.ToString()):
                 n.Authority==WorldTraffic.Organization.Navy?"UniCom Navy":
                 n.Authority.ToString().ToUpperInvariant()=="PACE"?"PACE":"ComSec";
-            DrawTargetHeading(p,n.Definition.displayName+"-Class",ShipTypeLabel(n.Definition),affiliation,droneLock==n);
+            DrawTargetHeading(p,n.Definition.displayName+"-Class",ShipTypeLabel(n.Definition),affiliation);
             float available=Mathf.Max(1,p.height-30-2*TargetActionHeight(p)-8);
             float portraitWidth=Mathf.Min((p.width-12)*.32f,available*.55f);
             Rect art=new Rect(p.x+4,p.y+25,portraitWidth,portraitWidth);
@@ -567,7 +563,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x+w/2,y,w/2,r),Vector3.Distance(ship.position,NpcPosition(n)).ToString("0")+" SU",small);y+=r;
             DrawTargetBar(new Rect(x,y,w,r),"S",n.CombatShields,n.Definition.shields,new Color(.2f,.6f,1));y+=r;
             DrawTargetBar(new Rect(x,y,w,r),"H",n.CombatHull,n.Definition.hull,new Color(.25f,.8f,.4f));y+=r;
-            GUI.Label(new Rect(x,y,w,r),identified?"Ordnance: "+n.CombatDrones:identificationTarget==n?"Scanning...":"Ordnance: ?",small);
+            GUI.Label(new Rect(x,y,w,r),identificationTarget==n?"Scanning...":"",small);
             identifiedShips.RemoveWhere(v=>v.Retired);
             if(hailNpc==n&&DrawHailActions(p))return;
             int slot=0;
@@ -643,7 +639,7 @@ namespace UniCom.Prototype
             bool planet=body.Kind==GalaxyChunkPrototype.BodyKind.RockyPlanet||body.Kind==GalaxyChunkPrototype.BodyKind.GasGiant;
             bool moon=body.Kind==GalaxyChunkPrototype.BodyKind.Moon;
             string type=wormhole?"Anomaly":bridge?"Jump Bridge":station?"Station":planet?"Planet":body.Kind.ToString();
-            DrawTargetHeading(p,wormhole?"Wormhole":ChartedObjectName(body),type,CompactBodyAffiliation(body),false);
+            DrawTargetHeading(p,wormhole?"Wormhole":ChartedObjectName(body),type,CompactBodyAffiliation(body));
             Rect art=TargetPortraitRect(p);DrawObjectPortrait(art,star&&IsUnexploredStar(body)&&!scannedSystems.Contains(body.SystemIndex)?null:body.ArtworkSprite);
             float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);
             var small=new GUIStyle(GUI.skin.label){fontSize=10};
@@ -1415,7 +1411,6 @@ namespace UniCom.Prototype
             galacticAutopilot = false;
             autoSpeedDeparturePending = false;
             autopilotFinalApproach = false;
-            autopilotFtlRealignment = false;
             navigationRoute.Clear();
             routeWaypointIndex = 0;
             autopilotDestination = null;
@@ -2048,270 +2043,9 @@ namespace UniCom.Prototype
             if(Event.current.type==EventType.Repaint)DrawWorldDirectionIndicators();
 
         }
-        private bool developmentNightShadows = true;
-        private bool devtoolsVisible;
-        private bool showAllStellarObjects;
-        private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
-        private bool freeStuff;
-        private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,443f));
-        private void DrawGlobalDevtools()
-        {
-            int previousDepth=GUI.depth;
-            GUI.depth=-100;
-            devtoolsVisible=GUI.Toggle(GlobalDevtoolsButton,devtoolsVisible,"Devtools","Button");
-            if(devtoolsVisible)
-            {
-                Rect panel=DragPanel(GlobalDevtoolsPanel,5,ref devtoolsPosition,0f);
-                DrawOpaqueDockingBackground(panel);
-                GUI.Box(panel,"DEVELOPER TOOLS");
-                Rect Row(float y)=>new Rect(panel.x+10,panel.y+y,250,25);
-                teleportEnabled=GUI.Toggle(Row(25),teleportEnabled,"Teleport","Button");
-                showAllStellarObjects=GUI.Toggle(Row(53),showAllStellarObjects,"Show All Stellar Objects","Button");
-                if(GUI.Button(Row(81),"Inject Funds")){injectFundsOpen=true;injectFundsText="1000";}
-                freeStuff=GUI.Toggle(Row(109),freeStuff,"Free Stuff","Button");
-                bool enabled=GUI.enabled;
-                var durability=ship!=null?ship.GetComponent<ShipDurability>():null;
-                GUI.enabled=enabled&&durability!=null;
-                bool invincible=GUI.Toggle(Row(137),durability!=null&&durability.Invincible,"Invincible","Button");
-                if(durability!=null)durability.Invincible=invincible;
-                GUI.enabled=enabled;
-                if(GUI.Button(Row(165),"Wreck Cleanup"))CleanupDestroyedShipWrecks();
-                if(GUI.Button(Row(193),"Freecam"))BeginFreecam();
-
-                GUI.enabled=enabled&&ship!=null&&activeShipDefinition!=null&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive;
-                if(GUI.Button(Row(221),"Ship: "+(activeShipDefinition!=null?activeShipDefinition.displayName:"None")+"  ▼"))
-                    playerShipDropdown=!playerShipDropdown;
-                GUI.enabled=enabled&&worldTraffic!=null&&ship!=null&&!playerWrecked&&!jumpTransitActive;
-                if(GUI.Button(Row(249),"Trigger Outlaw Raid")&&!worldTraffic.TriggerOutlawRaid(ship.position,out string raidResult))
-                    Log(ShipLog.Category.Communications,raidResult);
-                if(GUI.Button(Row(277),"Trigger Outlaw Attack")&&!worldTraffic.TriggerOutlawRaid(ship.position,out string attackResult,heavy:true))
-                    Log(ShipLog.Category.Communications,attackResult);
-                if(GUI.Button(Row(305),"Trigger Battle"))
-                {
-                    worldTraffic.TriggerBattle(ship.position,out string result);
-                    Log(ShipLog.Category.Systems,result);
-                }
-                if(GUI.Button(Row(333),"Trigger Piracy"))
-                {
-                    worldTraffic.TriggerPiracy(ship.position,out string result);
-                    Log(ShipLog.Category.Systems,result);
-                }
-                GUI.enabled=GUI.enabled&&!IsDocked&&!relativisticDriveEngaged;
-                if(GUI.Button(Row(361),"Spawn a Battle"))
-                {
-                    worldTraffic.SpawnTestBattle(ship.position,out string result);
-                    Log(ShipLog.Category.Warning,result);
-                }
-                GUI.enabled=enabled;
-                GUI.Label(new Rect(panel.x+10,panel.y+389,250,20),"Adjust Standing");
-                if(GUI.Button(new Rect(panel.x+10,panel.y+411,123,25),"-"))SetFederationStanding(FederationStanding-1f);
-                if(GUI.Button(new Rect(panel.x+137,panel.y+411,123,25),"+"))SetFederationStanding(FederationStanding+1f);
-                if(playerShipDropdown)DrawDeveloperShipSelection(panel);
-                if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
-            }
-            else
-            {
-                playerShipDropdown=false;
-                if(draggingPanel==5)draggingPanel=0;
-            }
-            GUI.depth=previousDepth;
-        }
-
-        private bool playerShipDropdown;
-        private Sprite[] developerShipSprites;
-        private string[] developerShipLabels;
-        private Vector2 developerShipScroll;
-        private Rect DeveloperShipDropdownRect(Rect panel)
-        {
-            float bottom=Screen.height-HudHeight-8f;
-            float width=Mathf.Min(310f,Mathf.Max(1f,panel.x-12f));
-            float height=Mathf.Min(480f,Mathf.Max(1f,bottom-12f));
-            return new Rect(Mathf.Max(4f,panel.x-width-6f),Mathf.Clamp(panel.y+40f,8f,Mathf.Max(8f,bottom-height)),width,height);
-        }
-
-        private void DrawDeveloperShipSelection(Rect panel)
-        {
-            if(developerShipSprites==null)
-            {
-                var sprites=new System.Collections.Generic.List<Sprite>();
-                foreach(var sprite in Resources.LoadAll<Sprite>("Ships"))
-                    if(sprite.name.StartsWith("ship_",System.StringComparison.Ordinal))sprites.Add(sprite);
-                sprites.Sort((a,b)=>string.CompareOrdinal(a.name,b.name));
-                developerShipSprites=sprites.ToArray();
-                developerShipLabels=new string[sprites.Count];
-                for(int i=0;i<sprites.Count;i++)
-                {
-                    var definition=ShipDefinition.Resolve(sprites[i].name.Substring(5));
-                    developerShipLabels[i]=definition.displayName+"-class ("+definition.shipType+")"+
-                        (sprites[i].name.EndsWith("_unicom",System.StringComparison.Ordinal)?" [UniCom]":"");
-                }
-            }
-
-            Rect list=DeveloperShipDropdownRect(panel);
-            DrawOpaqueDockingBackground(list);GUI.Box(list,GUIContent.none);
-            float contentWidth=Mathf.Max(1,list.width-20);
-            developerShipScroll=GUI.BeginScrollView(list,developerShipScroll,new Rect(0,0,contentWidth,developerShipLabels.Length*24));
-            bool enabled=GUI.enabled;
-            GUI.enabled=enabled&&ship!=null&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive;
-            for(int i=0;i<developerShipLabels.Length;i++)
-            {
-                if(!GUI.Button(new Rect(0,i*24,contentWidth,23),developerShipLabels[i]))continue;
-                var runtime=ship.GetComponent<ShipSpriteRuntime>();
-                if(runtime.SelectShip(developerShipSprites[i].name.Substring(5)))
-                {
-                    lifepodActive=false;recoveryOffer=false;playerWrecked=false;
-                    for(int power=0;power<systemPower.Length;power++)systemPower[power]=3;
-                    ApplyShipDefinition(activeShipDefinition);
-                    ClearCombatTestState();StopTestFlight();
-                    droneShipId=null;EnsureDroneShip();
-                    directionalShipId=null;playerMagazineCache.Clear();EnsureDirectionalPlayer();
-                    runtime.SetShipVisible(true);
-                }
-                playerShipDropdown=false;
-            }
-            GUI.enabled=enabled;
-            GUI.EndScrollView();
-            if(Event.current.isMouse&&list.Contains(Event.current.mousePosition))Event.current.Use();
-        }
-
-        private bool injectFundsOpen;
-        private string injectFundsText="1000";
-        private void DrawInjectFunds()
-        {
-            float w=Mathf.Min(320f,Screen.width-20f);
-            var rect=new Rect((Screen.width-w)*.5f,(Screen.height-154f)*.5f,w,154f);
-            DrawOpaqueDockingBackground(rect);
-            GUI.Box(rect,"INJECT FUNDS");
-            GUI.Label(new Rect(rect.x+12f,rect.y+28f,w-24f,22f),"Credits to add:");
-            injectFundsText=GUI.TextField(new Rect(rect.x+12f,rect.y+52f,w-24f,28f),injectFundsText,19);
-            bool valid=long.TryParse(injectFundsText,out long amount)&&amount>0&&amount<=long.MaxValue-playerCredits;
-            bool enabled=GUI.enabled;GUI.enabled=enabled&&valid;
-            if(GUI.Button(new Rect(rect.x+12f,rect.y+92f,(w-30f)*.5f,32f),"Inject"))
-            {playerCredits+=amount;injectFundsOpen=false;}
-            GUI.enabled=enabled;
-            if(GUI.Button(new Rect(rect.center.x+3f,rect.y+92f,(w-30f)*.5f,32f),"Cancel"))injectFundsOpen=false;
-            if(Event.current.isMouse)Event.current.Use();
-        }
-        private bool OverGlobalDevtools(Vector2 point) =>
-            injectFundsOpen || draggingPanel==5 || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && (GlobalDevtoolsPanel.Contains(point)||(playerShipDropdown&&DeveloperShipDropdownRect(GlobalDevtoolsPanel).Contains(point))));
-        private void DrawFleetDebugOverlay(Rect map, Rect bounds)
-        {
-            if (!showStandingFleets || !showAllStellarObjects || worldTraffic == null) return;
-
-            foreach (var fleet in worldTraffic.RoamingFleetPositions())
-            {
-                float x = (fleet.x-bounds.xMin)/bounds.width*map.width;
-                float y = (bounds.yMax-fleet.z)/bounds.height*map.height;
-                if (x<0 || y<0 || x>map.width || y>map.height) continue;
-                DrawMapGlyph(MapGlyph.Large,x,y,11f,UniComMapColor);
-            }
-        }
-        private bool teleportEnabled;
-        public bool DevtoolsVisible => devtoolsVisible;
-        private static readonly char[] DevelopmentBiomes = { 'D', 'H', 'K', 'L', 'M', 'O', 'Y' };
-        private static readonly string[] DevelopmentBiomeLabels =
-            { "D Airless", "H Desert", "K Barren", "L Ice", "M Temp.", "O Ocean", "Y Extreme" };
-
-        private void DrawPlanetDevelopmentTools()
-        {
-            if (galaxy == null || selectedNavigationBody == null) return;
-            var body = selectedNavigationBody;
-            if (body.Kind == GalaxyChunkPrototype.BodyKind.Station)
-            {
-                DrawStationDevelopmentTools(body);
-                return;
-            }
-            if (body.Kind != GalaxyChunkPrototype.BodyKind.RockyPlanet &&
-                body.Kind != GalaxyChunkPrototype.BodyKind.Moon) return;
-
-            const float x = 14f, width = 230f;
-            float y = 174f;
-            GUI.Box(new Rect(x, y, width, 290f), "PLANET DEVELOPMENT");
-            GUI.Label(new Rect(x + 10f, y + 23f, width - 20f, 20f),
-                body.Name);
-            GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 18f), "Biome");
-            int selectedBiome = System.Array.IndexOf(DevelopmentBiomes, body.PlanetClass);
-            int chosenBiome = GUI.SelectionGrid(new Rect(x + 10f, y + 65f, width - 20f, 49f),
-                selectedBiome, DevelopmentBiomeLabels, 4);
-            if (chosenBiome >= 0 && chosenBiome < DevelopmentBiomes.Length &&
-                chosenBiome != selectedBiome)
-                galaxy.SetPlanetBiome(body, DevelopmentBiomes[chosenBiome]);
-
-            GUI.Label(new Rect(x + 10f, y + 121f, width - 20f, 18f),
-                "Colony Level: " + body.ColonyLevel);
-            int chosenLevel = GUI.SelectionGrid(new Rect(x + 10f, y + 141f, width - 20f, 25f),
-                body.ColonyLevel, new[] { "0", "1", "2", "3", "4", "5" }, 6);
-            if (chosenLevel >= 0 && chosenLevel <= 5 &&
-                chosenLevel != body.ColonyLevel)
-                galaxy.SetColonyLevel(body, chosenLevel);
-
-            GUI.Label(new Rect(x + 10f, y + 173f, width - 20f, 20f),
-                "Overlay Strength: " + Mathf.RoundToInt(galaxy.ColonyOverlayStrength * 100f) + "%");
-            float overlay = GUI.HorizontalSlider(new Rect(x + 10f, y + 196f, width - 20f, 18f),
-                galaxy.ColonyOverlayStrength, 0f, 1f);
-            GUI.Label(new Rect(x + 10f, y + 215f, width - 20f, 20f),
-                "City Light Emission: " + Mathf.RoundToInt(galaxy.ColonyEmissionStrength * 100f) + "%");
-            float emission = GUI.HorizontalSlider(new Rect(x + 10f, y + 238f, width - 20f, 18f),
-                galaxy.ColonyEmissionStrength, 0f, 1f);
-            if (!Mathf.Approximately(overlay, galaxy.ColonyOverlayStrength) ||
-                !Mathf.Approximately(emission, galaxy.ColonyEmissionStrength))
-                galaxy.SetColonyBlendSettings(overlay, emission);
-
-            bool shadows = GUI.Toggle(new Rect(x + 10f, y + 260f, width - 20f, 22f),
-                developmentNightShadows, "Night Shadows");
-            if (shadows != developmentNightShadows)
-            {
-                developmentNightShadows = shadows;
-                galaxy.SetNightShadows(shadows);
-            }
-        }
-        private void DrawStationDevelopmentTools(GalaxyChunkPrototype.Body station)
-        {
-            const float x = 14f, width = 230f;
-            float y = 174f;
-            if (station.Name == "Unity Stardock" && station.SystemIndex == 0)
-            {
-                GUI.Box(new Rect(x, y, width, 76f), "STATION DEVELOPMENT");
-                GUI.Label(new Rect(x + 10f, y + 24f, width - 20f, 22f), "Unity Stardock");
-                GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 20f), "Fixed government station");
-                return;
-            }
-            string[] options = galaxy.StationVisualNames(station);
-            float height = 76f + Mathf.Ceil(options.Length / 2f) * 28f;
-            GUI.Box(new Rect(x, y, width, height), "STATION DEVELOPMENT");
-            GUI.Label(new Rect(x + 10f, y + 24f, width - 20f, 22f), station.Name);
-            GUI.Label(new Rect(x + 10f, y + 46f, width - 20f, 20f),
-                options.Length>1?"Artwork variant":"Type-specific artwork");
-            if (options.Length == 0) return;
-            if (options.Length == 1)
-            {
-                GUI.Label(new Rect(x+10f,y+69f,width-20f,28f),options[0]);
-                return;
-            }
-            int chosen = GUI.SelectionGrid(new Rect(x + 10f, y + 69f,
-                width - 20f, Mathf.Ceil(options.Length / 2f) * 28f),
-                station.StationVisualType, options, 2);
-            if (chosen != station.StationVisualType && chosen >= 0)
-                galaxy.SetStationVisualType(station, chosen);
-        }
-
         private void DrawWorldSelectionIndicator()
         {
             if (viewCamera == null) return;
-            if(droneLock!=null&&droneLock!=selectedNpc&&DroneTargetValid(droneLock)&&droneLock.Visual!=null)
-            {
-                Vector3 lockedPosition=viewCamera.WorldToScreenPoint(droneLock.Visual.position);
-                if(lockedPosition.z>0f)
-                {
-                    Vector3 lockedEdge=viewCamera.WorldToScreenPoint(droneLock.Visual.position+
-                        viewCamera.transform.right*droneLock.Definition.visualLength*.5f);
-                    float lockedHalf=Mathf.Clamp(Mathf.Abs(lockedEdge.x-lockedPosition.x)+8f,12f,1000f);
-                    float lockedY=Screen.height-lockedPosition.y;
-                    if(lockedPosition.x+lockedHalf>=0&&lockedPosition.x-lockedHalf<=Screen.width&&lockedY+lockedHalf>=0&&lockedY-lockedHalf<=Screen.height)
-                        DrawSelectionCorners(lockedPosition.x,lockedY,lockedHalf,new Color(.75f,.12f,.12f,.45f));
-                }
-            }
             if(selectedRecoverable!=null&&selectedRecoverable.visual!=null){
                 Vector3 p=viewCamera.WorldToScreenPoint(selectedRecoverable.position);
                 if(p.z<=0)return;
@@ -2327,7 +2061,7 @@ namespace UniCom.Prototype
                 if (p.z <= 0f) return;
                 Vector3 edgeNpc = viewCamera.WorldToScreenPoint(selectedNpc.Visual.position +
                     viewCamera.transform.right * selectedNpc.Definition.visualLength * 0.5f);
-                DrawNpcSelectionCorners(selectedNpc,p.x, Screen.height - p.y, Mathf.Clamp(Mathf.Abs(edgeNpc.x-p.x)+8f, 12f, 1000f));
+                DrawSelectionCorners(p.x, Screen.height - p.y, Mathf.Clamp(Mathf.Abs(edgeNpc.x-p.x)+8f, 12f, 1000f));
                 return;
             }
             if (selectedNavigationBody == null) return;
@@ -2364,13 +2098,6 @@ namespace UniCom.Prototype
             DrawSelectionCorners(x, y, half);
         }
 
-        private void DrawNpcSelectionCorners(WorldTraffic.Npc target,float x,float y,float half)
-        {
-            Color red=new Color(1f,.18f,.18f,.95f);
-            if(target==droneLock){DrawSelectionCorners(x,y,half,red);return;}
-            DrawSelectionCorners(x,y,half);
-            if(target==pendingDroneLock){float t=Mathf.Clamp01(droneLockProgress/TargetLockDuration);DrawSelectionCorners(x,y,Mathf.Lerp(half*2.5f+12f,half,t),red);}
-        }
         private void DrawSelectionCorners(float x, float y, float half, Color? tint=null)
         {
             float left = x - half, right = x + half, top = y - half, bottom = y + half;
@@ -2555,7 +2282,7 @@ namespace UniCom.Prototype
                 if(HudEditTab().Contains(gui)||hudEditing&&HudInputRect().Contains(gui))return true;
                 for(int i=0;i<9;i++)if(HudSection(i).Contains(gui))return true;
             }
-            if(SensorPanelRect().Contains(gui)||DroneCombatRect().Contains(gui))return true;
+            if(SensorPanelRect().Contains(gui)||WeaponPanelRect().Contains(gui))return true;
             foreach(int id in windowOrder)if(WindowVisible(id)&&WindowRect(id).Contains(gui))return true;
             return devtoolsVisible&&selectedNavigationBody!=null&&new Rect(14,174,230,311).Contains(gui);
         }

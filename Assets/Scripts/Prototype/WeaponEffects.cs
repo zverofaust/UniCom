@@ -35,7 +35,7 @@ namespace UniCom.Prototype
         {
             var line=shot.line;var color=line.startColor;
             if(shot.beamDuration>0){
-                shot.core=DroneLine("Beam white core");shot.core.transform.SetParent(line.transform,false);
+                shot.core=CombatLine("Beam white core");shot.core.transform.SetParent(line.transform,false);
                 shot.core.positionCount=2;shot.core.startWidth=shot.core.endWidth=line.startWidth*.32f;
                 shot.core.startColor=shot.core.endColor=Color.Lerp(color,Color.white,.92f);
                 line.startColor=line.endColor=new Color(color.r,color.g,color.b,.26f);
@@ -50,7 +50,7 @@ namespace UniCom.Prototype
                 line.positionCount=3;line.startWidth=torpedo?.42f:.19f;line.endWidth=torpedo?.12f:.035f;
                 line.startColor=new Color(1,.83f,.55f,1);line.endColor=new Color(.55f,.55f,.55f,0);
                 var obj=new GameObject("Guided smoke trail");obj.transform.SetParent(line.transform,false);obj.transform.position=shot.position;
-                shot.smoke=obj.AddComponent<TrailRenderer>();shot.smoke.sharedMaterial=droneMaterial;shot.smoke.time=torpedo?.65f:.32f;
+                shot.smoke=obj.AddComponent<TrailRenderer>();shot.smoke.sharedMaterial=combatLineMaterial;shot.smoke.time=torpedo?.65f:.32f;
                 shot.smoke.minVertexDistance=.35f;shot.smoke.startWidth=torpedo?1.15f:.32f;shot.smoke.endWidth=torpedo?2.2f:.8f;
                 shot.smoke.startColor=new Color(.75f,.73f,.7f,.48f);shot.smoke.endColor=new Color(.45f,.45f,.45f,0);
                 shot.smoke.emitting=true;shot.smoke.Clear();
@@ -72,7 +72,7 @@ namespace UniCom.Prototype
                 PlaceWeaponGlow(shot.glow,end-shot.direction*l*.45f,shot.direction,w*2.2f,l*2.5f);
                 PlaceWeaponGlow(shot.hitGlow,end-shot.direction*l*.12f,shot.direction,w*.8f,l*.85f);
             }else if(GuidedKind(shot.kind)){
-                PaintDrone(line,end,shot.direction,shot.speed);
+                PaintGuidedTrail(line,end,shot.direction,shot.speed);
                 shot.smoke.transform.position=end;
             }else{
                 line.SetPosition(0,end-shot.direction*Mathf.Min(shot.visualLength,distance));line.SetPosition(1,end);
