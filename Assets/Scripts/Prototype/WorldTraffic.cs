@@ -162,6 +162,8 @@ namespace UniCom.Prototype
             internal float CombatShields=-1, CombatHull, CombatLastHit;
             internal float ModuleStunnedUntil;
             internal bool ModuleTowed,ModuleHostile,InspectionRepeated;
+            // True once this scan attempt on the player has been announced.
+            internal bool InspectionHailed;
             internal float InspectionUntil,InspectionReady;
             internal bool TestEnemy, TestAggressive;
             internal bool NeverRetreat;
@@ -344,7 +346,8 @@ namespace UniCom.Prototype
             if(PlayerCloaked&&distance>25){n.ModuleHostile=false;n.TestAggressive=false;}
             if(n.ModuleHostile&&n.CanRespondToCombat){AdvanceTestEnemyPursuit(n,dt,observer);return true;}
             if(n.ReactionPending&&n.InspectionUntil<=0&&!n.WasInspectionManeuvering)return false;
-            if(!CanInspect(n)||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>InspectionRadius(n)||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;return false;}
+            if(!CanInspect(n)||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>InspectionRadius(n)||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;n.InspectionHailed=false;return false;}
+            if(!n.InspectionHailed){n.InspectionHailed=true;CivilianCrimeMessage?.Invoke(n.Authority+" "+n.Definition.displayName+": Pilot, please submit to contra-scan.");}
             if(distance>50){n.InspectionManeuvering=true;n.InspectionUntil=0;n.Velocity=SteerVelocity(n,(observer-n.Position).normalized*Mathf.Min(n.Definition.maxSpeed*n.PropulsionFactor,Mathf.Sqrt(20f*(distance-50f))),dt);if(Clear(n.Position,n.Position+n.Velocity*dt,n))n.Position+=n.Velocity*dt;else n.Velocity=Vector3.zero;}
             else {n.Velocity=Vector3.zero;if(n.InspectionUntil<=0){n.InspectionUntil=Time.time+3;n.InspectionRepeated=false;}}
             return true;

@@ -145,3 +145,5 @@ Dates approximate where prior discussions were summarized.
 
 - 2026-12-03: Developer Tools grouped by purpose (#3). Owner playtested.
 
+- 2026-12-03: PACE/ComSec announce each scan attempt on the player with a contra-scan transmission (#4). Owner playtested.
+

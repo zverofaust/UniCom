@@ -108,7 +108,7 @@ namespace UniCom.Prototype
                 RequestCombatReaction(n);
                 if(simulationTime<n.ReactionReadyAt)return;
                 n.ReactionReadyAt=-1f;n.CombatRecognized=true;n.DecisionAt=0;
-                n.InspectionOpponent=null;n.InspectionUntil=0;n.InspectionRepeated=false;
+                n.InspectionOpponent=null;n.InspectionUntil=0;n.InspectionRepeated=false;n.InspectionHailed=false;
                 if(n.ForceEscapeAfterReaction){n.ForceEscapeAfterReaction=false;BeginEscape(n);return;}
             }
             if(n.FleetSupport&&!directThreat){n.Intent=CombatIntent.Regroup;return;}
