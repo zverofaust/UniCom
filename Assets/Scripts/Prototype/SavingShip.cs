@@ -76,6 +76,14 @@ namespace UniCom.Prototype
             return saved.ToArray();
         }
 
+        // Whether this version of the game still has the saved ship. Needs no galaxy to be running.
+        private static bool SavedShipAvailable(PilotSave save)
+        {
+            if(save.version<PilotSave.ShipVersion||save.shipState.shipId=="lifepod")return true;
+            string sprite=ShipDefinition.Resolve(save.shipState.shipId).sprite;
+            return Array.Exists(Resources.LoadAll<Sprite>("Ships"),candidate=>candidate.name==sprite);
+        }
+
         // Order matters: ship, upgrades and modules set the limits that the later values are held to.
         private void RestoreShip(SavedShip save)
         {
@@ -110,10 +118,10 @@ namespace UniCom.Prototype
                 lifepodActive=true;
                 return;
             }
+            // SavedShipAvailable is checked first. Failing here leaves autosave off, so the file is kept.
             if(!runtime.SelectShip(save.shipId))
             {
-                Debug.LogWarning("UniCom: saved ship '"+save.shipId+"' is not available. Keeping the starting shuttle.");
-                return;
+                throw new InvalidOperationException("UniCom: saved ship '"+save.shipId+"' is not available.");
             }
             ShipDefinition definition=activeShipDefinition;
             ShipDefinition factory=ShipDefinition.Resolve(definition.id);

@@ -132,3 +132,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-03: Saving Wanted status, Security Alerts and IFF exposure authorized ahead of world state, and implemented in source. Rules for unsent civilian reports, paused countdowns and renewed responders were chosen during implementation and await owner review. Unity verification pending. See [Persistence](Persistence.md).
 
 - 2026-12-03: Saving stage 3 (discovery, station markets, illicit cooldowns) authorized and implemented in source, completing the four planned saving stages. Unity verification pending. See [Persistence](Persistence.md).
+
+- 2026-12-03: Protection against silently replacing a save authorized ("warn, and keep the original untouched") and implemented in source for damaged saves, newer-format saves and saves with an unavailable ship. Unity verification pending. See [Persistence](Persistence.md).

@@ -16,6 +16,7 @@
 - Save format version 2. A stage 1 save still loads, with the starting ship at the starting location.
 - Not saved: magazine contents (ammunition is not consumed at present), weapon group modes, drive cooldowns, deployed probes, interdictor fields and tows.
 - If resuming fails part way, autosave is switched off for that session so the saved file is kept.
+- Unreadable saves and missing ships are covered under Protecting unreadable saves below.
 
 Resume rules chosen during implementation, **awaiting owner review**:
 - The ship resumes at the saved position and heading, at rest, with drive and autopilot off.
@@ -40,6 +41,14 @@ Resume rules chosen during implementation, **awaiting owner review**:
 - Countdowns pause while the game is closed.
 - A civilian who had not yet reported does so immediately on resume, as when the attacker is no longer available.
 - If security had sensor contact within the last 60 seconds, new responders are sent 5 to 20 seconds after resume.
+
+## Protecting unreadable saves
+**IMPLEMENTED in source (2026-12-03), awaiting Unity playtest.** The screen wording is awaiting owner review.
+- A save that is damaged or from a newer format is reported on the saved pilot screen. If an earlier copy can be read, it can be continued.
+- A pilot whose ship is not available cannot be continued. Choosing New Pilot keeps a copy first.
+- Before a file that cannot be read is replaced or deleted, it is copied to `pilot.kept-<date>-<time>.json`. Kept copies are never overwritten or deleted by the game.
+- Looking at the screen and then closing the game changes no save file.
+- To return to a kept copy, close the game and rename it to `pilot.json`.
 
 ## Approved
 - **APPROVED (2026-12-02): the pilot resumes where they disconnected**, whether in open space, docked at a station or elsewhere.

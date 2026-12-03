@@ -239,12 +239,23 @@ namespace UniCom.Prototype
         public string theftResult;
     }
 
+    // Why the latest saved file cannot be opened.
+    public enum SaveProblem
+    {
+        None,
+        Damaged,
+        NewerVersion
+    }
+
     // All reading and writing goes through this, so a server can replace the local file later.
+    // A save that cannot be read is never overwritten or deleted without a lasting copy.
     public interface IPilotStore
     {
         PilotSave Load();
+        SaveProblem FindProblem();
         void Save(PilotSave save);
         void ArchiveCurrent();
+        void KeepCurrent();
     }
 
     public sealed class LocalPilotStore : IPilotStore
@@ -254,7 +265,7 @@ namespace UniCom.Prototype
         private readonly string backup;
         private readonly string temporary;
         private readonly string previousPilot;
-        private readonly string unreadable;
+        private bool backupChecked;
         private readonly Func<PilotSave, string> serialize;
         private readonly Func<string, PilotSave> deserialize;
 
@@ -267,7 +278,6 @@ namespace UniCom.Prototype
             backup = Path.Combine(folder, "pilot.backup.json");
             temporary = Path.Combine(folder, "pilot.writing.json");
             previousPilot = Path.Combine(folder, "pilot.previous.json");
-            unreadable = Path.Combine(folder, "pilot.unreadable.json");
         }
 
         // The current save, or the copy before it if the current one is damaged. Null if neither is usable.
@@ -278,10 +288,26 @@ namespace UniCom.Prototype
             return Read(backup);
         }
 
+        // Judged on the latest file: the main save, or the backup when there is no main save.
+        public SaveProblem FindProblem()
+        {
+            string latest = File.Exists(main) ? main : backup;
+            if (!File.Exists(latest) || Read(latest) != null) return SaveProblem.None;
+            PilotSave save = Parse(latest);
+            if (save != null && save.version > PilotSave.CurrentVersion) return SaveProblem.NewerVersion;
+            return SaveProblem.Damaged;
+        }
+
         // Write a complete new file first, then swap it in, so an interrupted write cannot lose the save.
         public void Save(PilotSave save)
         {
             Directory.CreateDirectory(folder);
+            // The first write replaces the backup, so check once that it holds nothing unreadable.
+            if (!backupChecked)
+            {
+                KeepIfUnreadable(backup);
+                backupChecked = true;
+            }
             File.WriteAllText(temporary, serialize(save));
             if (!File.Exists(main))
             {
@@ -293,8 +319,8 @@ namespace UniCom.Prototype
             }
             else
             {
-                // Set a damaged file aside without letting it overwrite the good backup.
-                File.Copy(main, unreadable, true);
+                // Set an unreadable file aside without letting it overwrite the good backup.
+                Keep(main);
                 File.Delete(main);
                 File.Move(temporary, main);
             }
@@ -303,20 +329,59 @@ namespace UniCom.Prototype
         // Called when a new pilot starts: keep one copy of the old pilot, then clear the way.
         public void ArchiveCurrent()
         {
-            string source = File.Exists(main) ? main : backup;
-            if (!File.Exists(source)) return;
-            File.Copy(source, previousPilot, true);
+            if (!File.Exists(main) && !File.Exists(backup)) return;
+            KeepIfUnreadable(main);
+            KeepIfUnreadable(backup);
+            string source = UsablePath();
+            if (source != null) File.Copy(source, previousPilot, true);
             File.Delete(main);
             File.Delete(backup);
         }
 
+        // A lasting copy of a pilot that reads correctly but cannot be resumed.
+        public void KeepCurrent()
+        {
+            string source = UsablePath();
+            if (source != null) Keep(source);
+        }
+
+        private string UsablePath()
+        {
+            if (Read(main) != null) return main;
+            if (Read(backup) != null) return backup;
+            return null;
+        }
+
+        private void KeepIfUnreadable(string path)
+        {
+            if (File.Exists(path) && Read(path) == null) Keep(path);
+        }
+
+        // Kept copies are numbered so that one never replaces another.
+        private void Keep(string path)
+        {
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            string copy = Path.Combine(folder, "pilot.kept-" + stamp + ".json");
+            for (int number = 2; File.Exists(copy); number++)
+            {
+                copy = Path.Combine(folder, "pilot.kept-" + stamp + "-" + number + ".json");
+            }
+            File.Copy(path, copy);
+        }
+
+        // The save in a file if this version can use it, otherwise null.
         private PilotSave Read(string path)
+        {
+            PilotSave save = Parse(path);
+            return save != null && save.IsUsable() ? save : null;
+        }
+
+        private PilotSave Parse(string path)
         {
             if (!File.Exists(path)) return null;
             try
             {
-                PilotSave save = deserialize(File.ReadAllText(path));
-                return save != null && save.IsUsable() ? save : null;
+                return deserialize(File.ReadAllText(path));
             }
             catch (Exception)
             {

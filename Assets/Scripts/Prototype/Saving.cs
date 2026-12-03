@@ -11,6 +11,9 @@ namespace UniCom.Prototype
         private IPilotStore pilotStore;
         private PilotSave savedPilot;
         private bool savedPilotChecked;
+        private SaveProblem saveProblem;
+        private bool savedShipMissing;
+        private string savedPilotError="";
         private bool newPilotChosen;
         private bool autosaveActive;
         private float nextAutosave;
@@ -32,32 +35,83 @@ namespace UniCom.Prototype
             }
         }
 
-        // Shown before galaxy setup when a saved pilot exists. Returns false when setup should be drawn.
+        // Shown before galaxy setup when a save file exists. Returns false when setup should be drawn.
         private bool DrawSavedPilotPrompt()
         {
-            if(!savedPilotChecked)
-            {
-                savedPilot=PilotStore.Load();
-                savedPilotChecked=true;
-                Debug.Log("UniCom save folder: "+Application.persistentDataPath);
-            }
-            if(savedPilot==null||newPilotChosen)return false;
+            if(!savedPilotChecked)CheckSavedPilot();
+            bool nothingToShow=savedPilot==null&&saveProblem==SaveProblem.None;
+            if(nothingToShow||newPilotChosen)return false;
             float width=Mathf.Min(480f,Screen.width-24f);
-            var panel=new Rect((Screen.width-width)*.5f,Mathf.Max(12f,(Screen.height-250f)*.5f),width,250f);
+            var panel=new Rect((Screen.width-width)*.5f,Mathf.Max(12f,(Screen.height-290f)*.5f),width,290f);
             GUI.Box(panel,"UNICOM | SAVED PILOT");
             float x=panel.x+18f;
             float inner=width-36f;
-            var plain=new GUIStyle(GUI.skin.label){richText=false};
             var note=new GUIStyle(GUI.skin.label){wordWrap=true,fontSize=11};
-            GUI.Label(new Rect(x,panel.y+34f,inner,22f),savedPilot.pilotName,plain);
-            GUI.Label(new Rect(x,panel.y+56f,inner,22f),"Shipboard credits: "+savedPilot.shipCredits.ToString("N0")+" ₵    CGB: "+savedPilot.bankCredits.ToString("N0")+" ₵");
-            GUI.Label(new Rect(x,panel.y+78f,inner,22f),"Standing: "+(savedPilot.standingHundredths/100f).ToString("0.00"));
-            GUI.Label(new Rect(x,panel.y+100f,inner,22f),"Galaxy: "+savedPilot.starCount+" systems, seed "+savedPilot.galaxySeed);
-            GUI.Label(new Rect(x,panel.y+126f,inner,36f),"Starting a new pilot replaces this one.",note);
+            if(savedPilot!=null)DrawSavedPilotSummary(x,panel.y,inner);
+            GUI.Label(new Rect(x,panel.y+126f,inner,102f),SavedPilotNote(),note);
             float half=(inner-8f)*.5f;
-            if(GUI.Button(new Rect(x,panel.y+196f,half,36f),"CONTINUE"))ContinueSavedPilot();
-            if(GUI.Button(new Rect(x+half+8f,panel.y+196f,half,36f),"NEW PILOT"))newPilotChosen=true;
+            bool canContinue=savedPilot!=null&&!savedShipMissing;
+            bool previousEnabled=GUI.enabled;
+            GUI.enabled=previousEnabled&&canContinue;
+            if(GUI.Button(new Rect(x,panel.y+236f,half,36f),"CONTINUE"))ContinueSavedPilot();
+            GUI.enabled=previousEnabled;
+            if(GUI.Button(new Rect(x+half+8f,panel.y+236f,half,36f),"NEW PILOT"))ChooseNewPilot();
             return true;
+        }
+
+        private void CheckSavedPilot()
+        {
+            savedPilotChecked=true;
+            savedPilot=PilotStore.Load();
+            saveProblem=PilotStore.FindProblem();
+            savedShipMissing=savedPilot!=null&&!SavedShipAvailable(savedPilot);
+            Debug.Log("UniCom save folder: "+Application.persistentDataPath);
+            if(saveProblem!=SaveProblem.None)Debug.LogWarning("UniCom: the latest save file could not be used ("+saveProblem+").");
+            if(savedShipMissing)Debug.LogWarning("UniCom: saved ship '"+savedPilot.shipState.shipId+"' is not available.");
+        }
+
+        private void DrawSavedPilotSummary(float x,float top,float inner)
+        {
+            var plain=new GUIStyle(GUI.skin.label){richText=false};
+            GUI.Label(new Rect(x,top+34f,inner,22f),savedPilot.pilotName,plain);
+            GUI.Label(new Rect(x,top+56f,inner,22f),"Shipboard credits: "+savedPilot.shipCredits.ToString("N0")+" ₵    CGB: "+savedPilot.bankCredits.ToString("N0")+" ₵");
+            GUI.Label(new Rect(x,top+78f,inner,22f),"Standing: "+(savedPilot.standingHundredths/100f).ToString("0.00"));
+            GUI.Label(new Rect(x,top+100f,inner,22f),"Galaxy: "+savedPilot.starCount+" systems, seed "+savedPilot.galaxySeed);
+        }
+
+        private string SavedPilotNote()
+        {
+            if(savedPilotError.Length>0)return savedPilotError;
+            string leaveAlone=" Close the game now to leave your save files exactly as they are.";
+            if(savedShipMissing)
+            {
+                return "This pilot's ship ("+savedPilot.shipState.shipId+") is not available in this version of the game, so it cannot be continued. "
+                    +"NEW PILOT keeps a copy of this pilot first."+leaveAlone;
+            }
+            if(saveProblem==SaveProblem.None)return "Starting a new pilot replaces this one.";
+            string reason=saveProblem==SaveProblem.NewerVersion
+                ?"The latest save was made by a newer version of UniCom, so this version cannot open it."
+                :"The latest save file is damaged and could not be read.";
+            string choice=savedPilot!=null?" The pilot shown above is an earlier copy.":"";
+            return reason+choice+" The file is copied aside before anything new is written."+leaveAlone;
+        }
+
+        private void ChooseNewPilot()
+        {
+            if(savedShipMissing)
+            {
+                try
+                {
+                    PilotStore.KeepCurrent();
+                }
+                catch(System.Exception error) when(error is IOException||error is System.UnauthorizedAccessException)
+                {
+                    Debug.LogWarning("UniCom: could not keep a copy of the saved pilot: "+error.Message);
+                    savedPilotError="A copy of this pilot could not be made, so nothing has been changed. "+error.Message;
+                    return;
+                }
+            }
+            newPilotChosen=true;
         }
 
         private void ContinueSavedPilot()
