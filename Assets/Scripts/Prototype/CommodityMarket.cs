@@ -214,8 +214,8 @@ namespace UniCom.Prototype
         {
             var market=CurrentMarket();
             if(market==null){GUI.Label(rect,"No commodity market available.");return;}
-            if(!market.Orders.Contains(selectedSale))selectedSale=null;
-            if(!market.Orders.Contains(selectedOffer))selectedOffer=null;
+            if(!market.Orders.Contains(selectedSale)||!OrderVisible(selectedSale))selectedSale=null;
+            if(!market.Orders.Contains(selectedOffer)||!OrderVisible(selectedOffer))selectedOffer=null;
             GUI.Label(new Rect(rect.x,rect.y,rect.width,22),"Available Credits: "+AvailablePurchaseCredits+" ₵     Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
             float width=(rect.width-8)/2;
             DrawOrderSheet(new Rect(rect.x,rect.y+26,width,rect.height-50),market,true,ref selectedSale,ref salesScroll);
@@ -232,7 +232,7 @@ namespace UniCom.Prototype
             float nameWidth=w-90f;
             var priceStyle=new GUIStyle(style);
             var viewport=new Rect(rect.x+4,rect.y+25,rect.width-8,Mathf.Max(1,rect.height-61));
-            var orders=market.Orders.FindAll(o=>o.StationSells==sells);
+            var orders=market.Orders.FindAll(o=>o.StationSells==sells&&OrderVisible(o));
             orders.Sort((a,b)=>a.Commodity.CompareTo(b.Commodity));
             scroll=GUI.BeginScrollView(viewport,scroll,new Rect(0,0,w,Mathf.Max(20,orders.Count*26+22)));
             GUI.Label(new Rect(4,0,nameWidth-4,20),"Commodity",style);
@@ -262,9 +262,14 @@ namespace UniCom.Prototype
             GUI.enabled=enabled;
             if(!sells&&selected!=null&&playerCargo.StolenIn(selected.Commodity,dockedStation.SystemIndex,marketTime)>0)QueueHudTooltip(new Rect(rect.x+5,rect.yMax-31,rect.width-10,26),"Locally stolen cargo cannot be sold for five minutes.");
         }
+        private const float BlackMarketStanding=-3f;
+        private bool OrderVisible(CommodityMarket.Order order)=>order!=null&&
+            (order.Commodity!=WorldTraffic.Commodity.BlackMarketGoods||FederationStanding<=BlackMarketStanding);
         private void DrawCommodityTransaction(Rect outer)
         {
             var market=CurrentMarket();var order=transactionOrder;
+            // Standing can change while the dialog is open.
+            if(order!=null&&!OrderVisible(order)){transactionOrder=null;return;}
             if(market==null || !market.Orders.Contains(order))
             {transactionOrder=null;marketMessage="Order expired.";Log(ShipLog.Category.Warning,marketMessage);return;}
             float w=Mathf.Min(440,outer.width-20),h=Mathf.Min(300,outer.height-20);

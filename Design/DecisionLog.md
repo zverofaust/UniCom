@@ -149,3 +149,5 @@ Dates approximate where prior discussions were summarized.
 
 - 2026-12-03: Communications log entries are bold italic (#5). Owner playtested.
 
+- 2026-12-03: Station markets show Black Market Goods orders only at Standing -3.0 or lower, superseding the open visibility question (#6). Owner playtested.
+
