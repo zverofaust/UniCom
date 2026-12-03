@@ -26,6 +26,13 @@ namespace UniCom.Prototype
             lastShieldHitTime = float.NegativeInfinity;
         }
 
+        // Used when resuming a saved ship. Call Initialize first.
+        public void Restore(float hull,float shields)
+        {
+            Hull=Mathf.Clamp(hull,0f,MaxHull);
+            Shields=RegenerationMultiplier<=0?0f:Mathf.Clamp(shields,0f,MaxShields);
+        }
+
         public float ShieldRechargeRate=>definition==null?0f:Mathf.Max(0f,definition.shieldRegenRate*RegenerationMultiplier);
         public float ShieldRechargeDelayRemaining=>definition==null?0f:Mathf.Max(0f,definition.shieldRegenDelay-(Time.time-lastShieldHitTime));
         private void Update()

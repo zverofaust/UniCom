@@ -447,6 +447,7 @@ namespace UniCom.Prototype
         }
         private void Update()
         {
+            UpdateAutosave();
             UpdateSelectionRightClick();
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {

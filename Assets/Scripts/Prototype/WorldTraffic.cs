@@ -25,7 +25,7 @@ namespace UniCom.Prototype
 
         // Contract cargo is independent of the player-facing spot market.
         // Quantities are cargo-capacity units, not mass or market inventory.
-        public sealed class CargoManifest
+        public sealed partial class CargoManifest
         {
             private readonly int[] quantities = new int[Enum.GetValues(typeof(Commodity)).Length];
             private sealed class StolenLot {internal Commodity Commodity;internal int System,Quantity;internal double Expires;}
