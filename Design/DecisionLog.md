@@ -151,4 +151,6 @@ Dates approximate where prior discussions were summarized.
 
 - 2026-12-03: Station markets show Black Market Goods orders only at Standing -3.0 or lower, superseding the open visibility question (#6). Owner playtested.
 
+- 2026-12-03: Owner addendum to #6: Black Market Goods Market Leads are offered only at Pirate Havens; regular stations keep leads for other commodities, and Whispers are not gated. Owner playtested.
+
 - 2026-12-03: The player's shield power must be 0 for R-Drive spool and travel, ending the earlier deferral of spool shield vulnerability. Showing the drop-shields request on Follow, with no manual R-Drive control, accepted (#7). Owner playtested.

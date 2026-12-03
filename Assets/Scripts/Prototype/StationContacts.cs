@@ -107,7 +107,10 @@ if(GUI.Toggle(new Rect(x+w/2,y,w/2,24),!prospectBuy,"Sell","Button")&&prospectBu
 DrawReadoutInset(new Rect(x-3,y-2,w+6,117));
 GUI.Label(new Rect(x+4,y,w-8,19),"COMMODITY");y+=20;
 float cw=w/2;
-for(int i=0;i<CommodityMarket.Names.Length;i++){Rect r=new Rect(x+(i%2)*cw,y+(i/2)*23,cw-2,22);if(GUI.Toggle(r,prospectCommodity==i,GUIContent.none,"Button")&&prospectCommodity!=i){prospectCommodity=i;topic.Waiting=false;}DrawCommodityIcon(new Rect(r.x+5,r.y+3,16,16),i);GUI.Label(new Rect(r.x+25,r.y,r.width-27,r.height),CommodityMarket.Names[i]);}y+=103;}
+// Only Pirate Havens give Black Market Goods leads. Whispers are unaffected.
+bool haven=dockedStation.StationType==GalaxyChunkPrototype.StationArchetype.PirateHaven;
+if(!haven&&prospectCommodity==(int)Commodity.BlackMarketGoods){prospectCommodity=0;topic.Waiting=false;}
+for(int i=0;i<CommodityMarket.Names.Length;i++){if(!haven&&i==(int)Commodity.BlackMarketGoods)continue;Rect r=new Rect(x+(i%2)*cw,y+(i/2)*23,cw-2,22);if(GUI.Toggle(r,prospectCommodity==i,GUIContent.none,"Button")&&prospectCommodity!=i){prospectCommodity=i;topic.Waiting=false;}DrawCommodityIcon(new Rect(r.x+5,r.y+3,16,16),i);GUI.Label(new Rect(r.x+25,r.y,r.width-27,r.height),CommodityMarket.Names[i]);}y+=103;}
 Rect view=new Rect(x,y,w,Mathf.Max(24,body.yMax-y-43));DrawReadoutInset(view);
 var style=new GUIStyle(GUI.skin.label){wordWrap=true,fontSize=12};float width=Mathf.Max(1,w-24),height=0;
 foreach(string line in topic.Lines)height+=Mathf.Max(22,style.CalcHeight(new GUIContent(line),width-4)+5);
