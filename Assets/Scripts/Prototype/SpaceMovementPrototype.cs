@@ -471,7 +471,7 @@ namespace UniCom.Prototype
             {
                 // Spool runs while sublight flight remains fully controllable.
                 // Gravity wells still prevent RD engagement.
-                if (galaxy.IsInGravityWell(ship.position)||systemPower[3]<2||(autoDriveSpool&&autopilotActive&&!AutopilotDriveLegSafe()))
+                if (galaxy.IsInGravityWell(ship.position)||systemPower[3]<2||systemPower[1]>0||(autoDriveSpool&&autopilotActive&&!AutopilotDriveLegSafe()))
                     DisengageRelativisticDrive();
                 else
                 {
@@ -593,8 +593,17 @@ namespace UniCom.Prototype
                 !relativisticDriveCharging && !galaxy.IsInGravityWell(ship.position) &&
                 AutopilotAlignedForFtl() && Time.time>=autoDriveRetryAfter && AutopilotDriveLegSafe(true))
             {
-                ToggleRelativisticDrive();
-                autoDriveSpool=relativisticDriveCharging;
+                if (systemPower[1]>0)
+                {
+                    // Keep flying the route at sublight until the player drops shields.
+                    if(!shieldWaitReported)Log(ShipLog.Category.Warning,"R-Drive waiting for shield power to be set to 0.");
+                    shieldWaitReported=true;
+                }
+                else
+                {
+                    ToggleRelativisticDrive();
+                    autoDriveSpool=relativisticDriveCharging;
+                }
             }
             if (relativisticDriveEngaged) autoSpeedDeparturePending = false;
             if (relativisticDriveEngaged && galaxy.IsInGravityWell(ship.position))
@@ -691,6 +700,12 @@ namespace UniCom.Prototype
             if(galaxy.ContainingProtostar(ship.position)!=null)
             {Log(ShipLog.Category.Warning,"R-Drive unavailable: protoplanetary dust interference.");return;}
             if (systemPower[3]<2 || galaxy.IsInGravityWell(ship.position) || relativisticDecelerating || (autopilotActive&&!AutopilotDriveLegSafe(true))) return;
+            if (systemPower[1]>0)
+            {
+                if(!shieldBlockReported)Log(ShipLog.Category.Warning,"Set shield power to 0 to spool R-Drive.");
+                shieldBlockReported=true;
+                return;
+            }
             // Spool immediately without requiring a stop; normal flight continues.
             relativisticDriveCharging = true;
             Log(ShipLog.Category.Systems,"RDrive spool initiated.");

@@ -128,7 +128,7 @@ namespace UniCom.Prototype
         private void StartNpcTracking(WorldTraffic.Npc n,bool follow)
         {
             if(!CombatTargetValid(n))return;
-            trackingNpc=n;continuousFollow=follow;followDrive=false;
+            trackingNpc=n;continuousFollow=follow;followDrive=false;shieldBlockReported=false;
             followAngle=Random.Range(-35f,35f);followDistance=Mathf.Max(50f,n.Definition.visualLength+activeShipDefinition.visualLength)+Random.Range(0f,30f);
             if(relativisticDriveEngaged||relativisticDriveCharging)DisengageRelativisticDrive();
             autopilotActive=false;galacticAutopilot=false;autoSpeedDeparturePending=false;

@@ -17,6 +17,14 @@ namespace UniCom.Prototype
     {
         if(lifepodActive&&(value>2||i==1||i==4))return;
         if(i==2||value<0||value>6||PowerUsed-systemPower[i]+value>ReactorCapacity)return;
+        if(i==1&&value>0&&relativisticDriveEngaged)
+        {
+            Log(ShipLog.Category.Warning,"Shields cannot be powered during R-Drive travel.");
+            return;
+        }
+        // Dropping shields re-arms the waiting messages; raising them cancels a spool.
+        if(i==1&&value==0)shieldWaitReported=shieldBlockReported=false;
+        if(i==1&&value>0&&relativisticDriveCharging)DisengageRelativisticDrive();
         systemPower[i]=value;
         if(i==0)ApplyShipDefinition(activeShipDefinition);
         if(i==1&&ship!=null){var d=ship.GetComponent<ShipDurability>();if(d!=null){d.RegenerationMultiplier=PowerFactor(1);d.ShieldDamageMultiplier=ShieldDamageFactor;}}
