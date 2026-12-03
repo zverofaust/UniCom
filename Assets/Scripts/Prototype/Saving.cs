@@ -53,7 +53,7 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x,panel.y+56f,inner,22f),"Shipboard credits: "+savedPilot.shipCredits.ToString("N0")+" ₵    CGB: "+savedPilot.bankCredits.ToString("N0")+" ₵");
             GUI.Label(new Rect(x,panel.y+78f,inner,22f),"Standing: "+(savedPilot.standingHundredths/100f).ToString("0.00"));
             GUI.Label(new Rect(x,panel.y+100f,inner,22f),"Galaxy: "+savedPilot.starCount+" systems, seed "+savedPilot.galaxySeed);
-            GUI.Label(new Rect(x,panel.y+126f,inner,36f),"Early saving: Wanted status, discovery, station markets and illicit cooldowns are not saved yet. A new pilot replaces this one.",note);
+            GUI.Label(new Rect(x,panel.y+126f,inner,36f),"Starting a new pilot replaces this one.",note);
             float half=(inner-8f)*.5f;
             if(GUI.Button(new Rect(x,panel.y+196f,half,36f),"CONTINUE"))ContinueSavedPilot();
             if(GUI.Button(new Rect(x+half+8f,panel.y+196f,half,36f),"NEW PILOT"))newPilotChosen=true;
@@ -76,7 +76,11 @@ namespace UniCom.Prototype
             playerCredits=save.shipCredits;
             playerBankCredits=save.bankCredits;
             SetFederationStanding(save.standingHundredths/100f);
+            SavedWorld world=save.version>=PilotSave.WorldVersion?save.worldState:null;
+            if(world!=null)RestoreWorld(world);
             if(save.version>=PilotSave.ShipVersion)RestoreShip(save.shipState);
+            if(save.version>=PilotSave.LawVersion&&save.lawState!=null&&worldTraffic!=null)worldTraffic.RestoreLaw(save.lawState);
+            if(world!=null)RestoreHackSession(world);
             savingBlocked=false;
             autosaveActive=true;
             nextAutosave=Time.unscaledTime+AutosaveSeconds;
@@ -121,7 +125,9 @@ namespace UniCom.Prototype
                 shipCredits=playerCredits,
                 bankCredits=playerBankCredits,
                 standingHundredths=FederationStandingTenths,
-                shipState=CaptureShip()
+                shipState=CaptureShip(),
+                lawState=worldTraffic==null?new SavedLaw{iffSystem=-1}:worldTraffic.CaptureLaw(),
+                worldState=CaptureWorld()
             };
         }
 

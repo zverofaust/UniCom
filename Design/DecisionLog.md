@@ -128,3 +128,7 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-02: Removed the superseded abstract Ordnance system (attack waves, defence orbits, target lock, Ordnance and efficiency readouts, ordnance replenishment charge, ship ordnance data). DroneCombat.cs split into ShipCombat.cs and ShipDestruction.cs. Ship design radar now has four axes. Fire Control values unchanged. Owner confirmed they playtest every iteration; Devtools remains until production. See [CodeMap](CodeMap.md).
 
 - 2026-12-03: Saving stage 2 (ship, upgrades, modules, defences, cargo, position, docking) authorized and implemented in source. Resume rules for transit, modules, tows, lifepod and destroyed ships were chosen during implementation and await owner review. Unity verification pending. See [Persistence](Persistence.md).
+
+- 2026-12-03: Saving Wanted status, Security Alerts and IFF exposure authorized ahead of world state, and implemented in source. Rules for unsent civilian reports, paused countdowns and renewed responders were chosen during implementation and await owner review. Unity verification pending. See [Persistence](Persistence.md).
+
+- 2026-12-03: Saving stage 3 (discovery, station markets, illicit cooldowns) authorized and implemented in source, completing the four planned saving stages. Unity verification pending. See [Persistence](Persistence.md).

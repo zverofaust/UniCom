@@ -8,9 +8,11 @@ namespace UniCom.Prototype
     [Serializable]
     public sealed class PilotSave
     {
-        // Version 2 added the ship. Version 1 saves still load, without ship data.
-        public const int CurrentVersion = 2;
+        // Version 2 added the ship, 3 added Wanted status and 4 added the world. Older saves still load.
+        public const int CurrentVersion = 4;
         public const int ShipVersion = 2;
+        public const int LawVersion = 3;
+        public const int WorldVersion = 4;
 
         public int version;
         public int galaxySeed;
@@ -23,6 +25,8 @@ namespace UniCom.Prototype
         public long bankCredits;
         public int standingHundredths;
         public SavedShip shipState;
+        public SavedLaw lawState;
+        public SavedWorld worldState;
 
         // Rejects empty, damaged or newer-format saves.
         public bool IsUsable()
@@ -99,6 +103,140 @@ namespace UniCom.Prototype
         public int system;
         public int quantity;
         public double expires;
+    }
+
+    // The game's traffic clock restarts each session, so times are saved as ages or seconds left.
+    [Serializable]
+    public sealed class SavedLaw
+    {
+        // A flag, because Unity's save format cannot leave a nested record empty.
+        public bool wanted;
+        public SavedIncident incident;
+        public SavedAlert[] alerts;
+        public SavedDiscovery[] discoveries;
+        public SavedCrimeReport[] pendingReports;
+        // The system where the IFF mask is compromised, or -1.
+        public int iffSystem;
+    }
+
+    [Serializable]
+    public sealed class SavedIncident
+    {
+        public int points;
+        public int system;
+        public int sector;
+        public string quadrant;
+        public int authority;
+        public float startedAge;
+        public float contactAge;
+        public float sensorAge;
+        public float responseIn;
+        public float failureToComplySeconds;
+        public int responseWaves;
+        public float x;
+        public float y;
+        public float z;
+    }
+
+    [Serializable]
+    public sealed class SavedAlert
+    {
+        public int system;
+        public int level;
+        public float decayIn;
+        public bool quiet;
+    }
+
+    // A missing vessel that has not been discovered yet.
+    [Serializable]
+    public sealed class SavedDiscovery
+    {
+        public int system;
+        public int offence;
+        public float dueIn;
+    }
+
+    // A civilian victim who had not yet been able to report.
+    [Serializable]
+    public sealed class SavedCrimeReport
+    {
+        public int offences;
+        public float age;
+        public float x;
+        public float y;
+        public float z;
+        public float attackerX;
+        public float attackerY;
+        public float attackerZ;
+    }
+
+    // Only changes from the generated galaxy are saved. Stations are identified by their
+    // position in the galaxy's body list, with the name to confirm the match.
+    [Serializable]
+    public sealed class SavedWorld
+    {
+        public int[] visitedSectors;
+        public int[] exploredSystems;
+        public int[] knownSystems;
+        public int[] scannedSystems;
+        public int[] chartedWormholes;
+        public SavedMarket[] markets;
+        public SavedShipStock[] shipStocks;
+        public SavedIllicit[] illicit;
+        // Telematics hacking during the current docking session.
+        public int hackFailures;
+        public bool hackAccess;
+    }
+
+    [Serializable]
+    public sealed class SavedMarket
+    {
+        public int body;
+        public string name;
+        public double nextRefresh;
+        public SavedOrder[] orders;
+    }
+
+    [Serializable]
+    public sealed class SavedOrder
+    {
+        public string commodity;
+        public bool stationSells;
+        public int quantity;
+        public int capacity;
+        public int basePrice;
+        public double expiry;
+        public double recovery;
+        public double lastUpdate;
+    }
+
+    [Serializable]
+    public sealed class SavedShipStock
+    {
+        public int body;
+        public string name;
+        public long epoch;
+        public SavedShipOffer[] offers;
+    }
+
+    [Serializable]
+    public sealed class SavedShipOffer
+    {
+        public string shipId;
+        public int stock;
+    }
+
+    [Serializable]
+    public sealed class SavedIllicit
+    {
+        public int body;
+        public string name;
+        // Simulation clock times at which each action is available again.
+        public double robReady;
+        public double theftReady;
+        public double hackReady;
+        public string robResult;
+        public string theftResult;
     }
 
     // All reading and writing goes through this, so a server can replace the local file later.

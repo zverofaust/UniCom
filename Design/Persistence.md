@@ -1,6 +1,6 @@
 # Persistence (saving)
 
-**Status: stages 1 and 2 IMPLEMENTED in source (stage 1 2026-12-02, stage 2 2026-12-03), awaiting Unity playtest. Stages 3 and 4 are not yet authorized.** Unmarked items below are PROPOSED. See [Multiplayer](Multiplayer.md).
+**Status: stages 1 to 4 IMPLEMENTED in source (stage 1 2026-12-02, the rest 2026-12-03), awaiting Unity playtest.** Unmarked items below are PROPOSED. See [Multiplayer](Multiplayer.md).
 
 ## Stage 1 as built
 - Code: `PilotSave.cs` (data and file storage, no Unity dependencies) and `Saving.cs` (autosave, resume, prompt).
@@ -8,7 +8,7 @@
 - Saves when a new pilot starts, every 15 seconds and on quitting (including stopping Play in the editor).
 - File: `pilot.json` in Unity's persistent data folder, normally `%USERPROFILE%\AppData\LocalLow\DefaultCompany\UniCom`. `pilot.backup.json` is the copy before the last write.
 - When a saved pilot exists, a screen offers **Continue** or **New Pilot**. Starting a new pilot keeps one copy of the old one as `pilot.previous.json`. This screen was chosen during implementation and awaits owner review.
-- Limits until later stages: discovery, market stock, illicit cooldowns and Wanted status reset. Credits spent on any of these stay spent.
+- Discovery, markets and cooldowns were added by stage 3.
 
 ## Stage 2 as built
 - Code: `SavingShip.cs` (capture and restore), `SavedShip` and related classes in `PilotSave.cs`.
@@ -23,6 +23,23 @@ Resume rules chosen during implementation, **awaiting owner review**:
 - Modules resume switched off. Cooldowns pause while the game is closed. A deployed probe is lost and starts its 600-second cooldown.
 - A tow is released.
 - A pilot in a lifepod resumes in the lifepod. A destroyed ship resumes at the recovery choice.
+
+## Stage 3 as built (world)
+- Code: `SavingWorld.cs` (capture and restore), `SavedWorld` and related classes in `PilotSave.cs`.
+- Saved: visited sectors, explored, known and scanned systems, charted wormholes, commodity orders for markets that have been viewed or queried, ships already bought from a shipyard's current stock, robbery, theft and hacking cooldowns, and the docked hacking session (failed attempts and access).
+- Save format version 4. Older saves still load without world data.
+- Not saved: station contact conversations and bribes, hail rumours already given, identified ships, map pings and surveys in progress. A market's random sequence restarts, so replacement orders after resuming can repeat earlier ones.
+
+## Stage 4 as built (law)
+- Code: `SavingLaw.cs` (capture and restore, part of `WorldTraffic`), `SavedLaw` and related classes in `PilotSave.cs`.
+- Saved: the player's Wanted incident (CSP, jurisdiction, countdown, last known position, failure-to-comply progress), local Security Alerts, undiscovered missing vessels, civilian reports not yet sent, and the system where the IFF mask is compromised.
+- Save format version 3. Older saves still load without Wanted data.
+- Not saved: responder ships, incidents against NPC suspects, and which victims an incident already counted (the victims themselves are not saved).
+
+Resume rules chosen during implementation, **awaiting owner review**:
+- Countdowns pause while the game is closed.
+- A civilian who had not yet reported does so immediately on resume, as when the attacker is no longer available.
+- If security had sensor contact within the last 60 seconds, new responders are sent 5 to 20 seconds after resume.
 
 ## Approved
 - **APPROVED (2026-12-02): the pilot resumes where they disconnected**, whether in open space, docked at a station or elsewhere.
@@ -49,6 +66,5 @@ Close the game and resume the same pilot in the same universe, in a form a persi
 Not saved: individual ambient NPCs, projectiles, effects. HUD layout already uses PlayerPrefs.
 
 ## Still open
-- Owner review of the stage 2 resume rules above.
+- Owner review of the stage 2 and stage 4 resume rules above.
 - Ambient NPCs are not saved, so closing the game during a fight removes the attackers. Whether that should be possible (for example, save nearby hostile ships or have them return on resume).
-- Because Wanted status must persist from the first playable save, the Wanted part of stage 4 cannot be left until last.

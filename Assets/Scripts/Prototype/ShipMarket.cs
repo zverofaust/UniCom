@@ -61,24 +61,29 @@ namespace UniCom.Prototype
         private ShipStock CurrentShipStock()
         {
             if(dockedStation==null||!HasHangar(dockedStation)||!shipMarkets.TryGetValue(dockedStation,out var stock))return null;
-            long epoch=(long)(marketTime/21600);
-            if(stock.Epoch==epoch)return stock;
-            stock.Epoch=epoch;stock.Offers.Clear();
+            long epoch=ShipStockEpoch;
+            if(stock.Epoch!=epoch)GenerateShipStock(dockedStation,stock,epoch);
+            return stock;
+        }
+        private long ShipStockEpoch=>(long)(marketTime/21600);
+        private void GenerateShipStock(Body station,ShipStock stock,long epoch)
+        {
+            stock.Epoch=epoch;
+            stock.Offers.Clear();
             var rng=new System.Random(unchecked(stock.Seed+(int)epoch*7919));
-            bool unity=IsUnityMarket(dockedStation),yard=dockedStation.StationType==GalaxyChunkPrototype.StationArchetype.Shipyard,haven=dockedStation.StationType==GalaxyChunkPrototype.StationArchetype.PirateHaven;
+            bool unity=IsUnityMarket(station),yard=station.StationType==GalaxyChunkPrototype.StationArchetype.Shipyard,haven=station.StationType==GalaxyChunkPrototype.StationArchetype.PirateHaven;
             foreach(var d in marketHulls)
             {
                 int tier=ShipTier(d);
                 if(!unity)
                 {
-                    if((!haven&&reservedHulls.Contains(d.id))||!StationSellsHull(dockedStation,tier))continue;
+                    if((!haven&&reservedHulls.Contains(d.id))||!StationSellsHull(station,tier))continue;
                     if(!haven&&!yard&&tier==2&&d.cargoCapacity>250)continue;
                     if(rng.NextDouble()>=(yard||haven?YardChance:OtherChance)[tier])continue;
                 }
                 stock.Offers.Add(new ShipOffer{Definition=d,Price=Math.Max(1,(long)Math.Round(BaseShipValue(d)*(.75+rng.NextDouble()*.5))),
                     Stock=unity?10:tier==0?rng.Next(1,3):yard&&tier==1?rng.Next(1,4):1});
             }
-            return stock;
         }
         private long TradeInValue()=>freeStuff||activeShipDefinition==null||activeShipDefinition.id=="shuttle_cherub"||lifepodActive?0:BaseShipValue(ShipDefinition.Resolve(activeShipDefinition.id))/2+activeShipDefinition.upgradeInvestment/3+activeShipDefinition.moduleInvestment/3;
         private long EffectiveShipPrice(ShipOffer offer)=>freeStuff?0:offer.Price;

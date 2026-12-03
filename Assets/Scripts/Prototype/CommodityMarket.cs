@@ -8,8 +8,10 @@ using Archetype = UniCom.Prototype.GalaxyChunkPrototype.StationArchetype;
 namespace UniCom.Prototype
 {
     // Spot orders are independent of contracted NPC cargo and production.
-    public sealed class CommodityMarket
+    public sealed partial class CommodityMarket
     {
+        // Set once the market has moved on from its generated state, so it needs saving.
+        private bool advanced;
         public static readonly string[] Names={"Raw Materials","Volatiles","Manufactured Goods","Provisions","Fuel","Advanced Components","Black Market Goods"};
         private static readonly int[] Values={10,15,50,20,30,100,200};
         public static int ReferencePrice(Commodity commodity)=>Values[(int)commodity];
@@ -105,6 +107,7 @@ namespace UniCom.Prototype
         private double nextRefresh=300;
         public void Advance(double now)
         {
+            advanced=true;
             for(int i=Orders.Count-1;i>=0;i--)
             {
                 var o=Orders[i];
