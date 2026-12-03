@@ -119,7 +119,7 @@ namespace UniCom.Prototype
                 float width=Mathf.Max(1,view.width-20);
                 var style=new GUIStyle(GUI.skin.label){fontSize=11,wordWrap=true,richText=false};
                 var timeStyle=new GUIStyle(style);timeStyle.normal.textColor=new Color(.55f,.60f,.66f);
-                var communicationStyle=new GUIStyle(style){fontStyle=FontStyle.Italic};
+                var communicationStyle=new GUIStyle(style){fontStyle=FontStyle.BoldAndItalic};
                 float total=0;
                 foreach(var entry in shipLog.Entries)
                 {

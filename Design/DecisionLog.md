@@ -147,3 +147,5 @@ Dates approximate where prior discussions were summarized.
 
 - 2026-12-03: PACE/ComSec announce each scan attempt on the player with a contra-scan transmission (#4). Owner playtested.
 
+- 2026-12-03: Communications log entries are bold italic (#5). Owner playtested.
+
