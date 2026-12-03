@@ -1,6 +1,11 @@
 # Persistence (saving)
 
-**Status: PROPOSED. Not authorized for implementation.** Saving is an agreed upcoming priority; the choices below are not yet approved. See [Multiplayer](Multiplayer.md).
+**Status: PROPOSED, except where marked APPROVED. Not authorized for implementation.** Saving is an agreed upcoming priority. See [Multiplayer](Multiplayer.md).
+
+## Approved
+- **APPROVED (2026-12-02): the pilot resumes where they disconnected**, whether in open space, docked at a station or elsewhere.
+- **APPROVED (2026-12-02): autosave only.** No manual save and load.
+- **APPROVED (2026-12-02): consequences persist.** Closing the game during combat or while Wanted keeps Wanted status and losses.
 
 ## Goal
 Close the game and resume the same pilot in the same universe, in a form a persistent server could later own.
@@ -15,13 +20,19 @@ Close the game and resume the same pilot in the same universe, in a form a persi
 | Stage | State |
 |---|---|
 | 1. Pilot and universe | seed, simulation clock, pilot name, shipboard and bank credits, Standing |
-| 2. Ship | ship class, upgrades, modules, hull and shields, cargo with average cost and stolen flags, consumables, magazines, location or docked station |
+| 2. Ship | ship class, upgrades, modules, hull and shields, cargo with average cost and stolen flags, consumables, magazines, exact position and heading, docked station if any |
 | 3. World | discovery and charting, station market orders, illicit cooldowns |
 | 4. Law | Wanted incidents, Security Alert, IFF compromise |
 
 Not saved: individual ambient NPCs, projectiles, effects. HUD layout already uses PlayerPrefs.
 
-## Decisions needed from the owner
-1. Autosave only (consequences stick), or also manual save and load? Recommended: autosave only.
-2. Where does the pilot resume: last docked station, or the exact position in space? Recommended: last docked station.
-3. If the game closes during combat or while Wanted, what happens? Recommended: Wanted and losses persist.
+## What resuming in place requires (PROPOSED)
+- Position cannot wait for stage 3 or 4: it is part of stage 2.
+- Save on quitting and also every so often, so a crash loses little. After a crash the pilot resumes at the last autosave.
+- Ambient NPCs are not saved, so closing the game during a fight would remove the attackers. This needs a rule.
+- Rules are needed for closing mid-action: R-Drive, bridge or wormhole transit, towing, lifepod. Suggested: same position and heading, at rest, drive disengaged; a transit in progress completes on resume.
+
+## Still open
+- Whether quitting should be able to remove attackers (for example, save nearby hostile ships or have them return on resume).
+- Rules for towing and lifepod on resume.
+- Because Wanted status must persist from the first playable save, the Wanted part of stage 4 cannot be left until last.

@@ -123,4 +123,6 @@ Dates approximate where prior discussions were summarized.
 
 - 2026-12-02: Devtools gained live world-event triggers, destroyed-wreck cleanup and player invincibility. Teleport stays active when the window closes. NPC weapon audio now muffles with distance. Interstellar battle timers start when both sides fire.
 
+- 2026-12-02: Saving will resume the pilot where they disconnected (space, station or elsewhere), not at the last docked station. Autosave only, with no manual load; Wanted status and losses persist through closing the game. Implementation not yet authorized. See [Persistence](Persistence.md).
+
 - 2026-12-02: Removed the superseded abstract Ordnance system (attack waves, defence orbits, target lock, Ordnance and efficiency readouts, ordnance replenishment charge, ship ordnance data). DroneCombat.cs split into ShipCombat.cs and ShipDestruction.cs. Ship design radar now has four axes. Fire Control values unchanged. Owner confirmed they playtest every iteration; Devtools remains until production. See [CodeMap](CodeMap.md).

@@ -12,7 +12,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | NPC movement (routes, steering, drive, undocking, travel, bridge jumps) | NpcMovement.cs (part of the WorldTraffic class) |
 | Security and crime (offences, Wanted incidents, witnesses, alerts, responders, Standing checks) | WorldSecurity.cs (part of the WorldTraffic class); responder flight is in NpcCombat.cs |
 | World events (outlaw raids, piracy, fleet battles) | WorldEvents.cs (part of the WorldTraffic class); the per-tick call is in WorldTraffic.cs |
-| Economy and stations | CommodityMarket.cs, ShipMarket.cs, StationServices.cs, StationContacts.cs, StationDocking.cs (docking, station window, illicit activities), Bank.cs (deposits, withdrawals, bank page) |
+| Economy and stations | CommodityMarket.cs, ShipMarket.cs, StationServices.cs, StationContacts.cs, StationDocking.cs (docking, station window, standing), Bank.cs (deposits, withdrawals, bank page), IllicitActivities.cs (robbery, theft, hacking, traffic readout) |
 | Docking and transit requests | JumpBridges.cs, Wormholes.cs |
 | Navigation | NavigationAutopilot.cs, GalacticAutopilot.cs, InteractionManeuvers.cs |
 | Starmap (window, zoom, pan, drawing, borders, Wanted shading, map clicks) | Starmap.cs; helpers it shares with the Sensor display are in SensorDisplay.cs |
@@ -34,7 +34,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 Each step only moves code, changes no behaviour, and is playtested before the next.
 1. SensorDisplay.cs: ~~Devtools~~ (moved 2026-12-02); ~~Hail~~ (moved 2026-12-02); ~~Starmap~~ (moved 2026-12-02); ~~Sensor~~ (moved 2026-12-02); ~~target panels~~ (moved 2026-12-02). This completes the planned SensorDisplay.cs split.
 2. WorldTraffic.cs: ~~world events~~ (moved 2026-12-02); ~~security and crime~~ (moved 2026-12-02); ~~NPC combat and movement~~ (moved 2026-12-02). This completes the planned WorldTraffic.cs split.
-3. StationDocking.cs: ~~bank~~ (moved 2026-12-02); then illicit activities.
+3. StationDocking.cs: ~~bank~~ (moved 2026-12-02); ~~illicit activities~~ (moved 2026-12-02). This completes the planned StationDocking.cs split.
 4. Later: turn self-contained areas (market, bank, Standing) into their own classes. This also prepares for [Persistence](Persistence.md).
 
 A field may move with its code if it has no initializer or only a self-contained one (a literal value). Leave any initializer that reads another field: C# does not guarantee the order in which initializers in different partial files run.
