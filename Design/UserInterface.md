@@ -3,6 +3,8 @@
 
 Expanded Sensor map north-up, player-relative pan, grid/path anchored to ship; system info and contextual selected object, indented station links. Starmap location, sector/ring/quadrant, colony/station filters, discovery, optional quadrant overlay independent of zoom. Mini quadrant labels italic. Ship Log filters N S C I W C, communications italic, trade/rumour station links select not auto-navigate. Scroll UI should not zoom camera. Verify actual layout and interactions.
 
+**IMPLEMENTED (owner playtested):** compact Sensor and Starmap zoom buttons both run farthest (top) to closest (bottom). (#2)
+
 Sources: UnifiedHud.cs, SensorDisplay.cs, StellarDiscovery.cs, ShipLog.cs, ShipMarket.cs, WindowManager.cs.
 
 **IMPLEMENTED:** weapon group panel adjacent to Sensor; compact selected object at right, ship type in first information row, six square contextual icon positions with empty insets.

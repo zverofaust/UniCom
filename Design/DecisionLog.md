@@ -141,3 +141,5 @@ Dates approximate where prior discussions were summarized.
 
 - 2026-12-03: GitHub Issues adopted as the backlog for owner-requested work. Claude commits, one commit per issue or request, after the owner has playtested; the owner pushes.
 
+- 2026-12-03: Compact Sensor zoom buttons ordered farthest to closest, matching the Starmap (#2). Owner playtested.
+

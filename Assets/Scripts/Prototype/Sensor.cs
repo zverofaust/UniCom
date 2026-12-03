@@ -14,7 +14,8 @@ namespace UniCom.Prototype
         private int sensorClickCount;
         // Display zoom is independent of the ship's intrinsic sensor detection radius.
         private float BaseSensorRange => (activeShipDefinition!=null?activeShipDefinition.sensorRange:10000f);
-        private static readonly float[] SensorRanges = { 3000f, 8000f, 20000f };
+        // Farthest first, so the zoom buttons read top-to-bottom like the Starmap's.
+        private static readonly float[] SensorRanges = { 20000f, 8000f, 3000f };
 
         // Constant screen-space dot size; the radius remains a true world-space range.
         private void DrawSensorDottedCircle(float x,float y,float radius,Color tint)
