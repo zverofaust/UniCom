@@ -219,6 +219,8 @@ namespace UniCom.Prototype
             public Material ColonyLightsMaterial;
             public Vector3 Position;
             public float Radius;
+            // Size used to lay out the galaxy; planets and moons end up smaller.
+            public float LayoutRadius;
             public int SystemIndex;
             public string Name;
             public Body Parent;
@@ -265,14 +267,14 @@ namespace UniCom.Prototype
             {
                 if (body.Kind == BodyKind.Wormhole || body.Kind == BodyKind.Star) continue;
                 // Include the full orbital envelope of moons, not just their current position.
-                float extent = body.Radius;
+                float extent = body.LayoutRadius;
                 Body current = body;
                 while (current.Parent != null)
                 {
                     extent += current.OrbitRadius;
                     current = current.Parent;
                 }
-                extent=Mathf.Max(extent,Vector3.Distance(body.Position,Stars[body.SystemIndex].Position)+body.Radius);
+                extent=Mathf.Max(extent,Vector3.Distance(body.Position,Stars[body.SystemIndex].Position)+body.LayoutRadius);
                 systemRadii[body.SystemIndex] = Mathf.Max(systemRadii[body.SystemIndex], extent);
             }
             for (int i = 0; i < systemRadii.Count; i++)
@@ -616,6 +618,7 @@ namespace UniCom.Prototype
                 if (!Clearance(PlayerStart, 5f, 10f))
                     PlayerStart = new Vector3(0f, 0f, -21500f);
             }
+            ApplyBodySizes();
         }
 
         // Independent placement stream: ordinary stars, colonies and stations keep
@@ -995,6 +998,7 @@ namespace UniCom.Prototype
             var body = new Body
             {
                 Kind = kind, StarType = stellarType, Position = position, Radius = radius, SystemIndex = system,
+                LayoutRadius = radius,
                 Name = name, Parent = parentBody, Tint = tint, StationType=stationType,
                 OrbitRadius = parentBody == null ? 0f : Vector3.Distance(position, parentBody.Position)
             };
@@ -1014,6 +1018,8 @@ namespace UniCom.Prototype
                 int classHash = StableArtHash(system, name, 17);
                 body.PlanetClass = hostType == StellarType.Protostar ? ProtoplanetClass : kind == BodyKind.GasGiant ? 'J' :
                     classes[(int)((uint)classHash % (uint)classes.Length)];
+                if(OrbitsGasGiant(kind,parentBody))
+                    body.PlanetClass=GasGiantMoonClass(body.PlanetClass,system,name);
             }
             Sprite artwork = null;
             if(kind==BodyKind.Station)

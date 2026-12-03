@@ -11,7 +11,7 @@ NPC conventional steering uses independent heading and velocity with directional
 
 **IMPLEMENTED (source):** shared FlightRoute bounded visibility graph for NPC routes and player autopilot; intervening gravity wells expanded to avoidance discs on drive routes, endpoint wells permit local approach/departure. Physical-only fallback, persistent player detours, predictive drive-leg clearance and lateral drift correction. Galactic gate selection and ETA remain approximate. Runtime verification pending.
 
-**APPROVED / IMPLEMENTED (source):** offset planetary plane. Rocky planets, gas giants and moons are non-solid to flight and no longer repel ships; stars and stations remain solid. Planetary gravity wells retain their existing size and R-Drive restrictions. Planet artwork/shading/lights use lower sprite sorting order; planetary approach targets projected center. Shared route planner distinguishes solid bodies from wells.
+**APPROVED / IMPLEMENTED (source):** offset planetary plane. Rocky planets, gas giants and moons are non-solid to flight and no longer repel ships; stars and stations remain solid. Planetary gravity wells keep their 5 × radius rule and R-Drive restrictions; the radius itself now varies by body ([Galaxy](Galaxy.md), #9). Planet artwork/shading/lights use lower sprite sorting order; planetary approach targets projected center. Shared route planner distinguishes solid bodies from wells.
 
 NPC traffic avoidance predicts three seconds ahead; conventional corner speed is reduced according to heading change. Fleet formation reference follows shared gravity-aware routes with individual conventional station keeping.
 
