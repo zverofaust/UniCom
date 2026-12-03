@@ -11,7 +11,8 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Economy and stations | CommodityMarket.cs, ShipMarket.cs, StationServices.cs, StationContacts.cs, StationDocking.cs (docking, station window, bank, illicit activities) |
 | Docking and transit requests | JumpBridges.cs, Wormholes.cs |
 | Navigation | NavigationAutopilot.cs, GalacticAutopilot.cs, InteractionManeuvers.cs |
-| Maps, selection, Hail | SensorDisplay.cs |
+| Maps, selection | SensorDisplay.cs |
+| Hail (surrender, takings, rumours) | Hail.cs; the buttons that open it and the check that closes it are in SensorDisplay.cs |
 | Developer tools (remove for production) | Devtools.cs; freecam is still in SpaceMovementPrototype.cs. TeleportTo stays in SensorDisplay.cs because TransWarp uses it |
 | HUD and windows | UnifiedHud.cs, ModuleHud.cs, WindowManager.cs |
 | Galaxy generation | GalaxyChunkPrototype.cs, JumpNetworkPrototype.cs |
@@ -24,7 +25,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 
 ## PROPOSED split order
 Each step only moves code, changes no behaviour, and is playtested before the next.
-1. SensorDisplay.cs: ~~Devtools~~ (moved 2026-12-02, playtest pending); then Hail; then Starmap; then Sensor; then target panels.
+1. SensorDisplay.cs: ~~Devtools~~ (moved 2026-12-02); ~~Hail~~ (moved 2026-12-02); then Starmap; then Sensor; then target panels.
 2. WorldTraffic.cs: world events; then security and crime; then NPC combat and movement.
 3. StationDocking.cs: bank; then illicit activities.
 4. Later: turn self-contained areas (market, bank, Standing) into their own classes. This also prepares for [Persistence](Persistence.md).
