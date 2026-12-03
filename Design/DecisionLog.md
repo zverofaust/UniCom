@@ -143,3 +143,5 @@ Dates approximate where prior discussions were summarized.
 
 - 2026-12-03: Compact Sensor zoom buttons ordered farthest to closest, matching the Starmap (#2). Owner playtested.
 
+- 2026-12-03: Developer Tools grouped by purpose (#3). Owner playtested.
+

@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,476f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,458f));
         private void DrawGlobalDevtools()
         {
             int previousDepth=GUI.depth;
@@ -27,47 +27,58 @@ namespace UniCom.Prototype
                 DrawDevtoolsSeedRow(new Rect(panel.x+10,panel.y+33,250,25));
                 float controlsTop=panel.y+33;
                 Rect Row(float y)=>new Rect(panel.x+10,controlsTop+y,250,25);
-                teleportEnabled=GUI.Toggle(Row(25),teleportEnabled,"Teleport","Button");
-                showAllStellarObjects=GUI.Toggle(Row(53),showAllStellarObjects,"Show All Stellar Objects","Button");
-                if(GUI.Button(Row(81),"Inject Funds")){injectFundsOpen=true;injectFundsText="1000";}
-                freeStuff=GUI.Toggle(Row(109),freeStuff,"Free Stuff","Button");
+                Rect Left(float y)=>new Rect(panel.x+10,controlsTop+y,123,25);
+                Rect Right(float y)=>new Rect(panel.x+137,controlsTop+y,123,25);
+                var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,alignment=TextAnchor.LowerLeft};
+                void Heading(float y,string text)=>GUI.Label(new Rect(panel.x+10,controlsTop+y,250,20),text,heading);
+
+                Heading(25,"CAMERA & VIEWING");
+                teleportEnabled=GUI.Toggle(Left(47),teleportEnabled,"Teleport","Button");
+                if(GUI.Button(Right(47),"Freecam"))BeginFreecam();
+                showAllStellarObjects=GUI.Toggle(Row(75),showAllStellarObjects,"Show All Stellar Objects","Button");
+
+                Heading(101,"SHIP & CLEANUP");
                 bool enabled=GUI.enabled;
+                GUI.enabled=enabled&&ship!=null&&activeShipDefinition!=null&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive;
+                if(GUI.Button(Row(123),"Ship: "+(activeShipDefinition!=null?activeShipDefinition.displayName:"None")+"  ▼"))
+                    playerShipDropdown=!playerShipDropdown;
                 var durability=ship!=null?ship.GetComponent<ShipDurability>():null;
                 GUI.enabled=enabled&&durability!=null;
-                bool invincible=GUI.Toggle(Row(137),durability!=null&&durability.Invincible,"Invincible","Button");
+                bool invincible=GUI.Toggle(Left(151),durability!=null&&durability.Invincible,"Invincible","Button");
                 if(durability!=null)durability.Invincible=invincible;
                 GUI.enabled=enabled;
-                if(GUI.Button(Row(165),"Wreck Cleanup"))CleanupDestroyedShipWrecks();
-                if(GUI.Button(Row(193),"Freecam"))BeginFreecam();
+                if(GUI.Button(Right(151),"Wreck Cleanup"))CleanupDestroyedShipWrecks();
 
-                GUI.enabled=enabled&&ship!=null&&activeShipDefinition!=null&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive;
-                if(GUI.Button(Row(221),"Ship: "+(activeShipDefinition!=null?activeShipDefinition.displayName:"None")+"  ▼"))
-                    playerShipDropdown=!playerShipDropdown;
+                Heading(177,"ECONOMY & STANDING");
+                if(GUI.Button(Left(199),"Inject Funds")){injectFundsOpen=true;injectFundsText="1000";}
+                freeStuff=GUI.Toggle(Right(199),freeStuff,"Free Stuff","Button");
+                GUI.Label(new Rect(panel.x+10,controlsTop+230,120,20),"Adjust Standing");
+                if(GUI.Button(new Rect(panel.x+137,controlsTop+227,60,25),"-"))SetFederationStanding(FederationStanding-1f);
+                if(GUI.Button(new Rect(panel.x+200,controlsTop+227,60,25),"+"))SetFederationStanding(FederationStanding+1f);
+
+                Heading(253,"ENCOUNTERS");
                 GUI.enabled=enabled&&worldTraffic!=null&&ship!=null&&!playerWrecked&&!jumpTransitActive;
-                if(GUI.Button(Row(249),"Trigger Outlaw Raid")&&!worldTraffic.TriggerOutlawRaid(ship.position,out string raidResult))
+                if(GUI.Button(Row(275),"Trigger Outlaw Raid")&&!worldTraffic.TriggerOutlawRaid(ship.position,out string raidResult))
                     Log(ShipLog.Category.Communications,raidResult);
-                if(GUI.Button(Row(277),"Trigger Outlaw Attack")&&!worldTraffic.TriggerOutlawRaid(ship.position,out string attackResult,heavy:true))
+                if(GUI.Button(Row(303),"Trigger Outlaw Attack")&&!worldTraffic.TriggerOutlawRaid(ship.position,out string attackResult,heavy:true))
                     Log(ShipLog.Category.Communications,attackResult);
-                if(GUI.Button(Row(305),"Trigger Battle"))
+                if(GUI.Button(Row(331),"Trigger Battle"))
                 {
                     worldTraffic.TriggerBattle(ship.position,out string result);
                     Log(ShipLog.Category.Systems,result);
                 }
-                if(GUI.Button(Row(333),"Trigger Piracy"))
+                if(GUI.Button(Row(359),"Trigger Piracy"))
                 {
                     worldTraffic.TriggerPiracy(ship.position,out string result);
                     Log(ShipLog.Category.Systems,result);
                 }
                 GUI.enabled=GUI.enabled&&!IsDocked&&!relativisticDriveEngaged;
-                if(GUI.Button(Row(361),"Spawn a Battle"))
+                if(GUI.Button(Row(387),"Spawn a Battle"))
                 {
                     worldTraffic.SpawnTestBattle(ship.position,out string result);
                     Log(ShipLog.Category.Warning,result);
                 }
                 GUI.enabled=enabled;
-                GUI.Label(new Rect(panel.x+10,controlsTop+389,250,20),"Adjust Standing");
-                if(GUI.Button(new Rect(panel.x+10,controlsTop+411,123,25),"-"))SetFederationStanding(FederationStanding-1f);
-                if(GUI.Button(new Rect(panel.x+137,controlsTop+411,123,25),"+"))SetFederationStanding(FederationStanding+1f);
                 if(playerShipDropdown)DrawDeveloperShipSelection(panel);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }

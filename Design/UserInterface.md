@@ -5,6 +5,8 @@ Expanded Sensor map north-up, player-relative pan, grid/path anchored to ship; s
 
 **IMPLEMENTED (owner playtested):** compact Sensor and Starmap zoom buttons both run farthest (top) to closest (bottom). (#2)
 
+**IMPLEMENTED (owner playtested):** Developer Tools are grouped under Camera & Viewing, Ship & Cleanup, Economy & Standing and Encounters. (#3)
+
 Sources: UnifiedHud.cs, SensorDisplay.cs, StellarDiscovery.cs, ShipLog.cs, ShipMarket.cs, WindowManager.cs.
 
 **IMPLEMENTED:** weapon group panel adjacent to Sensor; compact selected object at right, ship type in first information row, six square contextual icon positions with empty insets.
