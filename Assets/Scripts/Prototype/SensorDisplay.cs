@@ -2054,91 +2054,127 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,555f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,443f));
         private void DrawGlobalDevtools()
         {
             int previousDepth=GUI.depth;
-            GUI.depth = -100;
-            devtoolsVisible = GUI.Toggle(GlobalDevtoolsButton, devtoolsVisible, "Devtools", "Button");
-            if (devtoolsVisible)
+            GUI.depth=-100;
+            devtoolsVisible=GUI.Toggle(GlobalDevtoolsButton,devtoolsVisible,"Devtools","Button");
+            if(devtoolsVisible)
             {
-                Rect panel = DragPanel(GlobalDevtoolsPanel,5,ref devtoolsPosition,0f);
+                Rect panel=DragPanel(GlobalDevtoolsPanel,5,ref devtoolsPosition,0f);
                 DrawOpaqueDockingBackground(panel);
-                GUI.Box(panel, "DEVELOPER TOOLS");
-                teleportEnabled = GUI.Toggle(new Rect(panel.x+10f,panel.y+25f,250f,25f),teleportEnabled,"Teleport","Button");
-                showAllStellarObjects=GUI.Toggle(new Rect(panel.x+10f,panel.y+53f,250f,25f),showAllStellarObjects,"Show All Stellar Objects","Button");
-                if(GUI.Button(new Rect(panel.x+10f,panel.y+81f,250f,25f),"Inject Funds")){injectFundsOpen=true;injectFundsText="1000";}
-                freeStuff=GUI.Toggle(new Rect(panel.x+10f,panel.y+109f,250f,25f),freeStuff,"Free Stuff","Button");
-                GUI.Label(new Rect(panel.x+10f,panel.y+137f,250f,24f),"Resource objects: "+recoverables.Count);
-                long seconds=(long)System.Math.Max(0,marketTime);
-                GUI.Label(new Rect(panel.x+10f,panel.y+165f,250f,24f),
-                    string.Format("GAME TIME: {0:00}:{1:00}:{2:00}",seconds/3600,(seconds/60)%60,seconds%60));
-                DrawCombatTesting(panel);
-                if(GUI.Button(new Rect(panel.x+10,panel.y+412,250,25),"Freecam"))BeginFreecam();
-                GUI.Label(new Rect(panel.x+10,panel.y+443,250,20),"Weapon muffling: "+Mathf.RoundToInt(weaponMuffling*100)+"%");
-                weaponMuffling=GUI.HorizontalSlider(new Rect(panel.x+12,panel.y+468,246,18),weaponMuffling,0f,1f);
-                GUI.Label(new Rect(panel.x+10,panel.y+489,250,20),"Adjust Standing");
-                if(GUI.Button(new Rect(panel.x+10,panel.y+515,123,25),"-"))SetFederationStanding(FederationStanding-1f);
-                if(GUI.Button(new Rect(panel.x+137,panel.y+515,123,25),"+"))SetFederationStanding(FederationStanding+1f);
+                GUI.Box(panel,"DEVELOPER TOOLS");
+                Rect Row(float y)=>new Rect(panel.x+10,panel.y+y,250,25);
+                teleportEnabled=GUI.Toggle(Row(25),teleportEnabled,"Teleport","Button");
+                showAllStellarObjects=GUI.Toggle(Row(53),showAllStellarObjects,"Show All Stellar Objects","Button");
+                if(GUI.Button(Row(81),"Inject Funds")){injectFundsOpen=true;injectFundsText="1000";}
+                freeStuff=GUI.Toggle(Row(109),freeStuff,"Free Stuff","Button");
+                bool enabled=GUI.enabled;
+                var durability=ship!=null?ship.GetComponent<ShipDurability>():null;
+                GUI.enabled=enabled&&durability!=null;
+                bool invincible=GUI.Toggle(Row(137),durability!=null&&durability.Invincible,"Invincible","Button");
+                if(durability!=null)durability.Invincible=invincible;
+                GUI.enabled=enabled;
+                if(GUI.Button(Row(165),"Wreck Cleanup"))CleanupDestroyedShipWrecks();
+                if(GUI.Button(Row(193),"Freecam"))BeginFreecam();
+
+                GUI.enabled=enabled&&ship!=null&&activeShipDefinition!=null&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive;
+                if(GUI.Button(Row(221),"Ship: "+(activeShipDefinition!=null?activeShipDefinition.displayName:"None")+"  ▼"))
+                    playerShipDropdown=!playerShipDropdown;
+                GUI.enabled=enabled&&worldTraffic!=null&&ship!=null&&!playerWrecked&&!jumpTransitActive;
+                if(GUI.Button(Row(249),"Trigger Outlaw Raid")&&!worldTraffic.TriggerOutlawRaid(ship.position,out string raidResult))
+                    Log(ShipLog.Category.Communications,raidResult);
+                if(GUI.Button(Row(277),"Trigger Outlaw Attack")&&!worldTraffic.TriggerOutlawRaid(ship.position,out string attackResult,heavy:true))
+                    Log(ShipLog.Category.Communications,attackResult);
+                if(GUI.Button(Row(305),"Trigger Battle"))
+                {
+                    worldTraffic.TriggerBattle(ship.position,out string result);
+                    Log(ShipLog.Category.Systems,result);
+                }
+                if(GUI.Button(Row(333),"Trigger Piracy"))
+                {
+                    worldTraffic.TriggerPiracy(ship.position,out string result);
+                    Log(ShipLog.Category.Systems,result);
+                }
+                GUI.enabled=GUI.enabled&&!IsDocked&&!relativisticDriveEngaged;
+                if(GUI.Button(Row(361),"Spawn a Battle"))
+                {
+                    worldTraffic.SpawnTestBattle(ship.position,out string result);
+                    Log(ShipLog.Category.Warning,result);
+                }
+                GUI.enabled=enabled;
+                GUI.Label(new Rect(panel.x+10,panel.y+389,250,20),"Adjust Standing");
+                if(GUI.Button(new Rect(panel.x+10,panel.y+411,123,25),"-"))SetFederationStanding(FederationStanding-1f);
+                if(GUI.Button(new Rect(panel.x+137,panel.y+411,123,25),"+"))SetFederationStanding(FederationStanding+1f);
+                if(playerShipDropdown)DrawDeveloperShipSelection(panel);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }
-            else {teleportEnabled=false;combatTestDropdown=playerShipDropdown=false;if(draggingPanel==5)draggingPanel=0;}
-            GUI.depth = previousDepth;
+            else
+            {
+                playerShipDropdown=false;
+                if(draggingPanel==5)draggingPanel=0;
+            }
+            GUI.depth=previousDepth;
         }
-        private bool combatTestDropdown,playerShipDropdown;
-        private Rect CombatShipDropdownRect(Rect panel)
+
+        private bool playerShipDropdown;
+        private Sprite[] developerShipSprites;
+        private string[] developerShipLabels;
+        private Vector2 developerShipScroll;
+        private Rect DeveloperShipDropdownRect(Rect panel)
         {
             float bottom=Screen.height-HudHeight-8f;
             float width=Mathf.Min(310f,Mathf.Max(1f,panel.x-12f));
             float height=Mathf.Min(480f,Mathf.Max(1f,bottom-12f));
             return new Rect(Mathf.Max(4f,panel.x-width-6f),Mathf.Clamp(panel.y+40f,8f,Mathf.Max(8f,bottom-height)),width,height);
         }
-        private Sprite[] combatTestSprites;
-        private string[] combatTestLabels;
-        private int combatTestIndex;
-        private Vector2 combatTestScroll;
-        private void DrawCombatTesting(Rect panel)
+
+        private void DrawDeveloperShipSelection(Rect panel)
         {
-            if(combatTestSprites==null)
+            if(developerShipSprites==null)
             {
                 var sprites=new System.Collections.Generic.List<Sprite>();
-                foreach(var sprite in Resources.LoadAll<Sprite>("Ships"))if(sprite.name.StartsWith("ship_",System.StringComparison.Ordinal))sprites.Add(sprite);
+                foreach(var sprite in Resources.LoadAll<Sprite>("Ships"))
+                    if(sprite.name.StartsWith("ship_",System.StringComparison.Ordinal))sprites.Add(sprite);
                 sprites.Sort((a,b)=>string.CompareOrdinal(a.name,b.name));
-                combatTestSprites=sprites.ToArray();combatTestLabels=new string[sprites.Count+1];combatTestLabels[0]="Duplicate";
-                for(int i=0;i<sprites.Count;i++){var d=ShipDefinition.Resolve(sprites[i].name.Substring(5));combatTestLabels[i+1]=d.displayName+"-class ("+d.shipType+")"+(sprites[i].name.EndsWith("_unicom")?" [UniCom]":"");}
+                developerShipSprites=sprites.ToArray();
+                developerShipLabels=new string[sprites.Count];
+                for(int i=0;i<sprites.Count;i++)
+                {
+                    var definition=ShipDefinition.Resolve(sprites[i].name.Substring(5));
+                    developerShipLabels[i]=definition.displayName+"-class ("+definition.shipType+")"+
+                        (sprites[i].name.EndsWith("_unicom",System.StringComparison.Ordinal)?" [UniCom]":"");
+                }
             }
-            bool alive=GUI.enabled&&!playerWrecked;
-            GUI.enabled=alive&&activeShipDefinition!=null&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive;
-            if(GUI.Button(new Rect(panel.x+10,panel.y+193,250,25),"Ship: "+(activeShipDefinition!=null?activeShipDefinition.displayName:"None")+"  ▼")){playerShipDropdown=!playerShipDropdown;combatTestDropdown=false;}
-            GUI.enabled=true;
-            GUI.Box(new Rect(panel.x+5,panel.y+223,260,186),"COMBAT TESTING");
-            if(GUI.Button(new Rect(panel.x+10,panel.y+247,250,25),combatTestLabels[combatTestIndex]+"  ▼")){combatTestDropdown=!combatTestDropdown;playerShipDropdown=false;}
-            bool old=GUI.enabled;GUI.enabled=old&&!playerWrecked&&ship!=null&&worldTraffic!=null&&activeShipDefinition!=null&&!IsDocked&&!relativisticDriveEngaged&&!jumpTransitActive;
-            if(GUI.Button(new Rect(panel.x+10,panel.y+275,250,25),"Spawn Passive Enemy"))SpawnCombatTestEnemy(false);
-            if(GUI.Button(new Rect(panel.x+10,panel.y+303,250,25),"Spawn Hostile Enemy"))SpawnCombatTestEnemy(true);
-            if(GUI.Button(new Rect(panel.x+10,panel.y+331,250,25),"Spawn a Battle")){worldTraffic.SpawnTestBattle(ship.position,out string result);Log(ShipLog.Category.Warning,result);}
-            GUI.enabled=old;
-            if(GUI.Button(new Rect(panel.x+10,panel.y+359,250,28),"Reset"))ResetCombatTesting();
-            if(combatTestDropdown||playerShipDropdown)
+
+            Rect list=DeveloperShipDropdownRect(panel);
+            DrawOpaqueDockingBackground(list);GUI.Box(list,GUIContent.none);
+            float contentWidth=Mathf.Max(1,list.width-20);
+            developerShipScroll=GUI.BeginScrollView(list,developerShipScroll,new Rect(0,0,contentWidth,developerShipLabels.Length*24));
+            bool enabled=GUI.enabled;
+            GUI.enabled=enabled&&ship!=null&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive;
+            for(int i=0;i<developerShipLabels.Length;i++)
             {
-                Rect list=CombatShipDropdownRect(panel);
-                DrawOpaqueDockingBackground(list);GUI.Box(list,GUIContent.none);
-                float contentWidth=Mathf.Max(1,list.width-20);
-                combatTestScroll=GUI.BeginScrollView(list,combatTestScroll,new Rect(0,0,contentWidth,combatTestLabels.Length*24));
-                for(int i=playerShipDropdown?1:0;i<combatTestLabels.Length;i++)if(GUI.Button(new Rect(0,i*24,contentWidth,23),combatTestLabels[i])){if(playerShipDropdown){if(!playerWrecked&&ship.GetComponent<ShipSpriteRuntime>().SelectShip(combatTestSprites[i-1].name.Substring(5))){lifepodActive=false;recoveryOffer=false;playerWrecked=false;for(int p=0;p<systemPower.Length;p++)systemPower[p]=3;ApplyShipDefinition(activeShipDefinition);ClearCombatTestState();StopTestFlight();droneShipId=null;EnsureDroneShip();directionalShipId=null;playerMagazineCache.Clear();EnsureDirectionalPlayer();ship.GetComponent<ShipSpriteRuntime>().SetShipVisible(true);}playerShipDropdown=false;}else{combatTestIndex=i;combatTestDropdown=false;}}
-                GUI.EndScrollView();
-                if(Event.current.isMouse&&list.Contains(Event.current.mousePosition))Event.current.Use();
+                if(!GUI.Button(new Rect(0,i*24,contentWidth,23),developerShipLabels[i]))continue;
+                var runtime=ship.GetComponent<ShipSpriteRuntime>();
+                if(runtime.SelectShip(developerShipSprites[i].name.Substring(5)))
+                {
+                    lifepodActive=false;recoveryOffer=false;playerWrecked=false;
+                    for(int power=0;power<systemPower.Length;power++)systemPower[power]=3;
+                    ApplyShipDefinition(activeShipDefinition);
+                    ClearCombatTestState();StopTestFlight();
+                    droneShipId=null;EnsureDroneShip();
+                    directionalShipId=null;playerMagazineCache.Clear();EnsureDirectionalPlayer();
+                    runtime.SetShipVisible(true);
+                }
+                playerShipDropdown=false;
             }
+            GUI.enabled=enabled;
+            GUI.EndScrollView();
+            if(Event.current.isMouse&&list.Contains(Event.current.mousePosition))Event.current.Use();
         }
-        private void SpawnCombatTestEnemy(bool hostile)
-        {
-            Sprite sprite=combatTestIndex==0?null:combatTestSprites[combatTestIndex-1];
-            if(combatTestIndex==0)foreach(var candidate in combatTestSprites)if(candidate.name=="ship_"+activeShipDefinition.id){sprite=candidate;break;}
-            var npc=worldTraffic.SpawnTestEnemy(sprite,ship.position,hostile);
-            if(npc==null){Log(ShipLog.Category.Warning,"Combat test spawn failed: no clear location or sprite.");return;}
-            InitDroneNpc(npc);
-            Log(ShipLog.Category.Systems,(hostile?"Hostile":"Passive")+" test enemy spawned: "+npc.Definition.displayName+"-class.");
-        }
+
         private bool injectFundsOpen;
         private string injectFundsText="1000";
         private void DrawInjectFunds()
@@ -2158,7 +2194,7 @@ namespace UniCom.Prototype
             if(Event.current.isMouse)Event.current.Use();
         }
         private bool OverGlobalDevtools(Vector2 point) =>
-            injectFundsOpen || draggingPanel==5 || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && (GlobalDevtoolsPanel.Contains(point)||((combatTestDropdown||playerShipDropdown)&&CombatShipDropdownRect(GlobalDevtoolsPanel).Contains(point))));
+            injectFundsOpen || draggingPanel==5 || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && (GlobalDevtoolsPanel.Contains(point)||(playerShipDropdown&&DeveloperShipDropdownRect(GlobalDevtoolsPanel).Contains(point))));
         private void DrawFleetDebugOverlay(Rect map, Rect bounds)
         {
             if (!showStandingFleets || !showAllStellarObjects || worldTraffic == null) return;
@@ -2509,7 +2545,7 @@ namespace UniCom.Prototype
 
         // Process clicks in Update, not IMGUI: IMGUI clickCount and event consumption
         // can differ between layouts and can silently discard clicks.
-        private bool SensorHostile(WorldTraffic.Npc npc)=>engagedNpcs.Contains(npc)||npc.TestAggressive||npc.ModuleHostile||
+        private bool SensorHostile(WorldTraffic.Npc npc)=>npc.EventOutlaw||engagedNpcs.Contains(npc)||npc.TestAggressive||npc.ModuleHostile||
             (!npc.TestEnemy&&(npc.Affiliation==WorldTraffic.Npc.Allegiance.Bandit||
                 npc.Affiliation==WorldTraffic.Npc.Allegiance.Pirate&&FederationStanding>-5f));
         private bool WeaponPointerOverHud(Vector2 gui)

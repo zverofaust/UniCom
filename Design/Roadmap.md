@@ -18,4 +18,6 @@ Continue Unity compile/regression testing throughout. Later priorities: durable 
 
 **Deferred criminal work:** Nonviolent Level 1 ComSec apprehension and fine settlement (resolve current incident; details TBD), civilian bounties and hunters, ownership/disposal of captured hulls, actual pirate havens/outposts and traffic, lawful and illicit mission framework, complete lawful Standing progression and ammo economy. Do not implement fines as part of the module/Sensor polish pass.
 
-**Next Outlaw design phase (approved, not implemented):** Pirate/Bandit NPC relationships, orange Pirate Sensor contacts, actual Standing threshold -5.00, Pirate Haven fixed Level 3 economy and service restrictions, undockable Bandit Outposts. Define generation, population, faction combat and pirate persistence before implementing those mechanics. See Worldbuilding.md, NPCs.md and Economy.md.
+**Outlaw follow-up:** Pirate Haven placement, access and core services are implemented in source. Ambient Pirate/Bandit traffic, Bandit Outpost generation and broader faction relationships and persistence remain to be designed and implemented. See Worldbuilding.md, NPCs.md and Economy.md.
+
+**World events:** Ambient world events now include light and heavy station raids, bridge raids, transport piracy and randomized interstellar fleet battles. The small station raid has been playtested. Expanded variants and FTL withdrawal changes await Unity verification. Player-targeted encounters and scripted hijacking remain future work. See [NPCs](NPCs.md) and [Crime and Law](CrimeAndLaw.md).

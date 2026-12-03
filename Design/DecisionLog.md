@@ -114,3 +114,11 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-02: Protostar systems now generate Protoplanets in every planetary orbit. Protostar and neutron systems are ineligible for jump bridges, colonies, stations, Pirate Havens and UniCom Authority. Expanded Sensor dust interference is limited to the map viewport. See [Galaxy](Galaxy.md) and [Art Direction](ArtDirection.md).
 
 - 2026-12-02: Neutron gamma beams rotate five times faster and deal one fifth of the damage per hit. The beam-edge cooldown scales with the pass interval. Visuals and exposure share the same rotation clock.
+
+- 2026-12-02: Begin random world events with two- or three-ship Outlaw station raids. Reuse local security escalation, allow lawful player intervention, and resolve on destruction or withdrawal across the system boundary. Add a Devtools trigger with a 500 SU station proximity check. See [NPCs](NPCs.md) and [Crime and Law](CrimeAndLaw.md).
+
+- 2026-12-02: Expanded ambient world events with heavy station raids, bridge raids, mid-system transport piracy and interstellar fleet battles. Event departures now use FTL before out-of-range despawn. Retained opening demands and distress calls, suppressed event security chatter, and removed generic NPC destruction notices.
+
+- 2026-12-02: Transport piracy now starts encounter timing at close contact and selects an inspection standoff, chase or duel. Transport survivors use the nearest local jump bridge. Interstellar event fleets commit to combat before event-managed withdrawal. See [NPCs](NPCs.md).
+
+- 2026-12-02: Devtools gained live world-event triggers, destroyed-wreck cleanup and player invincibility. Teleport stays active when the window closes. NPC weapon audio now muffles with distance. Interstellar battle timers start when both sides fire.

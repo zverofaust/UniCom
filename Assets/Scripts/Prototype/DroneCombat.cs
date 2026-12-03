@@ -108,23 +108,6 @@ namespace UniCom.Prototype
             engagedNpcs.Clear();npcOrders.Clear();announcedAttackers.Clear();autoAttack=false;autoAttackTarget=null;
             droneLock=null;pendingDroneLock=null;droneLockProgress=0;nextWave=0;defencePool=0;playerOrbitCommitment=0;playerInitialDefence=0;
         }
-        private void ResetCombatTesting()
-        {
-            if(ship==null||activeShipDefinition==null)return;
-            worldTraffic?.RemoveTestEnemies();
-            for(int i=recoverables.Count-1;i>=0;i--){var w=recoverables[i];if(!w.combatTestWreck)continue;if(selectedRecoverable==w)selectedRecoverable=null;if(extractionTarget==w)extractionTarget=null;if(w.visual!=null)Destroy(w.visual.gameObject);recoverables.RemoveAt(i);}
-            for(int i=directionalShots.Count-1;i>=0;i--){var shot=directionalShots[i];if(shot.owner==null||shot.owner.TestEnemy){if(shot.beamAudio!=null)shot.beamAudio.Stop();FinishShotFx(shot);directionalShots.RemoveAt(i);}}
-            directionalNpcBatteries.Clear();directionalShipId=null;playerMagazineCache.Clear();
-            ClearCombatTestState();StopTestFlight();selectedNpc=null;selectedNavigationBody=null;
-            EnsureDroneShip();
-            droneDurability.Initialize(activeShipDefinition);droneDurability.RegenerationMultiplier=PowerFactor(1);droneDurability.ShieldDamageMultiplier=ShieldDamageFactor;
-            droneStock=activeShipDefinition.OrdnanceCapacity;playerWrecked=false;
-            waveSize=Mathf.Max(1,FireControlLimit);
-            GUIUtility.hotControl=0;GUIUtility.keyboardControl=0;windowCapture=-1;draggingPanel=0;
-            combatTestDropdown=playerShipDropdown=false;
-            ship.GetComponent<ShipSpriteRuntime>()?.SetShipVisible(true);
-            Log(ShipLog.Category.Systems,"Combat test reset.");
-        }
         private void CheckPlayerDestruction()
         {
             if(playerWrecked||lifepodActive||droneDurability==null||!droneDurability.IsDestroyed)return;
@@ -274,7 +257,7 @@ namespace UniCom.Prototype
             if(n.CombatHull<=0){
                 if(playerAttributed&&worldTraffic!=null&&worldTraffic.ReportPlayerDestruction(n,ship.position,out var witness))
                     Log(ShipLog.Category.Warning,witness.Authority+" "+witness.Definition.displayName+" reported ship destruction. Wanted status updated.");
-                Log(ShipLog.Category.Warning,EnemyName(n)+" destroyed.");CreateShipWreck(n);ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);
+                CreateShipWreck(n);ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);
             }
         }
         private float PlayerFireRange=>systemPower[4]==0?0f:DirectionalRange;
@@ -360,7 +343,7 @@ namespace UniCom.Prototype
             if(IsDocked||jumpTransitActive||relativisticDriveEngaged||droneDurability==null||droneDurability.IsDestroyed){engagedNpcs.Clear();defencePool=0;}
             engagedNpcs.RemoveWhere(n=>n.HailRestrained||!DroneTargetValid(n)||ModuleActive("cloak")&&Vector3.Distance(ship.position,n.Position)>25f||Vector3.Distance(ship.position,n.Visual.position)>Mathf.Max(PlayerFireRange,n.Definition.FireControlRange*1.25f));
             if(worldTraffic!=null&&!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed)
-                foreach(var n in worldTraffic.Ships)if(!n.HailRestrained&&(n.TestEnemy&&n.TestAggressive||n.ModuleHostile||n.CombatOpponent==null&&n.Intent!=WorldTraffic.CombatIntent.Routine&&n.Intent!=WorldTraffic.CombatIntent.Escape)&&DroneTargetValid(n)&&(!ModuleActive("cloak")||Vector3.Distance(ship.position,n.Position)<=25f)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.FireRange))engagedNpcs.Add(n);
+                foreach(var n in worldTraffic.Ships)if(!n.HailRestrained&&(n.EventParticipant?n.RaidRetaliates:n.TestEnemy&&n.TestAggressive||n.ModuleHostile||n.CombatOpponent==null&&n.Intent!=WorldTraffic.CombatIntent.Routine&&n.Intent!=WorldTraffic.CombatIntent.Escape)&&DroneTargetValid(n)&&(!ModuleActive("cloak")||Vector3.Distance(ship.position,n.Position)<=25f)&&Vector3.Distance(ship.position,n.Visual.position)<=Mathf.Max(PlayerFireRange,n.FireRange))engagedNpcs.Add(n);
             if(worldTraffic!=null){
                 worldTraffic.CombatTargetAvailable=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&droneDurability!=null&&!droneDurability.IsDestroyed;
                 worldTraffic.CombatTargetVelocity=velocity;

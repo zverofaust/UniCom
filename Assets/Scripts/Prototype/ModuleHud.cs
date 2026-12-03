@@ -249,6 +249,18 @@ namespace UniCom.Prototype
             worldTraffic.PlayerCloaked=ModuleActive("cloak");
             worldTraffic.PlayerIffActive=ModuleActive("iff");
             foreach(var n in worldTraffic.Ships){
+                var transport=n.PiracyScanning?n.PiracyShadowTarget:null;
+                if(n.Visual!=null&&WorldTraffic.ContactAvailable(transport)&&transport.Visual!=null)
+                {
+                    if(!inspectionRays.TryGetValue(n,out var scan)){scan=DroneLine("Pirate cargo scan");inspectionRays[n]=scan;}
+                    scan.enabled=true;scan.positionCount=2;scan.startWidth=.2f;scan.endWidth=.5f;
+                    scan.startColor=scan.endColor=new Color(.15f,.65f,1f,.85f);
+                    Vector3 start=n.Visual.position+Vector3.up,end=transport.Visual.position+Vector3.up;
+                    Vector3 across=Vector3.Cross(Vector3.up,(end-start).normalized);
+                    scan.SetPosition(0,start);
+                    scan.SetPosition(1,end+across*(Mathf.Sin(Time.time*3f)*transport.Definition.visualLength*.35f));
+                    continue;
+                }
                 if(n.InspectionOpponent==null&&n.InspectionUntil>0&&Time.time>=n.InspectionUntil)ResolveInspection(n);
                 if(n.InspectionOpponent!=null||n.InspectionUntil<=0||!worldTraffic.PlayerInspectable){if(inspectionRays.TryGetValue(n,out var old))old.enabled=false;continue;}
                 if(!inspectionRays.TryGetValue(n,out var ray)){ray=DroneLine("PACE inspection beam");inspectionRays[n]=ray;}
@@ -261,7 +273,7 @@ namespace UniCom.Prototype
         private sealed class Recoverable
         {
             public float visualSize;
-            public bool procedural, encountered, combatTestWreck, protostarAsteroid;
+            public bool procedural, encountered, protostarAsteroid;
             public float outsideSince=-1f;
             public Transform cometTail;
             public string name,kind;
@@ -327,7 +339,7 @@ namespace UniCom.Prototype
             if(n.Definition.id=="shuttle_cherub")return;
             var w=CreateRecoverable(n.Definition.displayName+"-class wreck","wreck",n.Sprite,n.Position,n.Velocity,n.Definition.visualLength,n.Definition.CurrentMass,0);
             if(w==null)return;
-            w.combatTestWreck=n.TestEnemy;w.definition=n.Definition;w.coastUntil=Time.time+15;w.spin=InitialWreckSpin(n.Definition.visualLength);
+            w.definition=n.Definition;w.coastUntil=Time.time+15;w.spin=InitialWreckSpin(n.Definition.visualLength);
             if(n.Visual!=null)w.visual.rotation=n.Visual.rotation;
             int fires=UnityEngine.Random.Range(1,4);
             for(int i=0;i<fires;i++){
@@ -387,6 +399,24 @@ namespace UniCom.Prototype
             var wreck=CreateRecoverable(def.displayName+"-class derelict","wreck",Resources.Load<Sprite>("Ships/"+def.sprite),pos,Vector3.zero,def.visualLength,def.CurrentMass,UnityEngine.Random.Range(-2f,2f));
             if(wreck==null)return;wreck.definition=def;wreck.procedural=true;wreck.visual.rotation=Quaternion.Euler(0,UnityEngine.Random.Range(0f,360f),0);
         }
+        private void CleanupDestroyedShipWrecks()
+        {
+            for(int i=recoverables.Count-1;i>=0;i--)
+            {
+                var wreck=recoverables[i];
+                if(wreck.kind!="wreck"||wreck.procedural)continue;
+                if(wreck==towedWreck)ReleaseTow("wreck removed");
+                if(wreck==selectedRecoverable)selectedRecoverable=null;
+                if(wreck==extractionTarget)
+                {
+                    if(moduleStates.TryGetValue(extractionKind,out var state))state.active=false;
+                    extractionTarget=null;
+                }
+                if(wreck.visual!=null)Destroy(wreck.visual.gameObject);
+                recoverables.RemoveAt(i);
+            }
+        }
+
         private void TickRecoverables(float dt)
         {
             var dust=galaxy.ContainingProtostar(ship.position);

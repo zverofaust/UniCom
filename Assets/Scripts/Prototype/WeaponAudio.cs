@@ -5,7 +5,7 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private float weaponMuffling;
+        private float nextWeaponAudioUpdate;
         private readonly Dictionary<WeaponKind,AudioClip> weaponAudioClips=new Dictionary<WeaponKind,AudioClip>();
         private sealed class WeaponVoice
         {
@@ -15,23 +15,27 @@ namespace UniCom.Prototype
             public Transform follow;
             public Vector3 position,localPosition;
             public float gain;
+            public bool playerOwned;
         }
         private readonly List<WeaponVoice> weaponVoices=new List<WeaponVoice>();
         private static readonly string[] WeaponAudioNames={"flak","gauss","plasma_blaster","laser","plasma_cannon","railgun","missile","torpedo","mass_driver","particle_lance"};
         private void UpdateWeaponVoice(WeaponVoice voice)
         {
             if(voice.follow!=null)voice.position=voice.follow.TransformPoint(voice.localPosition);
-            float distance=ship==null?0:Vector3.Distance(ship.position,voice.position);
-            float attenuation=1f/(1f+Mathf.Pow(distance/100f,2));
-            voice.source.volume=voice.gain*attenuation*Mathf.Lerp(1f,.45f,weaponMuffling);
-            voice.filter.enabled=weaponMuffling>.001f;
-            voice.filter.cutoffFrequency=Mathf.Exp(Mathf.Lerp(Mathf.Log(22000f),Mathf.Log(350f),weaponMuffling));
+            float distance=voice.playerOwned||ship==null?0f:Vector3.Distance(ship.position,voice.position);
+            float scaledDistance=distance*.01f;
+            voice.source.volume=voice.gain/(1f+scaledDistance*scaledDistance);
+            float muffling=Mathf.InverseLerp(35f,650f,distance);
+            voice.filter.enabled=muffling>0f;
+            if(voice.filter.enabled)voice.filter.cutoffFrequency=22000f*Mathf.Pow(650f/22000f,muffling);
         }
         private void UpdateWeaponAudio()
         {
-            foreach(var voice in weaponVoices)if(voice.source!=null&&voice.source.isPlaying)UpdateWeaponVoice(voice);
+            if(Time.unscaledTime<nextWeaponAudioUpdate)return;
+            nextWeaponAudioUpdate=Time.unscaledTime+.075f;
+            foreach(var voice in weaponVoices)if(!voice.playerOwned&&voice.source!=null&&voice.source.isPlaying)UpdateWeaponVoice(voice);
         }
-        private AudioSource PlayWeaponAudio(WeaponKind kind,Vector3 position,Transform follow,float beamDuration)
+        private AudioSource PlayWeaponAudio(WeaponKind kind,Vector3 position,Transform follow,float beamDuration,bool playerOwned)
         {
             if(!weaponAudioClips.TryGetValue(kind,out var clip)){
                 clip=Resources.Load<AudioClip>("Audio/Weapons/weapon_"+WeaponAudioNames[(int)kind]);
@@ -53,7 +57,7 @@ namespace UniCom.Prototype
                 voice.source.playOnAwake=false;voice.source.loop=false;voice.source.spatialBlend=0;
                 weaponVoices.Add(voice);
             }
-            voice.kind=kind;voice.position=position;voice.follow=follow;
+            voice.kind=kind;voice.position=position;voice.follow=follow;voice.playerOwned=playerOwned;
             if(follow!=null)voice.localPosition=follow.InverseTransformPoint(position);
             voice.gain=kind==WeaponKind.Flak?.35f:kind==WeaponKind.Gauss?.45f:.75f;
             voice.source.clip=clip;
