@@ -469,9 +469,9 @@ namespace UniCom.Prototype
             UpdateGalacticAutopilot();
             if (relativisticDriveCharging)
             {
-                // Spool runs while sublight flight remains fully controllable.
+                // The ship coasts while spooling; manual input aborts in ReadControls.
                 // Gravity wells still prevent RD engagement.
-                if (galaxy.IsInGravityWell(ship.position)||systemPower[3]<2||systemPower[1]>0||(autoDriveSpool&&autopilotActive&&!AutopilotDriveLegSafe()))
+                if (galaxy.IsInGravityWell(ship.position)||systemPower[3]<2||(autoDriveSpool&&!autopilotActive)||(autoDriveSpool&&autopilotActive&&!AutopilotDriveLegSafe()))
                     DisengageRelativisticDrive();
                 else
                 {
@@ -549,6 +549,9 @@ namespace UniCom.Prototype
                 return;
             }
             float dt = Time.fixedDeltaTime;
+            // Re-decided every physics step by Follow or the autopilot.
+            bool wasAligning=departureAligning;
+            departureAligning=false;
             UpdateNpcTracking();
             UpdatePendingObjectInteraction();
             if (IsDocked) return;
@@ -586,25 +589,23 @@ namespace UniCom.Prototype
             // Gravity wells delay engagement; final approach cancels the request.
             if (autopilotActive && DestinationOutsideInnerRing())
                 autoSpeedDeparturePending = true;
-            // Autopilot must face its next route leg before starting FTL.
-            // Manual drive activation deliberately remains unrestricted.
+            // Autopilot cuts thrust and coasts while turning to its next route leg,
+            // then spools. Manual drive activation deliberately remains unrestricted.
             if (autopilotActive && DestinationOutsideInnerRing() && autoSpeedDeparturePending &&
                 navigationRoute.Count > 0 && !relativisticDriveEngaged &&
-                !relativisticDriveCharging && !galaxy.IsInGravityWell(ship.position) &&
-                AutopilotAlignedForFtl() && Time.time>=autoDriveRetryAfter && AutopilotDriveLegSafe(true))
+                !relativisticDriveCharging && DriveEligible() &&
+                Time.time>=autoDriveRetryAfter && AutopilotDriveLegSafe(true))
             {
-                if (systemPower[1]>0)
-                {
-                    // Keep flying the route at sublight until the player drops shields.
-                    if(!shieldWaitReported)Log(ShipLog.Category.Warning,"R-Drive waiting for shield power to be set to 0.");
-                    shieldWaitReported=true;
-                }
-                else
+                if (AutopilotAlignedForFtl())
                 {
                     ToggleRelativisticDrive();
                     autoDriveSpool=relativisticDriveCharging;
                 }
+                else departureAligning=true;
             }
+            // Coasting carried the ship out of a safe departure; fly normally before retrying.
+            else if (wasAligning && autopilotActive && !relativisticDriveEngaged && !relativisticDriveCharging)
+                autoDriveRetryAfter=Time.time+3f;
             if (relativisticDriveEngaged) autoSpeedDeparturePending = false;
             if (relativisticDriveEngaged && galaxy.IsInGravityWell(ship.position))
             {
@@ -639,6 +640,8 @@ namespace UniCom.Prototype
             }
 
             if (autopilotActive) UpdateAutopilotInputs(dt);
+            // R-Drive departure cuts thrust; normal velocity damping still applies.
+            if (departureAligning || relativisticDriveCharging) { forwardInput=lateralInput=0f; brakeInput=false; }
             // Snapshot the actual physics-step commands before Update reads the
             // keyboard again. Visuals must reflect autopilot thrust, not input polling.
             appliedForwardThrust = forwardInput;
@@ -700,13 +703,7 @@ namespace UniCom.Prototype
             if(galaxy.ContainingProtostar(ship.position)!=null)
             {Log(ShipLog.Category.Warning,"R-Drive unavailable: protoplanetary dust interference.");return;}
             if (systemPower[3]<2 || galaxy.IsInGravityWell(ship.position) || relativisticDecelerating || (autopilotActive&&!AutopilotDriveLegSafe(true))) return;
-            if (systemPower[1]>0)
-            {
-                if(!shieldBlockReported)Log(ShipLog.Category.Warning,"Set shield power to 0 to spool R-Drive.");
-                shieldBlockReported=true;
-                return;
-            }
-            // Spool immediately without requiring a stop; normal flight continues.
+            // Spool immediately without requiring a stop; the ship coasts meanwhile.
             relativisticDriveCharging = true;
             Log(ShipLog.Category.Systems,"RDrive spool initiated.");
             relativisticCountdown = (activeShipDefinition != null ? activeShipDefinition.rdSpoolTime : 5f)*SpoolFactor();
@@ -764,6 +761,9 @@ namespace UniCom.Prototype
                 if(Mathf.Abs(trim)>.01f)rotationInput=trim;
             }
             brakeInput = keyboard.spaceKey.isPressed;
+            if((departureAligning||relativisticDriveCharging)&&(HasManualMovementInput()||RightMouseSteering))
+                AbortDeparture("manual control");
+            if(keyboard.jKey.wasPressedThisFrame)ToggleManualDrive();
             if(trackingNpc!=null&&HasManualMovementInput())StopShipTracking();
             if (autopilotActive && HasManualMovementInput())
             {

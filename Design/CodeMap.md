@@ -14,7 +14,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | World events (outlaw raids, piracy, fleet battles) | WorldEvents.cs (part of the WorldTraffic class); the per-tick call is in WorldTraffic.cs |
 | Economy and stations | CommodityMarket.cs, ShipMarket.cs, StationServices.cs, StationContacts.cs, StationDocking.cs (docking, station window, standing), Bank.cs (deposits, withdrawals, bank page), IllicitActivities.cs (robbery, theft, hacking, traffic readout) |
 | Docking and transit requests | JumpBridges.cs, Wormholes.cs |
-| Navigation | NavigationAutopilot.cs, GalacticAutopilot.cs, InteractionManeuvers.cs |
+| Navigation | NavigationAutopilot.cs, GalacticAutopilot.cs, InteractionManeuvers.cs, RDriveDeparture.cs (coasting departure, manual J key) |
 | Starmap (window, zoom, pan, drawing, borders, Wanted shading, map clicks) | Starmap.cs; helpers it shares with the Sensor display are in SensorDisplay.cs |
 | Sensor display (window, filters, map drawing, interference, pan, map clicks) | Sensor.cs; NPC contacts on it are drawn by WorldTraffic.cs |
 | Target panels (selected ship, station, body, wreck; action buttons; info column of the expanded maps) | TargetPanels.cs; wreck and probe actions are also in ModuleHud.cs |

@@ -153,4 +153,6 @@ Dates approximate where prior discussions were summarized.
 
 - 2026-12-03: Owner addendum to #6: Black Market Goods Market Leads are offered only at Pirate Havens; regular stations keep leads for other commodities, and Whispers are not gated. Owner playtested.
 
+- 2026-12-03: Coast-and-align R-Drive departure (#11) supersedes the shields-at-0 requirement (#7) and the proposed automatic shield drop (#10, rejected). Owner chose a J key for manual R-Drive, straight ahead, and coasting for Follow as well. Playtest clarification: coasting means thrust is cut with normal velocity damping, not undamped drift. Owner playtested.
+
 - 2026-12-03: The player's shield power must be 0 for R-Drive spool and travel, ending the earlier deferral of spool shield vulnerability. Showing the drop-shields request on Follow, with no manual R-Drive control, accepted (#7). Owner playtested.

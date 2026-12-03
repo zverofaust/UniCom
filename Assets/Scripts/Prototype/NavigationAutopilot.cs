@@ -111,8 +111,6 @@ namespace UniCom.Prototype
         private const float FtlEngageAngle = 3f;
         private float autoDriveRetryAfter;
         private bool autoDriveSpool;
-        // Stop the shield requirement messages repeating every physics step.
-        private bool shieldWaitReported,shieldBlockReported;
 
         private void RetargetAutopilot()
         {
@@ -121,7 +119,6 @@ namespace UniCom.Prototype
             autopilotFinalApproach = false;
             autoSpeedDeparturePending = DestinationOutsideInnerRing();
             autoDriveRetryAfter=0f;
-            shieldWaitReported=false;
             if(autoSpeedDeparturePending&&galaxy.IsInGravityWell(ship.position))
                 Log(ShipLog.Category.Systems,"R-Drive unavailable due to nearby gravity well. Moving to a clear area at sublight speed.");
             navigationRoute.Clear();

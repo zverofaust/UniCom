@@ -128,7 +128,7 @@ namespace UniCom.Prototype
         private void StartNpcTracking(WorldTraffic.Npc n,bool follow)
         {
             if(!CombatTargetValid(n))return;
-            trackingNpc=n;continuousFollow=follow;followDrive=false;shieldBlockReported=false;
+            trackingNpc=n;continuousFollow=follow;followDrive=false;
             followAngle=Random.Range(-35f,35f);followDistance=Mathf.Max(50f,n.Definition.visualLength+activeShipDefinition.visualLength)+Random.Range(0f,30f);
             if(relativisticDriveEngaged||relativisticDriveCharging)DisengageRelativisticDrive();
             autopilotActive=false;galacticAutopilot=false;autoSpeedDeparturePending=false;
@@ -143,7 +143,14 @@ namespace UniCom.Prototype
             Vector3 delta=goal-ship.position;delta.y=0;
             if(continuousFollow){
                 bool leadCharging=trackingNpc.ChargeProgress>0;
-                if((leadCharging||trackingNpc.Relativistic)&&!followDrive&&!relativisticDriveEngaged&&!relativisticDriveCharging&&Time.time>=autoDriveRetryAfter){
+                if((leadCharging||trackingNpc.Relativistic)&&!followDrive&&!relativisticDriveEngaged&&!relativisticDriveCharging&&Time.time>=autoDriveRetryAfter&&DriveEligible()){
+                    // Coast while turning to the leader's heading, then spool.
+                    float turn=Vector3.SignedAngle(ship.forward,heading,Vector3.up);
+                    if(Mathf.Abs(turn)>FtlEngageAngle||Mathf.Abs(angularVelocity)>=2f){
+                        departureAligning=true;
+                        rotationInput=Mathf.Clamp(turn/30f,-1,1);
+                        return;
+                    }
                     ToggleRelativisticDrive();followDrive=relativisticDriveCharging;
                 }
                 if(followDrive&&relativisticDriveCharging){
