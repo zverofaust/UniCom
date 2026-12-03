@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: b13cc4e8047297344b14a66da48af0af
+guid: 532f22a048351ee4f8fbad87ba2f18dc
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 4335381986949415842
-    second: GreenGiant_04-512x512_0
+      213: -8574495904494300892
+    second: YellowGiant_1_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,7 +100,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: GreenGiant_04-512x512_0
+      name: YellowGiant_1_0
       rect:
         serializedVersion: 2
         x: 0
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 2a34fb182fe5a2c30800000000000000
-      internalID: 4335381986949415842
+      spriteID: 421539c8765410980800000000000000
+      internalID: -8574495904494300892
       vertices: []
       indices: 
       edges: []

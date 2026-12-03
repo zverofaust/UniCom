@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 30c8d73b9f74ac14590d9b869288bcf7
+guid: e388aab8d66730a4d8a521cdba5433d4
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 3914986561840033950
-    second: BlueGiant_05-512x512_0
+      213: 3218614473056273632
+    second: BlueGiant_1_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,7 +100,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: BlueGiant_05-512x512_0
+      name: BlueGiant_1_0
       rect:
         serializedVersion: 2
         x: 0
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: e9037e61983d45630800000000000000
-      internalID: 3914986561840033950
+      spriteID: 0e4437f6fc0daac20800000000000000
+      internalID: 3218614473056273632
       vertices: []
       indices: 
       edges: []
