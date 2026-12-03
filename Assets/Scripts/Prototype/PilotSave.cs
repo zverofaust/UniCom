@@ -27,6 +27,8 @@ namespace UniCom.Prototype
         public SavedShip shipState;
         public SavedLaw lawState;
         public SavedWorld worldState;
+        // Describes the galaxy the seed produced when saving. Empty in older saves.
+        public string galaxyFingerprint;
 
         // Rejects empty, damaged or newer-format saves.
         public bool IsUsable()
@@ -237,6 +239,46 @@ namespace UniCom.Prototype
         public double hackReady;
         public string robResult;
         public string theftResult;
+    }
+
+    // A short summary of a generated galaxy, to notice when the same seed no longer produces the same one.
+    public sealed class GalaxyFingerprint
+    {
+        // Raise this only if what goes into the summary changes. Different schemes are not compared.
+        private const string Scheme = "1:";
+        private ulong hash = 14695981039346656037UL;
+
+        public void Add(int value)
+        {
+            for (int shift = 0; shift < 32; shift += 8) AddByte((byte)(value >> shift));
+        }
+
+        public void Add(string text)
+        {
+            string value = text ?? "";
+            Add(value.Length);
+            foreach (char character in value) Add((int)character);
+        }
+
+        public override string ToString()
+        {
+            return Scheme + hash.ToString("x16");
+        }
+
+        // True when the two agree, or when there is nothing comparable to judge by.
+        public static bool Matches(string saved, string current)
+        {
+            if (string.IsNullOrEmpty(saved) || !saved.StartsWith(Scheme, StringComparison.Ordinal)) return true;
+            return saved == current;
+        }
+
+        private void AddByte(byte value)
+        {
+            unchecked
+            {
+                hash = (hash ^ value) * 1099511628211UL;
+            }
+        }
     }
 
     // Why the latest saved file cannot be opened.

@@ -20,6 +20,7 @@ namespace UniCom.Prototype
         private bool saveFailureReported;
         // Stays set if resuming fails part way, so a half-restored pilot never overwrites the save.
         private bool savingBlocked;
+        private string galaxyFingerprint;
 
         private IPilotStore PilotStore
         {
@@ -98,20 +99,28 @@ namespace UniCom.Prototype
 
         private void ChooseNewPilot()
         {
-            if(savedShipMissing)
+            if(savedShipMissing&&!TryKeepSavedPilot(out string failure))
             {
-                try
-                {
-                    PilotStore.KeepCurrent();
-                }
-                catch(System.Exception error) when(error is IOException||error is System.UnauthorizedAccessException)
-                {
-                    Debug.LogWarning("UniCom: could not keep a copy of the saved pilot: "+error.Message);
-                    savedPilotError="A copy of this pilot could not be made, so nothing has been changed. "+error.Message;
-                    return;
-                }
+                savedPilotError="A copy of this pilot could not be made, so nothing has been changed. "+failure;
+                return;
             }
             newPilotChosen=true;
+        }
+
+        private bool TryKeepSavedPilot(out string failure)
+        {
+            failure="";
+            try
+            {
+                PilotStore.KeepCurrent();
+                return true;
+            }
+            catch(System.Exception error) when(error is IOException||error is System.UnauthorizedAccessException)
+            {
+                Debug.LogWarning("UniCom: could not keep a copy of the saved pilot: "+error.Message);
+                failure=error.Message;
+                return false;
+            }
         }
 
         private void ContinueSavedPilot()
@@ -125,6 +134,10 @@ namespace UniCom.Prototype
             savingBlocked=true;
             StartGalaxy();
             if(!galaxyStarted)return;
+            galaxyFingerprint=FingerprintGalaxy();
+            bool galaxyChanged=!GalaxyFingerprint.Matches(save.galaxyFingerprint,galaxyFingerprint);
+            // Keep the old save before anything restored into a different galaxy can replace it.
+            bool safeToSave=!galaxyChanged||TryKeepSavedPilot(out _);
             // StartGalaxy resets these for a new game, so restore them afterwards.
             marketTime=save.clock;
             playerCredits=save.shipCredits;
@@ -135,10 +148,21 @@ namespace UniCom.Prototype
             if(save.version>=PilotSave.ShipVersion)RestoreShip(save.shipState);
             if(save.version>=PilotSave.LawVersion&&save.lawState!=null&&worldTraffic!=null)worldTraffic.RestoreLaw(save.lawState);
             if(world!=null)RestoreHackSession(world);
-            savingBlocked=false;
-            autosaveActive=true;
+            savingBlocked=!safeToSave;
+            autosaveActive=safeToSave;
             nextAutosave=Time.unscaledTime+AutosaveSeconds;
             Log(ShipLog.Category.Systems,"Saved pilot resumed.");
+            if(galaxyChanged)ReportChangedGalaxy(safeToSave);
+        }
+
+        private void ReportChangedGalaxy(bool copyKept)
+        {
+            string outcome=copyKept
+                ?"A copy of the old save was kept."
+                :"A copy could not be made, so autosave is off for this session.";
+            string message="The galaxy has changed since this pilot was saved. Position, discoveries or station records may be wrong. "+outcome;
+            Debug.LogWarning("UniCom: "+message);
+            Log(ShipLog.Category.Warning,message);
         }
 
         private void UpdateAutosave()
@@ -181,7 +205,8 @@ namespace UniCom.Prototype
                 standingHundredths=FederationStandingTenths,
                 shipState=CaptureShip(),
                 lawState=worldTraffic==null?new SavedLaw{iffSystem=-1}:worldTraffic.CaptureLaw(),
-                worldState=CaptureWorld()
+                worldState=CaptureWorld(),
+                galaxyFingerprint=galaxyFingerprint??(galaxyFingerprint=FingerprintGalaxy())
             };
         }
 

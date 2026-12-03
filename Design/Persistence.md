@@ -50,6 +50,13 @@ Resume rules chosen during implementation, **awaiting owner review**:
 - Looking at the screen and then closing the game changes no save file.
 - To return to a kept copy, close the game and rename it to `pilot.json`.
 
+## Noticing galaxy changes
+**IMPLEMENTED in source (2026-12-03), awaiting Unity playtest.**
+- Each save records a fingerprint of the generated galaxy: every body's list position, kind, name, system and rounded position (`FingerprintGalaxy` in `SavingWorld.cs`).
+- On Continue, a different fingerprint means a copy of the old save is kept, a warning is written to the ship log and the Unity Console, and the pilot still resumes. If the copy cannot be made, autosave is off for that session.
+- Saves made before this have no fingerprint and are not checked.
+- This detects a change; it does not repair or convert the save. How to handle deliberate generation changes is still open.
+
 ## Approved
 - **APPROVED (2026-12-02): the pilot resumes where they disconnected**, whether in open space, docked at a station or elsewhere.
 - **APPROVED (2026-12-02): autosave only.** No manual save and load.
@@ -60,7 +67,7 @@ Close the game and resume the same pilot in the same universe, in a form a persi
 
 ## Proposed approach
 - One versioned data model, separate from the game objects and from the screen code, written as a local JSON file in Unity's persistent data folder.
-- Save the galaxy seed plus changes, not the whole galaxy. Generation changes can then alter an existing universe, so the save records a version number.
+- Save the galaxy seed plus changes, not the whole galaxy. Generation changes can then alter an existing universe, so the save records a galaxy fingerprint (see Noticing galaxy changes).
 - All reading and writing goes through one storage interface so a server can replace the local file later.
 - Write to a temporary file and then swap it in, keeping one previous copy.
 

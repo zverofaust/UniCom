@@ -9,6 +9,22 @@ namespace UniCom.Prototype
     // Saving and restoring discovery, station markets and illicit cooldowns. See Design/Persistence.md.
     public sealed partial class SpaceMovementPrototype
     {
+        // Covers what saved data points at: each body's place in the list, name, system and position.
+        private string FingerprintGalaxy()
+        {
+            var fingerprint=new GalaxyFingerprint();
+            fingerprint.Add(galaxy.Bodies.Count);
+            foreach(GalaxyChunkPrototype.Body body in galaxy.Bodies)
+            {
+                fingerprint.Add((int)body.Kind);
+                fingerprint.Add(body.Name);
+                fingerprint.Add(body.SystemIndex);
+                fingerprint.Add(Mathf.RoundToInt(body.Position.x));
+                fingerprint.Add(Mathf.RoundToInt(body.Position.z));
+            }
+            return fingerprint.ToString();
+        }
+
         private SavedWorld CaptureWorld()
         {
             return new SavedWorld

@@ -134,3 +134,7 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-03: Saving stage 3 (discovery, station markets, illicit cooldowns) authorized and implemented in source, completing the four planned saving stages. Unity verification pending. See [Persistence](Persistence.md).
 
 - 2026-12-03: Protection against silently replacing a save authorized ("warn, and keep the original untouched") and implemented in source for damaged saves, newer-format saves and saves with an unavailable ship. Unity verification pending. See [Persistence](Persistence.md).
+
+- 2026-12-03: Detection of galaxy generation changes authorized and implemented in source as an automatic galaxy fingerprint rather than a hand-maintained version number (implementation choice). Unity verification pending. See [Persistence](Persistence.md).
+
+- 2026-12-03: Owner requested a readout of the current galaxy seed, with a copy control, at the top of the developer tools menu. Implemented in source; Unity verification pending.
