@@ -138,3 +138,6 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-03: Detection of galaxy generation changes authorized and implemented in source as an automatic galaxy fingerprint rather than a hand-maintained version number (implementation choice). Unity verification pending. See [Persistence](Persistence.md).
 
 - 2026-12-03: Owner requested a readout of the current galaxy seed, with a copy control, at the top of the developer tools menu. Implemented in source; Unity verification pending.
+
+- 2026-12-03: GitHub Issues adopted as the backlog for owner-requested work. Claude commits, one commit per issue or request, after the owner has playtested; the owner pushes.
+
