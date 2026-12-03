@@ -12,8 +12,10 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Docking and transit requests | JumpBridges.cs, Wormholes.cs |
 | Navigation | NavigationAutopilot.cs, GalacticAutopilot.cs, InteractionManeuvers.cs |
 | Starmap (window, zoom, pan, drawing, borders, Wanted shading, map clicks) | Starmap.cs; helpers it shares with the Sensor display are in SensorDisplay.cs |
-| Sensor display, selection, target panels | SensorDisplay.cs |
-| Hail (surrender, takings, rumours) | Hail.cs; the buttons that open it and the check that closes it are in SensorDisplay.cs |
+| Sensor display (window, filters, map drawing, interference, pan, map clicks) | Sensor.cs; NPC contacts on it are drawn by WorldTraffic.cs |
+| Target panels (selected ship, station, body, wreck; action buttons; info column of the expanded maps) | TargetPanels.cs; wreck and probe actions are also in ModuleHud.cs |
+| Ship follow, cargo window, player status card, world clicks and markers, panel dragging, shared map drawing helpers | SensorDisplay.cs (the name is historical) |
+| Hail (surrender, takings, rumours) | Hail.cs; the buttons that open it and the check that closes it are in TargetPanels.cs |
 | Developer tools (remove for production) | Devtools.cs; freecam is still in SpaceMovementPrototype.cs. TeleportTo stays in SensorDisplay.cs because TransWarp uses it |
 | HUD and windows | UnifiedHud.cs, ModuleHud.cs, WindowManager.cs |
 | Galaxy generation | GalaxyChunkPrototype.cs, JumpNetworkPrototype.cs |
@@ -26,7 +28,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 
 ## PROPOSED split order
 Each step only moves code, changes no behaviour, and is playtested before the next.
-1. SensorDisplay.cs: ~~Devtools~~ (moved 2026-12-02); ~~Hail~~ (moved 2026-12-02); ~~Starmap~~ (moved 2026-12-02); then Sensor; then target panels.
+1. SensorDisplay.cs: ~~Devtools~~ (moved 2026-12-02); ~~Hail~~ (moved 2026-12-02); ~~Starmap~~ (moved 2026-12-02); ~~Sensor~~ (moved 2026-12-02); ~~target panels~~ (moved 2026-12-02). This completes the planned SensorDisplay.cs split.
 2. WorldTraffic.cs: world events; then security and crime; then NPC combat and movement.
 3. StationDocking.cs: bank; then illicit activities.
 4. Later: turn self-contained areas (market, bank, Standing) into their own classes. This also prepares for [Persistence](Persistence.md).
