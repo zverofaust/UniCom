@@ -114,6 +114,7 @@ namespace UniCom.Prototype
             var renderer = visual.AddComponent<SpriteRenderer>();
             renderer.sprite = artwork;
             renderer.color = Color.white;
+            DiffuseSpriteShadow.RefreshReceiver(renderer);
             gate.ArtworkVisual = visual.transform;
             gate.ArtworkSprite = artwork;
             gateAnimations.Add(new GateAnimation { Body = gate, Renderer = renderer, Frames = frames, Phase = (int)(hash % (uint)frames.Length) });

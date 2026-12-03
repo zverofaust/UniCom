@@ -24,6 +24,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Saving (autosave, resume prompt, save file) | Saving.cs (game hook-up), SavingShip.cs (ship, cargo, position), SavingLaw.cs (Wanted, alerts, IFF), SavingWorld.cs (discovery, markets, cooldowns), PilotSave.cs (saved data and file storage); see [Persistence](Persistence.md) |
 | HUD and windows | UnifiedHud.cs, ModuleHud.cs, WindowManager.cs |
 | Galaxy generation | GalaxyChunkPrototype.cs, JumpNetworkPrototype.cs |
+| Planet artwork | PlanetSurface.cs (materials), Assets/Shaders/PlanetSurface.cginc (spin and defocus), DiffuseSpriteShadow.cs (contact shadows and where ship shadows may fall) |
 | Ships and equipment | ShipDefinition.cs, ShipUpgrades.cs, ShipModules.cs, ModuleDefinition.cs |
 
 ## Rules for new code

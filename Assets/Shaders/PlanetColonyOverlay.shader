@@ -11,6 +11,7 @@ Shader "UniCom/Planet Colony Overlay"
         _ColonyCount ("Colony Level", Range(0,5)) = 0
         _OverlayStrength ("Overlay Strength", Range(0,1)) = 0.55
         _Color ("Tint", Color) = (1,1,1,1)
+        _Defocus ("Defocus Strength", Range(0,1)) = 1
     }
     SubShader
     {
@@ -25,10 +26,12 @@ Shader "UniCom/Planet Colony Overlay"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma target 3.0
             #include "UnityCG.cginc"
+            #include "PlanetSurface.cginc"
             sampler2D _MainTex, _Colony1, _Colony2, _Colony3, _Colony4, _Colony5;
             fixed4 _Color;
-            float _ColonyCount, _OverlayStrength;
+            float _ColonyCount, _OverlayStrength, _Defocus;
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
             v2f vert(appdata v)
@@ -61,13 +64,16 @@ Shader "UniCom/Planet Colony Overlay"
             }
             fixed4 frag(v2f i) : SV_Target
             {
-                fixed4 planet = tex2D(_MainTex, i.uv) * i.color;
+                // Terrain and colonies turn together under the fixed day/night mask.
+                float2 uv = PlanetSpinUV(i.uv);
+                float blur = PlanetBlurRadius(length(i.uv - .5), PLANET_LIMB, _Defocus);
+                fixed4 planet = PlanetBlur(_MainTex, uv, blur) * i.color;
                 fixed3 rgb = planet.rgb;
-                if (_ColonyCount >= 1) rgb = ApplyOverlay(rgb, tex2D(_Colony1, i.uv));
-                if (_ColonyCount >= 2) rgb = ApplyOverlay(rgb, tex2D(_Colony2, i.uv));
-                if (_ColonyCount >= 3) rgb = ApplyOverlay(rgb, tex2D(_Colony3, i.uv));
-                if (_ColonyCount >= 4) rgb = ApplyOverlay(rgb, tex2D(_Colony4, i.uv));
-                if (_ColonyCount >= 5) rgb = ApplyOverlay(rgb, tex2D(_Colony5, i.uv));
+                if (_ColonyCount >= 1) rgb = ApplyOverlay(rgb, PlanetBlur(_Colony1, uv, blur));
+                if (_ColonyCount >= 2) rgb = ApplyOverlay(rgb, PlanetBlur(_Colony2, uv, blur));
+                if (_ColonyCount >= 3) rgb = ApplyOverlay(rgb, PlanetBlur(_Colony3, uv, blur));
+                if (_ColonyCount >= 4) rgb = ApplyOverlay(rgb, PlanetBlur(_Colony4, uv, blur));
+                if (_ColonyCount >= 5) rgb = ApplyOverlay(rgb, PlanetBlur(_Colony5, uv, blur));
                 return fixed4(rgb, planet.a);
             }
             ENDCG

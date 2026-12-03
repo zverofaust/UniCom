@@ -5,7 +5,7 @@ using UnityEngine;
 namespace UniCom.Prototype
 {
     /// <summary>Deterministic, single-chunk galaxy data and simple circular collision.</summary>
-    public sealed class GalaxyChunkPrototype
+    public sealed partial class GalaxyChunkPrototype
     {
         public enum BodyKind { Star, RockyPlanet, GasGiant, Moon, Station, JumpBridge, Wormhole }
         // Organizational identity within the Pirate faction, never a separate
@@ -215,7 +215,7 @@ namespace UniCom.Prototype
             public Sprite ArtworkSprite;
             public SpriteRenderer ShadowRenderer;
             public SpriteRenderer ColonyLightsRenderer;
-            public Material ColonySurfaceMaterial;
+            public Material SurfaceMaterial;
             public Material ColonyLightsMaterial;
             public Vector3 Position;
             public float Radius;
@@ -834,7 +834,7 @@ namespace UniCom.Prototype
             var renderer = body.ArtworkVisual.GetComponent<SpriteRenderer>();
             if (renderer == null) return;
             body.ArtworkSprite = sprite;
-            renderer.sprite = sprite;
+            renderer.sprite = FullRect(sprite);
             float size = Mathf.Max(0.01f, Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y));
             body.ArtworkVisual.localScale = Vector3.one * (2f * body.Radius / size);
             if (body.ShadowRenderer != null && artCatalog.shadingMask != null)
@@ -844,7 +844,7 @@ namespace UniCom.Prototype
                 body.ShadowRenderer.transform.localScale = Vector3.one * (size / maskSize);
             }
             if (body.ColonyLightsRenderer != null)
-                body.ColonyLightsRenderer.sprite = sprite;
+                body.ColonyLightsRenderer.sprite = FullRect(sprite);
         }
 
         public void SetColonyLevel(Body body, int level)
@@ -873,8 +873,8 @@ namespace UniCom.Prototype
             colonyEmissionStrength = Mathf.Clamp01(emissionStrength);
             foreach (var body in Bodies)
             {
-                if (body.ColonySurfaceMaterial != null)
-                    body.ColonySurfaceMaterial.SetFloat("_OverlayStrength", colonyOverlayStrength);
+                if (body.SurfaceMaterial != null)
+                    body.SurfaceMaterial.SetFloat("_OverlayStrength", colonyOverlayStrength);
                 if (body.ColonyLightsMaterial != null)
                     body.ColonyLightsMaterial.SetFloat("_LightStrength", colonyEmissionStrength);
                 if (body.ColonyLightsRenderer != null)
@@ -890,27 +890,16 @@ namespace UniCom.Prototype
             if (body.ArtworkVisual == null || body.ArtworkSprite == null ||
                 artCatalog == null || artCatalog.colonyLevels == null) return;
             var planetRenderer = body.ArtworkVisual.GetComponent<SpriteRenderer>();
-            if (planetRenderer == null) return;
-            if (body.ColonySurfaceMaterial == null)
-            {
-                Shader shader = Shader.Find("UniCom/Planet Colony Overlay");
-                if (shader == null)
-                {
-                    Debug.LogError("Missing UniCom/Planet Colony Overlay shader.");
-                    return;
-                }
-                body.ColonySurfaceMaterial = new Material(shader);
-            }
-            body.ColonySurfaceMaterial.SetFloat("_ColonyCount", body.ColonyLevel);
-            body.ColonySurfaceMaterial.SetFloat("_OverlayStrength", colonyOverlayStrength);
+            if (planetRenderer == null || body.SurfaceMaterial == null) return;
+            body.SurfaceMaterial.SetFloat("_ColonyCount", body.ColonyLevel);
+            body.SurfaceMaterial.SetFloat("_OverlayStrength", colonyOverlayStrength);
             for (int level = 1; level <= 5; level++)
             {
                 Sprite overlay = level <= artCatalog.colonyLevels.Length
                     ? artCatalog.colonyLevels[level - 1] : null;
                 if (overlay != null)
-                    body.ColonySurfaceMaterial.SetTexture("_Colony" + level, overlay.texture);
+                    body.SurfaceMaterial.SetTexture("_Colony" + level, overlay.texture);
             }
-            planetRenderer.sharedMaterial = body.ColonySurfaceMaterial;
 
             if (body.ColonyLightsMaterial == null)
             {
@@ -939,9 +928,10 @@ namespace UniCom.Prototype
                 body.ColonyLightsRenderer = lights.AddComponent<SpriteRenderer>();
                 body.ColonyLightsRenderer.sortingOrder = planetRenderer.sortingOrder + 2;
             }
-            body.ColonyLightsRenderer.sprite = body.ArtworkSprite;
+            body.ColonyLightsRenderer.sprite = FullRect(body.ArtworkSprite);
             body.ColonyLightsRenderer.sharedMaterial = body.ColonyLightsMaterial;
             body.ColonyLightsRenderer.enabled = body.ColonyLevel > 0 && colonyEmissionStrength > 0f;
+            RefreshDefocus(body);
         }
 
         private int RollColonyLevel(Body body)
@@ -1086,7 +1076,11 @@ namespace UniCom.Prototype
                     }
                     if (protoplanetMaterial != null) renderer.sharedMaterial = protoplanetMaterial;
                 }
-                if(IsOffsetPlanet(kind))renderer.sortingOrder=-100;
+                if(IsOffsetPlanet(kind))
+                {
+                    renderer.sortingOrder=-100;
+                    ApplyPlanetSurface(body,renderer);
+                }
                 if(kind==BodyKind.Station)DiffuseSpriteShadow.RefreshStation(renderer);
                 if (kind != BodyKind.Star && kind != BodyKind.Station && body.PlanetClass != ProtoplanetClass &&
                     artCatalog != null && artCatalog.shadingMask != null)

@@ -14,7 +14,9 @@ Shader "UniCom/Protoplanet"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma target 3.0
             #include "UnityCG.cginc"
+            #include "Assets/Shaders/PlanetSurface.cginc"
 
             sampler2D _MainTex;
 
@@ -28,13 +30,6 @@ Shader "UniCom/Protoplanet"
                 o.uv = v.uv;
                 o.color = v.color;
                 return o;
-            }
-
-            float2 Rotate(float2 p, float angle)
-            {
-                float s, c;
-                sincos(angle, s, c);
-                return float2(c*p.x-s*p.y, s*p.x+c*p.y);
             }
 
             float Hash(float2 p)
@@ -63,15 +58,17 @@ Shader "UniCom/Protoplanet"
                 // its limb moves the painted dust and debris without winding them up.
                 float outsideLimb = smoothstep(.33,.44,r);
                 float shear = .20*sin(time*.023+(r-.33)*17) - .20*sin((r-.33)*17);
-                float2 artUV = Rotate(p,-time*.026+outsideLimb*shear)+.5;
-                float4 art = tex2D(_MainTex,artUV);
-                float2 inside = step(0,artUV)*step(artUV,1);
-                art.a *= inside.x*inside.y;
+                float2 artUV = PlanetRotate(p,-time*PLANET_SPIN_SPEED+outsideLimb*shear)+.5;
+                // The globe defocuses toward its limb (about .33 here); the painted
+                // dust and debris beyond it return to the slight central softness.
+                float blur = lerp(PlanetBlurRadius(r,.33,1), PlanetBlurRadius(0,.33,1),
+                    smoothstep(.33,.40,r));
+                float4 art = PlanetBlur(_MainTex,artUV,blur);
 
                 // Two softly masked, elongated noise fields drift around the globe.
-                float2 flow = Rotate(p,-time*.044+r*13);
+                float2 flow = PlanetRotate(p,-time*.044+r*13);
                 float broad = Noise(flow*10+float2(r*22,0));
-                float fine = Noise(Rotate(p,-time*.058+r*19)*23+float2(0,r*36));
+                float fine = Noise(PlanetRotate(p,-time*.058+r*19)*23+float2(0,r*36));
                 float envelope = smoothstep(.32,.36,r)*(1-smoothstep(.43,.495,r));
                 float wisps = envelope*.16*smoothstep(.46,.82,.64*broad+.36*fine);
                 float3 dustColor = float3(.48,.25,.13);

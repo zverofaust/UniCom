@@ -4,9 +4,11 @@ namespace UniCom.Prototype
 {
     // Cosmetic soft contact shadow. One cached texture for every hull and station.
     // The shadow is a child of the artwork, not a physical object.
+    // Ship shadows show only inside the outlines of stations and jump bridges.
     public sealed class DiffuseSpriteShadow : MonoBehaviour
     {
         private const string ShadowName = "Diffuse Contact Shadow";
+        private const string ReceiverName = "Ship Shadow Receiver";
         private static Sprite sharedSprite, shipShadowSprite;
         private SpriteRenderer source, shadow;
         private Sprite lastSprite;
@@ -85,6 +87,24 @@ namespace UniCom.Prototype
             var renderer = EnsureShadow(artwork,false);
             Fit(artwork, renderer,false);
             MatchVisibility(artwork, renderer,false);
+            RefreshReceiver(artwork);
+        }
+
+        // Marks this artwork's outline as a place ship shadows may fall.
+        // Call again whenever the picture changes.
+        public static void RefreshReceiver(SpriteRenderer artwork)
+        {
+            if(artwork==null)return;
+            var existing=artwork.transform.Find(ReceiverName);
+            SpriteMask mask=existing!=null?existing.GetComponent<SpriteMask>():null;
+            if(mask==null)
+            {
+                var obj=new GameObject(ReceiverName);
+                obj.transform.SetParent(artwork.transform,false);
+                mask=obj.AddComponent<SpriteMask>();
+                mask.alphaCutoff=.35f;
+            }
+            mask.sprite=artwork.sprite;
         }
 
         public static void AttachShip(SpriteRenderer artwork)
@@ -94,6 +114,7 @@ namespace UniCom.Prototype
             if (component == null) component = artwork.gameObject.AddComponent<DiffuseSpriteShadow>();
             component.source = artwork;
             component.shadow = EnsureShadow(artwork,true);
+            component.shadow.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
             component.lastSprite = null;
             component.Sync();
         }

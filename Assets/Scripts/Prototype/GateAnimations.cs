@@ -78,6 +78,7 @@ namespace UniCom.Prototype
                 var frame=gate.Frames[(tick+gate.Phase)%gate.Frames.Length];
                 if(gate.Renderer.sprite==frame) continue;
                 gate.Renderer.sprite=frame;
+                DiffuseSpriteShadow.RefreshReceiver(gate.Renderer);
                 gate.Body.ArtworkSprite=frame;
                 float size = Mathf.Max(.01f, Mathf.Max(frame.bounds.size.x,frame.bounds.size.y));
                 gate.Renderer.transform.localScale = Vector3.one * (56f/size);

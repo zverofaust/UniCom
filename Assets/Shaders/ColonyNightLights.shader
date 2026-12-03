@@ -10,6 +10,7 @@ Shader "UniCom/Colony Night Lights"
         _Colony5 ("Colony 5", 2D) = "black" {}
         _ColonyCount ("Colony Level", Range(0,5)) = 0
         _LightStrength ("Night Light Strength", Range(0,1)) = 0.25
+        _Defocus ("Defocus Strength", Range(0,1)) = 1
     }
     SubShader
     {
@@ -24,9 +25,11 @@ Shader "UniCom/Colony Night Lights"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma target 3.0
             #include "UnityCG.cginc"
+            #include "PlanetSurface.cginc"
             sampler2D _MainTex, _Colony1, _Colony2, _Colony3, _Colony4, _Colony5;
-            float _ColonyCount, _LightStrength;
+            float _ColonyCount, _LightStrength, _Defocus;
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
             v2f vert(appdata v)
@@ -45,13 +48,25 @@ Shader "UniCom/Colony Night Lights"
             }
             fixed4 frag(v2f i) : SV_Target
             {
+                // Same spin and defocus as the surface. Each point is thresholded
+                // before averaging, so small lights soften instead of vanishing.
+                float2 uv = PlanetSpinUV(i.uv);
+                float blur = PlanetBlurRadius(length(i.uv - .5), PLANET_LIMB, _Defocus);
                 fixed3 light = 0;
-                if (_ColonyCount >= 1) light += Lights(tex2D(_Colony1, i.uv));
-                if (_ColonyCount >= 2) light += Lights(tex2D(_Colony2, i.uv));
-                if (_ColonyCount >= 3) light += Lights(tex2D(_Colony3, i.uv));
-                if (_ColonyCount >= 4) light += Lights(tex2D(_Colony4, i.uv));
-                if (_ColonyCount >= 5) light += Lights(tex2D(_Colony5, i.uv));
-                light *= _LightStrength * tex2D(_MainTex, i.uv).a;
+                float total = 0;
+                [loop]
+                for (int tap = 0; tap < PLANET_TAPS; tap++)
+                {
+                    float2 at = uv + PlanetTapOffset(tap) * blur;
+                    float weight = PlanetTapWeight(tap);
+                    total += weight;
+                    if (_ColonyCount >= 1) light += Lights(PlanetSample(_Colony1, at)) * weight;
+                    if (_ColonyCount >= 2) light += Lights(PlanetSample(_Colony2, at)) * weight;
+                    if (_ColonyCount >= 3) light += Lights(PlanetSample(_Colony3, at)) * weight;
+                    if (_ColonyCount >= 4) light += Lights(PlanetSample(_Colony4, at)) * weight;
+                    if (_ColonyCount >= 5) light += Lights(PlanetSample(_Colony5, at)) * weight;
+                }
+                light *= _LightStrength * PlanetBlur(_MainTex, uv, blur).a / total;
                 return fixed4(light, 1);
             }
             ENDCG
