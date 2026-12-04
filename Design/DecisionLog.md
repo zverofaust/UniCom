@@ -181,3 +181,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-04 (#36): supplied commodity and station artwork replaces the procedural icons. Owner playtested.
 - 2026-12-04 (#37): muzzles firing together deal 75% of weapon damage each, superseding split damage. Owner playtested.
 - 2026-12-04 (#38): 360-degree missile and torpedo launchers launch toward their target. Owner playtested.
+- 2026-12-04 (#39): one red arrow per off-screen selected hostile; direction arrows are clickable. Owner playtested.

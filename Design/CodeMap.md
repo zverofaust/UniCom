@@ -24,6 +24,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Random encounters (handler, template, hail options) | Encounters.cs, EncounterShips.cs (shared ship behaviour); see [Encounters](Encounters.md) |
 | Distress calls (stranded hauler, UniCom sting, bandit trap) | AssistanceEvents.cs (encounters, part of the WorldTraffic class) |
 | Hostile brackets, player missile lock and its ring | TargetRings.cs |
+| Clicking off-screen direction arrows | DirectionArrows.cs; drawing is in SensorDisplay.cs |
 | Commodity and station type icons | CommodityIcons.cs, Assets/Resources/CommodityIcons |
 | Developer tools (remove for production) | Devtools.cs; freecam is still in SpaceMovementPrototype.cs. TeleportTo stays in SensorDisplay.cs because TransWarp uses it |
 | Saving (autosave, resume prompt, save file) | Saving.cs (game hook-up), SavingShip.cs (ship, cargo, position), SavingLaw.cs (Wanted, alerts, IFF), SavingWorld.cs (discovery, markets, cooldowns), PilotSave.cs (saved data and file storage); see [Persistence](Persistence.md) |

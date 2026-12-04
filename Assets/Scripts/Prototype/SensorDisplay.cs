@@ -672,26 +672,26 @@ namespace UniCom.Prototype
             if(!UnifiedFlight||hudEditing||jumpTransitActive||viewCamera==null||ship==null||radarPixel==null)return;
             Rect viewport=new Rect(0,PlayerStatusTopInset,Screen.width,Mathf.Max(0,Screen.height-HudHeight-PlayerStatusTopInset));
             if(viewport.width<80||viewport.height<80)return;
+            BeginDirectionArrows();
             float rangeSquared=BaseSensorRange*BaseSensorRange;
-            Color hostile=new Color(1f,.22f,.22f,.95f);
-            bool selectedHostile=false;
             if(worldTraffic!=null)
                 foreach(var npc in worldTraffic.Ships){
                     if(!ShipContactAvailable(npc)||!SensorHostile(npc))continue;
                     Vector3 point=NpcPosition(npc);
                     if((point-ship.position).sqrMagnitude>rangeSquared)continue;
-                    if(npc==selectedNpc){selectedHostile=true;continue;}
-                    DrawOffscreenChevron(viewport,point,npc.Definition.visualLength*.5f,hostile,false);
+                    if(npc==selectedNpc)continue;
+                    DrawOffscreenChevron(viewport,point,npc.Definition.visualLength*.5f,HostileBracketColor,npc);
                 }
-            if(ProbeSelected)DrawOffscreenChevron(viewport,probePosition,0f,Color.white,false);
-            else if(selectedRecoverable!=null)DrawOffscreenChevron(viewport,selectedRecoverable.position,0f,Color.white,false);
+            if(ProbeSelected)DrawOffscreenChevron(viewport,probePosition,0f,Color.white);
+            else if(selectedRecoverable!=null)DrawOffscreenChevron(viewport,selectedRecoverable.position,0f,Color.white);
             else if(ShipContactAvailable(selectedNpc)&&worldTraffic!=null)
-                DrawOffscreenChevron(viewport,NpcPosition(selectedNpc),selectedNpc.Definition.visualLength*.5f,Color.white,selectedHostile);
+                // One arrow, coloured like the corner brackets: bright red when hostile.
+                DrawOffscreenChevron(viewport,NpcPosition(selectedNpc),selectedNpc.Definition.visualLength*.5f,SensorHostile(selectedNpc)?SelectedHostileBracketColor:Color.white,selectedNpc);
             else if(selectedNavigationBody!=null)
-                DrawOffscreenChevron(viewport,selectedNavigationBody.Position,selectedNavigationBody.Radius,Color.white,false);
+                DrawOffscreenChevron(viewport,selectedNavigationBody.Position,selectedNavigationBody.Radius,Color.white);
         }
 
-        private void DrawOffscreenChevron(Rect viewport,Vector3 world,float radius,Color tint,bool selectedHostile)
+        private void DrawOffscreenChevron(Rect viewport,Vector3 world,float radius,Color tint,WorldTraffic.Npc npc=null)
         {
             Vector3 projected=viewCamera.WorldToScreenPoint(world);
             Vector2 point=new Vector2(projected.x,Screen.height-projected.y);
@@ -710,8 +710,8 @@ namespace UniCom.Prototype
             // Move inward along the same bearing when floating panels obscure an edge.
             for(int i=0;i<24&&DirectionMarkerObscured(center);i++)center-=direction*14f;
             if(!viewport.Contains(center)||Vector2.Dot(center-viewport.center,direction)<0f||DirectionMarkerObscured(center))return;
-            if(selectedHostile)DrawDirectionChevron(center-direction*13f,direction,new Color(1f,.22f,.22f,.95f));
             DrawDirectionChevron(center,direction,tint);
+            RecordDirectionArrow(center,npc);
         }
 
         private bool DirectionMarkerObscured(Vector2 point)
@@ -780,6 +780,11 @@ namespace UniCom.Prototype
             if(ProtostarSensorBlocked&&SensorPanelRect().Contains(gui))blocked=true;
             // Double-clicking the world is unavailable at FTL speed.
             if (blocked)
+            {
+                lastWorldClickTime = -10f;
+                return;
+            }
+            if (TrySelectDirectionArrow(gui))
             {
                 lastWorldClickTime = -10f;
                 return;

@@ -87,4 +87,6 @@ A locked but deselected ship retains dim red world-view targeting corners; selec
 
 **APPROVED / IMPLEMENTED (source), #33:** ships classed hostile by the Sensor, within sensor range, get the selection square-corner brackets in the flight viewport: dark red when unselected, bright red (instead of white) when selected.
 
+**APPROVED / IMPLEMENTED (source), #39, supersedes "A selected hostile shows both colors":** an off-screen selected hostile shows only its red arrow. Owner revision: hostile arrows use the corner bracket colours, dark red when unselected and bright red when selected (at any range). Clicking a direction arrow selects what it points to and does not click through to the world. Code in DirectionArrows.cs.
+
 **APPROVED / IMPLEMENTED (source), #36, supersedes the procedural commodity and station type icons:** the market, cargo, station contact and Starmap icons use the artwork in Assets/Resources/CommodityIcons. Station types tied to a commodity share its icon; Shipyard, Research Outpost, Commercial Hub and Terminus (UniCom) have their own; Pirate Havens and Bandit Outposts use the pirate icon in orange. Code in CommodityIcons.cs.
