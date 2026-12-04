@@ -469,6 +469,14 @@ namespace UniCom.Prototype
                 default:return kind.ToString();
             }
         }
+        // Barrels that fire together are named; alternating mounts fire one at a time.
+        private static string DirectionalMountLabel(AuthoredWeaponMount mount)
+        {
+            int barrels=mount.alternating||mount.flares==null?1:mount.flares.Length;
+            string prefix=barrels==2?"Twin ":barrels==3?"Triple ":barrels==4?"Quad ":"";
+            string salvo=mount.weapon==WeaponKind.Missile?" x"+mount.salvo:"";
+            return prefix+DirectionalWeaponName(mount.weapon)+salvo;
+        }
         private void DrawDirectionalCombat()
         {
             EnsureDirectionalPlayer();if(directionalPlayer==null)return;
@@ -498,7 +506,7 @@ namespace UniCom.Prototype
                     Color previous=GUI.color;GUI.color=new Color(.06f,.08f,.09f,1);GUI.DrawTexture(rect,Texture2D.whiteTexture);
                     float progress=m.beamRemaining>0?0:1-Mathf.Clamp01(m.state.ReloadRemaining/Mathf.Max(.001f,m.state.Definition.Reload));
                     GUI.color=new Color(.12f,.48f,.24f,.9f);GUI.DrawTexture(new Rect(rect.x,rect.y,rect.width*progress,rect.height),Texture2D.whiteTexture);
-                    GUI.color=previous;GUI.Label(rect,DirectionalWeaponName(m.authored.weapon)+(m.authored.weapon==WeaponKind.Missile?" x"+m.authored.salvo:""),cell);y+=row;
+                    GUI.color=previous;GUI.Label(rect,DirectionalMountLabel(m.authored),cell);y+=row;
                 }
                 y+=2;
             }
