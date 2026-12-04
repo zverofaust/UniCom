@@ -774,7 +774,12 @@ namespace UniCom.Prototype
             if((departureAligning||relativisticDriveCharging||manualDeparturePending)&&(HasManualMovementInput()||RightMouseSteering))
                 AbortDeparture("manual control");
             if(keyboard.jKey.wasPressedThisFrame)ToggleManualDrive();
-            if(trackingNpc!=null&&HasManualMovementInput())StopShipTracking();
+            if(trackingNpc!=null&&HasManualMovementInput())
+            {
+                // An engaged R-Drive stays on and passes to the pilot (#25).
+                if(relativisticDriveEngaged)followDrive=false;
+                StopShipTracking();
+            }
             if (autopilotActive && HasManualMovementInput())
             {
                 Log(ShipLog.Category.Navigation,"Autopilot disengaged: manual control.");
