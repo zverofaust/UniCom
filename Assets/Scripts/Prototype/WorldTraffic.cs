@@ -346,7 +346,7 @@ namespace UniCom.Prototype
                 n.Intent==CombatIntent.Pursue?ReactorProfile.Interception:
                 n.Intent==CombatIntent.Engage?ReactorProfile.OffensiveCombat:ReactorProfile.StandardCombat;
             else if(n.CanRespondToCombat&&(n.CombatAlert||n.ModuleHostile||n.TestAggressive))desired=ReactorProfile.StandardCombat;
-            if(IsStrandedTransport(n))desired=ReactorProfile.Stranded;
+            desired=EncounterReactorProfile(n,desired);
             n.SetProfile(desired,simulationTime);
         }
         private bool AdvanceInspection(Npc n,float dt,Vector3 observer){
@@ -1102,7 +1102,7 @@ namespace UniCom.Prototype
                 UpdateStandingRestriction(observer);
                 UpdateCivilianAssaultReports(observer);
                 UpdateWorldEvents(observer);
-                UpdateAssistance(observer);
+                UpdateEncounters(observer);
                 UpdateSecurity(observer);
                 foreach(var n in ships)
                 {

@@ -3,517 +3,425 @@ using UnityEngine;
 
 namespace UniCom.Prototype
 {
-    // Distress calls in interstellar space: a stranded transport (#27), a UniCom sting (#28)
-    // or a bandit trap (#29). One runs at a time, independently of other world events.
+    // Distress call encounters in interstellar space: a stranded transport (#27), a UniCom sting
+    // (#28) or a bandit trap (#29). Built on the template in Encounters.cs.
     // Ships with fuel leave by warping out of sensor range; the rest vanish once left behind.
     public sealed partial class WorldTraffic
     {
-        internal const int RequestedFuel=25;
-        internal const long StingReward=500;
-        private const float AssistanceCheckSeconds=120f;
-        private const float AssistanceChance=.33f;
-        // Both countdowns run only while the player is out of sensor range of the hauler.
-        private const float UnansweredSeconds=300f;
-        private const float AnsweredSeconds=1200f;
-        private const float AssistanceRefreshDistance=50f;
-        // The call is placed this far inside the player's sensor range.
-        private const float SosInsetFromSensorRange=1000f;
-        private const float StingGraceSeconds=10f;
-        // Pause between receiving Fuel and starting to warp.
-        private const float DepartureDelaySeconds=5f;
-        private const float ResponderSeconds=300f;
-        private const float ResponderArrivalDistance=2500f;
-        private const float ResponderArrivalSpeed=1500f;
-        private const float ResponderStandoff=180f;
-        private const float WarpOutSpoolSeconds=3f;
-        private const float WarpOutSpeed=4000f;
-        private const float WarpOutMaxSeconds=15f;
-
-        private enum AssistanceKind { Genuine, Sting, Trap }
-        internal enum FuelOutcome { Unavailable, NotEnough, Accepted, Sting }
-        private sealed class Assistance
+        // In the order of the devtool buttons.
+        private EncounterType[] DistressCallTypes()=>new[]
         {
-            internal AssistanceKind Kind;
-            internal Npc Hauler;
-            internal float TimeLeft=UnansweredSeconds,LastCheckAt,RespondersLeaveAt,GraceEndsAt,DepartAt;
-            internal bool FuelRequested,SosSent,Resolved,Fleeing,Provoked,Sprung,Grace,CalloutPending;
-            internal readonly List<Npc> Responders=new List<Npc>();
-            // Responders still inbound on their drives, with the point each is heading for.
-            internal readonly Dictionary<Npc,Vector3> Arrivals=new Dictionary<Npc,Vector3>();
-        }
-        private sealed class ScriptedExit
-        {
-            internal Vector3 Heading;
-            internal float Elapsed;
-        }
+            new EncounterType(InInterstellarSpace,()=>new GenuineDistressCall(this)),
+            new EncounterType(InInterstellarSpace,()=>new StingDistressCall(this)),
+            new EncounterType(InInterstellarSpace,()=>new TrapDistressCall(this))
+        };
 
-        private Assistance assistance;
-        private float nextAssistance=AssistanceCheckSeconds;
-        private readonly Dictionary<Npc,ScriptedExit> warpingOut=new Dictionary<Npc,ScriptedExit>();
+        private bool InInterstellarSpace(Vector3 position)=>SystemAt(position)<0;
 
-        private void UpdateAssistance(Vector3 observer)
-        {
-            if(assistance==null)
-            {
-                if(simulationTime<nextAssistance)return;
-                nextAssistance=simulationTime+AssistanceCheckSeconds;
-                if(SystemAt(observer)>=0||eventRandom.NextDouble()>=AssistanceChance)return;
-                TryStartAssistance((AssistanceKind)eventRandom.Next(3),observer);
-                return;
-            }
-
-            var current=assistance;
-            var hauler=current.Hauler;
-            float elapsed=simulationTime-current.LastCheckAt;
-            current.LastCheckAt=simulationTime;
-            // After shooting starts or a trap springs, ships left behind simply vanish.
-            if(current.Fleeing||current.Provoked||current.Sprung)
-            {
-                VanishIfOutOfRange(hauler,observer);
-                foreach(var n in current.Responders)VanishIfOutOfRange(n,observer);
-            }
-            if(current.Grace&&(current.GraceEndsAt>0f&&simulationTime>=current.GraceEndsAt||
-                hauler.RaidRetaliates||current.Responders.Exists(n=>n.RaidRetaliates)))EndGrace(current);
-            UpdateAssistanceResponders(current,observer);
-            if(!hauler.Retired&&!hauler.EventDeparting)UpdateStrandedHauler(current,observer,elapsed);
-
-            if(!hauler.Retired||current.Responders.Exists(n=>!n.Retired))return;
-            assistance=null;
-            warpingOut.Clear();
-            nextAssistance=simulationTime+AssistanceCheckSeconds;
-        }
-
-        private void VanishIfOutOfRange(Npc n,Vector3 observer)
-        {
-            if((n.Position-observer).sqrMagnitude>PlayerSensorRange*PlayerSensorRange)n.Retired=true;
-        }
-
-        private void UpdateStrandedHauler(Assistance current,Vector3 observer,float elapsed)
-        {
-            var hauler=current.Hauler;
-            float distance=Vector3.Distance(hauler.Position,observer);
-            if(!current.SosSent&&distance<=PlayerSensorRange)
-            {
-                current.SosSent=true;
-                Say(hauler,"This is an SOS! We are stranded and need assistance!");
-            }
-            if(current.Fleeing)return;
-            if(current.FuelRequested&&distance<=AssistanceRefreshDistance)
-                current.TimeLeft=AnsweredSeconds;
-
-            // Only weapons fire ends the genuine call. Interdiction and tractor beams also spring the others.
-            bool attacked=hauler.RaidRetaliates||
-                current.Kind!=AssistanceKind.Genuine&&(hauler.ModuleHostile||hauler.ModuleTowed);
-            // A helped hauler leaves after a short pause. The sting can still be provoked during it.
-            bool stingProvoked=current.Kind==AssistanceKind.Sting&&(attacked||current.Provoked);
-            if(current.DepartAt>0f&&!stingProvoked)
-            {
-                if(simulationTime>=current.DepartAt)BeginWarpOut(hauler,observer);
-                return;
-            }
-            if(attacked)
-            {
-                if(current.Kind==AssistanceKind.Genuine)
-                {
-                    BeginFlight(current);
-                    return;
-                }
-                if(current.Kind==AssistanceKind.Sting&&!current.Provoked)ProvokeSting(current,observer,grace:false);
-                else if(current.Kind==AssistanceKind.Trap)SpringTrap(current,observer);
-            }
-
-            bool triggered=current.Provoked||current.Sprung;
-            if(!triggered)
-            {
-                // Returning within sensor range pauses the countdown.
-                if(!current.SosSent||distance<=PlayerSensorRange)return;
-                current.TimeLeft-=elapsed;
-                if(current.TimeLeft<=0f)hauler.Retired=true;
-                return;
-            }
-            bool damaged=hauler.CombatShields>=0f&&hauler.CombatHull<hauler.Definition.hull*.55f;
-            bool alone=!current.Responders.Exists(n=>!n.Retired&&!n.EventDeparting);
-            bool leaving=current.Kind==AssistanceKind.Sting&&damaged||alone;
-            if(leaving&&!hauler.HailRestrained)BeginWarpOut(hauler,observer);
-        }
-
-        // The genuine transport shoots back while running at its stranded power. It has no fuel to warp.
-        private void BeginFlight(Assistance current)
-        {
-            var hauler=current.Hauler;
-            current.Resolved=true;
-            current.Fleeing=true;
-            Say(hauler,"How could you… we were only asking for help!");
-            hauler.CombatAlert=true;
-            RequestCombatReaction(hauler);
-        }
-
-        private void ProvokeSting(Assistance current,Vector3 observer,bool grace)
-        {
-            current.Provoked=true;
-            current.Grace=grace;
-            current.CalloutPending=true;
-            var hauler=current.Hauler;
-            hauler.Authority=Organization.ComSec;
-            hauler.Affiliation=Npc.Allegiance.UniCom;
-            hauler.NeverRetreat=false;
-            if(!grace)
-            {
-                hauler.RaidRetaliates=hauler.CombatAlert=true;
-                RequestCombatReaction(hauler);
-            }
-            SummonResponders(current,bandits:false,observer);
-        }
-
-        // The player's ten seconds are up, or they opened fire.
-        private void EndGrace(Assistance current)
-        {
-            current.Grace=false;
-            var hauler=current.Hauler;
-            if(!hauler.Retired&&!hauler.EventDeparting)
-            {
-                hauler.RaidRetaliates=hauler.CombatAlert=true;
-                RequestCombatReaction(hauler);
-            }
-            foreach(var n in current.Responders)
-                if(!n.Retired&&!n.EventDeparting&&!current.Arrivals.ContainsKey(n))AttackPlayerNow(n);
-        }
-
-        // Skips the usual recognition and reactor delays.
-        private void AttackPlayerNow(Npc n)
-        {
-            n.RaidRetaliates=n.CombatAlert=true;
-            n.CombatRecognized=true;
-            n.ForceEscapeAfterReaction=false;
-            n.ReactionReadyAt=-1f;
-            n.DecisionAt=0;
-            n.InitializeProfile(ReactorProfile.StandardCombat);
-        }
-
-        private void SpringTrap(Assistance current,Vector3 observer)
-        {
-            if(current.Sprung)return;
-            current.Sprung=true;
-            current.Hauler.Affiliation=Npc.Allegiance.Bandit;
-            current.Hauler.EventOutlaw=true;
-            SummonResponders(current,bandits:true,observer);
-        }
-
-        private void SummonResponders(Assistance current,bool bandits,Vector3 observer)
-        {
-            var sprites=new List<Sprite>();
-            if(bandits)
-            {
-                for(int i=0;i<3;i++)sprites.Add(PickEventHull(catalog,"frigate"));
-            }
-            else
-            {
-                sprites.Add(PickEventHull(authorityCatalog,"cruiser"));
-                int escorts=eventRandom.Next(1,4);
-                for(int i=0;i<escorts;i++)sprites.Add(PickEventHull(authorityCatalog,null));
-            }
-
-            current.RespondersLeaveAt=simulationTime+ResponderSeconds;
-            float bearing=(float)eventRandom.NextDouble()*360f;
-            for(int i=0;i<sprites.Count;i++)
-            {
-                if(sprites[i]==null)continue;
-                Vector3 outward=Quaternion.AngleAxis(bearing+i*30f,Vector3.up)*Vector3.forward;
-                Vector3 target=observer+outward*ResponderStandoff;
-                var n=CreateAssistanceShip(sprites[i],target+outward*ResponderArrivalDistance);
-                // Bandits rather than pirates: the player may be on good terms with pirates.
-                n.Affiliation=bandits?Npc.Allegiance.Bandit:Npc.Allegiance.UniCom;
-                n.Authority=bandits?Organization.None:Organization.ComSec;
-                n.EventOutlaw=bandits;
-                n.Duty=Assignment.Guard;
-                n.State=State.Transit;
-                n.Relativistic=true;
-                n.FlightHeading=-outward;
-                n.Velocity=-outward*ResponderArrivalSpeed;
-                n.InitializeProfile(ReactorProfile.MilitaryIdle);
-                ships.Add(n);
-                current.Responders.Add(n);
-                current.Arrivals[n]=target;
-            }
-        }
-
-        // Scripted movement for distress call ships. Returns true while it is steering this ship.
-        private bool AdvanceAssistanceShip(Npc n,float dt,Vector3 observer)
-        {
-            if(warpingOut.TryGetValue(n,out var exit))
-            {
-                AdvanceWarpOut(n,exit,dt,observer);
-                return true;
-            }
-            if(assistance!=null&&assistance.Fleeing&&n==assistance.Hauler)
-            {
-                AdvanceFlight(n,dt,observer);
-                return true;
-            }
-            return AdvanceAssistanceArrival(n,dt);
-        }
-
-        private bool AdvanceAssistanceArrival(Npc n,float dt)
-        {
-            if(assistance==null||!assistance.Arrivals.TryGetValue(n,out var target))return false;
-            Vector3 offset=target-n.Position;
-            if(offset.magnitude>ResponderArrivalSpeed*dt)
-            {
-                n.Relativistic=true;
-                n.State=State.Transit;
-                n.FlightHeading=offset.normalized;
-                n.Velocity=n.FlightHeading*ResponderArrivalSpeed;
-                n.Position+=n.Velocity*dt;
-                return true;
-            }
-            n.Position=target;
-            n.Velocity=Vector3.zero;
-            n.Relativistic=false;
-            n.State=State.Holding;
-            assistance.Arrivals.Remove(n);
-            if(assistance.Kind==AssistanceKind.Trap)n.RaidRetaliates=n.CombatAlert=true;
-            else if(!assistance.Grace)AttackPlayerNow(n);
-            else if(assistance.GraceEndsAt<=0f)assistance.GraceEndsAt=simulationTime+StingGraceSeconds;
-            if(assistance.CalloutPending)
-            {
-                assistance.CalloutPending=false;
-                CivilianCrimeMessage?.Invoke("ComSec: Pirate, you are under arrest, power down and prepare for boarding.");
-            }
-            return true;
-        }
-
-        private void AdvanceFlight(Npc n,float dt,Vector3 observer)
-        {
-            Vector3 away=n.Position-observer;
-            away.y=0f;
-            Vector3 course=away.sqrMagnitude>.01f?away.normalized:n.FlightHeading;
-            CombatMove(n,course*n.Definition.maxSpeed*n.PropulsionFactor,dt,course);
-        }
-
-        private void MarkLeaving(Npc n)
-        {
-            StopNpcDrive(n);
-            ClearCombatReaction(n);
-            n.EventDeparting=true;
-            n.CombatOpponent=null;
-            n.RaidRetaliates=n.CombatAlert=n.ModuleHostile=n.NeverRetreat=false;
-            n.CombatRecognized=true;
-            // Escape intent keeps its weapons silent.
-            n.Intent=CombatIntent.Escape;
-            n.EscapeCompleted=false;
-        }
-
-        private void BeginWarpOut(Npc n,Vector3 observer)
-        {
-            if(n.Retired||warpingOut.ContainsKey(n))return;
-            assistance?.Arrivals.Remove(n);
-            MarkLeaving(n);
-            Vector3 away=n.Position-observer;
-            away.y=0f;
-            warpingOut[n]=new ScriptedExit{Heading=away.sqrMagnitude>.01f?away.normalized:Vector3.forward};
-        }
-
-        private void AdvanceWarpOut(Npc n,ScriptedExit exit,float dt,Vector3 observer)
-        {
-            exit.Elapsed+=dt;
-            if(exit.Elapsed<WarpOutSpoolSeconds)
-            {
-                n.ChargeProgress=exit.Elapsed/WarpOutSpoolSeconds;
-                CombatMove(n,Vector3.zero,dt,exit.Heading);
-                return;
-            }
-            n.Relativistic=true;
-            n.State=State.Transit;
-            n.FlightHeading=exit.Heading;
-            n.Velocity=exit.Heading*WarpOutSpeed;
-            n.Position+=n.Velocity*dt;
-            VanishIfOutOfRange(n,observer);
-            // A pursuer keeping pace does not hold it in the world for ever.
-            if(exit.Elapsed>=WarpOutSpoolSeconds+WarpOutMaxSeconds)n.Retired=true;
-        }
-
-        private void UpdateAssistanceResponders(Assistance current,Vector3 observer)
-        {
-            foreach(var n in current.Responders)
-            {
-                if(n.Retired||n.EventDeparting||current.Arrivals.ContainsKey(n)||n.HailRestrained)continue;
-                bool damaged=n.CombatShields>=0f&&n.CombatHull<n.Definition.hull*.55f;
-                // Trap bandits stay until they flee or are left behind.
-                bool recalled=current.Kind==AssistanceKind.Sting&&simulationTime>=current.RespondersLeaveAt;
-                if(n.Intent==CombatIntent.Escape||damaged||recalled)
-                    BeginWarpOut(n,observer);
-            }
-        }
-
-        private GalaxyChunkPrototype.Body NearestStar(Vector3 position)
-        {
-            var nearest=galaxy.Stars[0];
-            foreach(var star in galaxy.Stars)
-                if((star.Position-position).sqrMagnitude<(nearest.Position-position).sqrMagnitude)nearest=star;
-            return nearest;
-        }
-
-        private Npc CreateAssistanceShip(Sprite sprite,Vector3 position)
-        {
-            var n=new Npc{Id=++nextId,Home=NearestStar(position),Sprite=sprite,
-                Definition=ShipDefinition.Resolve(sprite.name.Substring(5)),
-                EventParticipant=true,EventScriptedCombat=true,EventSystem=-1,EventAnchor=position};
-            n.Position=n.PreviousPosition=n.A=n.B=position;
-            return n;
-        }
-
-        private static bool AssistanceHull(AssistanceKind kind,string name)
-        {
-            bool herakles=name.StartsWith("ship_transport_herakles",System.StringComparison.OrdinalIgnoreCase);
-            if(kind==AssistanceKind.Sting)return herakles;
-            // Civilian transports only; the Herakles is UniCom's.
-            return !herakles&&name.StartsWith("ship_transport_",System.StringComparison.Ordinal);
-        }
-
-        private bool TryStartAssistance(AssistanceKind kind,Vector3 observer,bool allowFarther=false)
-        {
-            var hulls=catalog.FindAll(s=>AssistanceHull(kind,s.name));
-            if(hulls.Count==0)return false;
-            var sprite=hulls[eventRandom.Next(hulls.Count)];
-            if(!TryFindSosAnchor(observer,out var anchor))
-            {
-                if(!allowFarther)return false;
-                anchor=FindNearestBattleAnchor(observer);
-            }
-
-            var hauler=CreateAssistanceShip(sprite,anchor);
-            hauler.Affiliation=Npc.Allegiance.Civilian;
-            hauler.Role=Role.Hauler;
-            hauler.Duty=Assignment.Commercial;
-            hauler.State=State.Holding;
-            hauler.NeverRetreat=true;
-            hauler.FlightHeading=Quaternion.AngleAxis((float)eventRandom.NextDouble()*360f,Vector3.up)*Vector3.forward;
-            if(!Clear(anchor,anchor,hauler))return false;
-            hauler.InitializeProfile(kind==AssistanceKind.Genuine?ReactorProfile.Stranded:ReactorProfile.CivilianIdle);
-            ships.Add(hauler);
-            warpingOut.Clear();
-            assistance=new Assistance{Kind=kind,Hauler=hauler,LastCheckAt=simulationTime};
-            return true;
-        }
-
-        private bool IsStrandedTransport(Npc n) =>
-            assistance!=null&&assistance.Kind==AssistanceKind.Genuine&&n==assistance.Hauler;
-
-        private bool TryFindSosAnchor(Vector3 observer,out Vector3 anchor)
-        {
-            float range=Mathf.Max(600f,PlayerSensorRange-SosInsetFromSensorRange);
-            for(int i=0;i<72;i++)
-            {
-                var direction=Quaternion.AngleAxis((float)eventRandom.NextDouble()*360f,Vector3.up)*Vector3.forward;
-                anchor=observer+direction*range;
-                if(SystemAt(anchor)<0&&!galaxy.IsInGravityWell(anchor))return true;
-            }
-            anchor=default;
-            return false;
-        }
-
-        // Devtool: replaces any distress call already running.
+        // Devtool: replaces any encounter already running.
         public bool TriggerDistressCall(Vector3 observer,int kind,out string message)
         {
-            if(assistance!=null)
-            {
-                assistance.Hauler.Retired=true;
-                foreach(var n in assistance.Responders)n.Retired=true;
-                assistance=null;
-            }
-            if(!TryStartAssistance((AssistanceKind)kind,observer,allowFarther:true))
+            if(!ForceEncounter(DistressCallTypes()[kind],observer))
             {
                 message="Could not place a distress call. No clear space or suitable hull was available.";
                 return false;
             }
-            Vector3 offset=assistance.Hauler.Position-observer;
+            Vector3 offset=((DistressCall)encounter).Hauler.Position-observer;
             float bearing=Mathf.Repeat(Mathf.Atan2(offset.x,offset.z)*Mathf.Rad2Deg,360f);
             message="Distress call placed. "+offset.magnitude.ToString("N0")+" SU, bearing "+bearing.ToString("000")+"°.";
             return true;
         }
 
-        internal bool OffersFuelTransfer(Npc n) =>
-            assistance!=null&&n==assistance.Hauler&&!n.Retired&&!n.EventDeparting&&assistance.FuelRequested&&
-            !assistance.Resolved&&!assistance.Provoked&&!assistance.Sprung;
-
-        internal FuelOutcome AttemptFuelTransfer(Npc n,int fuelHeld)
+        // What every variant shares: the stranded hauler, its SOS, the countdown and any responders.
+        private abstract class DistressCall : Encounter
         {
-            if(!OffersFuelTransfer(n))return FuelOutcome.Unavailable;
-            var current=assistance;
-            if(fuelHeld<RequestedFuel)
+            // Both countdowns run only while the player is out of sensor range of the hauler.
+            private const float UnansweredSeconds=300f;
+            // The call is placed this far inside the player's sensor range.
+            private const float SosInsetFromSensorRange=1000f;
+            private const float ResponderArrivalDistance=2500f;
+            private const float ResponderArrivalSpeed=1500f;
+            private const float ResponderStandoff=180f;
+
+            internal Npc Hauler;
+            protected float TimeLeft=UnansweredSeconds;
+            protected readonly List<Npc> Responders=new List<Npc>();
+            private bool sosSent;
+
+            protected DistressCall(WorldTraffic world):base(world){}
+
+            // The call has turned into a fight.
+            protected virtual bool Triggered=>false;
+            // Ships the player leaves behind simply vanish.
+            protected virtual bool LeftShipsVanish=>Triggered;
+            protected virtual bool RespondersRecalled=>false;
+            protected virtual ReactorProfile StartingProfile=>ReactorProfile.CivilianIdle;
+
+            // Civilian transports only; the Herakles is UniCom's.
+            protected virtual bool IsHaulerHull(string name)=>
+                !IsHerakles(name)&&name.StartsWith("ship_transport_",System.StringComparison.Ordinal);
+
+            protected static bool IsHerakles(string name)=>
+                name.StartsWith("ship_transport_herakles",System.StringComparison.OrdinalIgnoreCase);
+
+            internal override bool TryStart(Vector3 observer,bool allowFarther)
             {
-                Say(n,"You don’t have any? You’ll have to find some… we would be so grateful!");
-                return FuelOutcome.NotEnough;
+                var hulls=World.catalog.FindAll(s=>IsHaulerHull(s.name));
+                if(hulls.Count==0)return false;
+                var sprite=hulls[World.eventRandom.Next(hulls.Count)];
+                if(!TryFindInterstellarAnchor(observer,SosInsetFromSensorRange,out var anchor))
+                {
+                    if(!allowFarther)return false;
+                    anchor=World.FindNearestBattleAnchor(observer);
+                }
+
+                var hauler=NewShip(sprite,anchor);
+                hauler.Affiliation=Npc.Allegiance.Civilian;
+                hauler.Role=Role.Hauler;
+                hauler.Duty=Assignment.Commercial;
+                hauler.State=State.Holding;
+                hauler.NeverRetreat=true;
+                hauler.FlightHeading=Quaternion.AngleAxis((float)World.eventRandom.NextDouble()*360f,Vector3.up)*Vector3.forward;
+                if(!World.Clear(anchor,anchor,hauler))return false;
+                hauler.InitializeProfile(StartingProfile);
+                Add(hauler);
+                Hauler=hauler;
+                return true;
             }
-            current.Resolved=true;
-            bool sting=current.Kind==AssistanceKind.Sting;
-            Say(n,sting?"It is good to see citizens of the Commonwealth hold to its edicts.":
-                "Thank you! That will get us to the nearest system.");
-            current.DepartAt=simulationTime+DepartureDelaySeconds;
-            return sting?FuelOutcome.Sting:FuelOutcome.Accepted;
+
+            internal override void Update(Vector3 observer,float elapsed)
+            {
+                if(LeftShipsVanish)
+                    foreach(var n in Members)VanishIfOutOfRange(n,observer);
+                BeforeShips();
+                UpdateResponders(observer);
+                if(Hauler.Retired||Hauler.EventDeparting)return;
+
+                float distance=Vector3.Distance(Hauler.Position,observer);
+                if(!sosSent&&distance<=World.PlayerSensorRange)
+                {
+                    sosSent=true;
+                    Say(Hauler,"This is an SOS! We are stranded and need assistance!");
+                }
+                UpdateHauler(observer,distance,elapsed);
+            }
+
+            protected virtual void BeforeShips(){}
+            // The variant's own triggers, while the hauler is still present.
+            protected abstract void UpdateHauler(Vector3 observer,float distance,float elapsed);
+
+            // Returning within sensor range pauses the countdown.
+            protected void CountDownWhileAbsent(float distance,float elapsed)
+            {
+                if(!sosSent||distance<=World.PlayerSensorRange)return;
+                TimeLeft-=elapsed;
+                if(TimeLeft<=0f)Hauler.Retired=true;
+            }
+
+            protected bool RespondersGone=>!Responders.Exists(n=>!n.Retired&&!n.EventDeparting);
+
+            protected void LeaveWhen(bool leaving,Vector3 observer)
+            {
+                if(leaving&&!Hauler.HailRestrained)WarpOut(Hauler,observer);
+            }
+
+            // Responders arrive by drive around the player; dress sets their allegiance.
+            protected void SummonResponders(List<Sprite> sprites,System.Action<Npc> dress,Vector3 observer)
+            {
+                float bearing=(float)World.eventRandom.NextDouble()*360f;
+                for(int i=0;i<sprites.Count;i++)
+                {
+                    if(sprites[i]==null)continue;
+                    Vector3 outward=Quaternion.AngleAxis(bearing+i*30f,Vector3.up)*Vector3.forward;
+                    Vector3 target=observer+outward*ResponderStandoff;
+                    var n=NewShip(sprites[i],target+outward*ResponderArrivalDistance);
+                    dress(n);
+                    n.Duty=Assignment.Guard;
+                    n.InitializeProfile(ReactorProfile.MilitaryIdle);
+                    Add(n);
+                    Responders.Add(n);
+                    SendIn(n,target,ResponderArrivalSpeed);
+                }
+            }
+
+            private void UpdateResponders(Vector3 observer)
+            {
+                foreach(var n in Responders)
+                {
+                    if(n.Retired||n.EventDeparting||IsArriving(n)||n.HailRestrained)continue;
+                    bool damaged=n.CombatShields>=0f&&n.CombatHull<n.Definition.hull*.55f;
+                    if(n.Intent==CombatIntent.Escape||damaged||RespondersRecalled)
+                        WarpOut(n,observer);
+                }
+            }
         }
 
-        // Hailing asks for fuel, or springs the trap. Returns true if the hauler has answered.
-        internal bool NoticeAssistanceHail(Npc n)
+        // A hauler that asks for Fuel when hailed: the genuine call and the sting.
+        private abstract class FuelRequestCall : DistressCall
         {
-            var current=assistance;
-            if(current==null||n!=current.Hauler||n.Retired||n.EventDeparting||current.Resolved||
-                current.Provoked||current.Sprung)return false;
-            if(current.Kind==AssistanceKind.Trap)
+            private const int RequestedFuel=25;
+            private const float AnsweredSeconds=1200f;
+            private const float RefreshDistance=50f;
+            // Pause between receiving Fuel and starting to warp.
+            private const float DepartureDelaySeconds=5f;
+
+            private bool fuelRequested;
+            protected bool Resolved;
+            protected float DepartAt;
+
+            protected FuelRequestCall(WorldTraffic world):base(world){}
+
+            protected abstract string ThankYou{get;}
+            protected abstract void Reward(IEncounterPlayer player,int fuel);
+
+            private bool OpenToHail(Npc n)=>
+                n==Hauler&&!n.Retired&&!n.EventDeparting&&!Resolved&&!Triggered;
+
+            internal override bool OnHail(Npc n)
             {
-                SpringTrap(current,trafficObserver);
-                return false;
+                if(!OpenToHail(n))return false;
+                fuelRequested=true;
+                TimeLeft=AnsweredSeconds;
+                Say(n,"We're out of fuel. Could you spare "+RequestedFuel+" m³ of Fuel so we can reach the nearest system?");
+                return true;
             }
-            current.FuelRequested=true;
-            current.TimeLeft=AnsweredSeconds;
-            Say(n,"We're out of fuel. Could you spare "+RequestedFuel+" m³ of Fuel so we can reach the nearest system?");
-            return true;
+
+            internal override void AddHailOptions(Npc n,List<HailOption> options)
+            {
+                if(OpenToHail(n)&&fuelRequested)options.Add(new HailOption("Transfer\nCargo",GiveFuel));
+            }
+
+            private bool GiveFuel(IEncounterPlayer player)
+            {
+                if(!OpenToHail(Hauler)||!fuelRequested)return false;
+                if(player.CargoHeld(Commodity.Fuel)<RequestedFuel)
+                {
+                    Say(Hauler,"You don’t have any? You’ll have to find some… we would be so grateful!");
+                    return false;
+                }
+                Resolved=true;
+                Say(Hauler,ThankYou);
+                DepartAt=World.simulationTime+DepartureDelaySeconds;
+                Reward(player,RequestedFuel);
+                return true;
+            }
+
+            protected void RefreshCountdown(float distance)
+            {
+                if(fuelRequested&&distance<=RefreshDistance)TimeLeft=AnsweredSeconds;
+            }
+
+            protected void WarpOutWhenDue(Vector3 observer)
+            {
+                if(World.simulationTime>=DepartAt)WarpOut(Hauler,observer);
+            }
         }
 
-        // Returns true if the distress call answers a surrender demand itself.
-        internal bool ResistStrandedHoldUp(Npc n)
+        private sealed class GenuineDistressCall : FuelRequestCall
         {
-            var current=assistance;
-            if(current==null||n!=current.Hauler||n.Retired)return false;
-            if(current.Kind==AssistanceKind.Genuine)
+            private bool fleeing;
+
+            internal GenuineDistressCall(WorldTraffic world):base(world){}
+
+            protected override bool LeftShipsVanish=>fleeing;
+            protected override ReactorProfile StartingProfile=>ReactorProfile.Stranded;
+            protected override string ThankYou=>"Thank you! That will get us to the nearest system.";
+
+            protected override void Reward(IEncounterPlayer player,int fuel)
             {
+                player.HandOverCargo(Commodity.Fuel,fuel,Hauler.Definition.displayName);
+                player.ChangeStanding(50,"Assisted a stranded ship");
+            }
+
+            internal override ReactorProfile ReactorProfileFor(Npc n,ReactorProfile usual)=>
+                n==Hauler?ReactorProfile.Stranded:usual;
+
+            protected override void UpdateHauler(Vector3 observer,float distance,float elapsed)
+            {
+                if(fleeing)return;
+                RefreshCountdown(distance);
+                // A helped hauler leaves after a short pause, whether or not it is fired on.
+                if(DepartAt>0f)
+                {
+                    WarpOutWhenDue(observer);
+                    return;
+                }
+                // Only weapons fire ends this call.
+                if(Hauler.RaidRetaliates)
+                {
+                    BeginFlight();
+                    return;
+                }
+                CountDownWhileAbsent(distance,elapsed);
+            }
+
+            // It shoots back while running at its stranded power. It has no fuel to warp.
+            private void BeginFlight()
+            {
+                Resolved=true;
+                fleeing=true;
+                Say(Hauler,"How could you… we were only asking for help!");
+                Hauler.CombatAlert=true;
+                World.RequestCombatReaction(Hauler);
+            }
+
+            protected override bool Steer(Npc n,float dt,Vector3 observer)
+            {
+                if(!fleeing||n!=Hauler)return false;
+                FleeFrom(n,dt,observer);
+                return true;
+            }
+
+            internal override bool OnSurrenderDemand(Npc n)
+            {
+                if(n!=Hauler||n.Retired)return false;
                 Say(n,"Please don't fire on us, we are defenseless and have nothing for you to take!");
                 return true;
             }
-            if(current.Kind!=AssistanceKind.Sting||n.EventDeparting)return false;
-            if(!current.Provoked)
-            {
-                ProvokeSting(current,trafficObserver,grace:true);
-                return true;
-            }
-            return current.Grace;
         }
 
-        private void Say(Npc n,string text)=>CivilianCrimeMessage?.Invoke(n.Definition.displayName+": "+text);
-    }
-
-    public sealed partial class SpaceMovementPrototype
-    {
-        private void TransferRequestedFuel(WorldTraffic.Npc n)
+        private sealed class StingDistressCall : FuelRequestCall
         {
-            if(!CanHailNpc(n))return;
-            var fuel=WorldTraffic.Commodity.Fuel;
-            var outcome=worldTraffic.AttemptFuelTransfer(n,playerCargo.Quantity(fuel));
-            if(outcome==WorldTraffic.FuelOutcome.Unavailable||outcome==WorldTraffic.FuelOutcome.NotEnough)return;
-            if(outcome==WorldTraffic.FuelOutcome.Accepted)
+            private const long Payment=500;
+            private const float GraceSeconds=10f;
+            private const float ResponderSeconds=300f;
+
+            private bool provoked,grace,calloutPending;
+            private float graceEndsAt,respondersLeaveAt;
+
+            internal StingDistressCall(WorldTraffic world):base(world){}
+
+            protected override bool Triggered=>provoked;
+            protected override bool RespondersRecalled=>World.simulationTime>=respondersLeaveAt;
+            protected override bool IsHaulerHull(string name)=>IsHerakles(name);
+            protected override string ThankYou=>"It is good to see citizens of the Commonwealth hold to its edicts.";
+
+            // The sting keeps the player's Fuel and pays instead.
+            protected override void Reward(IEncounterPlayer player,int fuel)=>
+                player.ReceiveCredits(Payment,Hauler.Definition.displayName);
+
+            protected override void UpdateHauler(Vector3 observer,float distance,float elapsed)
             {
-                playerCargo.Remove(fuel,WorldTraffic.RequestedFuel);
-                if(playerCargo.Quantity(fuel)==0)playerAverageCosts[(int)fuel]=0;
-                Log(ShipLog.Category.Commerce,"Transferred "+WorldTraffic.RequestedFuel+" Fuel to "+n.Definition.displayName+".");
-                AdjustStandingFromGameplay(50,"Assisted a stranded ship");
+                RefreshCountdown(distance);
+                // Interdiction and tractor beams provoke the sting as well as weapons.
+                bool attacked=Hauler.RaidRetaliates||Hauler.ModuleHostile||Hauler.ModuleTowed;
+                // It can still be provoked while pausing after payment.
+                if(DepartAt>0f&&!attacked&&!provoked)
+                {
+                    WarpOutWhenDue(observer);
+                    return;
+                }
+                if(attacked&&!provoked)Provoke(observer,withGrace:false);
+                if(!provoked)
+                {
+                    CountDownWhileAbsent(distance,elapsed);
+                    return;
+                }
+                bool damaged=Hauler.CombatShields>=0f&&Hauler.CombatHull<Hauler.Definition.hull*.55f;
+                LeaveWhen(damaged||RespondersGone,observer);
             }
-            else
+
+            private void Provoke(Vector3 observer,bool withGrace)
             {
-                long reward=System.Math.Min(WorldTraffic.StingReward,long.MaxValue-playerCredits);
-                playerCredits+=reward;
-                Log(ShipLog.Category.Commerce,"Received "+reward.ToString("N0")+" ₵ from "+n.Definition.displayName+".");
+                provoked=true;
+                grace=withGrace;
+                calloutPending=true;
+                Hauler.Authority=Organization.ComSec;
+                Hauler.Affiliation=Npc.Allegiance.UniCom;
+                Hauler.NeverRetreat=false;
+                if(!withGrace)Retaliate(Hauler);
+
+                // A cruiser with one to three corvettes or frigates.
+                var sprites=new List<Sprite>{World.PickEventHull(World.authorityCatalog,"cruiser")};
+                int escorts=World.eventRandom.Next(1,4);
+                for(int i=0;i<escorts;i++)sprites.Add(World.PickEventHull(World.authorityCatalog,null));
+                respondersLeaveAt=World.simulationTime+ResponderSeconds;
+                SummonResponders(sprites,n=>
+                {
+                    n.Affiliation=Npc.Allegiance.UniCom;
+                    n.Authority=Organization.ComSec;
+                },observer);
             }
-            CloseHail();
+
+            protected override void BeforeShips()
+            {
+                if(!grace)return;
+                bool expired=graceEndsAt>0f&&World.simulationTime>=graceEndsAt;
+                if(expired||Hauler.RaidRetaliates||Responders.Exists(n=>n.RaidRetaliates))EndGrace();
+            }
+
+            // The player's ten seconds are up, or they opened fire.
+            private void EndGrace()
+            {
+                grace=false;
+                if(!Hauler.Retired&&!Hauler.EventDeparting)Retaliate(Hauler);
+                foreach(var n in Responders)
+                    if(!n.Retired&&!n.EventDeparting&&!IsArriving(n))AttackPlayerNow(n);
+            }
+
+            protected override void OnArrived(Npc n)
+            {
+                if(!grace)AttackPlayerNow(n);
+                else if(graceEndsAt<=0f)graceEndsAt=World.simulationTime+GraceSeconds;
+                if(!calloutPending)return;
+                calloutPending=false;
+                Announce("ComSec: Pirate, you are under arrest, power down and prepare for boarding.");
+            }
+
+            internal override bool OnSurrenderDemand(Npc n)
+            {
+                if(n!=Hauler||n.Retired||n.EventDeparting)return false;
+                if(provoked)return grace;
+                Provoke(World.trafficObserver,withGrace:true);
+                return true;
+            }
+        }
+
+        private sealed class TrapDistressCall : DistressCall
+        {
+            private bool sprung;
+
+            internal TrapDistressCall(WorldTraffic world):base(world){}
+
+            protected override bool Triggered=>sprung;
+
+            protected override void UpdateHauler(Vector3 observer,float distance,float elapsed)
+            {
+                if(Hauler.RaidRetaliates||Hauler.ModuleHostile||Hauler.ModuleTowed)Spring(observer);
+                if(!sprung)
+                {
+                    CountDownWhileAbsent(distance,elapsed);
+                    return;
+                }
+                LeaveWhen(RespondersGone,observer);
+            }
+
+            // Hailing springs the trap; the bait then answers as any ship would.
+            internal override bool OnHail(Npc n)
+            {
+                if(n==Hauler&&!n.Retired&&!n.EventDeparting)Spring(World.trafficObserver);
+                return false;
+            }
+
+            private void Spring(Vector3 observer)
+            {
+                if(sprung)return;
+                sprung=true;
+                Hauler.Affiliation=Npc.Allegiance.Bandit;
+                Hauler.EventOutlaw=true;
+
+                var sprites=new List<Sprite>();
+                for(int i=0;i<3;i++)sprites.Add(World.PickEventHull(World.catalog,"frigate"));
+                // Bandits rather than pirates: the player may be on good terms with pirates.
+                SummonResponders(sprites,n=>
+                {
+                    n.Affiliation=Npc.Allegiance.Bandit;
+                    n.Authority=Organization.None;
+                    n.EventOutlaw=true;
+                },observer);
+            }
+
+            protected override void OnArrived(Npc n)=>n.RaidRetaliates=n.CombatAlert=true;
         }
     }
 }

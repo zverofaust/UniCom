@@ -25,8 +25,8 @@ namespace UniCom.Prototype
             }
             hailNpc=n;hailStation=b;
             string name=n!=null?n.Definition.displayName:b.Name;
-            // A stranded ship answers with its fuel request instead.
-            if(n!=null&&worldTraffic!=null&&worldTraffic.NoticeAssistanceHail(n))return;
+            // An encounter may answer for the ship.
+            if(n!=null&&worldTraffic!=null&&worldTraffic.NoticeEncounterHail(n))return;
             Log(ShipLog.Category.Communications,name+": We read you. Go ahead.");
         }
         private void CloseHail(){hailNpc=null;hailStation=null;}
@@ -71,12 +71,7 @@ namespace UniCom.Prototype
             if(HailAction(p,0,"Ask about\nrumours"))RequestHailRumour();
             int firstEmpty=1;
             if(hailNpc!=null&&!hailNpc.HailAbandoned){if(HailAction(p,1,"Demand\nsurrender"))RequestSurrender(hailNpc);firstEmpty=2;}
-            if(hailNpc!=null&&worldTraffic!=null&&worldTraffic.OffersFuelTransfer(hailNpc))
-            {
-                var stranded=hailNpc;
-                firstEmpty=3;
-                if(HailAction(p,2,"Transfer\nCargo"))TransferRequestedFuel(stranded);
-            }
+            firstEmpty=DrawEncounterHailOptions(p,hailNpc,firstEmpty);
             if(hailStation!=null){
                 var station=hailStation;
                 if(HailAction(p,1,"Request\ndocking")){CloseHail();RequestObjectInteraction(station);return true;}
@@ -90,7 +85,7 @@ namespace UniCom.Prototype
         {
             if(!CanHailNpc(n)||worldTraffic==null||playerDurability==null)return;
             InitCombatNpc(n);
-            if(worldTraffic.ResistStrandedHoldUp(n))
+            if(worldTraffic.EncounterAnswersSurrender(n))
             {
                 // Not marked engaged: automatic turrets must not fire on the player's behalf.
                 if(worldTraffic.ReportPlayerAssault(n,ship.position,out var seen,false))

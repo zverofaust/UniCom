@@ -17,6 +17,7 @@ Status: **IMPLEMENTED** = present in source; **APPROVED** = accepted design, not
 - [Economy](./Economy.md)
 - [CrimeAndLaw](./CrimeAndLaw.md)
 - [NPCs](./NPCs.md)
+- [Encounters](./Encounters.md)
 - [Multiplayer](./Multiplayer.md)
 - [UserInterface](./UserInterface.md)
 - [Worldbuilding](./Worldbuilding.md)
