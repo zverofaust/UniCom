@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 562e0d9604fca6944b73077b197298e7
+guid: d5437ad3fea039d4c9b10b4b8eee9960
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -7360893669022096867
-    second: ship_battlecruiser_vanguard_unicom_0
+      213: -2449742635585553101
+    second: ship_battleship_vanguard_unicom_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_battlecruiser_vanguard_unicom_0
+      name: ship_battleship_vanguard_unicom_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 58
-        height: 115
+        width: 68
+        height: 160
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: d12248c253ad8d990800000000000000
-      internalID: -7360893669022096867
+      spriteID: 33d3bce5d04c00ed0800000000000000
+      internalID: -2449742635585553101
       vertices: []
       indices: 
       edges: []
