@@ -20,9 +20,17 @@ namespace UniCom.Prototype
         }
     }
 
-    // What an encounter may take from or give to the player.
+    // How an encounter answers a hail: leave it to the ship, answer for it, or refuse and close.
+    internal enum HailReply { Usual, Answered, Refused }
+
+    // What an encounter may see of, take from or give to the player.
     internal interface IEncounterPlayer
     {
+        // Every adjustable reactor system is at zero.
+        bool SystemsPoweredDown{get;}
+        float HullLength{get;}
+        // Takes all cargo and ship credits; cargo beyond the taker's room is lost.
+        void SurrenderValuables(WorldTraffic.CargoManifest hold,int room,string taker);
         int CargoHeld(WorldTraffic.Commodity commodity);
         void HandOverCargo(WorldTraffic.Commodity commodity,int amount,string recipient);
         void ReceiveCredits(long amount,string payer);
@@ -55,6 +63,7 @@ namespace UniCom.Prototype
             // Every ship this encounter brought into the world. It ends when all are gone.
             protected readonly List<Npc> Members=new List<Npc>();
             protected Encounter(WorldTraffic world){World=world;}
+            protected IEncounterPlayer Player=>World.EncounterPlayer;
 
             internal bool Finished=>!Members.Exists(n=>!n.Retired);
 
@@ -67,10 +76,10 @@ namespace UniCom.Prototype
                 foreach(var n in Members)n.Retired=true;
             }
 
-            // The player hailed a ship. Return true if the encounter has answered for it.
-            internal virtual bool OnHail(Npc n)=>false;
+            // The player hailed a ship.
+            internal virtual HailReply OnHail(Npc n)=>HailReply.Usual;
             internal virtual void AddHailOptions(Npc n,List<HailOption> options){}
-            // Return true to replace the usual response to a surrender demand.
+            // The player demanded surrender. Return true to replace the usual response.
             internal virtual bool OnSurrenderDemand(Npc n)=>false;
             internal virtual ReactorProfile ReactorProfileFor(Npc n,ReactorProfile usual)=>usual;
             // Return true to fly this ship in place of normal NPC movement.
@@ -83,6 +92,7 @@ namespace UniCom.Prototype
         private EncounterType[] encounterTypes;
         private EncounterType[] EncounterTypes=>encounterTypes??(encounterTypes=DistressCallTypes());
 
+        internal IEncounterPlayer EncounterPlayer;
         // One encounter runs at a time, independently of world events.
         private Encounter encounter;
         private float nextEncounter=EncounterCheckSeconds;
@@ -125,7 +135,7 @@ namespace UniCom.Prototype
             return TryStartEncounter(type,observer,allowFarther:true);
         }
 
-        internal bool NoticeEncounterHail(Npc n)=>encounter!=null&&encounter.OnHail(n);
+        internal HailReply NoticeEncounterHail(Npc n)=>encounter==null?HailReply.Usual:encounter.OnHail(n);
         internal void AddEncounterHailOptions(Npc n,List<HailOption> options)=>encounter?.AddHailOptions(n,options);
         internal bool EncounterAnswersSurrender(Npc n)=>encounter!=null&&encounter.OnSurrenderDemand(n);
         private bool AdvanceEncounterShip(Npc n,float dt,Vector3 observer)=>
@@ -154,6 +164,38 @@ namespace UniCom.Prototype
                 break;
             }
             return count>0?2+count:firstFree;
+        }
+
+        bool IEncounterPlayer.SystemsPoweredDown
+        {
+            get
+            {
+                if(IsDocked||playerWrecked||jumpTransitActive)return false;
+                foreach(int system in allocatableSystems)
+                    if(systemPower[system]>0)return false;
+                return true;
+            }
+        }
+
+        float IEncounterPlayer.HullLength=>activeShipDefinition==null?0f:activeShipDefinition.visualLength;
+
+        void IEncounterPlayer.SurrenderValuables(WorldTraffic.CargoManifest hold,int room,string taker)
+        {
+            for(int i=0;i<CommodityMarket.Names.Length;i++)
+            {
+                var commodity=(WorldTraffic.Commodity)i;
+                int held=playerCargo.Quantity(commodity);
+                if(held<=0)continue;
+                int stowed=Mathf.Clamp(held,0,Mathf.Max(0,room));
+                playerCargo.Remove(commodity,held);
+                playerAverageCosts[i]=0;
+                hold.Add(commodity,stowed);
+                room-=stowed;
+                Log(ShipLog.Category.Commerce,taker+" took "+held+" "+CommodityMarket.Names[i]+".");
+            }
+            if(playerCredits<=0)return;
+            Log(ShipLog.Category.Commerce,taker+" took "+playerCredits.ToString("N0")+" ₵.");
+            playerCredits=0;
         }
 
         int IEncounterPlayer.CargoHeld(WorldTraffic.Commodity commodity)=>playerCargo.Quantity(commodity);

@@ -25,8 +25,13 @@ namespace UniCom.Prototype
             }
             hailNpc=n;hailStation=b;
             string name=n!=null?n.Definition.displayName:b.Name;
-            // An encounter may answer for the ship.
-            if(n!=null&&worldTraffic!=null&&worldTraffic.NoticeEncounterHail(n))return;
+            // An encounter may answer for the ship, or refuse the hail altogether.
+            if(n!=null&&worldTraffic!=null)
+            {
+                var reply=worldTraffic.NoticeEncounterHail(n);
+                if(reply==HailReply.Refused)CloseHail();
+                if(reply!=HailReply.Usual)return;
+            }
             Log(ShipLog.Category.Communications,name+": We read you. Go ahead.");
         }
         private void CloseHail(){hailNpc=null;hailStation=null;}

@@ -16,14 +16,14 @@
 |---|---|
 | Place its ships | TryStart |
 | Triggers and timers, every traffic tick | Update |
-| Player hails a ship | OnHail |
+| Player hails a ship (leave it, answer for it, or refuse) | OnHail |
 | Extra hail buttons (up to three) | AddHailOptions |
 | Player demands surrender | OnSurrenderDemand |
 | Fly a ship itself | Steer |
 | A ship sent in by drive arrives | OnArrived |
 | Hold a ship at a set reactor profile | ReactorProfileFor |
 
-**Shared behaviour** (EncounterShips.cs): create and add ships, find an interstellar point inside sensor range, send a ship in by drive, flee the player, attack at once or after normal recognition, warp out of sensor range, vanish when left behind, and speak. Hail options reach the player's cargo, credits and Standing only through `IEncounterPlayer`.
+**Shared behaviour** (EncounterShips.cs): create and add ships, find an interstellar point inside sensor range, send a ship in by drive, flee the player, attack at once or after normal recognition, warp out of sensor range, vanish when left behind, and speak. Encounters see the player's power state and touch cargo, credits and Standing only through `IEncounterPlayer`.
 
 ## Adding an encounter
 1. Write a class deriving from `Encounter` in its own file, nested in `WorldTraffic`.

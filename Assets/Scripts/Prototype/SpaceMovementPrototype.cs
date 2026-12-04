@@ -540,6 +540,7 @@ namespace UniCom.Prototype
                 worldTraffic.PlayerCloaked=ModuleActive("cloak");
                 worldTraffic.PlayerInspectable=!IsDocked&&!jumpTransitActive&&!stationManeuverActive&&!relativisticDriveEngaged&&!playerWrecked&&!lifepodActive&&!worldTraffic.PlayerCloaked;
                 worldTraffic.PlayerSensorRange=BaseSensorRange;
+                worldTraffic.EncounterPlayer=this;
                 worldTraffic.PlayerRelativistic=relativisticDriveEngaged;
                 worldTraffic.PlayerSecurityAvailable=!IsDocked&&!jumpTransitActive&&!playerWrecked&&!lifepodActive;
             }

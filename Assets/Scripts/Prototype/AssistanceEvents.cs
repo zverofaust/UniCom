@@ -93,7 +93,7 @@ namespace UniCom.Prototype
             {
                 if(LeftShipsVanish)
                     foreach(var n in Members)VanishIfOutOfRange(n,observer);
-                BeforeShips();
+                BeforeShips(observer);
                 UpdateResponders(observer);
                 if(Hauler.Retired||Hauler.EventDeparting)return;
 
@@ -106,7 +106,7 @@ namespace UniCom.Prototype
                 UpdateHauler(observer,distance,elapsed);
             }
 
-            protected virtual void BeforeShips(){}
+            protected virtual void BeforeShips(Vector3 observer){}
             // The variant's own triggers, while the hauler is still present.
             protected abstract void UpdateHauler(Vector3 observer,float distance,float elapsed);
 
@@ -177,13 +177,13 @@ namespace UniCom.Prototype
             private bool OpenToHail(Npc n)=>
                 n==Hauler&&!n.Retired&&!n.EventDeparting&&!Resolved&&!Triggered;
 
-            internal override bool OnHail(Npc n)
+            internal override HailReply OnHail(Npc n)
             {
-                if(!OpenToHail(n))return false;
+                if(!OpenToHail(n))return HailReply.Usual;
                 fuelRequested=true;
                 TimeLeft=AnsweredSeconds;
                 Say(n,"We're out of fuel. Could you spare "+RequestedFuel+" m³ of Fuel so we can reach the nearest system?");
-                return true;
+                return HailReply.Answered;
             }
 
             internal override void AddHailOptions(Npc n,List<HailOption> options)
@@ -343,7 +343,7 @@ namespace UniCom.Prototype
                 },observer);
             }
 
-            protected override void BeforeShips()
+            protected override void BeforeShips(Vector3 observer)
             {
                 if(!grace)return;
                 bool expired=graceEndsAt>0f&&World.simulationTime>=graceEndsAt;
@@ -379,16 +379,28 @@ namespace UniCom.Prototype
 
         private sealed class TrapDistressCall : DistressCall
         {
-            private bool sprung;
+            // Time the player has to power down before the bandits open fire.
+            private const float SurrenderSeconds=8f;
+            // Pause between the robbery and the bandits leaving.
+            private const float GetawaySeconds=2.5f;
+            private const float AlongsideMargin=4f;
+
+            private enum Stage { Waiting, Inbound, Demanding, Boarding, Looted, Departed, Fighting }
+
+            private Stage stage=Stage.Waiting;
+            private float surrenderBy,leaveAt;
+            private Npc boarder;
 
             internal TrapDistressCall(WorldTraffic world):base(world){}
 
-            protected override bool Triggered=>sprung;
+            protected override bool Triggered=>stage!=Stage.Waiting;
+            // The robbery has not yet ended in departure or a fight.
+            private bool HoldingFire=>stage>=Stage.Inbound&&stage<=Stage.Looted;
 
             protected override void UpdateHauler(Vector3 observer,float distance,float elapsed)
             {
                 if(Hauler.RaidRetaliates||Hauler.ModuleHostile||Hauler.ModuleTowed)Spring(observer);
-                if(!sprung)
+                if(!Triggered)
                 {
                     CountDownWhileAbsent(distance,elapsed);
                     return;
@@ -396,17 +408,19 @@ namespace UniCom.Prototype
                 LeaveWhen(RespondersGone,observer);
             }
 
-            // Hailing springs the trap; the bait then answers as any ship would.
-            internal override bool OnHail(Npc n)
+            // Hailing springs the trap. The bait never answers.
+            internal override HailReply OnHail(Npc n)
             {
-                if(n==Hauler&&!n.Retired&&!n.EventDeparting)Spring(World.trafficObserver);
-                return false;
+                if(n!=Hauler||n.Retired||n.EventDeparting)return HailReply.Usual;
+                Spring(World.trafficObserver);
+                Announce("No response.");
+                return HailReply.Refused;
             }
 
             private void Spring(Vector3 observer)
             {
-                if(sprung)return;
-                sprung=true;
+                if(Triggered)return;
+                stage=Stage.Inbound;
                 Hauler.Affiliation=Npc.Allegiance.Bandit;
                 Hauler.EventOutlaw=true;
 
@@ -421,7 +435,121 @@ namespace UniCom.Prototype
                 },observer);
             }
 
-            protected override void OnArrived(Npc n)=>n.RaidRetaliates=n.CombatAlert=true;
+            protected override void OnArrived(Npc n)
+            {
+                if(stage==Stage.Fighting)
+                {
+                    OpenFire(n);
+                    return;
+                }
+                if(stage!=Stage.Inbound)return;
+                stage=Stage.Demanding;
+                surrenderBy=World.simulationTime+SurrenderSeconds;
+                Say(n,"This is a voidway robbery! Power down and prepare to be boarded!");
+            }
+
+            protected override void BeforeShips(Vector3 observer)
+            {
+                if(!HoldingFire)return;
+                // Shooting, interdicting or towing any of them ends the offer.
+                if(Members.Exists(n=>n.RaidRetaliates||n.ModuleHostile||n.ModuleTowed))
+                {
+                    Fight();
+                    return;
+                }
+                if(stage==Stage.Demanding)AwaitSurrender(observer);
+                else if(stage==Stage.Boarding)Board(observer);
+                else if(stage==Stage.Looted&&World.simulationTime>=leaveAt)Depart(observer);
+            }
+
+            private void AwaitSurrender(Vector3 observer)
+            {
+                if(Player.SystemsPoweredDown)
+                {
+                    stage=Stage.Boarding;
+                    ChooseBoarder(observer);
+                }
+                else if(World.simulationTime>=surrenderBy)Fight();
+            }
+
+            private bool CanBoard(Npc n)=>
+                n!=null&&!n.Retired&&!n.EventDeparting&&!IsArriving(n)&&!n.HailRestrained;
+
+            // The nearest bandit closes in.
+            private void ChooseBoarder(Vector3 observer)
+            {
+                boarder=null;
+                foreach(var n in Responders)
+                    if(CanBoard(n)&&(boarder==null||
+                        (n.Position-observer).sqrMagnitude<(boarder.Position-observer).sqrMagnitude))boarder=n;
+                boarder?.InitializeProfile(ReactorProfile.Interception);
+            }
+
+            private float AlongsideDistance(Npc n)=>
+                (n.Definition.visualLength+Player.HullLength)*.5f+AlongsideMargin;
+
+            private void Board(Vector3 observer)
+            {
+                // Restoring power before the boarding is complete counts as resisting.
+                if(!Player.SystemsPoweredDown)
+                {
+                    Fight();
+                    return;
+                }
+                if(!CanBoard(boarder))ChooseBoarder(observer);
+                if(boarder==null)return;
+                Vector3 offset=observer-boarder.Position;
+                offset.y=0f;
+                if(offset.magnitude>AlongsideDistance(boarder)+3f)return;
+                int room=Mathf.FloorToInt(boarder.Definition.cargoCapacity)-boarder.Cargo.Total;
+                Player.SurrenderValuables(boarder.Cargo,room,boarder.Definition.displayName);
+                stage=Stage.Looted;
+                leaveAt=World.simulationTime+GetawaySeconds;
+            }
+
+            private void Depart(Vector3 observer)
+            {
+                stage=Stage.Departed;
+                var speaker=CanBoard(boarder)?boarder:Responders.Find(CanBoard);
+                if(speaker!=null)Say(speaker,"So long, sucker!");
+                foreach(var n in Members)
+                    if(!n.HailRestrained)WarpOut(n,observer);
+            }
+
+            protected override bool Steer(Npc n,float dt,Vector3 observer)
+            {
+                if(n!=boarder||stage!=Stage.Boarding&&stage!=Stage.Looted)return false;
+                Vector3 offset=observer-n.Position;
+                offset.y=0f;
+                float distance=offset.magnitude;
+                float gap=AlongsideDistance(n);
+                Vector3 toward=distance>.01f?offset/distance:n.FlightHeading;
+                float speed=Mathf.Min(n.Definition.maxSpeed*n.PropulsionFactor,Mathf.Max(0f,distance-gap)*.8f);
+                // Turns side-on for the last stretch.
+                Vector3 facing=distance>gap+10f?toward:Vector3.Cross(Vector3.up,toward);
+                World.CombatMove(n,toward*speed,dt,facing);
+                return true;
+            }
+
+            internal override ReactorProfile ReactorProfileFor(Npc n,ReactorProfile usual)=>
+                n==boarder&&(stage==Stage.Boarding||stage==Stage.Looted)?ReactorProfile.Interception:usual;
+
+            // A surrender demand is a hostile act; the bandit then answers as any ship would.
+            internal override bool OnSurrenderDemand(Npc n)
+            {
+                if(HoldingFire&&Members.Contains(n))Fight();
+                return false;
+            }
+
+            private void Fight()
+            {
+                stage=Stage.Fighting;
+                boarder=null;
+                foreach(var n in Responders)
+                    if(!n.Retired&&!n.EventDeparting&&!IsArriving(n))OpenFire(n);
+            }
+
+            private void OpenFire(Npc n)=>n.RaidRetaliates=n.CombatAlert=true;
         }
     }
 }
