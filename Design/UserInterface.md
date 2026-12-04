@@ -80,3 +80,5 @@ A locked but deselected ship retains dim red world-view targeting corners; selec
 **APPROVED / IMPLEMENTED (source), #24:** the Starmap opens in UniCom Authority colour mode, which Reset Filters also restores. The red Wanted system ring sits just outside the star marker.
 
 **APPROVED / IMPLEMENTED (source), #21:** the legacy Spawn a Battle devtool and its separate two-team combat rules are removed. Trigger Battle (live world event) remains.
+
+**APPROVED / IMPLEMENTED (source), #30:** muzzle flashes, projectiles, beams and engine exhaust draw above ship sprites; contrails and missile smoke are unchanged.

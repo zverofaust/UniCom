@@ -104,7 +104,10 @@ namespace UniCom.Prototype
                 flame.transform.localRotation=Quaternion.Euler(0,180,0);
                 var mesh=CreateFlameMesh(spec.color);movementFxMeshes.Add(mesh);
                 flame.AddComponent<MeshFilter>().sharedMesh=mesh;
-                flame.AddComponent<MeshRenderer>().sharedMaterial=movementFxMaterial;
+                var flameRenderer=flame.AddComponent<MeshRenderer>();
+                flameRenderer.sharedMaterial=movementFxMaterial;
+                // Above ship sprites (20) wherever the two overlap.
+                flameRenderer.sortingOrder=23;
                 exhaustFlames[i]=flame.transform;flame.SetActive(false);
             }
             contrails=new TrailRenderer[profile.contrails.Length];

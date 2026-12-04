@@ -36,6 +36,7 @@ namespace UniCom.Prototype
             var line=shot.line;var color=line.startColor;
             if(shot.beamDuration>0){
                 shot.core=CombatLine("Beam white core");shot.core.transform.SetParent(line.transform,false);
+                shot.core.sortingOrder=line.sortingOrder+1;
                 shot.core.positionCount=2;shot.core.startWidth=shot.core.endWidth=line.startWidth*.32f;
                 shot.core.startColor=shot.core.endColor=Color.Lerp(color,Color.white,.92f);
                 line.startColor=line.endColor=new Color(color.r,color.g,color.b,.26f);

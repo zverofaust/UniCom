@@ -240,11 +240,15 @@ namespace UniCom.Prototype
                 default:color=new Color(.55f,.35f,1);width=1.1f;length=0;break;
             }
             width*=2.2f;length*=1.8f;
+            // Above ship sprites (20) wherever the two overlap.
+            line.sortingOrder=24;
             line.startWidth=width;line.endWidth=kind==WeaponKind.Laser||kind==WeaponKind.ParticleLance?width:width*.15f;line.startColor=color;line.endColor=new Color(color.r,color.g,color.b,kind==WeaponKind.Laser||kind==WeaponKind.ParticleLance?1:.15f);
         }
         private void DirectionalFlash(Vector3 p,Vector3 direction,Color color,float width)
         {
-            var l=CombatLine("Weapon flash");l.positionCount=2;l.startWidth=width*2;l.endWidth=0;l.startColor=color;l.endColor=new Color(color.r,color.g,color.b,0);l.SetPosition(0,p);l.SetPosition(1,p+direction*Mathf.Max(.6f,width*4));Destroy(l.gameObject,.12f);
+            var l=CombatLine("Weapon flash");
+            l.sortingOrder=24;
+            l.positionCount=2;l.startWidth=width*2;l.endWidth=0;l.startColor=color;l.endColor=new Color(color.r,color.g,color.b,0);l.SetPosition(0,p);l.SetPosition(1,p+direction*Mathf.Max(.6f,width*4));Destroy(l.gameObject,.12f);
         }
         private readonly List<MeshFilter> directionalArcMeshes=new List<MeshFilter>();
         private Material directionalArcMaterial;
