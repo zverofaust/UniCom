@@ -215,13 +215,15 @@ namespace UniCom.Prototype
             int barrels=m.authored.alternating?1:Mathf.Max(1,flares.Length);
             // Muzzles that fire together each deal 75% of the weapon's damage.
             float damagePerMuzzle=barrels>1?d.Damage*.75f:d.Damage;
+            bool turretLaunch=guided&&FullCircleMount(m);
             for(int i=0;i<count;i++)for(int j=0;j<barrels;j++){
                 int index=m.authored.alternating?m.muzzle++%Mathf.Max(1,flares.Length):j;
                 Vector3 local=flares.Length==0?m.authored.pivot:flares[index];
-                if(m.authored.usePivot&&!guided)local=m.authored.pivot+Quaternion.Euler(0,Mathf.DeltaAngle(m.authored.bearing,m.bearing),0)*(local-m.authored.pivot);
+                if(m.authored.usePivot&&(!guided||turretLaunch))local=m.authored.pivot+Quaternion.Euler(0,Mathf.DeltaAngle(m.authored.bearing,guided?bearing:m.bearing),0)*(local-m.authored.pivot);
                 Vector3 p=root.TransformPoint(local);p.y=.8f;
                 float spread=manual?m.state.CurrentDispersion:d.Dispersion/power;
                 Vector3 dir=root.rotation*Quaternion.Euler(0,guided?m.authored.bearing:m.bearing+Random.Range(-spread,spread),0)*Vector3.forward;
+                if(turretLaunch)dir=FlatDirection(p,aim,dir);
                 var line=CombatLine(d.Kind.ToString());line.positionCount=2;line.enabled=false;
                 ConfigureDirectionalVisual(line,d.Kind,out float tracerLength);
 
@@ -392,7 +394,7 @@ namespace UniCom.Prototype
             }
             for(int i=directionalShots.Count-1;i>=0;i--){
                 var shot=directionalShots[i];if(shot.remaining<=0){FinishShotFx(shot);directionalShots.RemoveAt(i);continue;}shot.delay-=dt;if(shot.delay>0)continue;
-                if(!shot.audioStarted){shot.audioStarted=true;if(shot.root!=null){shot.position=shot.root.TransformPoint(shot.localOrigin);if(GuidedKind(shot.kind))shot.direction=shot.root.rotation*Quaternion.Euler(0,shot.mount.authored.bearing,0)*Vector3.forward;}InitializeShotFx(shot);if(shot.beamDuration<=0)DirectionalFlash(shot.position,shot.direction,shot.line.startColor,Mathf.Max(.15f,shot.line.startWidth)*(PlasmaKind(shot.kind)?.55f:1f));if(shot.playAudio){var voice=PlayWeaponAudio(shot.kind,shot.position,shot.root,shot.beamDuration,shot.owner==null);if(shot.beamDuration>0)shot.beamAudio=voice;}}
+                if(!shot.audioStarted){shot.audioStarted=true;if(shot.root!=null){shot.position=shot.root.TransformPoint(shot.localOrigin);if(GuidedKind(shot.kind))shot.direction=GuidedLaunchDirection(shot);}InitializeShotFx(shot);if(shot.beamDuration<=0)DirectionalFlash(shot.position,shot.direction,shot.line.startColor,Mathf.Max(.15f,shot.line.startWidth)*(PlasmaKind(shot.kind)?.55f:1f));if(shot.playAudio){var voice=PlayWeaponAudio(shot.kind,shot.position,shot.root,shot.beamDuration,shot.owner==null);if(shot.beamDuration>0)shot.beamAudio=voice;}}
                 if(shot.turn>0&&shot.launchTime>0){shot.launchTime-=dt;if(shot.launchTime<=0){shot.direction=Quaternion.Euler(0,shot.launchSpread,0)*shot.direction;shot.launchTime=-shot.spreadDuration;}}
                 else if(shot.turn>0&&shot.launchTime<0){shot.launchTime=Mathf.Min(0,shot.launchTime+dt);}
                 else if(shot.turn>0){
@@ -466,6 +468,24 @@ namespace UniCom.Prototype
         // Player fire passes through neutral ships unless the player selected them.
         private bool PlayerShotCanHit(DirectionalShot shot,WorldTraffic.Npc n)=>
             n==selectedNpc||n==shot.deliberate||SensorHostile(n);
+        // Missile and torpedo launchers with a full firing circle launch toward their target, like turrets.
+        private static bool FullCircleMount(DirectionalMount m)=>m.authored.arc>=359.99f;
+        private static Vector3 FlatDirection(Vector3 from,Vector3 to,Vector3 fallback)
+        {
+            Vector3 delta=to-from;delta.y=0;
+            return delta.sqrMagnitude>.001f?delta.normalized:fallback;
+        }
+        // Direction of a delayed salvo shot at the moment it leaves the launcher.
+        private Vector3 GuidedLaunchDirection(DirectionalShot shot)
+        {
+            if(!FullCircleMount(shot.mount))
+                return shot.root.rotation*Quaternion.Euler(0,shot.mount.authored.bearing,0)*Vector3.forward;
+            Vector3 atFiring=shot.root.rotation*Quaternion.Euler(0,shot.localBearing,0)*Vector3.forward;
+            if(shot.stationTarget!=null)return FlatDirection(shot.position,shot.stationTarget.Position,atFiring);
+            if(CombatTargetValid(shot.target))return FlatDirection(shot.position,shot.target.Visual.position,atFiring);
+            if(shot.owner!=null&&shot.target==null&&!shot.protectObserver)return FlatDirection(shot.position,ship.position,atFiring);
+            return atFiring;
+        }
         private static bool DirectionalIntersection(Vector3 start,Vector3 step,Vector3 center,float length,out float t)
         {
             Vector3 delta=center-start;delta.y=0;
