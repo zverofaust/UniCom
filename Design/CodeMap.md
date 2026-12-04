@@ -23,11 +23,13 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Hail (surrender, takings, rumours) | Hail.cs; the buttons that open it and the check that closes it are in TargetPanels.cs |
 | Random encounters (handler, template, hail options) | Encounters.cs, EncounterShips.cs (shared ship behaviour); see [Encounters](Encounters.md) |
 | Distress calls (stranded hauler, UniCom sting, bandit trap) | AssistanceEvents.cs (encounters, part of the WorldTraffic class) |
+| Missions and Job Board (framework, freight rules, trip estimates, game hook-up, screens) | Missions.cs, FreightContracts.cs, JobRoutes.cs, MissionHost.cs, MissionPanels.cs; see [Missions](Missions.md) |
+| Cargo hold jettison, Cargo Shipment rows, two-click confirm button | CargoJettison.cs; the hold panel itself is in SensorDisplay.cs |
 | Hostile brackets, player missile lock and its ring | TargetRings.cs |
 | Clicking off-screen direction arrows | DirectionArrows.cs; drawing is in SensorDisplay.cs |
 | Commodity and station type icons | CommodityIcons.cs, Assets/Resources/CommodityIcons |
 | Developer tools (remove for production) | Devtools.cs; freecam is still in SpaceMovementPrototype.cs. TeleportTo stays in SensorDisplay.cs because TransWarp uses it |
-| Saving (autosave, resume prompt, save file) | Saving.cs (game hook-up), SavingShip.cs (ship, cargo, position), SavingLaw.cs (Wanted, alerts, IFF), SavingWorld.cs (discovery, markets, cooldowns), PilotSave.cs (saved data and file storage); see [Persistence](Persistence.md) |
+| Saving (autosave, resume prompt, save file) | Saving.cs (game hook-up), SavingShip.cs (ship, cargo, position), SavingLaw.cs (Wanted, alerts, IFF), SavingWorld.cs (discovery, markets, cooldowns), SavingMissions.cs (jobs and job board offers), PilotSave.cs (saved data and file storage); see [Persistence](Persistence.md) |
 | HUD and windows | UnifiedHud.cs, ModuleHud.cs, WindowManager.cs |
 | Galaxy generation | GalaxyChunkPrototype.cs, JumpNetworkPrototype.cs, BodySizing.cs (gas giant moon classes, planet and moon sizes) |
 | Planet artwork | PlanetSurface.cs (materials), Assets/Shaders/PlanetSurface.cginc (spin and defocus), DiffuseSpriteShadow.cs (contact shadows and where ship shadows may fall) |

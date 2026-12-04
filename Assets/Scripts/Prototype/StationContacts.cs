@@ -92,6 +92,7 @@ Log(ShipLog.Category.Intelligence,(contactTopicIndex==0?"Rumour":contactTopicInd
 private void DrawStationContacts(Rect body){
 string[] tabs={"Rumours","Job Board","Commissions"};float tw=(body.width-16)/3;
 for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(body.x+8+i*tw,body.y+8,tw-2,26),contactsTab==i,tabs[i],"Button"))contactsTab=i;
+if(contactsTab==1)DrawJobBoard(new Rect(body.x+8,body.y+40,body.width-16,body.height-48));
 if(contactsTab!=0)return;
 DrawContactTopic(new Rect(body.x,body.y+34,body.width,body.height-34),0);
 }

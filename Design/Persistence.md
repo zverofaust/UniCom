@@ -42,6 +42,14 @@ Resume rules chosen during implementation, **awaiting owner review**:
 - A civilian who had not yet reported does so immediately on resume, as when the attacker is no longer available.
 - If security had sensor contact within the last 60 seconds, new responders are sent 5 to 20 seconds after resume.
 
+## Missions as built
+**IMPLEMENTED (#42, 2026-12-04); owner playtested.**
+- Code: `SavingMissions.cs`, `SavedMissions` and related classes in `PilotSave.cs`.
+- Saved: accepted jobs (active and recently finished) with status, deadline and payout, Cargo Shipments aboard, and the current 15-minute period's job board offers. Accepted jobs keep the payout agreed. Offers priced by an earlier playtest build's formula are discarded and the board is made afresh.
+- Save format version 5. Older saves still load, with no jobs. Earlier versions of the game cannot open a version 5 save.
+- Deadlines are simulation clock times, so they pause while the game is closed and reloading does not reset them.
+- See [Missions](Missions.md).
+
 ## Protecting unreadable saves
 **IMPLEMENTED in source (2026-12-03), awaiting Unity playtest.** The screen wording is awaiting owner review.
 - A save that is damaged or from a newer format is reported on the saved pilot screen. If an earlier copy can be read, it can be continued.

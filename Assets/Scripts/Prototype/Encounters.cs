@@ -193,6 +193,7 @@ namespace UniCom.Prototype
                 room-=stowed;
                 Log(ShipLog.Category.Commerce,taker+" took "+held+" "+CommodityMarket.Names[i]+".");
             }
+            LoseShipments("taken by "+taker);
             if(playerCredits<=0)return;
             Log(ShipLog.Category.Commerce,taker+" took "+playerCredits.ToString("N0")+" ₵.");
             playerCredits=0;

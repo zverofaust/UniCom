@@ -1,0 +1,92 @@
+# Missions and the Job Board
+
+**IMPLEMENTED (#42, 2026-12-04); owner playtested.** Tuning values are provisional and live in `FreightRules` (FreightContracts.cs) and JobRoutes.cs. See [Economy](Economy.md), [Persistence](Persistence.md), [CodeMap](CodeMap.md).
+
+## Framework
+Code: `Missions.cs`. It holds no screen or Unity code, and is separate from random encounters ([Encounters](Encounters.md)): accepted missions do not depend on the encounter handler.
+
+A mission is a class deriving from `Mission`. It overrides only what it needs:
+
+| Moment | Method |
+|---|---|
+| Just accepted | OnAccepted |
+| Timers, every physics step | OnUpdate (with `Stage`, `EnterStage` and `StageElapsed` for branches) |
+| Player docks at any station | OnDocked |
+| Where and whether it can be turned in | TurnsInAt, ReadyToTurnIn, TurnInStatus |
+| Player presses the turn-in button | OnTurnIn |
+| Player hails a station or ship | OnHail |
+| Failed | OnFailed |
+
+- Statuses: Offered, Active, Completed, Failed. `Complete` and `Fail` act only on an active mission, so a reward is paid once.
+- `MissionLog` accepts offers, delivers triggers and fails missions whose deadline has passed.
+- Requirements report whether they are met and why not: `CargoSpaceRequirement`, and `ModuleRequirement` for future jobs such as Mining Rig or Salvage Rig (not used yet). They are checked again at acceptance, before anything is given.
+- Missions see and change the player only through `IMissionPlayer`; dialogue is sent to the Communications log.
+- `Shipment` and `ShipmentHold` are the sealed consignments missions put in the player's hold.
+- A hail of a ship gives only its class name. Missions about a particular ship will need more.
+
+### Adding a mission type
+1. Derive from `Mission` in a file named for the type.
+2. Make its offers and add them to a board (`CurrentJobBoard`, MissionHost.cs). Boards hold only freight offers at present.
+3. Give it a saved form (SavingMissions.cs, `SavedMission`).
+
+## Freight delivery
+**APPROVED (#42):**
+- Offered under station **Contacts → Job Board**. This is separate from the Illicit Activities placeholder.
+- Offers that do not fit the hold stay visible, with Accept disabled and the shortfall shown.
+- Time limit = estimated trip + allowance (50% of the trip, at least 3 minutes), never above 30 minutes. A destination that does not fit with its full allowance is not offered.
+- The deadline is fixed at acceptance on the saved simulation clock, so it pauses while the game is closed.
+- Higher Standing and a more developed issuing colony make large hauls more common; small ones remain.
+
+**APPROVED (owner, 2026-12-04, after the first playtest), superseding the issue's real-commodity cargo and delivery on docking:**
+- The issuer loads a **Cargo Shipment**: an abstract hold item, not a commodity. It cannot be sold or replaced, so accepting a job with no intention of finishing it earns nothing.
+- Docking does not deliver. At the destination, the Job Board shows a turn-in section under the offers, with a **Deliver Cargo** button for each job due there; it scrolls if there are several and is absent when there are none.
+- Accepted jobs can be abandoned.
+- The cargo hold has a **Jettison Cargo** button that needs two clicks (it reads CONFIRM in red after the first).
+- Failing costs nothing for now: no deposit, fine or Standing change.
+
+**APPROVED (owner, 2026-12-04, second revision): pay and offers.** Supersedes the issue's pay by commodity and the issuing system's Authority increasing large hauls.
+- Jobs name no commodity; they are only ever a Cargo Shipment.
+- Pay is a formula, shown in full on each Job Board entry (the Missions tab shows only the payout):
+  - Base: volume × 28 ₵/m³, the rate varied by up to 10% either way per offer.
+  - Travel: distance × 0.002 ₵/SU. Distance affects pay only; the time limit still comes from the estimated trip.
+  - Hazard: a bonus from the **destination** system's Authority, up to 25% in the most dangerous.
+  - Express Delivery Premium: roughly 10% of the total, rare, shown only at higher Standing.
+- The issuing colony's development governs shipment size. Standing governs which higher-paying jobs are seen.
+- Jettison does not work at all while the R-Drive is engaged. It works while spooling and on autopilot, cancelling neither.
+
+**APPROVED (owner, 2026-12-04, third revision):**
+- Full hazard pay applies at Authority 2, the lowest a system with a station can have.
+- 0.01 ₵/SU paid far too much. The travel rate is 0.002 ₵/SU, to be judged in playtest.
+- Goal: hauling is the reliable, direct earner, worth doing beside market trading without outshining it; trading is less consistent with higher potential.
+
+**Deferred (owner, 2026-12-04):** a base rate that depends on the issuing station's archetype was proposed and skipped for now; the base rate stays a flat 28 ₵/m³ mean.
+
+**Implementation choices, awaiting owner review:**
+- Distance is the straight line between the two stations, whatever route is flown.
+- Hazard percentages are whole numbers falling evenly from 25% at Authority 2 to 0% at Authority 10 (25, 22, 19, 16, 13, 9, 6, 3, 0), applied to base plus travel pay.
+- Express premium = 10% of base, travel and hazard together; about one offer in ten from Standing +2. It does not shorten the time limit.
+- Standing does not change rates; it makes large loads more common and unlocks Express offers. Standing and colony development count equally for size.
+- Each pay part is rounded to a whole credit and the total is their exact sum. The rate varies in steps of 0.1 ₵.
+- Jettison is also blocked during Jump Bridge and wormhole transit. It is allowed while slowing after the R-Drive disengages. A first click made before FTL does not carry over.
+- Each job has its own shipment, shown as its own "Cargo Shipment" row; one job's shipment does not satisfy another.
+- A failed, expired or abandoned job leaves its shipment aboard until jettisoned. A shipment lost to destruction, robbery or jettison leaves the job active until it expires or is abandoned.
+- A ship whose hold cannot take the shipments aboard cannot be bought.
+- Jettison acts on the selected row, all of it, for any cargo. Jettisoned cargo is destroyed. An unconfirmed button resets after 5 seconds.
+- Abandon Job is on the Missions tab and also needs two clicks.
+- No limit on active jobs beyond cargo space.
+- Delivery pays shipboard credits and gives no Standing.
+- Pirate Havens and Bandit Outposts neither offer nor receive jobs.
+- Volumes run from 5 to 550 m³, about the largest hold before upgrades. A board of 8 offers always has at least 2 small ones (25 m³ or less).
+- A station's offers are replaced every 15 minutes of game time; accepted offers do not return.
+- Hailing the destination station gets a reply saying whether the shipment is aboard.
+- Accepting a job makes the destination system known, so a route can be plotted.
+- The Missions tab keeps the last 10 finished jobs.
+## Trip estimate
+Code: `JobRoutes.cs`, built on `FlightEta` (the galactic autopilot's figure).
+- Uses direct flight or the Jump Bridges the player's autopilot would use at the time the offers are made, including bridge transit.
+- Adds sublight time out of and into gravity wells at 45 SU/s, short hops entirely at sublight, and 20 seconds for undocking and approach.
+- R-Drive speed and spool are the standard figures inside `FlightEta`, not the current ship's.
+- It does not model detours around obstacles, drive cooldown or reactor allocation; the allowance covers those.
+
+## Screens
+Code: `MissionPanels.cs`, and `CargoJettison.cs` for the shipment rows and jettison. The Job Board lists offers, each with its pay formula and total, and any turn-ins; the **Missions** tab beside Log and Starmap lists accepted jobs (active first). Station names in both select the station, from where the normal autopilot controls apply. The Missions tab is part of the flight HUD, so it is not shown while docked or with a map expanded.

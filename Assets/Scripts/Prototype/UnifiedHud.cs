@@ -177,9 +177,11 @@ namespace UniCom.Prototype
         bool enabled=GUI.enabled;GUI.enabled=enabled&&!hudEditing;
         Event e=Event.current;EventType previous=e.type;
         if(hudEditing&&(e.isMouse||e.type==EventType.ScrollWheel))e.type=EventType.Ignore;
-        Rect left=HudSection(0);string[] tabs={"LOG","STARMAP"};
-        for(int i=0;i<2;i++)if(GUI.Toggle(new Rect(left.x+i*left.width/2,p.y+1,left.width/2-2,22),informationTab==i,tabs[i],"Button"))informationTab=i;
-        if(informationTab==0)DrawShipLog();else DrawStarmapWindow();
+        Rect left=HudSection(0);string[] tabs={"LOG","STARMAP","MISSIONS"};
+        for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(left.x+i*left.width/3,p.y+1,left.width/3-2,22),informationTab==i,tabs[i],"Button"))informationTab=i;
+        if(informationTab==0)DrawShipLog();
+        else if(informationTab==1)DrawStarmapWindow();
+        else DrawMissionsPanel(left);
         Rect reactor=HudSection(1);
         if(GUI.Toggle(new Rect(reactor.x,p.y+1,reactor.width,22),shipInfoOpen,"Ship Info","Button")!=shipInfoOpen){shipInfoOpen=!shipInfoOpen;if(shipInfoOpen)RaiseWindow(12);}
         DrawPowerPanel(reactor);

@@ -111,6 +111,7 @@ namespace UniCom.Prototype
                 if(wreck!=null){wreck.definition=activeShipDefinition;wreck.coastUntil=Time.time+15;wreck.visual.rotation=ship.rotation;wreck.spin=InitialWreckSpin(activeShipDefinition.visualLength);}
             }
             playerCargo.Clear();System.Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);
+            LoseShipments("lost with the ship");
             if(playerCredits>0){Log(ShipLog.Category.Warning,"Shipboard credits lost: "+playerCredits.ToString("N0")+" ₵.");playerCredits=0;}
             StopFlight();ClearCombatState();
             ShipExplosion(ship.position,activeShipDefinition.visualLength);

@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Body=UniCom.Prototype.GalaxyChunkPrototype.Body;
+
+namespace UniCom.Prototype
+{
+    // The game's side of missions: job boards, triggers, and the player's cargo and credits.
+    // Mission rules are in Missions.cs and FreightContracts.cs; the screens in MissionPanels.cs.
+    public sealed partial class SpaceMovementPrototype : IMissionPlayer
+    {
+        private sealed class JobBoard
+        {
+            // Which refresh period of the simulation clock these offers belong to.
+            internal long Period;
+            internal List<FreightMission> Offers=new List<FreightMission>();
+        }
+
+        private readonly MissionLog missionLog=new MissionLog();
+        private readonly ShipmentHold playerShipments=new ShipmentHold();
+        private readonly Dictionary<Body,JobBoard> jobBoards=new Dictionary<Body,JobBoard>();
+
+        private void ResetMissions()
+        {
+            missionLog.Clear();
+            jobBoards.Clear();
+            playerShipments.Clear();
+        }
+
+        // Lawful work is neither posted at nor sent to Outlaw stations.
+        private static bool PostsLawfulJobs(Body station)=>
+            station!=null&&station.Kind==GalaxyChunkPrototype.BodyKind.Station&&!GalaxyChunkPrototype.IsOutlawStation(station.StationType);
+
+        private MissionSite SiteFor(Body station)=>new MissionSite(galaxy.Bodies.IndexOf(station),station.Name);
+
+        private Body SiteBody(MissionSite site)=>site==null?null:SavedStation(site.Body,site.Name);
+
+        private long JobBoardPeriod=>(long)(marketTime/FreightRules.BoardSeconds);
+
+        // Offers stay as they were until the period ends; accepted ones do not come back.
+        private JobBoard CurrentJobBoard()
+        {
+            if(!PostsLawfulJobs(dockedStation))return null;
+            if(jobBoards.TryGetValue(dockedStation,out JobBoard board)&&board.Period==JobBoardPeriod)return board;
+            board=new JobBoard{Period=JobBoardPeriod};
+            jobBoards[dockedStation]=board;
+            var stations=new List<Body>();
+            foreach(Body body in galaxy.Bodies)
+                if(body!=dockedStation&&PostsLawfulJobs(body))stations.Add(body);
+            var destinations=new List<FreightDestination>();
+            foreach(var route in EstimateJobRoutes(dockedStation,stations))
+            {
+                if(!FreightRules.TryTimeLimit(route.Value,out _))continue;
+                Body destination=route.Key;
+                destinations.Add(new FreightDestination(SiteFor(destination),route.Value,
+                    Vector3.Distance(dockedStation.Position,destination.Position),galaxy.Stars[destination.SystemIndex].UniComAuthority));
+            }
+            MissionSite issuer=SiteFor(dockedStation);
+            int seed=unchecked((galaxy.GalaxySeed*397^issuer.Body)*397^(int)board.Period);
+            board.Offers=FreightRules.CreateOffers(issuer,destinations,FederationStanding,Mathf.Clamp(Colony(dockedStation),0,5),
+                issuer.Body+":"+board.Period,new System.Random(seed));
+            return board;
+        }
+
+        private void AcceptJob(JobBoard board,FreightMission offer)
+        {
+            if(!IsDocked||playerWrecked||!board.Offers.Contains(offer))return;
+            if(!missionLog.Accept(offer,this))return;
+            board.Offers.Remove(offer);
+            // The issuer says where it is, so the autopilot can plan a route there.
+            Body destination=SiteBody(offer.Destination);
+            if(destination!=null)knownSystems.Add(destination.SystemIndex);
+        }
+
+        private void TurnInMission(Mission mission)
+        {
+            if(!IsDocked||playerWrecked)return;
+            missionLog.TurnIn(mission,this,SiteFor(dockedStation));
+        }
+
+        // The shipment stays in the hold until it is jettisoned.
+        private void AbandonMission(Mission mission)=>missionLog.Abandon(mission,this);
+
+        private bool ShipmentWanted(string id)
+        {
+            foreach(Mission mission in missionLog.Missions)
+                if(mission.Id==id&&mission.Status==MissionStatus.Active)return true;
+            return false;
+        }
+
+        // Destruction and robbery take the shipments with the rest of the cargo.
+        private void LoseShipments(string cause)
+        {
+            foreach(Shipment shipment in playerShipments.Shipments)
+                Log(ShipLog.Category.Warning,"Cargo Shipment for "+shipment.Destination+" "+cause+".");
+            playerShipments.Clear();
+        }
+
+        private void UpdateMissions()=>missionLog.Update(this);
+
+        private void NotifyMissionsDocked(Body station)=>missionLog.Docked(this,SiteFor(station));
+
+        private void NotifyMissionsHailed(WorldTraffic.Npc ship,Body station)
+        {
+            MissionContact contact=ship!=null
+                ?new MissionContact(ship.Definition.displayName,null)
+                :new MissionContact(station.Name,SiteFor(station));
+            missionLog.Hailed(this,contact);
+        }
+
+        double IMissionPlayer.Clock=>marketTime;
+
+        int IMissionPlayer.FreeCargoSpace=>Mathf.Max(0,PlayerCargoCapacity-PlayerCargoUsed);
+
+        bool IMissionPlayer.HasShipment(string id)=>playerShipments.Has(id);
+
+        void IMissionPlayer.LoadShipment(Shipment shipment)
+        {
+            playerShipments.Load(shipment);
+            Log(ShipLog.Category.Commerce,"Loaded Cargo Shipment ("+shipment.Volume+" m³).");
+        }
+
+        void IMissionPlayer.UnloadShipment(string id)
+        {
+            if(playerShipments.Remove(id))Log(ShipLog.Category.Commerce,"Delivered Cargo Shipment.");
+        }
+        bool IMissionPlayer.HasModule(string id)=>
+            activeShipDefinition!=null&&Array.IndexOf(activeShipDefinition.installedModules,id)>=0;
+
+        void IMissionPlayer.Pay(long amount,string payer)
+        {
+            long received=Math.Max(0,Math.Min(amount,long.MaxValue-playerCredits));
+            playerCredits+=received;
+            Log(ShipLog.Category.Commerce,"Received "+received.ToString("N0")+" ₵ from "+payer+".");
+        }
+
+        void IMissionPlayer.Transmit(string speaker,string message)=>
+            Log(ShipLog.Category.Communications,speaker+": "+message);
+
+        void IMissionPlayer.Report(string message,bool warning)=>
+            Log(warning?ShipLog.Category.Warning:ShipLog.Category.Systems,message);
+    }
+}

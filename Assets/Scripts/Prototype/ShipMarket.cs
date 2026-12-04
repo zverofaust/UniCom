@@ -109,7 +109,7 @@ namespace UniCom.Prototype
         private bool CanPurchaseShip(ShipOffer offer,long net)
         {
             if(offer==null||offer.Stock<=0||ship==null||net>AvailablePurchaseCredits||net<0&&playerCredits>long.MaxValue+net)return false;
-            if(playerCargo.StolenIn(dockedStation.SystemIndex,marketTime)>Mathf.FloorToInt(offer.Definition.cargoCapacity))return false;
+            if(playerCargo.StolenIn(dockedStation.SystemIndex,marketTime)+playerShipments.Volume>Mathf.FloorToInt(offer.Definition.cargoCapacity))return false;
             var runtime=ship.GetComponent<ShipSpriteRuntime>();
             return runtime!=null&&runtime.HasShip(offer.Definition.id);
         }
@@ -189,6 +189,8 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x,y+68,inner,24),(net<0?"Net reimbursement: "+(-net).ToString("N0"):"Final cost: "+net.ToString("N0"))+" ₵    Available: "+AvailablePurchaseCredits.ToString("N0")+" ₵",heading);
             var wrap=new GUIStyle(GUI.skin.label){wordWrap=true};
             GUI.Label(new Rect(x,y+94,inner,65),freeStuff?"Free Stuff enabled: current ship surrendered without reimbursement. Highest-value cargo transfers first; excess cargo is removed without credit.":"Your current ship will be surrendered at 50% of its factory value plus one third of paid upgrade costs. Cargo transfers highest acquisition value first; excess cargo is liquidated at 50% of its weighted acquisition cost and credited toward the purchase.",wrap);
+            if(playerShipments.Volume>Mathf.FloorToInt(d.cargoCapacity))
+                GUI.Label(new Rect(x,rect.yMax-66,inner,20),"Your Cargo Shipments ("+playerShipments.Volume+" m³) do not fit this hull.",new GUIStyle(GUI.skin.label){normal={textColor=new Color(1f,.45f,.45f)}});
             bool old=GUI.enabled;GUI.enabled=old&&CanPurchaseShip(o,net);
             if(GUI.Button(new Rect(x,rect.yMax-44,inner*.5f-4,34),"Confirm"))ExecuteShipPurchase(o);
             GUI.enabled=old;

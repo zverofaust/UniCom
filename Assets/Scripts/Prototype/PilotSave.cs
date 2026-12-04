@@ -8,8 +8,10 @@ namespace UniCom.Prototype
     [Serializable]
     public sealed class PilotSave
     {
-        // Version 2 added the ship, 3 added Wanted status and 4 added the world. Older saves still load.
-        public const int CurrentVersion = 4;
+        // Version 2 added the ship, 3 added Wanted status, 4 added the world and 5 added missions.
+        // Older saves still load.
+        public const int CurrentVersion = 5;
+        public const int MissionVersion = 5;
         public const int ShipVersion = 2;
         public const int LawVersion = 3;
         public const int WorldVersion = 4;
@@ -27,6 +29,7 @@ namespace UniCom.Prototype
         public SavedShip shipState;
         public SavedLaw lawState;
         public SavedWorld worldState;
+        public SavedMissions missionState;
         // Describes the galaxy the seed produced when saving. Empty in older saves.
         public string galaxyFingerprint;
 
@@ -197,6 +200,60 @@ namespace UniCom.Prototype
         public string name;
         public double nextRefresh;
         public SavedOrder[] orders;
+    }
+
+    [Serializable]
+    public sealed class SavedMissions
+    {
+        // Accepted missions, active and recently finished.
+        public SavedMission[] accepted;
+        public SavedJobBoard[] boards;
+        // Shipments aboard, including those left over from failed jobs.
+        public SavedShipment[] shipments;
+    }
+
+    [Serializable]
+    public sealed class SavedShipment
+    {
+        public string id;
+        public int volume;
+        public string destination;
+    }
+
+    [Serializable]
+    public sealed class SavedJobBoard
+    {
+        public int body;
+        public string name;
+        public long period;
+        public SavedMission[] offers;
+    }
+
+    // Stations are identified by body list position and name. Times are simulation clock times.
+    [Serializable]
+    public sealed class SavedMission
+    {
+        public string type;
+        public string id;
+        public string status;
+        public int issuerBody;
+        public string issuerName;
+        public int destinationBody;
+        public string destinationName;
+        public double timeLimit;
+        public double deadline;
+        public double finishedAt;
+        public long payout;
+        public int stage;
+        public double stageStarted;
+        public string outcome;
+        // Freight.
+        public int volume;
+        public double routeSeconds;
+        public int rateTenths;
+        public long distance;
+        public int destinationAuthority;
+        public bool express;
     }
 
     [Serializable]

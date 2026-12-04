@@ -264,10 +264,7 @@ namespace UniCom.Prototype
         private Rect CargoInventoryRect()
         {
             if(UnifiedFlight)return HudSection(5);
-            int rows=0;
-            for(int i=0;i<CommodityMarket.Names.Length;i++)
-                if(PlayerCargoQuantity((WorldTraffic.Commodity)i)>0)rows++;
-            float height=106f+Mathf.Max(1,rows)*20f;
+            float height=128f+Mathf.Max(1,CargoRowCount())*20f;
             return FloatingRect(cargoInventoryPosition,new Rect(14f,14f,240f,height));
         }
         private void DrawCargoInventory()
@@ -282,10 +279,10 @@ namespace UniCom.Prototype
             var right=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight};
             if(true)
             {
-                int count=0;for(int j=0;j<CommodityMarket.Names.Length;j++)if(PlayerCargoQuantity((WorldTraffic.Commodity)j)>0)count++;
-                bool scroll=UnifiedFlight&&count*20+64>panel.height;
-                DrawReadoutInset(new Rect(x,y+43,w,Mathf.Max(1,panel.height-68)));
-                if(scroll){hudCargoScroll=GUI.BeginScrollView(new Rect(x,y+20,w,Mathf.Max(1,panel.height-65)),hudCargoScroll,new Rect(0,0,Mathf.Max(1,w-18),180));x=0;y=-24;w-=18;}
+                int count=CargoRowCount();
+                bool scroll=UnifiedFlight&&count*20+96>panel.height;
+                DrawReadoutInset(new Rect(x,y+43,w,Mathf.Max(1,panel.height-90)));
+                if(scroll){hudCargoScroll=GUI.BeginScrollView(new Rect(x,y+20,w,Mathf.Max(1,panel.height-87)),hudCargoScroll,new Rect(0,0,Mathf.Max(1,w-18),28+count*20));x=0;y=-24;w-=18;}
                 float top=y+24f;
                 
                 GUI.Label(new Rect(x,top+2,w-55f,20f),"Item");
@@ -298,21 +295,24 @@ namespace UniCom.Prototype
                     int units=PlayerCargoQuantity((WorldTraffic.Commodity)i);
                     if(units<=0)continue;
                     any=true;
-                    DrawCommodityIcon(new Rect(x,row+2,16,16),i);
                     int system=worldTraffic==null?-1:worldTraffic.SystemAt(ship.position);
                     int flagged=system<0?0:playerCargo.StolenIn((WorldTraffic.Commodity)i,system,marketTime);
                     var cargoStyle=new GUIStyle(itemStyle);
                     if(flagged>0)cargoStyle.normal.textColor=new Color(1f,.65f,.25f);
                     var nameRect=new Rect(x+20,row,w-75f,20f);
+                    CargoRowSelector(new Rect(x,row,w,20f),CommodityKey(i));
+                    DrawCommodityIcon(new Rect(x,row+2,16,16),i);
                     GUI.Label(nameRect,CommodityMarket.Names[i],cargoStyle);
                     GUI.Label(new Rect(x+w-55f,row,55f,20f),units.ToString(),right);
                     if(flagged>0)QueueHudTooltip(nameRect,flagged+" units locally stolen. Restricted for five minutes from acquisition.");
                     row+=20f;
                 }
-                if(!any)GUI.Label(new Rect(x,row,w,20f),"Empty");
+                row=DrawShipmentRows(x,row,w,itemStyle,right);
+                if(!any&&playerShipments.Shipments.Count==0)GUI.Label(new Rect(x,row,w,20f),"Empty");
                 if(scroll){GUI.EndScrollView();x=panel.x+10;w=panel.width-20;}
             }
-            GUI.Label(new Rect(x,panel.yMax-24,w,20),"Volume: "+PlayerCargoUsed+" / "+PlayerCargoCapacity,right);
+            GUI.Label(new Rect(x,panel.yMax-46,w,20),"Volume: "+PlayerCargoUsed+" / "+PlayerCargoCapacity,right);
+            DrawJettisonButton(new Rect(panel.x+5,panel.yMax-25,panel.width-10,22));
             if(Event.current.isMouse && panel.Contains(Event.current.mousePosition))Event.current.Use();
         }
 

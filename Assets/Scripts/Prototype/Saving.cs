@@ -148,6 +148,7 @@ namespace UniCom.Prototype
             if(save.version>=PilotSave.ShipVersion)RestoreShip(save.shipState);
             if(save.version>=PilotSave.LawVersion&&save.lawState!=null&&worldTraffic!=null)worldTraffic.RestoreLaw(save.lawState);
             if(world!=null)RestoreHackSession(world);
+            if(save.version>=PilotSave.MissionVersion&&save.missionState!=null)RestoreMissions(save.missionState);
             savingBlocked=!safeToSave;
             autosaveActive=safeToSave;
             nextAutosave=Time.unscaledTime+AutosaveSeconds;
@@ -206,6 +207,7 @@ namespace UniCom.Prototype
                 shipState=CaptureShip(),
                 lawState=worldTraffic==null?new SavedLaw{iffSystem=-1}:worldTraffic.CaptureLaw(),
                 worldState=CaptureWorld(),
+                missionState=CaptureMissions(),
                 galaxyFingerprint=galaxyFingerprint??(galaxyFingerprint=FingerprintGalaxy())
             };
         }

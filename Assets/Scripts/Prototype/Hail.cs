@@ -29,10 +29,19 @@ namespace UniCom.Prototype
             if(n!=null&&worldTraffic!=null)
             {
                 var reply=worldTraffic.NoticeEncounterHail(n);
-                if(reply==HailReply.Refused)CloseHail();
-                if(reply!=HailReply.Usual)return;
+                if(reply==HailReply.Refused)
+                {
+                    CloseHail();
+                    return;
+                }
+                if(reply==HailReply.Answered)
+                {
+                    NotifyMissionsHailed(n,b);
+                    return;
+                }
             }
             Log(ShipLog.Category.Communications,name+": We read you. Go ahead.");
+            NotifyMissionsHailed(n,b);
         }
         private void CloseHail(){hailNpc=null;hailStation=null;}
         private bool HailAction(Rect p,int slot,string label)

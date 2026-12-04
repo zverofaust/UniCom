@@ -96,6 +96,7 @@ namespace UniCom.Prototype
             SetPlayerHullVisible(false);
             selectedNpc = null;
             selectedNavigationBody = station;
+            NotifyMissionsDocked(station);
         }
 
         private void MaintainDockedShip()

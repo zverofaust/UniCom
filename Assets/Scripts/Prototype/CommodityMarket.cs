@@ -153,11 +153,12 @@ namespace UniCom.Prototype
             return true;
         }
         public int PlayerCargoQuantity(Commodity commodity)=>playerCargo.Quantity(commodity);
-        public int PlayerCargoUsed=>playerCargo.Total;
+        public int PlayerCargoUsed=>playerCargo.Total+playerShipments.Volume;
         public int PlayerCargoCapacity=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.cargoCapacity));
         private void InitializeCommodityMarkets(int seed)
         {
             commodityMarkets.Clear();stationContactRecords.Clear();illicitStationRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=0;playerBankCredits=500;marketTime=0;ResetShipLog();
+            ResetMissions();
             var rng=new System.Random(unchecked(seed^0x4D41524B));
             foreach(var body in galaxy.Bodies)
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station && body.StationType!=GalaxyChunkPrototype.StationArchetype.BanditOutpost)
