@@ -76,9 +76,9 @@ namespace UniCom.Prototype
             internal int RemoveForSale(Commodity commodity,int requested,int system,double now)
             {ExpireStolen(now);return RemoveInternal(commodity,requested,system,true);}
         }
-        public enum ReactorProfile { CivilianIdle,CivilianTransit,CivilianAlert,MilitaryIdle,MilitaryTransit,MilitaryPatrol,Interception,StandardCombat,OffensiveCombat,DefensiveCombat,SublightEscape,DriveEscape,Docking,PoweredDown,SecurityTransit,SecurityInterceptor,SecurityEyesOn }
+        public enum ReactorProfile { CivilianIdle,CivilianTransit,CivilianAlert,MilitaryIdle,MilitaryTransit,MilitaryPatrol,Interception,StandardCombat,OffensiveCombat,DefensiveCombat,SublightEscape,DriveEscape,Docking,PoweredDown,SecurityTransit,SecurityInterceptor,SecurityEyesOn,Stranded }
         private static readonly int[,] Profiles={
-            {1,0,0,0},{2,1,3,0},{3,3,3,0},{1,3,0,3},{2,3,3,3},{2,3,1,4},{5,3,0,4},{4,4,0,4},{3,3,0,6},{3,6,0,3},{6,6,0,0},{3,3,6,0},{1,1,0,0},{0,0,0,0},{3,3,6,0},{5,1,6,0},{6,3,0,3}
+            {1,0,0,0},{2,1,3,0},{3,3,3,0},{1,3,0,3},{2,3,3,3},{2,3,1,4},{5,3,0,4},{4,4,0,4},{3,3,0,6},{3,6,0,3},{6,6,0,0},{3,3,6,0},{1,1,0,0},{0,0,0,0},{3,3,6,0},{5,1,6,0},{6,3,0,3},{1,1,1,1}
         };
         public enum CombatIntent { Routine, Engage, Pursue, Defend, Withdraw, Escape, Regroup }
         public sealed class Npc
@@ -346,6 +346,7 @@ namespace UniCom.Prototype
                 n.Intent==CombatIntent.Pursue?ReactorProfile.Interception:
                 n.Intent==CombatIntent.Engage?ReactorProfile.OffensiveCombat:ReactorProfile.StandardCombat;
             else if(n.CanRespondToCombat&&(n.CombatAlert||n.ModuleHostile||n.TestAggressive))desired=ReactorProfile.StandardCombat;
+            if(IsStrandedTransport(n))desired=ReactorProfile.Stranded;
             n.SetProfile(desired,simulationTime);
         }
         private bool AdvanceInspection(Npc n,float dt,Vector3 observer){
@@ -1101,6 +1102,7 @@ namespace UniCom.Prototype
                 UpdateStandingRestriction(observer);
                 UpdateCivilianAssaultReports(observer);
                 UpdateWorldEvents(observer);
+                UpdateAssistance(observer);
                 UpdateSecurity(observer);
                 foreach(var n in ships)
                 {

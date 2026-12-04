@@ -305,6 +305,7 @@ namespace UniCom.Prototype
         }
         private void AdvanceTestEnemy(Npc npc,float dt,Vector3 observer)
         {
+            if(AdvanceAssistanceShip(npc,dt,observer))return;
             if(npc.EventDeparting&&npc.EventExitBridge!=null){Advance(npc,dt);return;}
             if(ContactAvailable(npc.PiracyShadowTarget))
             {

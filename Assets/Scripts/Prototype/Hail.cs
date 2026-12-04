@@ -25,6 +25,8 @@ namespace UniCom.Prototype
             }
             hailNpc=n;hailStation=b;
             string name=n!=null?n.Definition.displayName:b.Name;
+            // A stranded ship answers with its fuel request instead.
+            if(n!=null&&worldTraffic!=null&&worldTraffic.NoticeAssistanceHail(n))return;
             Log(ShipLog.Category.Communications,name+": We read you. Go ahead.");
         }
         private void CloseHail(){hailNpc=null;hailStation=null;}
@@ -69,6 +71,12 @@ namespace UniCom.Prototype
             if(HailAction(p,0,"Ask about\nrumours"))RequestHailRumour();
             int firstEmpty=1;
             if(hailNpc!=null&&!hailNpc.HailAbandoned){if(HailAction(p,1,"Demand\nsurrender"))RequestSurrender(hailNpc);firstEmpty=2;}
+            if(hailNpc!=null&&worldTraffic!=null&&worldTraffic.OffersFuelTransfer(hailNpc))
+            {
+                var stranded=hailNpc;
+                firstEmpty=3;
+                if(HailAction(p,2,"Transfer\nCargo"))TransferRequestedFuel(stranded);
+            }
             if(hailStation!=null){
                 var station=hailStation;
                 if(HailAction(p,1,"Request\ndocking")){CloseHail();RequestObjectInteraction(station);return true;}
@@ -82,6 +90,13 @@ namespace UniCom.Prototype
         {
             if(!CanHailNpc(n)||worldTraffic==null||playerDurability==null)return;
             InitCombatNpc(n);
+            if(worldTraffic.ResistStrandedHoldUp(n))
+            {
+                // Not marked engaged: automatic turrets must not fire on the player's behalf.
+                if(worldTraffic.ReportPlayerAssault(n,ship.position,out var seen,false))
+                    Log(ShipLog.Category.Warning,seen.Authority+" "+seen.Definition.displayName+" reported a hold-up. Wanted status applied.");
+                return;
+            }
             var response=worldTraffic.DemandSurrender(n,ship.position,activeShipDefinition,playerDurability.Hull,playerDurability.Shields,systemPower[4],systemPower[0]);
             string name=n.Definition.displayName;
             if(response==WorldTraffic.SurrenderResponse.Wait){Log(ShipLog.Category.Communications,name+": Our answer has not changed.");return;}

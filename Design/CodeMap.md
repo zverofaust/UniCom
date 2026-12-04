@@ -21,6 +21,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Target panels (selected ship, station, body, wreck; action buttons; info column of the expanded maps) | TargetPanels.cs; wreck and probe actions are also in ModuleHud.cs |
 | Ship follow, cargo window, player status card, world clicks and markers, panel dragging, shared map drawing helpers | SensorDisplay.cs (the name is historical) |
 | Hail (surrender, takings, rumours) | Hail.cs; the buttons that open it and the check that closes it are in TargetPanels.cs |
+| Distress calls (stranded hauler, UniCom sting, bandit trap) | AssistanceEvents.cs (part of the WorldTraffic class, plus the fuel transfer) |
 | Developer tools (remove for production) | Devtools.cs; freecam is still in SpaceMovementPrototype.cs. TeleportTo stays in SensorDisplay.cs because TransWarp uses it |
 | Saving (autosave, resume prompt, save file) | Saving.cs (game hook-up), SavingShip.cs (ship, cargo, position), SavingLaw.cs (Wanted, alerts, IFF), SavingWorld.cs (discovery, markets, cooldowns), PilotSave.cs (saved data and file storage); see [Persistence](Persistence.md) |
 | HUD and windows | UnifiedHud.cs, ModuleHud.cs, WindowManager.cs |
