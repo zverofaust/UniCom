@@ -7,7 +7,7 @@
   "stationType": "Shipyard",
   "compatibleClasses": [
     "cruiser_imperium",
-    "dreadnought_dreadnought"
+    "battleship_dreadnought"
   ],
   "description": "Relativistic interdiction"
 }

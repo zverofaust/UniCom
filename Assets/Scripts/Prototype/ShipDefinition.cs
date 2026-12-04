@@ -94,7 +94,7 @@ namespace UniCom.Prototype
             if (classAsset != null) JsonUtility.FromJsonOverwrite(classAsset.text, def);
             def.id = id;
             def.auxiliarySlots = ModuleDefinition.SlotsFor(baseId);
-            // Legacy asset ID stays dreadnought_dreadnought; the role is Battleship.
+            // A legacy "dreadnought" ID prefix still means the Battleship role.
             def.shipType = type == "dreadnought" ? "battleship" : type;
             if (classAsset == null) def.displayName = parts.Length > 1 ? ToTitle(baseId.Substring(type.Length + 1)) : ToTitle(id);
             def.sprite = id=="transport_herakles"?"ship_transport_Herakles":"ship_" + id;

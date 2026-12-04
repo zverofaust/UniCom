@@ -10,7 +10,7 @@
     "cruiser_nebula",
     "cruiser_imperium",
     "battlecruiser_hammerhead",
-    "dreadnought_dreadnought"
+    "battleship_dreadnought"
   ],
   "description": "Systems disruption"
 }

@@ -2,5 +2,18 @@
   "displayName": "Dreadnought",
   "hull": 3200,
   "armour": 2100,
-  "shields": 2250
+  "shields": 2250,
+  "cargoCapacity": 300,
+  "maxSpeed": 32,
+  "maxTurnRate": 85,
+  "angularAcceleration": 164,
+  "angularBraking": 227,
+  "forwardThrust": 782,
+  "reverseThrust": 391,
+  "lateralThrust": 346,
+  "assistedBrakingThrust": 356,
+  "brakingThrust": 1244,
+  "rdInSystemSpeed": 298,
+  "rdInterstellarMultiplier": 29.88,
+  "fireControlCapacity": 550
 }

@@ -39,7 +39,7 @@ namespace UniCom.Prototype
             {"battlecruiser_hammerhead",new float[]{1.2f,1.3f,2.3f,1.7f,3.2f}},
             {"battlecruiser_vanguard",new float[]{1.25f,1.45f,2.1f,2f,3.6f}},
             {"battleship_valiant",new float[]{1.3f,1.4f,2f,2.4f,3.2f}},
-            {"dreadnought_dreadnought",new float[]{1.15f,1.25f,2.5f,1.8f,3.5f}},
+            {"battleship_dreadnought",new float[]{1.15f,1.25f,2.5f,1.8f,3.5f}},
         };
         private static float[] UpgradeProfile(ShipDefinition d)
         {

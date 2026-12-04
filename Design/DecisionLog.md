@@ -163,3 +163,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-03 (#19): owner preferred the dust's slower parallax; the sublight starfield now scrolls at that rate instead of moving with the world, and every cell carries a cloud (was mostly empty).
 
 - 2026-12-03 (#20, #23): site raids last 3 minutes (light) or 5 (heavy), stay within 200 SU of their site, retaliate against an attacking player and become rarer with system Authority.
+- 2026-12-03: Dreadnought heavy handling restored by owner decision; a file rename had left it flying on global defaults.

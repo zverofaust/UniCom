@@ -10,7 +10,7 @@
     "transport_pellion",
     "cruiser_carrack",
     "battlecruiser_vanguard",
-    "dreadnought_dreadnought"
+    "battleship_dreadnought"
   ],
   "description": "Remote hull repair"
 }

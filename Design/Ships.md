@@ -16,3 +16,5 @@ Sources: ShipDefinition.cs, UnifiedHud.cs, ShipMarket.cs.
 **APPROVED / IMPLEMENTED (source):** module compatibility IDs corrected by owner decision: Osiris (corvette_osiris) can mount Cloak and Probe Launcher but not TransWarp; Viceroy (frigate_viceroy) can mount Cloak and Boarding Pods.
 
 **APPROVED / IMPLEMENTED (source), #22:** the Hanuman matches the Providence R-Drive: freighter-baseline spool, same in-system and effective interstellar speed. Values in Assets/Resources/ShipDefs.
+
+**IMPLEMENTED (source), owner decision 2026-12-03:** the Dreadnought's authored handling, cargo, R-Drive and Fire Control values now apply (they had been left under the old `dreadnought_dreadnought` name and were not loaded); hull and shields unchanged. Module, slot and upgrade entries use `battleship_dreadnought`. The old class file is deleted (owner approved).
