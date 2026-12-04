@@ -11,7 +11,11 @@ namespace UniCom.Prototype
         internal static float Factor(int power)=>Factors[Mathf.Clamp(power,0,6)];
         internal static float ShieldDamage(int power)=>Mathf.Lerp(1.25f,.75f,power/6f);
         internal static float Spool(int power)=>power==2?1.5f:power==4?.8f:power==5?.7f:power==6?.6f:1f;
-        internal static float FireRange(int power)=>power==0?0f:Mathf.Lerp(.75f,1.25f,power/6f);
+        // Fire Control has its own curve: reload, tracking, lock and aim rate, range and automated spread.
+        private static readonly float[] WeaponFactors={0,.7f,.85f,1,1.1f,1.2f,1.3f};
+        internal static float Weapon(int power)=>WeaponFactors[Mathf.Clamp(power,0,6)];
+        // With no power nothing can fire, so range indicators and NPC planning keep the authored range.
+        internal static float WeaponReach(int power)=>power>0?Weapon(power):1f;
     }
     // Logical ships are independent of their optional scene representation.
     public sealed partial class WorldTraffic
@@ -126,7 +130,7 @@ namespace UniCom.Prototype
             internal ShipArmament CombatArmament;
             internal bool CombatArmamentLoaded;
             internal ShipArmament Armament {get{if(!CombatArmamentLoaded){CombatArmament=ShipArmament.Load(Definition.id);CombatArmamentLoaded=true;}return CombatArmament;}}
-            internal float FireRange {get{float range=0;var a=Armament;if(a!=null)foreach(var m in a.mounts)range=Mathf.Max(range,WeaponDefinition.Get(m.weapon).Range);return range;}}
+            internal float FireRange {get{float range=0;var a=Armament;if(a!=null)foreach(var m in a.mounts)range=Mathf.Max(range,WeaponDefinition.Get(m.weapon).Range);return range*ReactorRules.WeaponReach(FirePower);}}
             internal Vector3 CombatHeading;
             internal void InitializeProfile(ReactorProfile profile)
             {

@@ -15,6 +15,9 @@ namespace UniCom.Prototype
             public float beamRemaining, outsideManualTime=3f;
             public WorldTraffic.Npc locked;
             public List<DirectionalMount> envelope;
+            // Set from the ship's Fire Control power before the mount is used.
+            public float rangeScale=1f;
+            public float Range=>state.Definition.Range*rangeScale;
         }
         private sealed class DirectionalBattery
         {
@@ -80,7 +83,7 @@ namespace UniCom.Prototype
         }
         private float DirectionalRange
         {
-            get {float range=0;if(directionalPlayer!=null)foreach(var m in directionalPlayer.mounts)range=Mathf.Max(range,m.state.Definition.Range);return range;}
+            get {float range=0;if(directionalPlayer!=null)foreach(var m in directionalPlayer.mounts)range=Mathf.Max(range,m.state.Definition.Range);return range*ReactorRules.Weapon(systemPower[4]);}
         }
         private static float DirectionalBearing(Transform root,Vector3 direction)
         {
@@ -144,7 +147,7 @@ namespace UniCom.Prototype
             float t=Mathf.Clamp01(Vector3.Dot(p-left,span)/Mathf.Max(.00001f,span.sqrMagnitude));
             Vector3 delta=p-Vector3.Lerp(left,right,t);
             float bearing=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
-            return (!limitRange||delta.magnitude<=m.state.Definition.Range)&& (delta.sqrMagnitude<.00001f||m.state.Mount.ContainsBearing(bearing,manual));
+            return (!limitRange||delta.magnitude<=m.Range)&& (delta.sqrMagnitude<.00001f||m.state.Mount.ContainsBearing(bearing,manual));
         }
         private WorldTraffic.Npc DirectionalTarget(Transform root,DirectionalMount m,Vector3 point,bool manual)
         {
@@ -195,7 +198,7 @@ namespace UniCom.Prototype
                 !owner.RaidRetaliates;
             int count=d.Kind==WeaponKind.Missile?Mathf.Max(1,m.authored.salvo):1;
             // Range dominates salvo spread; tube count contributes a smaller correction.
-            float rangeFraction=Mathf.Clamp01(delta.magnitude/d.Range);
+            float rangeFraction=Mathf.Clamp01(delta.magnitude/m.Range);
             float tubeFraction=Mathf.Clamp01((count-1)/19f);
             float missileSpread=Mathf.Lerp(5f,42f,Mathf.Pow(rangeFraction,.85f)*Mathf.Lerp(.75f,1f,tubeFraction));
             float missileLaunchTime=Mathf.Lerp(.015f,.08f,rangeFraction);
@@ -213,12 +216,12 @@ namespace UniCom.Prototype
                 Vector3 local=flares.Length==0?m.authored.pivot:flares[index];
                 if(m.authored.usePivot&&!guided)local=m.authored.pivot+Quaternion.Euler(0,Mathf.DeltaAngle(m.authored.bearing,m.bearing),0)*(local-m.authored.pivot);
                 Vector3 p=root.TransformPoint(local);p.y=.8f;
-                float spread=manual?m.state.CurrentDispersion:d.Dispersion;
+                float spread=manual?m.state.CurrentDispersion:d.Dispersion/power;
                 Vector3 dir=root.rotation*Quaternion.Euler(0,guided?m.authored.bearing:m.bearing+Random.Range(-spread,spread),0)*Vector3.forward;
                 var line=CombatLine(d.Kind.ToString());line.positionCount=2;line.enabled=false;
                 ConfigureDirectionalVisual(line,d.Kind,out float tracerLength);
 
-                directionalShots.Add(new DirectionalShot{position=p,direction=dir,launchTime=d.Kind==WeaponKind.Missile?missileLaunchTime:guided?torpedoLaunchTime:0f,spreadDuration=d.Kind==WeaponKind.Missile?missileSpreadTime:torpedoSpreadTime,launchSpread=d.Kind==WeaponKind.Missile?((i+j)%2==0?1f:-1f)*Random.Range(missileSpread*.25f,missileSpread):guided?(Random.value<.5f?-1f:1f)*Random.Range(torpedoSpread*.25f,torpedoSpread):0f,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=d.Range,delay=i*m.authored.salvoInterval*.5f,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,stationTarget=stationTarget,protectObserver=protectObserver,line=line,beamTime=d.BeamDuration});
+                directionalShots.Add(new DirectionalShot{position=p,direction=dir,launchTime=d.Kind==WeaponKind.Missile?missileLaunchTime:guided?torpedoLaunchTime:0f,spreadDuration=d.Kind==WeaponKind.Missile?missileSpreadTime:torpedoSpreadTime,launchSpread=d.Kind==WeaponKind.Missile?((i+j)%2==0?1f:-1f)*Random.Range(missileSpread*.25f,missileSpread):guided?(Random.value<.5f?-1f:1f)*Random.Range(torpedoSpread*.25f,torpedoSpread):0f,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=m.Range,delay=i*m.authored.salvoInterval*.5f,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,stationTarget=stationTarget,protectObserver=protectObserver,line=line,beamTime=d.BeamDuration});
             }
         }
         private void ConfigureDirectionalVisual(LineRenderer line,WeaponKind kind,out float length)
@@ -260,7 +263,7 @@ namespace UniCom.Prototype
                 }
                 var filter=directionalArcMeshes[used++];filter.gameObject.SetActive(true);
                 EnvelopeEnds(m,out var left,out var right);
-                float arc=m.state.Mount.manualArc,range=m.state.Definition.Range;
+                float arc=m.state.Mount.manualArc,range=m.Range;
                 bool eligible=EnvelopeContains(ship,m,point,true,false);
                 Color color=eligible?new Color(.3f,1f,.6f,.032f):new Color(.35f,.35f,.35f,.018f);
                 const int rings=9;
@@ -316,6 +319,7 @@ namespace UniCom.Prototype
             bool manual=DirectionalManual;
             bool hasPoint=DirectionalMousePoint(out var point);
             bool trigger=DirectionalFireInput();
+            foreach(var m in directionalPlayer.mounts)m.rangeScale=ReactorRules.WeaponReach(systemPower[4]);
             foreach(var m in directionalPlayer.mounts){
                 var mode=directionalGroups.Get(m.authored.group);
                 Vector3 originForAim=ship.TransformPoint(m.authored.usePivot||m.authored.flares.Length==0?m.authored.pivot:m.authored.flares[0]);
@@ -326,9 +330,9 @@ namespace UniCom.Prototype
                 var target=DirectionalTarget(ship,m,point,isManual);
                 Vector3 aim=isManual?point:target!=null?target.Visual.position:ship.position;
                 bool intercept=false;
-                if(auto&&m.state.Definition.Kind==WeaponKind.Flak){float best=m.state.Definition.Range;foreach(var incoming in directionalShots){if(incoming.owner==null||incoming.turn<=0||incoming.delay>0||incoming.remaining<=0)continue;Vector3 origin=ship.TransformPoint(m.authored.pivot);float dist=Vector3.Distance(origin,incoming.position);if(dist>=best||!EnvelopeContains(ship,m,incoming.position,false))continue;best=dist;aim=LeadDirectionalTarget(origin,incoming.position,incoming.direction*incoming.speed,m.state.Definition.Speed);intercept=true;}}
+                if(auto&&m.state.Definition.Kind==WeaponKind.Flak){float best=m.Range;foreach(var incoming in directionalShots){if(incoming.owner==null||incoming.turn<=0||incoming.delay>0||incoming.remaining<=0)continue;Vector3 origin=ship.TransformPoint(m.authored.pivot);float dist=Vector3.Distance(origin,incoming.position);if(dist>=best||!EnvelopeContains(ship,m,incoming.position,false))continue;best=dist;aim=LeadDirectionalTarget(origin,incoming.position,incoming.direction*incoming.speed,m.state.Definition.Speed);intercept=true;}}
                 bool enabled=available&&(isManual?manual&&hasPoint:auto&&(target!=null||intercept));
-                TickDirectionalMount(directionalPlayer,m,ship,null,PowerFactor(4),dt,isManual,enabled,isManual?trigger:true,aim,intercept?null:target);
+                TickDirectionalMount(directionalPlayer,m,ship,null,ReactorRules.Weapon(systemPower[4]),dt,isManual,enabled,isManual?trigger:true,aim,intercept?null:target);
             }
             DrawDirectionalAim(available&&manual&&hasPoint,point);
             var stale=new List<WorldTraffic.Npc>();
@@ -356,11 +360,12 @@ namespace UniCom.Prototype
                 if(!attack&&!directionalNpcBatteries.ContainsKey(n))continue;
                 if(!directionalNpcBatteries.TryGetValue(n,out var battery)){battery=new DirectionalBattery(n.Definition.id);directionalNpcBatteries[n]=battery;}
                 Vector3 targetPoint=npcTarget&&opponent.Visual!=null?opponent.Visual.position:stationTarget!=null?stationTarget.Position:ship.position;
+                foreach(var m in battery.mounts)m.rangeScale=ReactorRules.WeaponReach(n.FirePower);
                 foreach(var m in battery.mounts){
                     Vector3 aim=targetPoint;var target=npcTarget?opponent:null;bool enabled=attack;
                     var mountStation=stationTarget;
                     if(n.CanRespondToCombat&&m.authored.weapon==WeaponKind.Flak&&n.Intent!=WorldTraffic.CombatIntent.Escape){
-                        float best=m.state.Definition.Range;
+                        float best=m.Range;
                         foreach(var incoming in directionalShots){
                             if(incoming.owner==n||incoming.turn<=0||incoming.delay>0||incoming.remaining<=0)continue;
                             if(incoming.target!=n)continue;
@@ -369,7 +374,7 @@ namespace UniCom.Prototype
                             best=dist;aim=LeadDirectionalTarget(n.Position,incoming.position,incoming.direction*incoming.speed,m.state.Definition.Speed);target=null;mountStation=null;enabled=true;
                         }
                     }
-                    TickDirectionalMount(battery,m,n.Visual,n,ReactorRules.Factor(n.FirePower),dt,false,enabled,true,aim,target,mountStation);
+                    TickDirectionalMount(battery,m,n.Visual,n,ReactorRules.Weapon(n.FirePower),dt,false,enabled,true,aim,target,mountStation);
                 }
             }
             for(int i=directionalShots.Count-1;i>=0;i--){
@@ -391,7 +396,7 @@ namespace UniCom.Prototype
                     else if(!shot.manualBeam&&CombatTargetValid(shot.target)&&EnvelopeContains(shot.root,m,shot.target.Visual.position,false))desired=DirectionalBearing(shot.root,shot.target.Visual.position-pivot);
                     else if(shot.stationTarget!=null&&EnvelopeContains(shot.root,m,shot.stationTarget.Position,false))desired=DirectionalBearing(shot.root,shot.stationTarget.Position-pivot);
                     else if(shot.stationTarget==null&&shot.owner!=null&&shot.target==null&&available&&!shot.protectObserver&&EnvelopeContains(shot.root,m,ship.position,false))desired=DirectionalBearing(shot.root,ship.position-pivot);
-                    shot.localBearing=Mathf.MoveTowardsAngle(shot.localBearing,desired,Mathf.Min(m.authored.traverse,m.state.Definition.Tracking)*dt*(shot.owner==null?PowerFactor(4):1f));
+                    shot.localBearing=Mathf.MoveTowardsAngle(shot.localBearing,desired,Mathf.Min(m.authored.traverse,m.state.Definition.Tracking)*dt*ReactorRules.Weapon(shot.owner==null?systemPower[4]:shot.owner.FirePower));
                     Vector3 local=shot.muzzleLocal;if(m.authored.usePivot)local=m.authored.pivot+Quaternion.Euler(0,Mathf.DeltaAngle(m.authored.bearing,shot.localBearing),0)*(local-m.authored.pivot);
                     shot.position=shot.root.TransformPoint(local);shot.position.y=.8f;shot.direction=shot.root.rotation*Quaternion.Euler(0,shot.localBearing,0)*Vector3.forward;
                 }

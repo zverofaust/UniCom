@@ -73,7 +73,7 @@ namespace UniCom.Prototype
         {
             dt=Mathf.Max(0,dt);
             ReloadRemaining=Mathf.Max(0,ReloadRemaining-dt*Mathf.Max(0,powerFactor));
-            AimProgress=aiming&&powerFactor>0?Mathf.Clamp01(AimProgress+dt/Mathf.Max(.01f,Definition.AimTime)):0;
+            AimProgress=aiming&&powerFactor>0?Mathf.Clamp01(AimProgress+dt*powerFactor/Mathf.Max(.01f,Definition.AimTime)):0;
         }
     }
 }

@@ -513,7 +513,10 @@ namespace UniCom.Prototype
             case 0:return systemPower[i]==0?"Propulsion offline":change+" sublight speed and acceleration";
             case 1:return change+" shield recharge | "+((ShieldDamageFactor-1)*100).ToString("+0.#;-0.#;0")+"% shield damage";
             case 2:return change+" sensor range and lock acquisition rate";
-            case 4:return change+" weapon reload and tracking speed | Range "+PlayerFireRange.ToString("0.#")+" SU";
+            case 4:
+                if(systemPower[i]==0)return "Weapons offline: no new fire, reloads paused";
+                int weapon=Mathf.RoundToInt((ReactorRules.Weapon(systemPower[i])-1)*100);
+                return weapon.ToString("+0;-0;0")+"% reload, tracking, lock, aim rate, range and auto accuracy | Range "+PlayerFireRange.ToString("0.#")+" SU";
             default:
                 if(systemPower[i]<2)return "R-Drive offline (minimum 2 power)";
                 int spool=Mathf.RoundToInt((SpoolFactor()-1)*100);
