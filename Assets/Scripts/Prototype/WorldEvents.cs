@@ -9,6 +9,7 @@ namespace UniCom.Prototype
     {
         private enum WorldEventKind { StationRaid, HeavyRaid, BridgeRaid, TransportPiracy, FleetBattle }
         private enum PiracyVariant { Scan, Chase, Duel }
+        private const float LightRaidSeconds=180f,HeavyRaidSeconds=300f;
         private sealed class WorldEvent
         {
             internal WorldEventKind Kind;
@@ -90,7 +91,8 @@ namespace UniCom.Prototype
                 if(n.Retired||n.EventDeparting)continue;
 
                 bool lowHull=n.CombatShields>=0f && n.CombatHull<n.Definition.hull*.55f;
-                bool finished=fleetBattle ? elapsed>=180f || !activeUniCom || !activeOutlaws : elapsed>=150f;
+                float raidSeconds=current.Kind==WorldEventKind.HeavyRaid?HeavyRaidSeconds:LightRaidSeconds;
+                bool finished=fleetBattle ? elapsed>=180f || !activeUniCom || !activeOutlaws : elapsed>=raidSeconds;
                 bool woundedWithdrawal=lowHull&&(fleetBattle?elapsed>=20f:n.EventOutlaw);
                 if(n.Intent==CombatIntent.Escape || finished || woundedWithdrawal)
                 {
