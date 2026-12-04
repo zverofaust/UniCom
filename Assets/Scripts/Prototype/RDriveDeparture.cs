@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace UniCom.Prototype
 {
     // R-Drive departure: thrust is cut and the ship slows normally while it aligns and spools.
-    // Ignition waits until it has stopped. The J key starts a manual departure along the
+    // Ignition waits until it has stopped. The R key starts a manual departure along the
     // current direction of travel, or the hull heading if stationary. Shields are left alone.
     public sealed partial class SpaceMovementPrototype
     {

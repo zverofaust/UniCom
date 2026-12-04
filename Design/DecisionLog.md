@@ -165,3 +165,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-03 (#20, #23): site raids last 3 minutes (light) or 5 (heavy), stay within 200 SU of their site, retaliate against an attacking player and become rarer with system Authority.
 - 2026-12-03 (#26): the Vanguard moves from Battlecruiser to Battleship.
 - 2026-12-03: Dreadnought heavy handling restored by owner decision; a file rename had left it flying on global defaults.
+- 2026-12-04 (#31): manual R-Drive moves from J to R.

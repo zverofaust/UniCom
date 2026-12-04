@@ -597,7 +597,7 @@ namespace UniCom.Prototype
             if (autopilotActive && DestinationOutsideInnerRing())
                 autoSpeedDeparturePending = true;
             // Autopilot cuts thrust and coasts while turning to its next route leg,
-            // then spools. Manual departure (J) is handled in RDriveDeparture.cs.
+            // then spools. Manual departure (R) is handled in RDriveDeparture.cs.
             if (autopilotActive && DestinationOutsideInnerRing() && autoSpeedDeparturePending &&
                 navigationRoute.Count > 0 && !relativisticDriveEngaged &&
                 !relativisticDriveCharging && DriveEligible() &&
@@ -773,7 +773,7 @@ namespace UniCom.Prototype
             ApplyHeldThrustExemption(keyboard);
             if((departureAligning||relativisticDriveCharging||manualDeparturePending)&&(HasManualMovementInput()||RightMouseSteering))
                 AbortDeparture("manual control");
-            if(keyboard.jKey.wasPressedThisFrame)ToggleManualDrive();
+            if(keyboard.rKey.wasPressedThisFrame)ToggleManualDrive();
             if(trackingNpc!=null&&HasManualMovementInput())
             {
                 // An engaged R-Drive stays on and passes to the pilot (#25).
