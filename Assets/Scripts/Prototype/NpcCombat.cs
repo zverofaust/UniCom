@@ -338,18 +338,8 @@ namespace UniCom.Prototype
             if(npc.EventParticipant&&npc.EventSystem<0&&npc.FireRange>0f)preferred=Mathf.Min(preferred,npc.FireRange*.65f);
             if(npc.Incident!=null&&npc.SecurityTracker&&!withdrawing)preferred=Mathf.Min(preferred,170f);
             if(withdrawing)preferred=Mathf.Max(preferred,enemyRange*1.15f+15f);
-            float speed=npc.Definition.maxSpeed*npc.PropulsionFactor;
-            float radial=Mathf.Clamp((distance-preferred)*.8f,-speed,speed);
-            if(withdrawing)radial=Mathf.Min(radial,-speed*.35f);
-            Vector3 tangent=Vector3.Cross(Vector3.up,toward)*(npc.Id%2==0?1:-1);
-            bool light=npc.Definition.shipType=="shuttle"||npc.Definition.shipType=="corvette";
-            float orbit=light?.55f:.22f;
-            if(npc.Intent==CombatIntent.Defend)orbit=Mathf.Max(orbit,.45f);
-            if(distance>preferred*1.6f)orbit*=.25f;
             Vector3 targetVelocity=ContactAvailable(npc.CombatOpponent)?npc.CombatOpponent.Velocity:stationTarget!=null?Vector3.zero:CombatTargetVelocity;
-            npc.CombatHeading=ChooseCombatHeading(npc,toward,distance);
-            Vector3 desired=toward*radial+tangent*speed*orbit+targetVelocity*.8f;
-            CombatMove(npc,Vector3.ClampMagnitude(desired,speed),dt);
+            SteerCombatPosition(npc,dt,observer,toward,distance,preferred,withdrawing,targetVelocity);
         }
     }
 }

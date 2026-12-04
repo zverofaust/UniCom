@@ -8,7 +8,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Startup, flight, main loop | SpaceMovementPrototype.cs |
 | Combat | DirectionalCombat.cs (mounts, aiming, shots), ShipCombat.cs (shared state, per-frame update, NPC damage), ShipDestruction.cs (destruction, recovery, explosions), ShipDurability.cs, WeaponDefinition.cs, WeaponMagazine.cs, ShipArmament.cs, WeaponEffects.cs, WeaponAudio.cs |
 | NPC ship data, traffic population, UniCom fleets, scans, hail surrender, test spawns, visuals | WorldTraffic.cs |
-| NPC combat (threat reactions, escape, security pursuit, attack flying) | NpcCombat.cs (part of the WorldTraffic class) |
+| NPC combat (threat reactions, escape, security pursuit, attack flying) | NpcCombat.cs, NpcStrafing.cs (combat positioning) (part of the WorldTraffic class) |
 | NPC movement (routes, steering, drive, undocking, travel, bridge jumps) | NpcMovement.cs (part of the WorldTraffic class) |
 | Security and crime (offences, Wanted incidents, witnesses, alerts, responders, Standing checks) | WorldSecurity.cs (part of the WorldTraffic class); responder flight is in NpcCombat.cs |
 | World events (outlaw raids, piracy, fleet battles) | WorldEvents.cs (part of the WorldTraffic class); the per-tick call is in WorldTraffic.cs |

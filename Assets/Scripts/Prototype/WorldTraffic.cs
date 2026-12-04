@@ -132,6 +132,9 @@ namespace UniCom.Prototype
             internal ShipArmament Armament {get{if(!CombatArmamentLoaded){CombatArmament=ShipArmament.Load(Definition.id);CombatArmamentLoaded=true;}return CombatArmament;}}
             internal float FireRange {get{float range=0;var a=Armament;if(a!=null)foreach(var m in a.mounts)range=Mathf.Max(range,WeaponDefinition.Get(m.weapon).Range);return range*ReactorRules.WeaponReach(FirePower);}}
             internal Vector3 CombatHeading;
+            internal bool CombatRepositioning;
+            internal Vector3 CombatWaypoint;
+            internal float CombatPlanAt;
             internal void InitializeProfile(ReactorProfile profile)
             {
                 ProfileInitialized=true;RequestedProfile=profile;ProfileReadyAt=-1f;ApplyProfile(profile);
