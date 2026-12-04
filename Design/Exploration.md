@@ -30,3 +30,5 @@ Supersession: procedural small objects are sensor-only; neither probes nor Stell
 Mining and salvage beams emit short-lived, warm impact sparks at the moving beam endpoint; these are cosmetic and do not affect extraction yield.
 
 **IMPLEMENTED (source):** Protostar systems add asteroid-only spawning (up to four attempts every two seconds, 24 additional nearby asteroids within 3,500 SU, global additional cap 64). Tangential drift, existing mining and encounter persistence; no extra comets or derelicts. Physical gravity-well and body clearance still apply. Standard resource spawning remains independent. Sensor contacts and selection disabled in haze; viewport selection and Starmap unchanged.
+
+**APPROVED / IMPLEMENTED (source), #40:** ship wrecks and derelicts keep a slow idle spin once their tumble dies down. Each wreck's idle speed varies randomly by 50% either way of the average (owner revision). Visual only; position, collision and salvage are unchanged. Rate in ModuleHud.cs.

@@ -278,6 +278,8 @@ namespace UniCom.Prototype
             public Transform cometTail;
             public string name,kind;
             public float mass,spin,expires,coastUntil;
+            // The slowest a wreck spins, in degrees per second.
+            public float idleSpin;
             public Vector3 position,velocity;
             public Transform visual;
             public ShipDefinition definition;
@@ -321,6 +323,7 @@ namespace UniCom.Prototype
             var renderer=art.AddComponent<SpriteRenderer>();renderer.sprite=sprite;renderer.sortingOrder=4;
             if(kind=="wreck")renderer.color=new Color(.23f,.23f,.23f);
             var item=new Recoverable{name=name,kind=kind,mass=mass,visualSize=size,position=position,velocity=motion,spin=spin,expires=Time.time+180,visual=go.transform};
+            item.idleSpin=IdleWreckSpin*UnityEngine.Random.Range(.5f,1.5f);
             if(kind=="comet"){
                 var tail=new GameObject("Comet tail");tail.transform.SetParent(go.transform,false);
                 tail.transform.rotation=Quaternion.LookRotation(motion.sqrMagnitude>.01f?-motion.normalized:Vector3.back,Vector3.up);
@@ -333,6 +336,8 @@ namespace UniCom.Prototype
             }
             recoverables.Add(item);return item;
         }
+        // Average idle spin in degrees per second; each wreck varies by half either way.
+        private const float IdleWreckSpin=4f;
         private static float InitialWreckSpin(float length) => UnityEngine.Random.Range(8f,18f)*Mathf.Clamp(8f/Mathf.Max(2f,length),.3f,1.4f)*(UnityEngine.Random.value<.5f?-1f:1f);
         private void CreateShipWreck(WorldTraffic.Npc n)
         {
@@ -443,7 +448,8 @@ namespace UniCom.Prototype
                     if(nearby||o==towedWreck||o==selectedRecoverable||o==extractionTarget)o.outsideSince=-1f;else{if(o.outsideSince<0)o.outsideSince=Time.time;remove=!o.encountered||Time.time-o.outsideSince>=300f;}
                 }else{if(o==selectedRecoverable||o==extractionTarget||o==towedWreck)o.expires=Time.time+180;remove=Time.time>o.expires&&Vector3.Distance(o.position,ship.position)>BaseSensorRange;}
                 if(remove){if(selectedRecoverable==o)selectedRecoverable=null;if(extractionTarget==o){moduleStates[extractionKind].active=false;extractionTarget=null;}Destroy(o.visual.gameObject);recoverables.RemoveAt(i);continue;}
-                if(o.kind=="wreck"){float remaining=o.coastUntil-Time.time;o.spin*=Mathf.Exp(-dt*.12f);if(remaining<=0)o.spin=0;o.velocity=remaining>0?o.velocity*Mathf.Clamp01(1-dt/Mathf.Max(dt,remaining)):Vector3.zero;}
+                // The tumble slows to a lasting idle spin, which marks the wreck as abandoned.
+                if(o.kind=="wreck"){float remaining=o.coastUntil-Time.time;o.spin=Mathf.Sign(o.spin)*Mathf.Max(o.idleSpin,Mathf.Abs(o.spin)*Mathf.Exp(-dt*.12f));o.velocity=remaining>0?o.velocity*Mathf.Clamp01(1-dt/Mathf.Max(dt,remaining)):Vector3.zero;}
                 o.position+=o.velocity*dt;o.visual.position=o.position;o.visual.Rotate(Vector3.up,o.spin*dt,Space.World);
                 if(o.cometTail!=null)o.cometTail.rotation=Quaternion.LookRotation(o.velocity.sqrMagnitude>.01f?-o.velocity.normalized:-ship.forward,Vector3.up);
             }
