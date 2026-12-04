@@ -176,3 +176,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-04 (#27, #28): a helped distress call transport waits 5 seconds before warping off.
 - 2026-12-04: dedicated random encounter handler and template approved; the distress calls moved onto it with no intended change in play.
 - 2026-12-04 (#29): the trap becomes a voidway robbery - hail gets no response, bandits demand a power-down, rob a compliant player and leave, and fight otherwise.
+
+- 2026-12-04 (#35): player fire passes through unselected neutral ships. Owner playtested.

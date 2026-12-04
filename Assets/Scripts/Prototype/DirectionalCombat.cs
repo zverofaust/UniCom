@@ -51,6 +51,8 @@ namespace UniCom.Prototype
             public Vector3 muzzleLocal;
             public float remaining,delay,damage,speed,turn,beamTime;
             public WorldTraffic.Npc target,owner;
+            // The ship the player had selected when firing; the shot may hit it even if neutral.
+            public WorldTraffic.Npc deliberate;
             public GalaxyChunkPrototype.Body stationTarget;
             public LineRenderer line,core;
             public SpriteRenderer glow,hitGlow;
@@ -221,7 +223,7 @@ namespace UniCom.Prototype
                 var line=CombatLine(d.Kind.ToString());line.positionCount=2;line.enabled=false;
                 ConfigureDirectionalVisual(line,d.Kind,out float tracerLength);
 
-                directionalShots.Add(new DirectionalShot{position=p,direction=dir,launchTime=d.Kind==WeaponKind.Missile?missileLaunchTime:guided?torpedoLaunchTime:0f,spreadDuration=d.Kind==WeaponKind.Missile?missileSpreadTime:torpedoSpreadTime,launchSpread=d.Kind==WeaponKind.Missile?((i+j)%2==0?1f:-1f)*Random.Range(missileSpread*.25f,missileSpread):guided?(Random.value<.5f?-1f:1f)*Random.Range(torpedoSpread*.25f,torpedoSpread):0f,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=m.Range,delay=i*m.authored.salvoInterval*.5f,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,stationTarget=stationTarget,protectObserver=protectObserver,line=line,beamTime=d.BeamDuration});
+                directionalShots.Add(new DirectionalShot{position=p,direction=dir,launchTime=d.Kind==WeaponKind.Missile?missileLaunchTime:guided?torpedoLaunchTime:0f,spreadDuration=d.Kind==WeaponKind.Missile?missileSpreadTime:torpedoSpreadTime,launchSpread=d.Kind==WeaponKind.Missile?((i+j)%2==0?1f:-1f)*Random.Range(missileSpread*.25f,missileSpread):guided?(Random.value<.5f?-1f:1f)*Random.Range(torpedoSpread*.25f,torpedoSpread):0f,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=m.Range,deliberate=owner==null?selectedNpc:null,delay=i*m.authored.salvoInterval*.5f,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,stationTarget=stationTarget,protectObserver=protectObserver,line=line,beamTime=d.BeamDuration});
             }
         }
         private void ConfigureDirectionalVisual(LineRenderer line,WeaponKind kind,out float length)
@@ -414,6 +416,7 @@ namespace UniCom.Prototype
                 WorldTraffic.Npc hit=null;float nearest=2f;
                 foreach(var n in worldTraffic.Ships){
                     if(n==shot.owner||!CombatTargetValid(n))continue;
+                    if(shot.owner==null&&!PlayerShotCanHit(shot,n))continue;
                     if(DirectionalIntersection(shot.position,step,n.Visual.position,n.Definition.visualLength,out float t)&&t<nearest){nearest=t;hit=n;}
                 }
                 float playerT=0f;
@@ -458,6 +461,9 @@ namespace UniCom.Prototype
                 if(beam?shot.beamTime<=0:impact||shot.remaining<=0){FinishShotFx(shot);directionalShots.RemoveAt(i);}
             }
         }
+        // Player fire passes through neutral ships unless the player selected them.
+        private bool PlayerShotCanHit(DirectionalShot shot,WorldTraffic.Npc n)=>
+            n==selectedNpc||n==shot.deliberate||SensorHostile(n);
         private static bool DirectionalIntersection(Vector3 start,Vector3 step,Vector3 center,float length,out float t)
         {
             Vector3 delta=center-start;delta.y=0;

@@ -806,6 +806,8 @@ namespace UniCom.Prototype
                 foreach (var npc in worldTraffic.Ships)
                 {
                     if (npc.Visual == null || (npc.State == WorldTraffic.State.Docked || npc.State == WorldTraffic.State.Jumping)) continue;
+                    // CTRL-click is firing: it must not select a neutral ship and so make it a target.
+                    if (DirectionalManual && npc != selectedNpc && !SensorHostile(npc)) continue;
                     Vector3 p = viewCamera.WorldToScreenPoint(npc.Visual.position);
                     if (p.z <= 0f) continue;
                     Vector3 edge = viewCamera.WorldToScreenPoint(npc.Visual.position +

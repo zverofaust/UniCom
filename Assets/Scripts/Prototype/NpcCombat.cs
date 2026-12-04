@@ -13,6 +13,10 @@ namespace UniCom.Prototype
         public float ObservedEnemyFireRange;
         public bool CombatTargetAvailable;
         public Vector3 CombatTargetVelocity;
+        // A ship backing its fleet, or answering another ship's offence, is not fighting the player.
+        internal bool RespondingToNpcOnly(Npc n)=>n.Incident!=null&&n.Incident.Suspect!=null||
+            n.FleetSupport&&n.Intent==CombatIntent.Regroup&&
+            fleets.Exists(f=>f.Members.Contains(n)&&f.Members.Exists(m=>m.CombatOpponent!=null));
         internal static bool ContactAvailable(Npc n)=>n!=null&&!n.Retired&&n.State!=State.Docked&&n.State!=State.Jumping;
         internal static bool CombatAllies(Npc a,Npc b)
         {
