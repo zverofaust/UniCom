@@ -11,6 +11,11 @@ namespace UniCom.Prototype
         private Texture2D normalBackground, warpBackground;
         private float lastBackgroundZoom = -1f;
         private float lastBackgroundAspect = -1f;
+        // How fast the sublight background moves compared with the world (1 = with it).
+        // Chosen by the owner in play.
+        private const float backgroundScrollSpeed = .6f;
+        private double backgroundScrollX, backgroundScrollZ;
+        private Vector3 lastBackgroundPosition;
 
         private void CreateScrollingBackground()
         {
@@ -56,6 +61,10 @@ namespace UniCom.Prototype
             spaceBackgroundMaterial.mainTexture = texture;
             spaceBackgroundMaterial.SetColor("_BaseColor", Color.white);
             spaceBackgroundRenderer.sharedMaterial = spaceBackgroundMaterial;
+            CreateStarfieldDetail();
+            lastBackgroundPosition = ship.position;
+            backgroundScrollX = ship.position.x * backgroundScrollSpeed;
+            backgroundScrollZ = ship.position.z * backgroundScrollSpeed;
             UpdateScrollingBackground();
         }
 
@@ -94,13 +103,21 @@ namespace UniCom.Prototype
                 spaceBackgroundMaterial.SetVector("_WarpCenter", new Vector4(center.x,center.y,0f,0f));
                 spaceBackgroundMaterial.SetFloat("_ViewportAspect", aspect);
             }
+            UpdateStarfieldDetail(p, zoom, aspect);
             spaceBackgroundMaterial.mainTextureScale = new Vector2(tileU, tileV);
             // UV scale changes around the mesh's lower-left UV origin by default.
             // Subtract half the visible UV span so the ship/camera centre remains
             // fixed when zooming, while world-position scrolling stays unchanged.
+            // Movement is accumulated so the rate can change for the R-Drive without a jump.
+            // The R-Drive keeps the full rate; sublight uses the slower one, as the dust does.
+            float rate = Mathf.Lerp(backgroundScrollSpeed, 1f, Mathf.Clamp01(warpBackgroundBlend / .55f));
+            const float worldTileWidth = worldTileHeight * 1920f / 1440f;
+            backgroundScrollX = (backgroundScrollX + (p.x - lastBackgroundPosition.x) * rate) % worldTileWidth;
+            backgroundScrollZ = (backgroundScrollZ + (p.z - lastBackgroundPosition.z) * rate) % worldTileHeight;
+            lastBackgroundPosition = p;
             spaceBackgroundMaterial.mainTextureOffset =
-                new Vector2(p.x / (worldTileHeight * 1920f / 1440f) - tileU * 0.5f,
-                    p.z / worldTileHeight - tileV * 0.5f);
+                new Vector2((float)backgroundScrollX / worldTileWidth - tileU * 0.5f,
+                    (float)backgroundScrollZ / worldTileHeight - tileV * 0.5f);
         }
     }
 }
