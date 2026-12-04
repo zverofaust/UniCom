@@ -221,7 +221,7 @@ namespace UniCom.Prototype
         }
         private void RecordPlayerReputation(Npc victim,CrimeOffence offence)
         {
-            if(victim==null||victim.TestEnemy||victim.TestBattleSide!=0||(victim.ReputationOffences&offence)!=0)return;
+            if(victim==null||victim.TestEnemy||(victim.ReputationOffences&offence)!=0)return;
             victim.ReputationOffences|=offence;
             int delta=0;
             switch(offence)
@@ -246,7 +246,7 @@ namespace UniCom.Prototype
         private bool ReportPlayerShipOffence(Npc victim,Vector3 attackerPosition,CrimeOffence offence,out Npc witness)
         {
             witness=null;
-            if(victim==null||victim.Retired||victim.TestEnemy||victim.TestBattleSide!=0||victim.EventOutlaw||victim.Affiliation==Npc.Allegiance.Pirate)return false;
+            if(victim==null||victim.Retired||victim.TestEnemy||victim.EventOutlaw||victim.Affiliation==Npc.Allegiance.Pirate)return false;
             RecordPlayerReputation(victim,offence);
             int system=SystemAt(attackerPosition);
             if(system<0||galaxy.Stars[system].UniComAuthority<=0)return false;
@@ -278,7 +278,7 @@ namespace UniCom.Prototype
             Npc witness=null;float closest=float.PositiveInfinity;
             foreach(var n in ships)
             {
-                if(n==victim||n.Authority==Organization.None||n.HailRestrained||n.TestEnemy||n.TestBattleSide!=0||!ContactAvailable(n)||n.Relativistic||SystemAt(n.Position)!=system)continue;
+                if(n==victim||n.Authority==Organization.None||n.HailRestrained||n.TestEnemy||!ContactAvailable(n)||n.Relativistic||SystemAt(n.Position)!=system)continue;
                 float range=Mathf.Min(VisualSightRange,n.Definition.sensorRange);
                 float attackerDistance=(n.Position-attackerPosition).sqrMagnitude;
                 if(attackerDistance>range*range||(n.Position-victim.Position).sqrMagnitude>range*range)continue;
@@ -289,7 +289,7 @@ namespace UniCom.Prototype
         internal bool ReportPlayerDestruction(Npc victim,Vector3 attackerPosition,out Npc witness)
         {
             witness=null;
-            if(victim==null||victim.Retired||victim.TestEnemy||victim.TestBattleSide!=0)return false;
+            if(victim==null||victim.Retired||victim.TestEnemy)return false;
             if(victim.Affiliation==Npc.Allegiance.Pirate)
             {
                 PlayerStandingChanged?.Invoke(3,"Pirate destroyed");return false;
@@ -316,7 +316,7 @@ namespace UniCom.Prototype
             ReportVictimOffences(suspect,witness,witness,suspect.Position,witness.Authority==Organization.None?CrimeOffence.CivilianAssault:CrimeOffence.AuthorityAssault);
         }
         private void AssignIncident(Npc n,SecurityIncident incident){
-            if(n.HailRestrained||n.TestBattleSide!=0||n.Authority==Organization.None||!ContactAvailable(n)||n.Incident==incident)return;
+            if(n.HailRestrained||n.Authority==Organization.None||!ContactAvailable(n)||n.Incident==incident)return;
             n.Incident=incident;n.CombatOpponent=incident.Suspect;
             if(n.CanRespondToCombat)n.DecisionAt=0;
             RequestCombatReaction(n);
@@ -494,7 +494,7 @@ namespace UniCom.Prototype
             if(playerIncident!=null&&InJurisdiction(playerIncident,observer))return;
             foreach(var n in ships)
             {
-                if(n.Authority==Organization.None||n.TestEnemy||n.TestBattleSide!=0||n.HailRestrained||!ContactAvailable(n)||SystemAt(n.Position)!=system)continue;
+                if(n.Authority==Organization.None||n.TestEnemy||n.HailRestrained||!ContactAvailable(n)||SystemAt(n.Position)!=system)continue;
                 float range=Mathf.Min(VisualSightRange,n.Definition.sensorRange);
                 if((n.Position-observer).sqrMagnitude>range*range)continue;
                 CivilianCrimeMessage?.Invoke(n.Authority+": Standing restriction identified by visual contact ("+
@@ -515,7 +515,7 @@ namespace UniCom.Prototype
                 {
                     foreach(var n in ships)
                     {
-                        if(n.Authority==Organization.None||n.TestEnemy||n.TestBattleSide!=0||n.HailRestrained||!ContactAvailable(n)||!InJurisdiction(incident,n.Position))continue;
+                        if(n.Authority==Organization.None||n.TestEnemy||n.HailRestrained||!ContactAvailable(n)||!InJurisdiction(incident,n.Position))continue;
                         if(SystemAt(n.Position)<0&&(incident.Level<4||n.Authority!=Organization.Navy))continue;
                         float distance=Vector3.Distance(n.Position,position);
                         if(suspect==null&&PlayerCloaked&&distance>25f)continue;

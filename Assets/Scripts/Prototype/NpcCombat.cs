@@ -18,7 +18,6 @@ namespace UniCom.Prototype
         {
             if(a==null||b==null)return false;
             if(a.EventOutlaw&&b.EventOutlaw)return true;
-            if(a.TestBattleSide!=0&&b.TestBattleSide!=0)return a.TestBattleSide==b.TestBattleSide;
             return (a.Authority!=Organization.None||a.Affiliation==Npc.Allegiance.UniCom)
                 &&(b.Authority!=Organization.None||b.Affiliation==Npc.Allegiance.UniCom);
         }
@@ -86,7 +85,6 @@ namespace UniCom.Prototype
             if(n.HailRestrained||n.EventDeparting)return;
             if(!ContactAvailable(n)){n.CombatOpponent=null;n.InspectionOpponent=null;ClearCombatReaction(n);return;}
             if(!ContactAvailable(n.CombatOpponent)||CombatAllies(n,n.CombatOpponent))n.CombatOpponent=null;
-            AssignBattleOpponent(n);
             var opponent=n.CombatOpponent;
             var stationTarget=RaidStationTarget(n);
             if(n.Incident!=null)observer=n.Incident.LastPosition;else if(opponent!=null)observer=opponent.Position;

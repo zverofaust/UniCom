@@ -176,7 +176,6 @@ namespace UniCom.Prototype
             internal float InspectionUntil,InspectionReady;
             internal bool TestEnemy, TestAggressive;
             internal bool NeverRetreat;
-            internal int TestBattleSide;
             internal float TestManeuverUntil;
             internal int TestManeuver, TestOrbitSign=1;
             public GalaxyChunkPrototype.Body Home, Destination;
@@ -1060,57 +1059,6 @@ namespace UniCom.Prototype
                 n.Visual=null;nearby.Remove(n);ships.RemoveAt(i);
             }
         }
-        public bool SpawnTestBattle(Vector3 observer,out string result)
-        {
-            var sprites=new List<Sprite>(Resources.LoadAll<Sprite>("Ships"));
-            Sprite Find(string name,bool unicom)=>sprites.Find(x=>x.name.StartsWith("ship_",StringComparison.Ordinal)&&x.name.EndsWith("_"+name+(unicom?"_unicom":""),StringComparison.OrdinalIgnoreCase));
-            var blue=new List<Sprite>();var red=new List<Sprite>();
-            foreach(string name in new[]{"dreadnought","spartan","imperium","imperium","viceroy","havoc","havoc","antilles","antilles"})blue.Add(Find(name,true));
-            foreach(string name in new[]{"valiant","hammerhead","carrack","nebula","meerkat","osiris"})red.Add(Find(name,false));
-            var frigates=sprites.FindAll(x=>x.name.StartsWith("ship_frigate_",StringComparison.Ordinal)&&!x.name.EndsWith("_unicom",StringComparison.Ordinal));
-            if(frigates.Count<3||blue.Contains(null)||red.Contains(null)||galaxy.Stars.Count==0){result="Battle spawn failed: required ship sprites unavailable.";return false;}
-            for(int i=0;i<3;i++){int index=random.Next(frigates.Count);red.Add(frigates[index]);frigates.RemoveAt(index);}
-            var pending=new List<Npc>();
-            float angle=(float)random.NextDouble()*360f;
-            Vector3 axis=Quaternion.Euler(0,angle,0)*Vector3.forward;
-            Vector3 side=Vector3.Cross(Vector3.up,axis);
-            for(int team=1;team<=2;team++){
-                var roster=team==1?blue:red;
-                for(int i=0;i<roster.Count;i++){
-                    var sprite=roster[i];var def=ShipDefinition.Resolve(sprite.name.Substring(5));
-                    var n=new Npc{Definition=def,Sprite=sprite,TestEnemy=true,NeverRetreat=true,TestBattleSide=team,
-                        Affiliation=team==1?Npc.Allegiance.UniCom:Npc.Allegiance.Pirate,Authority=team==1?Organization.Navy:Organization.None,
-                        Duty=Assignment.Guard,State=State.Holding};
-                    Vector3 outward=axis*(team==1?1:-1);
-                    Vector3 anchor=observer+outward*(230f+(i/3)*75f)+side*((i%3)-1)*100f;
-                    bool found=false;
-                    for(int k=0;k<60;k++){
-                        Vector3 pos=anchor+(k==0?Vector3.zero:Quaternion.Euler(0,k*137.5f,0)*Vector3.forward*(25f+12f*k));
-                        if(Vector3.Distance(pos,observer)<75f||Vector3.Dot(pos-observer,outward)<65f||!Clear(pos,pos,n))continue;
-                        if(ships.Exists(o=>!o.Retired&&Vector3.Distance(o.Position,pos)<Mathf.Max(30f,(o.Definition.visualLength+def.visualLength)*.8f))||pending.Exists(o=>Vector3.Distance(o.Position,pos)<Mathf.Max(30f,(o.Definition.visualLength+def.visualLength)*.8f)))continue;
-                        n.Position=n.PreviousPosition=n.A=pos;n.B=observer;n.FlightHeading=-outward;found=true;break;
-                    }
-                    if(!found){result="Battle spawn failed: insufficient clear space.";return false;}
-                    n.Home=galaxy.Stars[0];foreach(var star in galaxy.Stars)if((star.Position-n.Position).sqrMagnitude<(n.Home.Position-n.Position).sqrMagnitude)n.Home=star;
-                    n.InitializeProfile(ReactorProfile.MilitaryIdle);pending.Add(n);
-                }
-            }
-            foreach(var n in pending){n.Id=++nextId;ships.Add(n);}
-            foreach(var n in pending){AssignBattleOpponent(n);RequestCombatReaction(n);}
-            RefreshVisuals(observer);result="Battle spawned: 9 UniCom vs 9 Pirate ships.";return true;
-        }
-        private void AssignBattleOpponent(Npc n)
-        {
-            if(n.TestBattleSide==0)return;
-            if(ContactAvailable(n.CombatOpponent)&&n.CombatOpponent.TestBattleSide!=0&&n.CombatOpponent.TestBattleSide!=n.TestBattleSide)return;
-            if(ContactAvailable(n.CombatOpponent)&&n.CombatOpponent.TestBattleSide==0)return;
-            n.CombatOpponent=null;float best=float.PositiveInfinity;
-            foreach(var other in ships){
-                if(other.TestBattleSide==0||other.TestBattleSide==n.TestBattleSide||!ContactAvailable(other))continue;
-                float d=(other.Position-n.Position).sqrMagnitude;if(d<best){best=d;n.CombatOpponent=other;}
-            }
-            if(n.CombatOpponent!=null)RequestCombatReaction(n);
-        }
         public Npc SpawnTestEnemy(Sprite sprite, Vector3 observer, bool hostile)
         {
             if(sprite==null||galaxy.Stars.Count==0)return null;
@@ -1298,7 +1246,7 @@ namespace UniCom.Prototype
             foreach (var npc in ships)
                 if (!npc.Retired && npc.State != State.Docked && npc.State != State.Jumping && (npc.Position-observer).sqrMagnitude <= range2)
                     nearby.Add(npc);
-            nearby.Sort((a,b) => {int priority=b.TestBattleSide.CompareTo(0).CompareTo(a.TestBattleSide.CompareTo(0));return priority!=0?priority:(a.Position-observer).sqrMagnitude.CompareTo((b.Position-observer).sqrMagnitude);});
+            nearby.Sort((a,b) => (a.Position-observer).sqrMagnitude.CompareTo((b.Position-observer).sqrMagnitude));
             if (nearby.Count > visualLimit) nearby.RemoveRange(visualLimit, nearby.Count-visualLimit);
             var active = new HashSet<Npc>(nearby);
             foreach (var npc in ships)
@@ -1442,7 +1390,7 @@ namespace UniCom.Prototype
                 if (!RadarNpcVisible(npc)) continue;
                 delta=SensorDelta(delta);
                 float x = cx + delta.x * scale, y = cy - delta.z * scale;
-                if (showSightRanges&&npc.Authority!=WorldTraffic.Organization.None&&!npc.TestEnemy&&npc.TestBattleSide==0&&!npc.HailRestrained&&!npc.Relativistic)
+                if (showSightRanges&&npc.Authority!=WorldTraffic.Organization.None&&!npc.TestEnemy&&!npc.HailRestrained&&!npc.Relativistic)
                 {
                     float radius=Mathf.Min(WorldTraffic.VisualSightRange,npc.Definition.sensorRange)*scale;
                     if(x+radius>=0&&x-radius<=width&&y+radius>=0&&y-radius<=height)

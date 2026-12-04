@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,458f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,430f));
         private void DrawGlobalDevtools()
         {
             int previousDepth=GUI.depth;
@@ -71,12 +71,6 @@ namespace UniCom.Prototype
                 {
                     worldTraffic.TriggerPiracy(ship.position,out string result);
                     Log(ShipLog.Category.Systems,result);
-                }
-                GUI.enabled=GUI.enabled&&!IsDocked&&!relativisticDriveEngaged;
-                if(GUI.Button(Row(387),"Spawn a Battle"))
-                {
-                    worldTraffic.SpawnTestBattle(ship.position,out string result);
-                    Log(ShipLog.Category.Warning,result);
                 }
                 GUI.enabled=enabled;
                 if(playerShipDropdown)DrawDeveloperShipSelection(panel);

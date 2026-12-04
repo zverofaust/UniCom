@@ -438,7 +438,7 @@ namespace UniCom.Prototype
                                 worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);
                                 // Recognition may already have assigned the attacker before impact.
                                 // The actual hit still reports the offence; ReportVictimOffences deduplicates it.
-                                if(hit.Authority!=WorldTraffic.Organization.None&&shot.owner.Authority==WorldTraffic.Organization.None&&!(hit.TestBattleSide!=0&&shot.owner.TestBattleSide!=0))
+                                if(hit.Authority!=WorldTraffic.Organization.None&&shot.owner.Authority==WorldTraffic.Organization.None)
                                     worldTraffic.ReportNpcCrime(shot.owner,hit);
                             }
                         }
