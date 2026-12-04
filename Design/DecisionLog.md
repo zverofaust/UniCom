@@ -167,7 +167,9 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-03: Dreadnought heavy handling restored by owner decision; a file rename had left it flying on global defaults.
 - 2026-12-04 (#31): manual R-Drive moves from J to R.
 - 2026-12-04 (#27-#29): distress calls added as their own interstellar event type with three hidden outcomes.
+- 2026-12-04 (#32): missile and torpedo lock set to 2.5 seconds.
 - 2026-12-04 (#27-#29): owner revision after review - SOS arrives 1,000 SU inside sensor range; the fuel request needs a hail, which springs the trap; surrender demands and attacks have separate responses (ComSec 10-second grace); distress call ships leave by warping out of sensor range.
 - 2026-12-04 (#27-#29): second revision - the genuine transport flees while shooting and never warps out; all calls use transports; unanswered calls leave after 5 minutes out of sensor range, 20 minutes once hailed; trap hostiles are Bandits.
+- 2026-12-04 (#32): player missile and torpedo lock is automatic on the selected ship while it stays in arc; cursor-hover locking removed.
 - 2026-12-04: random events and random encounters are distinct. Events are spectacles needing no player action, which the player may join; encounters are tied to the player and present a specific scenario to engage in. The distress calls (#27-#29) are encounters.
 - 2026-12-04 (#27, #28): a helped distress call transport waits 5 seconds before warping off.

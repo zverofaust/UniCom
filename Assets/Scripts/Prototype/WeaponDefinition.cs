@@ -29,8 +29,8 @@ namespace UniCom.Prototype
                 case WeaponKind.Laser: return new WeaponDefinition(kind,WeaponAmmo.None,40,130,3,0,120,3,.2f,1,0,2);
                 case WeaponKind.PlasmaCannon: return new WeaponDefinition(kind,WeaponAmmo.Plasma,180,100,8,220,70,8,1,2,.5f);
                 case WeaponKind.Railgun: return new WeaponDefinition(kind,WeaponAmmo.Kinetic,65,220,5,300,60,5,.2f,3,.5f);
-                case WeaponKind.Missile: return new WeaponDefinition(kind,WeaponAmmo.Missile,8,220,12,180,180,0,0,2,.1f);
-                case WeaponKind.Torpedo: return new WeaponDefinition(kind,WeaponAmmo.Torpedo,100,260,10,150,45,0,0,4,1);
+                case WeaponKind.Missile: return new WeaponDefinition(kind,WeaponAmmo.Missile,8,220,12,180,180,0,0,2.5f,.1f);
+                case WeaponKind.Torpedo: return new WeaponDefinition(kind,WeaponAmmo.Torpedo,100,260,10,150,45,0,0,2.5f,1);
                 case WeaponKind.MassDriver: return new WeaponDefinition(kind,WeaponAmmo.Kinetic,250,400,15,300,15,4,.1f,5,5);
                 case WeaponKind.ParticleLance: return new WeaponDefinition(kind,WeaponAmmo.None,560,320,25,0,5,2,.1f,5,0,3);
                 default: throw new ArgumentOutOfRangeException(nameof(kind));

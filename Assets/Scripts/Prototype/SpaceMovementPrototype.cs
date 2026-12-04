@@ -524,6 +524,7 @@ namespace UniCom.Prototype
             // the physics step, not during Update.
             if(!playerWrecked)UpdateMovementVisuals();
             UpdateCombat();
+            UpdateTargetRings();
         }
 
         private void FixedUpdate()

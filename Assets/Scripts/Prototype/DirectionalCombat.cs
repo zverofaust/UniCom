@@ -326,6 +326,11 @@ namespace UniCom.Prototype
             foreach(var m in directionalPlayer.mounts)m.rangeScale=ReactorRules.WeaponReach(systemPower[4]);
             foreach(var m in directionalPlayer.mounts){
                 var mode=directionalGroups.Get(m.authored.group);
+                if(GuidedKind(m.state.Definition.Kind))
+                {
+                    TickPlayerGuidedMount(m,mode,available,manual,trigger,dt);
+                    continue;
+                }
                 Vector3 originForAim=ship.TransformPoint(m.authored.usePivot||m.authored.flares.Length==0?m.authored.pivot:m.authored.flares[0]);
                 bool cursorInArc=manual&&hasPoint&&EnvelopeContains(ship,m,point,true,false);
                 m.outsideManualTime=cursorInArc?0:Mathf.Min(3f,m.outsideManualTime+dt);
