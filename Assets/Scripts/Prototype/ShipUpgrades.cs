@@ -37,7 +37,7 @@ namespace UniCom.Prototype
             {"cruiser_imperium",new float[]{1.2f,1.25f,2.4f,1.8f,3.8f}},
             {"battlecruiser_spartan",new float[]{1.35f,1.4f,1.9f,2.2f,3.5f}},
             {"battlecruiser_hammerhead",new float[]{1.2f,1.3f,2.3f,1.7f,3.2f}},
-            {"battlecruiser_vanguard",new float[]{1.25f,1.45f,2.1f,2f,3.6f}},
+            {"battleship_vanguard",new float[]{1.25f,1.45f,2.1f,2f,3.6f}},
             {"battleship_valiant",new float[]{1.3f,1.4f,2f,2.4f,3.2f}},
             {"battleship_dreadnought",new float[]{1.15f,1.25f,2.5f,1.8f,3.5f}},
         };

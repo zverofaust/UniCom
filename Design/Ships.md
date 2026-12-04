@@ -1,7 +1,7 @@
 # Ships
 **APPROVED:** Ship Type is broad role; Ship Class is individual named design (Frankfurt-class). Types: Shuttle, Cutter, Merchant, Transport, Freighter, Corvette, Frigate, Cruiser, Battlecruiser, Battleship. Legacy dreadnought asset prefix maps to Battleship. Shuttle versatile, Cutter system defense, Merchant balanced commerce, Transport/Freighter cargo specialists, remaining types progressively heavier military roles.
 
-**IMPLEMENTED:** definitions resolved from global/type/class JSON and variant rules; distinct class profiles. Frankfurt baseline, Eidelon upgrade, Valkyrie fast offensive, Takara durable slow, Argo cargo shuttle. Vanguard balanced battlecruiser; Valiant faster offensive battleship versus durable Dreadnought. Exact stats and roster authoritative in Assets/Resources/ShipDefs and Ships assets; do not infer roster from older sprite lists.
+**IMPLEMENTED:** definitions resolved from global/type/class JSON and variant rules; distinct class profiles. Frankfurt baseline, Eidelon upgrade, Valkyrie fast offensive, Takara durable slow, Argo cargo shuttle. Vanguard fast long-range battleship (#26); Valiant faster offensive battleship versus durable Dreadnought. Exact stats and roster authoritative in Assets/Resources/ShipDefs and Ships assets; do not infer roster from older sprite lists.
 
 UniCom variants have enhanced characteristics; source rules authoritative. Ship Info compares effective definition to factory design; purchase compares candidate against effective current ship. Mass shown as dry/default; no planned cargo-mass gameplay. Cargo measured by volume. **APPROVED:** Improvements and Upgrades are interchangeable stat enhancements, separate from slotted specialist equipment (proposed name: Modules); future effective stat modifiers must propagate into all relevant gameplay and UI.
 
@@ -16,5 +16,7 @@ Sources: ShipDefinition.cs, UnifiedHud.cs, ShipMarket.cs.
 **APPROVED / IMPLEMENTED (source):** module compatibility IDs corrected by owner decision: Osiris (corvette_osiris) can mount Cloak and Probe Launcher but not TransWarp; Viceroy (frigate_viceroy) can mount Cloak and Boarding Pods.
 
 **APPROVED / IMPLEMENTED (source), #22:** the Hanuman matches the Providence R-Drive: freighter-baseline spool, same in-system and effective interstellar speed. Values in Assets/Resources/ShipDefs.
+
+**APPROVED / IMPLEMENTED (source), #26:** the Vanguard is a Battleship with the owner-authored heavy Railgun armament, built to complement the Dreadnought: much faster in a straight line, slightly slower turning, lower durability. 3 auxiliary slots (owner decision); it keeps the former Battlecruiser Vanguard's module compatibility and upgrade profile. Hull and shields are owner-set; other figures are initial tuning. The UniCom variant uses a copy of the armament and effects plus the standard variant buffs. The Battlecruiser Vanguard is removed; saves naming it load the Battleship.
 
 **IMPLEMENTED (source), owner decision 2026-12-03:** the Dreadnought's authored handling, cargo, R-Drive and Fire Control values now apply (they had been left under the old `dreadnought_dreadnought` name and were not loaded); hull and shields unchanged. Module, slot and upgrade entries use `battleship_dreadnought`. The old class file is deleted (owner approved).

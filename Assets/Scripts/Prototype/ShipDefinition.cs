@@ -66,6 +66,8 @@ namespace UniCom.Prototype
         {
             // Global -> type -> class. JsonUtility.FromJsonOverwrite leaves omitted fields untouched.
             if(id=="cutter_osiris")id="corvette_osiris";
+            // The Vanguard was a Battlecruiser before #26; older saves still name it that way.
+            if(id=="battlecruiser_vanguard")id="battleship_vanguard";
             if(id=="transport_Herakles")id="transport_herakles";
             if(id=="lifepod")return new ShipDefinition{id="lifepod",displayName="Lifepod",shipType="lifepod",sprite="ship_lifepod",mass=10,hull=1,shields=0,cargoCapacity=0,auxiliarySlots=0,fireControlCapacity=0,visualLength=1.8f};
             var def = new ShipDefinition();

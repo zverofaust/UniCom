@@ -1,0 +1,18 @@
+{
+  "displayName": "Vanguard",
+  "hull": 2800,
+  "shields": 1700,
+  "cargoCapacity": 210,
+  "maxSpeed": 47,
+  "maxTurnRate": 78,
+  "angularAcceleration": 150,
+  "angularBraking": 208,
+  "forwardThrust": 1150,
+  "reverseThrust": 575,
+  "lateralThrust": 400,
+  "assistedBrakingThrust": 480,
+  "brakingThrust": 1650,
+  "rdInSystemSpeed": 350,
+  "rdInterstellarMultiplier": 25.5,
+  "fireControlCapacity": 700
+}
