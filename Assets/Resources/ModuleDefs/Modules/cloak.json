@@ -6,8 +6,8 @@
   "minColony": 4,
   "stationType": "Shipyard",
   "compatibleClasses": [
-    "cutter_osiris",
-    "corvette_viceroy",
+    "corvette_osiris",
+    "frigate_viceroy",
     "frigate_falcon",
     "cruiser_calliope",
     "cruiser_nebula"

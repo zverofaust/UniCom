@@ -6,7 +6,7 @@
   "minColony": 3,
   "stationType": "ResearchOutpost",
   "compatibleClasses": [
-    "cutter_osiris",
+    "corvette_osiris",
     "cruiser_odyssey",
     "frigate_falcon",
     "cruiser_calliope",

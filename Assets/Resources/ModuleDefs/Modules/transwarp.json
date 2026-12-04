@@ -6,8 +6,6 @@
   "minColony": 4,
   "stationType": "Shipyard",
   "compatibleClasses": [
-    "cutter_osiris",
-    "merchant_odyssey",
     "freighter_startrotter",
     "cruiser_calliope",
     "battlecruiser_spartan",

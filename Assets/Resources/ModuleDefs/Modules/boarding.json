@@ -6,7 +6,7 @@
   "minColony": 3,
   "stationType": "Shipyard",
   "compatibleClasses": [
-    "corvette_viceroy",
+    "frigate_viceroy",
     "frigate_havoc",
     "cruiser_carrack",
     "cruiser_imperium",
