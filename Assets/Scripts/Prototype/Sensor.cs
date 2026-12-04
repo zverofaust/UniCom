@@ -399,7 +399,7 @@ namespace UniCom.Prototype
                 
                 false) return;
             Vector2 local = e.mousePosition - radar.position;
-            if(ModuleActive("probe")&&Vector3.Distance(ship.position,probePosition)<=BaseSensorRange){Vector3 pd=SensorDelta(probePosition-center);if(Vector2.Distance(local,new Vector2(radar.width*.5f+pd.x*scale,radar.height*.5f-pd.z*scale))<=7f){SelectProbe(true);e.Use();return;}}
+            if(ModuleActive("probe")&&Vector3.Distance(ship.position,probePosition)<=BaseSensorRange){Vector3 pd=SensorDelta(probePosition-center);if(Vector2.Distance(local,new Vector2(radar.width*.5f+pd.x*scale,radar.height*.5f-pd.z*scale))<=7f){SelectProbe(true);TeleportBeside(sensorExpanded?sensorClickCount:e.clickCount,probePosition,0f);e.Use();return;}}
             GalaxyChunkPrototype.Body nearest = null;
             float best = float.MaxValue;
             foreach (var body in galaxy.Bodies)
@@ -418,7 +418,9 @@ namespace UniCom.Prototype
             }
             var previousRecoverable=selectedRecoverable;
             if((nearest==null||nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station)&&SelectRecoverableAt(local,center,scale,radar)){
-                selectedProbe=false;selectionFromSensors=true;e.Use();return;
+                selectedProbe=false;selectionFromSensors=true;
+                TeleportBeside(sensorExpanded?sensorClickCount:e.clickCount,selectedRecoverable.position,selectedRecoverable.visualSize);
+                e.Use();return;
             }
             selectedRecoverable=previousRecoverable;
             var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f+(ship.position.x-center.x)*scale, radar.height * 0.5f-(ship.position.z-center.z)*scale, BaseSensorRange, radarFiltersOnly: true);
@@ -427,6 +429,7 @@ namespace UniCom.Prototype
                 selectedRecoverable=null;selectedProbe=false;
                 SelectNpc(npc);
                 selectionFromSensors = true;
+                TeleportBeside(sensorExpanded?sensorClickCount:e.clickCount,NpcPosition(npc),npc.Definition.visualLength);
                 e.Use(); return;
             }
             if (nearest == null)

@@ -423,7 +423,7 @@ namespace UniCom.Prototype
             if (e.type != (starmapExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
                 !map.Contains(e.mousePosition) || (!starmapExpanded&&e.mousePosition.x>map.xMax-22) || OverGlobalDevtools(e.mousePosition)) return;
             if(HandleModuleMapClick(map,bounds))return;
-            if(ModuleActive("probe")){Vector2 pp=new Vector2(map.x+(probePosition.x-bounds.xMin)/bounds.width*map.width,map.y+(bounds.yMax-probePosition.z)/bounds.height*map.height);if(Vector2.Distance(e.mousePosition,pp)<=7f){SelectProbe(false);e.Use();return;}}
+            if(ModuleActive("probe")){Vector2 pp=new Vector2(map.x+(probePosition.x-bounds.xMin)/bounds.width*map.width,map.y+(bounds.yMax-probePosition.z)/bounds.height*map.height);if(Vector2.Distance(e.mousePosition,pp)<=7f){SelectProbe(false);TeleportBeside(starmapExpanded?starmapClickCount:e.clickCount,probePosition,0f);e.Use();return;}}
             GalaxyChunkPrototype.Body nearest = null;
             float best = 7f;
             foreach (var star in galaxy.Stars)

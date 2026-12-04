@@ -790,7 +790,14 @@ namespace UniCom.Prototype
             lastWorldClickTime = DirectionalManual?-10f:now;
             lastWorldClickPosition = position;
             var previousRecoverable=selectedRecoverable;
-            if(SelectWorldRecoverable(position)){selectedProbe=false;lastWorldClickTime=-10f;return;}
+            if(SelectWorldRecoverable(position))
+            {
+                selectedProbe=false;
+                // Devtool Teleport needs the first click remembered to see the second.
+                if(!teleportEnabled||doubleClick)lastWorldClickTime=-10f;
+                if(doubleClick)TeleportBeside(2,selectedRecoverable.position,selectedRecoverable.visualSize);
+                return;
+            }
             selectedRecoverable=previousRecoverable;
             if (worldTraffic != null)
             {
@@ -812,7 +819,8 @@ namespace UniCom.Prototype
                 {
                     selectedRecoverable=null;selectedProbe=false;selectionFromSensors=false;
                     SelectNpc(closest);
-                    lastWorldClickTime = -10f;
+                    if(!teleportEnabled||doubleClick)lastWorldClickTime=-10f;
+                    if(doubleClick)TeleportBeside(2,NpcPosition(closest),closest.Definition.visualLength);
                     return;
                 }
             }
@@ -820,6 +828,14 @@ namespace UniCom.Prototype
             if (clickedBody != null)
             {
                 selectedRecoverable=null;selectedProbe=false;selectionFromSensors=false;
+                if(teleportEnabled&&doubleClick&&!IsDocked)
+                {
+                    selectedNpc=null;
+                    selectedNavigationBody=clickedBody;
+                    TeleportTo(ArrivalPoint(clickedBody));
+                    lastWorldClickTime=-10f;
+                    return;
+                }
                 SelectNavigationBody(clickedBody, doubleClick && !relativisticDriveEngaged &&
                     !relativisticDecelerating);
                 if (doubleClick) lastWorldClickTime = -10f;

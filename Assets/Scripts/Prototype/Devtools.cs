@@ -190,6 +190,16 @@ namespace UniCom.Prototype
             }
         }
         private bool teleportEnabled;
+        // Teleport onto a double-clicked ship, wreck or probe, stopping just beside it.
+        private bool TeleportBeside(int clicks,Vector3 target,float size)
+        {
+            if(!teleportEnabled||IsDocked||clicks<2)return false;
+            Vector3 outward=ship.position-target;
+            outward.y=0f;
+            if(outward.sqrMagnitude<1f)outward=Vector3.right;
+            TeleportTo(target+outward.normalized*(size*.5f+20f));
+            return true;
+        }
         public bool DevtoolsVisible => devtoolsVisible;
         private static readonly char[] DevelopmentBiomes = { 'D', 'H', 'K', 'L', 'M', 'O', 'Y' };
         private static readonly string[] DevelopmentBiomeLabels =
