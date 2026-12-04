@@ -9,7 +9,7 @@ namespace UniCom.Prototype
         private readonly HashSet<int> exploredSystems=new HashSet<int>();
         private readonly HashSet<int> knownSystems=new HashSet<int>();
         private readonly HashSet<int> scannedSystems=new HashSet<int>();
-        private bool showJumpConnections=true,showChartedWormholes=true,showAuthorityColors;
+        private bool showJumpConnections=true,showChartedWormholes=true,showAuthorityColors=true;
         private static readonly Color UnexploredStarColor=new Color(.56f,.58f,.61f,1f);
         private bool KnownStar(int index)=>showAllStellarObjects || knownSystems.Contains(index);
         private bool KnownJumpConnection(int a,int b)=>showAllStellarObjects || exploredSystems.Contains(a)||exploredSystems.Contains(b);
@@ -125,7 +125,7 @@ namespace UniCom.Prototype
             DrawUnknownStar(rect.x+17f,y+13f,true);
             GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Unexplored");y+=30f;
             if(GUI.Button(new Rect(rect.x+8f,y,rect.width-16f,24f),"Reset Filters"))
-            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;showAuthorityColors=false;showWantedMap=showStarmapStations=showStarmapHavens=showStandingFleets=smoothBorders=true;colonizedOnly=stationsOnly=havensOnly=false;}
+            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;showAuthorityColors=true;showWantedMap=showStarmapStations=showStarmapHavens=showStandingFleets=smoothBorders=true;colonizedOnly=stationsOnly=havensOnly=false;}
             GUI.EndScrollView();
         }
     }

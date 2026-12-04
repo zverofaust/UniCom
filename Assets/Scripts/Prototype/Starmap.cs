@@ -182,7 +182,7 @@ namespace UniCom.Prototype
                 float y = (bounds.yMax - star.Position.z) / bounds.height * map.height;
                 if (x < 0f || x > map.width || y < 0f || y > map.height) continue;
                 DrawChartedStar(star.SystemIndex,x,y);
-                if(showWantedMap&&worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0&&worldTraffic.PlayerAlertLevel<=3&&worldTraffic.PlayerAlertSystem==star.SystemIndex)DrawRadarCircle(x,y,10f,new Color(1f,.18f,.15f,.95f));
+                if(showWantedMap&&worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0&&worldTraffic.PlayerAlertLevel<=3&&worldTraffic.PlayerAlertSystem==star.SystemIndex)DrawRadarCircle(x-.75f,y-.75f,5.5f,new Color(1f,.18f,.15f,.95f));
                 if (star == selectedNavigationBody)
                 {
                     DrawSelectionCorners(x, y, 7f);
