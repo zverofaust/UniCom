@@ -4,7 +4,7 @@
   "shields": 180,
   "cargoCapacity": 310,
   "maxSpeed": 44,
-  "rdInSystemSpeed": 420,
-  "rdSpoolTime": 3,
+  "rdInSystemSpeed": 322,
+  "rdInterstellarMultiplier": 23.519091,
   "fireControlCapacity": 65
 }
