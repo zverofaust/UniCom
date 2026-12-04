@@ -329,6 +329,7 @@ namespace UniCom.Prototype
                 CombatMove(npc,cruising?course.normalized*(npc.Definition.maxSpeed*npc.PropulsionFactor*.35f):Vector3.zero,dt);
                 return;
             }
+            if(stationTarget!=null){HoldRaidPosition(npc,dt,stationTarget);return;}
             Vector3 delta=observer-npc.Position;delta.y=0;
             float distance=delta.magnitude;Vector3 toward=distance>.01f?delta/distance:Vector3.forward;
             bool withdrawing=npc.Intent==CombatIntent.Withdraw&&!npc.NeverRetreat;

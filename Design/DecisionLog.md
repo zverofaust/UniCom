@@ -161,3 +161,5 @@ Dates approximate where prior discussions were summarized.
 
 - 2026-12-03 (#18): R-Drive ignition requires a near stop for the player and NPCs; the spool runs during braking (owner chose this over spooling after the stop, and over NPC-only). Supersedes drift-through ignition (#11) and moving NPC spool.
 - 2026-12-03 (#19): owner preferred the dust's slower parallax; the sublight starfield now scrolls at that rate instead of moving with the world, and every cell carries a cloud (was mostly empty).
+
+- 2026-12-03 (#20, #23): site raids last 3 minutes (light) or 5 (heavy), stay within 200 SU of their site, retaliate against an attacking player and become rarer with system Authority.

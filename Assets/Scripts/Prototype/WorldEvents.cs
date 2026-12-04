@@ -9,6 +9,8 @@ namespace UniCom.Prototype
     {
         private enum WorldEventKind { StationRaid, HeavyRaid, BridgeRaid, TransportPiracy, FleetBattle }
         private enum PiracyVariant { Scan, Chase, Duel }
+        // Site raiders only pick fights this close to their station or bridge (#23).
+        private const float RaidSiteRadius=200f;
         private const float LightRaidSeconds=180f,HeavyRaidSeconds=300f;
         private sealed class WorldEvent
         {
@@ -140,6 +142,8 @@ namespace UniCom.Prototype
             if(stations.Count>0){options.Add(WorldEventKind.StationRaid);options.Add(WorldEventKind.HeavyRaid);}
             if(bridges.Count>0)options.Add(WorldEventKind.BridgeRaid);
             if(galaxy.Stars[system].UniComAuthority>0)options.Add(WorldEventKind.TransportPiracy);
+            // One Authority roll covers every kind of site raid (#23).
+            bool raidAllowed=eventRandom.NextDouble()<SiteRaidWeight(galaxy.Stars[system].UniComAuthority);
             while(options.Count>0)
             {
                 int index=eventRandom.Next(options.Count);
@@ -150,10 +154,15 @@ namespace UniCom.Prototype
                     if(TryStartTransportPiracy(system,observer))return;
                     continue;
                 }
+                // A suppressed raid is a quiet interval, not a substitute event.
+                if(!raidAllowed)return;
                 var sites=kind==WorldEventKind.BridgeRaid?bridges:stations;
                 if(TryStartSiteRaid(kind,sites[eventRandom.Next(sites.Count)],observer))return;
             }
         }
+
+        // Full weight at Authority 1-2, falling in even steps to nothing at 9-10.
+        private static float SiteRaidWeight(int authority)=>Mathf.Clamp01((9-authority)/7f);
 
         private void EscalateWorldEventResponse(WorldEvent current,float elapsed)
         {
@@ -522,12 +531,16 @@ namespace UniCom.Prototype
             return true;
         }
 
+        private static bool NearRaidSite(WorldEvent current,Vector3 position)=>
+            (position-current.Site.Position).sqrMagnitude<=RaidSiteRadius*RaidSiteRadius;
+
         private void SelectEventOpponent(WorldEvent current,Npc n,Vector3 observer)
         {
             float rangeSquared=n.Definition.sensorRange*n.Definition.sensorRange;
             float playerDistance=(n.Position-observer).sqrMagnitude;
             if(!CombatTargetAvailable||playerDistance>rangeSquared||SystemAt(observer)!=current.System||
-                PlayerCloaked&&playerDistance>25f*25f)n.RaidRetaliates=false;
+                PlayerCloaked&&playerDistance>25f*25f||
+                current.Site!=null&&!NearRaidSite(current,observer))n.RaidRetaliates=false;
             Npc target=null;
             int bestPriority=int.MaxValue;
             float bestDistance=rangeSquared;
@@ -549,10 +562,43 @@ namespace UniCom.Prototype
                 float distance=(other.Position-n.Position).sqrMagnitude;
                 bool fleetBattle=current.Kind==WorldEventKind.FleetBattle;
                 if(priority==2||priority>bestPriority||priority==bestPriority&&distance>=bestDistance||
-                    !fleetBattle&&(distance>rangeSquared||SystemAt(other.Position)!=current.System))continue;
+                    !fleetBattle&&(distance>rangeSquared||SystemAt(other.Position)!=current.System||
+                    current.Site!=null&&!NearRaidSite(current,other.Position)))continue;
                 target=other;bestPriority=priority;bestDistance=distance;
             }
+            // A player who attacked ranks with UniCom: ahead of civilians, nearest first.
+            // No NPC opponent means the raider fights the player.
+            if(current.Site!=null&&n.RaidRetaliates&&(bestPriority>0||playerDistance<bestDistance))target=null;
             SetEventOpponent(n,target);
+        }
+
+        // With nobody to fight, a raider holds its own bearing around the site.
+        private void HoldRaidPosition(Npc n,float dt,GalaxyChunkPrototype.Body site)
+        {
+            Vector3 bearing=Quaternion.AngleAxis(n.Id*137.5f,Vector3.up)*Vector3.forward;
+            float padding=Mathf.Max(5f,n.Definition.visualLength*.5f);
+            float closest=GalaxyChunkPrototype.ObstacleSurfaceDistance(site,bearing,padding)+30f;
+            float radius=Mathf.Max(closest,Mathf.Min(PreferredCombatDistance(n),RaidSiteRadius*.8f));
+            Vector3 post=site.Position+bearing*radius;
+            post.y=n.Position.y;
+            Vector3 offset=post-n.Position;
+            float distance=offset.magnitude;
+            if(distance>8f)
+            {
+                if(!Clear(n.Position,post,n))offset=CombatDetour(n,post)-n.Position;
+                offset.y=0f;
+                Vector3 course=offset.normalized;
+                float cruise=n.Definition.maxSpeed*n.PropulsionFactor;
+                float brake=Mathf.Max(1f,n.Definition.brakingThrust/n.Definition.CurrentMass*n.PropulsionFactor);
+                float speed=Mathf.Min(cruise,Mathf.Sqrt(2f*brake*distance));
+                n.CombatHeading=course;
+                CombatMove(n,course*speed*Mathf.Clamp01(Vector3.Dot(n.FlightHeading,course)),dt);
+                return;
+            }
+            Vector3 toSite=site.Position-n.Position;
+            toSite.y=0f;
+            n.CombatHeading=ChooseCombatHeading(n,toSite.normalized,toSite.magnitude);
+            CombatMove(n,Vector3.zero,dt);
         }
 
         private static void SetEventOpponent(Npc n,Npc target)
