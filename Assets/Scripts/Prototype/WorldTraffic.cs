@@ -446,7 +446,8 @@ namespace UniCom.Prototype
             root = new GameObject("World Traffic").transform;
             root.SetParent(parent, false);
             var allSprites=Resources.LoadAll<Sprite>("Ships");
-            var reserved=new HashSet<string>(StringComparer.Ordinal);
+            // Ignore case: the civilian Herakles file is capitalised, its UniCom variant is not.
+            var reserved=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var sprite in allSprites)
                 if(sprite.name.EndsWith("_unicom",StringComparison.Ordinal))
                 {
@@ -521,6 +522,9 @@ namespace UniCom.Prototype
             bool commercial=random.NextDouble()<.75;
             var choices=catalog.FindAll(x=>IsCommercialHull(x.name)==commercial);
             if(choices.Count==0)choices=catalog;
+            // UniCom's government transport flies journeys alongside commercial traffic.
+            var government=commercial?authorityCatalog.Find(x=>x.name=="ship_transport_herakles_unicom"):null;
+            if(government!=null)choices.Add(government);
             Sprite sprite=choices[random.Next(choices.Count)];
             var def = ShipDefinition.Resolve(sprite.name.Substring(5));
             var npc = new Npc { Definition = def, Sprite = sprite,
@@ -534,7 +538,7 @@ namespace UniCom.Prototype
                 if (AssignRoute(npc, local)) { assigned = true; break; }
             }
             if (!assigned) return false;
-            if(def.id=="transport_herakles"){npc.Affiliation=Npc.Allegiance.UniCom;npc.Authority=Organization.ComSec;}
+            if(def.id=="transport_herakles_unicom"){npc.Affiliation=Npc.Allegiance.UniCom;npc.Authority=Organization.ComSec;}
             npc.Id = ++nextId;
             npc.Position = initial && Clear(npc.A,npc.B,npc) ? Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.85f) : npc.A;
             npc.PreviousPosition = npc.Position;

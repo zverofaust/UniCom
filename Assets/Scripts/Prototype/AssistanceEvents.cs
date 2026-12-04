@@ -57,16 +57,13 @@ namespace UniCom.Prototype
             protected virtual bool RespondersRecalled=>false;
             protected virtual ReactorProfile StartingProfile=>ReactorProfile.CivilianIdle;
 
-            // Civilian transports only; the Herakles is UniCom's.
-            protected virtual bool IsHaulerHull(string name)=>
-                !IsHerakles(name)&&name.StartsWith("ship_transport_",System.StringComparison.Ordinal);
-
-            protected static bool IsHerakles(string name)=>
-                name.StartsWith("ship_transport_herakles",System.StringComparison.OrdinalIgnoreCase);
+            // Civilian transports only. The civilian catalogue has no Herakles.
+            protected virtual List<Sprite> HaulerHulls()=>
+                World.catalog.FindAll(s=>s.name.StartsWith("ship_transport_",System.StringComparison.Ordinal));
 
             internal override bool TryStart(Vector3 observer,bool allowFarther)
             {
-                var hulls=World.catalog.FindAll(s=>IsHaulerHull(s.name));
+                var hulls=HaulerHulls();
                 if(hulls.Count==0)return false;
                 var sprite=hulls[World.eventRandom.Next(hulls.Count)];
                 if(!TryFindInterstellarAnchor(observer,SosInsetFromSensorRange,out var anchor))
@@ -293,7 +290,9 @@ namespace UniCom.Prototype
 
             protected override bool Triggered=>provoked;
             protected override bool RespondersRecalled=>World.simulationTime>=respondersLeaveAt;
-            protected override bool IsHaulerHull(string name)=>IsHerakles(name);
+            // The bait is the civilian-painted Herakles, which ordinary traffic never flies.
+            protected override List<Sprite> HaulerHulls()=>
+                new List<Sprite>(Resources.LoadAll<Sprite>("Ships")).FindAll(s=>s.name=="ship_transport_Herakles");
             protected override string ThankYou=>"It is good to see citizens of the Commonwealth hold to its edicts.";
 
             // The sting keeps the player's Fuel and pays instead.
