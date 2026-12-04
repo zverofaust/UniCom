@@ -514,6 +514,7 @@ namespace UniCom.Prototype
         {
             if(sensorExpanded || starmapExpanded || (IsDocked&&!dockingWindowMinimized))return;
             if (devtoolsVisible) DrawPlanetDevelopmentTools();
+            DrawHostileBrackets();
             DrawWorldSelectionIndicator();
             if(Event.current.type==EventType.Repaint)DrawWorldDirectionIndicators();
 
@@ -534,9 +535,8 @@ namespace UniCom.Prototype
                 if (selectedNpc.Visual == null) return;
                 Vector3 p = viewCamera.WorldToScreenPoint(selectedNpc.Visual.position);
                 if (p.z <= 0f) return;
-                Vector3 edgeNpc = viewCamera.WorldToScreenPoint(selectedNpc.Visual.position +
-                    viewCamera.transform.right * selectedNpc.Definition.visualLength * 0.5f);
-                DrawSelectionCorners(p.x, Screen.height - p.y, Mathf.Clamp(Mathf.Abs(edgeNpc.x-p.x)+8f, 12f, 1000f));
+                Color? tint = SensorHostile(selectedNpc) ? SelectedHostileBracketColor : (Color?)null;
+                DrawSelectionCorners(p.x, Screen.height - p.y, ShipBracketHalf(selectedNpc, p), tint);
                 return;
             }
             if (selectedNavigationBody == null) return;

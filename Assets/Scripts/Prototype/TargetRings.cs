@@ -3,10 +3,12 @@ using UnityEngine;
 
 namespace UniCom.Prototype
 {
-    // The player's missile and torpedo lock, with its dotted yellow ring in the flight
-    // viewport (#32).
+    // Marks around ships in the flight viewport: red corner brackets for hostiles (#33),
+    // and the player's missile and torpedo lock with its dotted yellow ring (#32).
     public sealed partial class SpaceMovementPrototype
     {
+        private static readonly Color HostileBracketColor=new Color(.58f,.07f,.07f,.95f);
+        private static readonly Color SelectedHostileBracketColor=new Color(1f,.2f,.2f,1f);
         private static readonly Color LockRingColor=new Color(1f,.86f,.15f,.9f);
         private readonly List<MeshFilter> targetRings=new List<MeshFilter>();
         private readonly Dictionary<WorldTraffic.Npc,float> lockRingProgress=new Dictionary<WorldTraffic.Npc,float>();
@@ -20,6 +22,30 @@ namespace UniCom.Prototype
                 !IsDocked&&!jumpTransitActive&&!playerWrecked;
             if(visible)DrawLockRings();
             for(int i=targetRingsUsed;i<targetRings.Count;i++)targetRings[i].gameObject.SetActive(false);
+        }
+
+        // Half-width of the corner brackets around a ship, in screen pixels.
+        private float ShipBracketHalf(WorldTraffic.Npc n,Vector3 screen)
+        {
+            Vector3 edge=viewCamera.WorldToScreenPoint(n.Visual.position+
+                viewCamera.transform.right*n.Definition.visualLength*.5f);
+            return Mathf.Clamp(Mathf.Abs(edge.x-screen.x)+8f,12f,1000f);
+        }
+
+        // Unselected hostiles only; the selected ship's brackets come from the selection indicator.
+        private void DrawHostileBrackets()
+        {
+            if(viewCamera==null||ship==null||worldTraffic==null||
+                IsDocked||jumpTransitActive||playerWrecked)return;
+            float rangeSquared=BaseSensorRange*BaseSensorRange;
+            foreach(var n in worldTraffic.Ships)
+            {
+                if(n==selectedNpc||!ShipContactAvailable(n)||n.Visual==null||!SensorHostile(n))continue;
+                if((n.Visual.position-ship.position).sqrMagnitude>rangeSquared)continue;
+                Vector3 p=viewCamera.WorldToScreenPoint(n.Visual.position);
+                if(p.z<=0f)continue;
+                DrawSelectionCorners(p.x,Screen.height-p.y,ShipBracketHalf(n,p),HostileBracketColor);
+            }
         }
 
         // A launcher locks the selected ship while it stays inside the launcher's arc and range.

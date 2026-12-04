@@ -84,3 +84,5 @@ A locked but deselected ship retains dim red world-view targeting corners; selec
 **APPROVED / IMPLEMENTED (source), #30:** muzzle flashes, projectiles, beams and engine exhaust draw above ship sprites; contrails and missile smoke are unchanged.
 
 **APPROVED / IMPLEMENTED (source), #34:** with Devtool Teleport on, double-clicking a ship, wreck, probe or body (viewport or Sensor) teleports beside it.
+
+**APPROVED / IMPLEMENTED (source), #33:** ships classed hostile by the Sensor, within sensor range, get the selection square-corner brackets in the flight viewport: dark red when unselected, bright red (instead of white) when selected.
