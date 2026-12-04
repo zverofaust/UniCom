@@ -5,6 +5,6 @@
   "cargoCapacity": 310,
   "maxSpeed": 44,
   "rdInSystemSpeed": 420,
-  "rdSpoolTime": 4,
+  "rdSpoolTime": 3,
   "fireControlCapacity": 65
 }

@@ -355,7 +355,7 @@ namespace UniCom.Prototype
             float clearance=FlightRoute.WellClearance(galaxy,ship.position,goal);
             float reserve=Mathf.Max(500f,speed*speed/(2f*RelativisticExitDeceleration)+speed*Time.fixedDeltaTime+40f);
             if(starting){
-                float spool=Mathf.Max(0f,(activeShipDefinition!=null?activeShipDefinition.rdSpoolTime:5f)*SpoolFactor());
+                float spool=Mathf.Max(0f,(activeShipDefinition!=null?activeShipDefinition.rdSpoolTime:3.75f)*SpoolFactor());
                 float targetSpeed=(galaxy.IsInsideSolarSystem(ship.position)?(activeShipDefinition!=null?activeShipDefinition.rdInSystemSpeed:350f):(activeShipDefinition!=null?activeShipDefinition.maxSpeed:45f)*(activeShipDefinition!=null?activeShipDefinition.rdInterstellarMultiplier:25f))*PowerFactor(3)*TowSpeedFactor;
                 reserve=Mathf.Max(reserve,500f+maxSpeed*spool+targetSpeed*targetSpeed/(2f*RelativisticExitDeceleration)+100f);
             }

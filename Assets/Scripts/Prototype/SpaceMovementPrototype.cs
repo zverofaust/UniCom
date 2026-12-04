@@ -706,7 +706,7 @@ namespace UniCom.Prototype
             // Spool immediately without requiring a stop; the ship coasts meanwhile.
             relativisticDriveCharging = true;
             Log(ShipLog.Category.Systems,"RDrive spool initiated.");
-            relativisticCountdown = (activeShipDefinition != null ? activeShipDefinition.rdSpoolTime : 5f)*SpoolFactor();
+            relativisticCountdown = (activeShipDefinition != null ? activeShipDefinition.rdSpoolTime : 3.75f)*SpoolFactor();
         }
 
         private void DisengageRelativisticDrive(bool gravityWell=false)

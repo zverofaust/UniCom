@@ -20,7 +20,7 @@ namespace UniCom.Prototype
         public float sensorRange = 10000f;
         public float rdInSystemSpeed = 350f;
         public float rdInterstellarMultiplier = 25f;
-        public float rdSpoolTime = 5f;
+        public float rdSpoolTime = 3.75f;
         public float rdCooldown = 10f;
         public float forwardThrust = 1100f;
         public float reverseThrust = 550f;
@@ -79,14 +79,14 @@ namespace UniCom.Prototype
             // values for specialist courier, interceptor or capital hulls.
             switch(type)
             {
-                case "shuttle": def.rdSpoolTime=5f;break;
-                case "corvette": def.rdSpoolTime=5.5f;break;
-                case "frigate": def.rdSpoolTime=6f;break;
-                case "cruiser": def.rdSpoolTime=6.5f;break;
-                case "battlecruiser": def.rdSpoolTime=7f;break;
-                case "battleship": case "dreadnought": def.rdSpoolTime=8f;break;
-                case "transport": def.rdSpoolTime=6.5f;break;
-                case "freighter": def.rdSpoolTime=7.5f;break;
+                case "shuttle": def.rdSpoolTime=3.75f;break;
+                case "corvette": def.rdSpoolTime=4.125f;break;
+                case "frigate": def.rdSpoolTime=4.5f;break;
+                case "cruiser": def.rdSpoolTime=4.875f;break;
+                case "battlecruiser": def.rdSpoolTime=5.25f;break;
+                case "battleship": case "dreadnought": def.rdSpoolTime=6f;break;
+                case "transport": def.rdSpoolTime=4.875f;break;
+                case "freighter": def.rdSpoolTime=5.625f;break;
             }
             var typeAsset = Resources.Load<TextAsset>("ShipDefs/types/" + type);
             if (typeAsset != null) JsonUtility.FromJsonOverwrite(typeAsset.text, def);

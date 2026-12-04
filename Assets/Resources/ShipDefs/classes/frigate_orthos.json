@@ -7,6 +7,6 @@
   "maxTurnRate": 165,
   "rdInSystemSpeed": 480,
   "rdInterstellarMultiplier": 30,
-  "rdSpoolTime": 3.5,
+  "rdSpoolTime": 2.625,
   "fireControlCapacity": 90
 }
