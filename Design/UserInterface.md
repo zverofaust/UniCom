@@ -86,3 +86,5 @@ A locked but deselected ship retains dim red world-view targeting corners; selec
 **APPROVED / IMPLEMENTED (source), #34:** with Devtool Teleport on, double-clicking a ship, wreck, probe or body (viewport or Sensor) teleports beside it.
 
 **APPROVED / IMPLEMENTED (source), #33:** ships classed hostile by the Sensor, within sensor range, get the selection square-corner brackets in the flight viewport: dark red when unselected, bright red (instead of white) when selected.
+
+**APPROVED / IMPLEMENTED (source), #36, supersedes the procedural commodity and station type icons:** the market, cargo, station contact and Starmap icons use the artwork in Assets/Resources/CommodityIcons. Station types tied to a commodity share its icon; Shipyard, Research Outpost, Commercial Hub and Terminus (UniCom) have their own; Pirate Havens and Bandit Outposts use the pirate icon in orange. Code in CommodityIcons.cs.

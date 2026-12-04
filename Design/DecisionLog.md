@@ -178,3 +178,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-04 (#29): the trap becomes a voidway robbery - hail gets no response, bandits demand a power-down, rob a compliant player and leave, and fight otherwise.
 
 - 2026-12-04 (#35): player fire passes through unselected neutral ships. Owner playtested.
+- 2026-12-04 (#36): supplied commodity and station artwork replaces the procedural icons. Owner playtested.

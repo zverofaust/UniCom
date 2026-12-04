@@ -564,30 +564,6 @@ namespace UniCom.Prototype
             }
             moduleMapMode=null;if(id!="cartography")starmapExpanded=false;return true;
         }
-        private readonly Dictionary<int,Texture2D> specialStationIcons=new Dictionary<int,Texture2D>();
-        private void DrawSpecialStationIcon(Rect rect,int type){
-            if(GalaxyChunkPrototype.IsOutlawStation((GalaxyChunkPrototype.StationArchetype)type)){
-                DrawMapGlyph(MapGlyph.OutlawStation,rect.center.x,rect.center.y,rect.width,OutlawMapColor);
-                return;
-            }
-            if(!specialStationIcons.TryGetValue(type,out var texture)){
-                const int size=64;
-                texture=new Texture2D(size,size,TextureFormat.RGBA32,false);texture.filterMode=FilterMode.Bilinear;texture.wrapMode=TextureWrapMode.Clamp;
-                Vector2[] hull={new Vector2(32,5),new Vector2(42,21),new Vector2(42,30),new Vector2(55,44),new Vector2(55,51),new Vector2(39,47),new Vector2(37,56),new Vector2(27,56),new Vector2(25,47),new Vector2(9,51),new Vector2(9,44),new Vector2(22,30),new Vector2(22,21)};
-                Vector2[] flask={new Vector2(27,8),new Vector2(37,8),new Vector2(37,27),new Vector2(53,49),new Vector2(55,54),new Vector2(47,57),new Vector2(17,57),new Vector2(9,54),new Vector2(11,49),new Vector2(27,27)};
-                bool Inside(Vector2 q,Vector2[] poly){bool hit=false;for(int i=0,j=poly.Length-1;i<poly.Length;j=i++){var a=poly[i];var b=poly[j];if((a.y>q.y)!=(b.y>q.y)&&q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x)hit=!hit;}return hit;}
-                float Segment(Vector2 q,Vector2 a,Vector2 b){Vector2 d=b-a;return Vector2.Distance(q,a+d*Mathf.Clamp01(Vector2.Dot(q-a,d)/Mathf.Max(.001f,d.sqrMagnitude)));}
-                for(int y=0;y<size;y++)for(int x=0;x<size;x++){
-                    Vector2 q=new Vector2(x+.5f,63.5f-y);bool ink=false;
-                    if(type==6){ink=Inside(q,hull)&&!Inside(q,new[]{new Vector2(32,15),new Vector2(36,28),new Vector2(28,28)});ink|=Segment(q,new Vector2(27,59),new Vector2(37,59))<1.5f;}
-                    else if(type==7){for(int i=0;i<flask.Length;i++)ink|=Segment(q,flask[i],flask[(i+1)%flask.Length])<2f;ink|=Segment(q,new Vector2(23,7),new Vector2(41,7))<2f;ink|=Inside(q,new[]{new Vector2(23,37),new Vector2(41,37),new Vector2(50,54),new Vector2(14,54)})&&Vector2.Distance(q,new Vector2(35,45))>3f;ink|=Vector2.Distance(q,new Vector2(30,29))<2.5f;}
-                    else{float radius=Vector2.Distance(q,new Vector2(32,32));float c=Vector2.Distance(q,new Vector2(32,32));ink=Mathf.Abs(radius-26)<1.8f||(Mathf.Abs(c-15)<2.8f&&q.x<42)||Segment(q,new Vector2(32,9),new Vector2(32,55))<2.5f;}
-                    texture.SetPixel(x,y,ink?Color.white:Color.clear);
-                }
-                texture.Apply();specialStationIcons[type]=texture;
-            }
-            GUI.DrawTexture(rect,texture,ScaleMode.ScaleToFit,true);
-        }
         // Station symbols represent a system/archetype group, not necessarily
         // a single station. Collect the actual rendered hover target on Repaint.
         private int stationHoverSystem=-1,stationHoverType=-1;
@@ -691,10 +667,8 @@ namespace UniCom.Prototype
                     int index=0;var old=GUI.color;GUI.color=new Color(.65f,.65f,.65f);
                     foreach(int type in group.Select(body=>(int)body.StationType).Distinct().OrderBy(type=>type)){
                         float x=p.x+5+(index%3)*12,y=p.y-15-(index/3)*12;
-                        int[] commodityByStation={0,1,2,5,4,3};
                         Rect icon=new Rect(x,y,11,11);
-                        if(type>=0&&type<commodityByStation.Length)DrawCommodityIcon(icon,commodityByStation[type]);
-                        else DrawSpecialStationIcon(icon,type);
+                        DrawStationTypeIcon(icon,type);
                         if(Event.current.type==EventType.Repaint&&icon.Contains(Event.current.mousePosition))
                             TrackStarmapStationIcon(map,icon,group.Key,type,group.Where(body=>(int)body.StationType==type)
                                 .Select(body=>body.Name).OrderBy(name=>name,System.StringComparer.Ordinal).ToArray());
@@ -713,10 +687,8 @@ namespace UniCom.Prototype
                 foreach(var signal in group.OrderBy(s=>s.stationType)){
                     float x=p.x+5+(index%3)*12,y=p.y-15-(index/3)*12;
                     float age=Time.time-reached;GUI.color=new Color(.45f,1f,.55f,age<.35f?.45f+.55f*Mathf.Abs(Mathf.Sin(age*30f)):1f);
-                    int[] commodityByStation={0,1,2,5,4,3};
                     Rect icon=new Rect(x,y,11,11);
-                    if(signal.stationType<commodityByStation.Length)DrawCommodityIcon(icon,commodityByStation[signal.stationType]);
-                    else DrawSpecialStationIcon(icon,signal.stationType);
+                    DrawStationTypeIcon(icon,signal.stationType);
                     // Market sweeps reveal station types, not undiscovered names.
                     if(Event.current.type==EventType.Repaint&&icon.Contains(Event.current.mousePosition))
                         TrackStarmapStationIcon(map,icon,group.Key,signal.stationType,IsUnexploredStar(star)?null:

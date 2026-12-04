@@ -5,7 +5,7 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private enum MapGlyph { Light, Medium, Large, DerelictLight, DerelictMedium, DerelictLarge, Station, Bridge, Outpost, Wreck, Asteroid, Comet, Anomaly, Unknown, Player, Transport, Freighter, OutlawStation }
+        private enum MapGlyph { Light, Medium, Large, DerelictLight, DerelictMedium, DerelictLarge, Station, Bridge, Outpost, Wreck, Asteroid, Comet, Anomaly, Unknown, Player, Transport, Freighter }
         private static readonly Color NeutralMapColor = new Color32(197,203,209,255);
         private static readonly Color UniComMapColor = new Color32(87,158,255,255);
         private static readonly Color OutlawMapColor = new Color32(255,153,60,255);
@@ -46,19 +46,6 @@ namespace UniCom.Prototype
                 case MapGlyph.DerelictLarge: return Mathf.Abs(Mathf.Max(Mathf.Abs(p.x),Mathf.Abs(p.y))-.65f)-.12f;
                 case MapGlyph.Station:
                     return Mathf.Min(r-.19f,Mathf.Abs(PolygonDistance(p,new Vector2(0,.84f),new Vector2(.73f,.42f),new Vector2(.73f,-.42f),new Vector2(0,-.84f),new Vector2(-.73f,-.42f),new Vector2(-.73f,.42f)))-.10f);
-                case MapGlyph.OutlawStation:
-                    // Jawless skull: cranium, cheekbones and upper teeth, with
-                    // transparent eye sockets and nasal cavity.
-                    float skull=PolygonDistance(p,new Vector2(-.76f,.30f),new Vector2(-.62f,.68f),
-                        new Vector2(-.28f,.86f),new Vector2(.28f,.86f),new Vector2(.62f,.68f),
-                        new Vector2(.76f,.30f),new Vector2(.70f,-.12f),new Vector2(.40f,-.32f),
-                        new Vector2(.35f,-.62f),new Vector2(-.35f,-.62f),new Vector2(-.40f,-.32f),
-                        new Vector2(-.70f,-.12f));
-                    float eye=Mathf.Min((p-new Vector2(-.32f,.12f)).magnitude,(p-new Vector2(.32f,.12f)).magnitude)-.22f;
-                    float nose=PolygonDistance(p,new Vector2(0,-.12f),new Vector2(-.13f,-.37f),new Vector2(.13f,-.37f));
-                    float teeth=Mathf.Min(Mathf.Abs(p.x-.12f),Mathf.Abs(p.x+.12f))-.042f;
-                    teeth=Mathf.Max(teeth,p.y+.44f);
-                    return Mathf.Max(skull,-Mathf.Min(Mathf.Min(eye,nose),teeth));
                 case MapGlyph.Bridge: return Mathf.Min(Mathf.Abs(r-.78f),Mathf.Abs(r-.43f))-.095f;
                 case MapGlyph.Outpost: return Mathf.Abs(Mathf.Abs(p.x)+Mathf.Abs(p.y)-.85f)-.13f;
                 case MapGlyph.Wreck: return Mathf.Min(SegmentDistance(p,new Vector2(-.65f,-.65f),new Vector2(.65f,.65f)),SegmentDistance(p,new Vector2(-.65f,.65f),new Vector2(.65f,-.65f)))-.12f;
