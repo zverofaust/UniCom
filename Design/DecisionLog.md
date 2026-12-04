@@ -179,3 +179,4 @@ Dates approximate where prior discussions were summarized.
 
 - 2026-12-04 (#35): player fire passes through unselected neutral ships. Owner playtested.
 - 2026-12-04 (#36): supplied commodity and station artwork replaces the procedural icons. Owner playtested.
+- 2026-12-04 (#37): muzzles firing together deal 75% of weapon damage each, superseding split damage. Owner playtested.

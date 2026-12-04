@@ -213,6 +213,8 @@ namespace UniCom.Prototype
             m.beamRemaining=d.BeamDuration;
             var flares=m.authored.flares;
             int barrels=m.authored.alternating?1:Mathf.Max(1,flares.Length);
+            // Muzzles that fire together each deal 75% of the weapon's damage.
+            float damagePerMuzzle=barrels>1?d.Damage*.75f:d.Damage;
             for(int i=0;i<count;i++)for(int j=0;j<barrels;j++){
                 int index=m.authored.alternating?m.muzzle++%Mathf.Max(1,flares.Length):j;
                 Vector3 local=flares.Length==0?m.authored.pivot:flares[index];
@@ -223,7 +225,7 @@ namespace UniCom.Prototype
                 var line=CombatLine(d.Kind.ToString());line.positionCount=2;line.enabled=false;
                 ConfigureDirectionalVisual(line,d.Kind,out float tracerLength);
 
-                directionalShots.Add(new DirectionalShot{position=p,direction=dir,launchTime=d.Kind==WeaponKind.Missile?missileLaunchTime:guided?torpedoLaunchTime:0f,spreadDuration=d.Kind==WeaponKind.Missile?missileSpreadTime:torpedoSpreadTime,launchSpread=d.Kind==WeaponKind.Missile?((i+j)%2==0?1f:-1f)*Random.Range(missileSpread*.25f,missileSpread):guided?(Random.value<.5f?-1f:1f)*Random.Range(torpedoSpread*.25f,torpedoSpread):0f,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=m.Range,deliberate=owner==null?selectedNpc:null,delay=i*m.authored.salvoInterval*.5f,damage=d.Damage/barrels,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,stationTarget=stationTarget,protectObserver=protectObserver,line=line,beamTime=d.BeamDuration});
+                directionalShots.Add(new DirectionalShot{position=p,direction=dir,launchTime=d.Kind==WeaponKind.Missile?missileLaunchTime:guided?torpedoLaunchTime:0f,spreadDuration=d.Kind==WeaponKind.Missile?missileSpreadTime:torpedoSpreadTime,launchSpread=d.Kind==WeaponKind.Missile?((i+j)%2==0?1f:-1f)*Random.Range(missileSpread*.25f,missileSpread):guided?(Random.value<.5f?-1f:1f)*Random.Range(torpedoSpread*.25f,torpedoSpread):0f,playAudio=j==0,kind=d.Kind,root=root,mount=m,manualBeam=manual,localBearing=DirectionalBearing(root,dir),muzzleLocal=flares.Length==0?m.authored.pivot:flares[index],localOrigin=root.InverseTransformPoint(p),visualLength=tracerLength,beamDuration=d.BeamDuration,remaining=m.Range,deliberate=owner==null?selectedNpc:null,delay=i*m.authored.salvoInterval*.5f,damage=damagePerMuzzle,speed=d.Speed,turn=guided?d.Tracking:0,target=target,owner=owner,stationTarget=stationTarget,protectObserver=protectObserver,line=line,beamTime=d.BeamDuration});
             }
         }
         private void ConfigureDirectionalVisual(LineRenderer line,WeaponKind kind,out float length)
