@@ -165,7 +165,7 @@ namespace UniCom.Prototype
             }
             return result;
         }
-        private Vector3 SteerVelocity(Npc n,Vector3 desired,float dt)
+        private Vector3 SteerVelocity(Npc n,Vector3 desired,float dt,Vector3 face=default)
         {
             if(flightReference==null)flightReference=ShipDefinition.Resolve("shuttle_cherub");
             var d=n.Definition;
@@ -175,7 +175,7 @@ namespace UniCom.Prototype
             float turnAccel=Mathf.Max(.1f,d.angularAcceleration*turnFactor);
             float turnBrake=Mathf.Max(.1f,d.angularBraking*Mathf.Max(.85f,turnFactor)*1.8f);
             float maxTurn=d.maxTurnRate*Mathf.Sqrt(5f/length);
-            Vector3 facing=n.Intent!=CombatIntent.Routine&&n.Intent!=CombatIntent.Escape&&n.CombatHeading.sqrMagnitude>.01f?n.CombatHeading:desired;
+            Vector3 facing=face.sqrMagnitude>.01f?face:n.Intent!=CombatIntent.Routine&&n.Intent!=CombatIntent.Escape&&n.CombatHeading.sqrMagnitude>.01f?n.CombatHeading:desired;
             float angle=facing.sqrMagnitude>.01f?Vector3.SignedAngle(n.FlightHeading,facing,Vector3.up):0f;
             float targetTurn=Mathf.Sign(angle)*Mathf.Min(maxTurn,Mathf.Sqrt(2f*turnBrake*Mathf.Abs(angle)));
             n.AngularVelocity=Mathf.MoveTowards(n.AngularVelocity,targetTurn,(Mathf.Abs(targetTurn)<Mathf.Abs(n.AngularVelocity)?turnBrake:turnAccel)*dt);
@@ -195,6 +195,8 @@ namespace UniCom.Prototype
             v.y=0;
             return v;
         }
+
+        private static bool StoppedForDeparture(Npc npc)=>npc.Velocity.magnitude<=ReactorRules.DepartureStopSpeed;
 
         private bool BeginNpcUndock(Npc npc, GalaxyChunkPrototype.Body station)
         {
@@ -320,15 +322,19 @@ namespace UniCom.Prototype
                 npc.Relativistic = false;
                 npc.Cooldown = Mathf.Max(0f,npc.Definition.rdCooldown);
             }
+            // A ship due to depart brakes while it aligns and spools, and ignites only once stopped.
+            bool departing=false;
             if (!npc.Relativistic)
             {
+                departing=eligible;
                 float duration=Mathf.Max(.2f,npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower));
                 bool aligned=Vector3.Angle(npc.FlightHeading,delta)<3f;
-                if(eligible&&aligned&&npc.Velocity.magnitude<=cruise+1f)npc.Spool+=dt;else npc.Spool=0;
+                if(eligible&&aligned)npc.Spool+=dt;else npc.Spool=0;
                 npc.ChargeProgress=npc.Spool>0?Mathf.Clamp01(npc.Spool/duration):0f;
-                if (eligible && npc.Spool >= duration)
+                if (eligible && npc.Spool >= duration && StoppedForDeparture(npc))
                 {
                     npc.Relativistic = true;
+                    departing=false;
                     npc.Spool = 0f;npc.ChargeProgress=0;
                     DriveEngagements++;
                 }
@@ -387,6 +393,8 @@ namespace UniCom.Prototype
                 npc.Velocity=delta.normalized*speed;
             }else if(current>cruise){
                 npc.Velocity=Vector3.MoveTowards(npc.Velocity,delta.normalized*desired,DriveExitBraking*dt);
+            }else if(departing){
+                npc.Velocity=SteerVelocity(npc,Vector3.zero,dt,delta);
             }else{
                 npc.Velocity=SteerVelocity(npc,delta.normalized*desired,dt);
             }

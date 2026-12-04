@@ -119,6 +119,7 @@ namespace UniCom.Prototype
             autopilotFinalApproach = false;
             autoSpeedDeparturePending = DestinationOutsideInnerRing();
             autoDriveRetryAfter=0f;
+            if(autoSpeedDeparturePending)ExemptHeldThrust();
             if(autoSpeedDeparturePending&&galaxy.IsInGravityWell(ship.position))
                 Log(ShipLog.Category.Systems,"R-Drive unavailable due to nearby gravity well. Moving to a clear area at sublight speed.");
             navigationRoute.Clear();

@@ -1,13 +1,20 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace UniCom.Prototype
 {
     // R-Drive departure: thrust is cut and the ship slows normally while it aligns and spools.
-    // The J key starts a manual R-Drive on the current heading. Shields are left alone.
+    // Ignition waits until it has stopped. The J key starts a manual departure along the
+    // current direction of travel, or the hull heading if stationary. Shields are left alone.
     public sealed partial class SpaceMovementPrototype
     {
         // True while the autopilot or Follow is turning to the departure heading.
         private bool departureAligning;
+        private bool manualDeparturePending;
+        private Vector3 manualDepartureHeading;
+        // W was already held when a departure was requested; ignored until released.
+        private bool heldThrustExempt;
+        private bool departureStallReported;
 
         private bool DriveEligible() => systemPower[3]>=2 && !relativisticDecelerating &&
             !galaxy.IsInGravityWell(ship.position) && galaxy.ContainingProtostar(ship.position)==null;
@@ -26,13 +33,15 @@ namespace UniCom.Prototype
         {
             Log(ShipLog.Category.Navigation,"R-Drive departure aborted: "+reason+".");
             departureAligning=false;
+            manualDeparturePending=false;
+            heldThrustExempt=false;
             EndAutomaticFlight();
             if(relativisticDriveCharging)DisengageRelativisticDrive();
         }
 
         private void ToggleManualDrive()
         {
-            if(departureAligning||relativisticDriveCharging)
+            if(departureAligning||relativisticDriveCharging||manualDeparturePending)
             {
                 AbortDeparture("manual control");
                 return;
@@ -53,7 +62,70 @@ namespace UniCom.Prototype
                 return;
             }
             EndAutomaticFlight();
-            ToggleRelativisticDrive();
+            BeginManualDeparture();
+        }
+
+        private void BeginManualDeparture()
+        {
+            Vector3 travel=velocity;
+            travel.y=0f;
+            manualDepartureHeading=travel.magnitude>ReactorRules.DepartureStopSpeed?travel.normalized:ship.forward;
+            manualDeparturePending=true;
+            departureAligning=true;
+            ExemptHeldThrust();
+        }
+
+        // Runs each physics step: turn to the captured heading, then spool and hold it.
+        private void UpdateManualDeparture()
+        {
+            if(!manualDeparturePending)return;
+            if(autopilotActive||trackingNpc!=null||jumpTransitActive||stationManeuverActive||relativisticDriveEngaged)
+            {
+                manualDeparturePending=false;
+                return;
+            }
+            if(!DriveEligible())
+            {
+                AbortDeparture("drive unavailable here");
+                return;
+            }
+            float turn=Vector3.SignedAngle(ship.forward,manualDepartureHeading,Vector3.up);
+            rotationInput=Mathf.Clamp(turn/30f,-1f,1f);
+            if(!relativisticDriveCharging&&Mathf.Abs(turn)<=FtlEngageAngle&&Mathf.Abs(angularVelocity)<2f)
+                ToggleRelativisticDrive();
+            departureAligning=!relativisticDriveCharging;
+        }
+
+        private void ExemptHeldThrust()
+        {
+            if(Keyboard.current==null||!Keyboard.current.wKey.isPressed)return;
+            heldThrustExempt=true;
+            forwardInput=0f;
+        }
+
+        // Releasing W ends the exemption; a fresh press is ordinary manual control again.
+        private void ApplyHeldThrustExemption(Keyboard keyboard)
+        {
+            if(!heldThrustExempt)return;
+            bool departing=autopilotActive||manualDeparturePending||departureAligning||
+                relativisticDriveCharging||relativisticDriveEngaged;
+            if(!departing||!keyboard.wKey.isPressed||keyboard.wKey.wasPressedThisFrame)
+            {
+                heldThrustExempt=false;
+                return;
+            }
+            forwardInput=keyboard.sKey.isPressed?-1f:0f;
+        }
+
+        private bool AwaitingDepartureStop()
+        {
+            if(velocity.magnitude<=ReactorRules.DepartureStopSpeed)return false;
+            if(systemPower[0]==0&&!departureStallReported)
+            {
+                departureStallReported=true;
+                Log(ShipLog.Category.Warning,"R-Drive waiting: no propulsion power to stop the ship.");
+            }
+            return true;
         }
     }
 }

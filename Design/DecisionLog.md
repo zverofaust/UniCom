@@ -158,3 +158,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-03: The player's shield power must be 0 for R-Drive spool and travel, ending the earlier deferral of spool shield vulnerability. Showing the drop-shields request on Follow, with no manual R-Drive control, accepted (#7). Owner playtested.
 
 - 2026-12-03: Planet and celestial pass (#8, #9, #12). Owner decisions: smaller bodies are physically smaller, gravity wells included, with station positions kept; ship shadows fall only on static objects (stations and jump bridges) for now, not on other ships or asteroids, narrowing the #12 text. Unity verification pending.
+
+- 2026-12-03 (#18): R-Drive ignition requires a near stop for the player and NPCs; the spool runs during braking (owner chose this over spooling after the stop, and over NPC-only). Supersedes drift-through ignition (#11) and moving NPC spool.

@@ -150,10 +150,10 @@ namespace UniCom.Prototype
             if(n.Relativistic||n.Spool>0)n.Cooldown=Mathf.Max(n.Cooldown,n.Definition.rdCooldown);
             n.Relativistic=false;n.Spool=0;n.EscapeDriving=false;
         }
-        private void CombatMove(Npc n,Vector3 desired,float dt)
+        private void CombatMove(Npc n,Vector3 desired,float dt,Vector3 face=default)
         {
             float cap=Mathf.Max(1,n.Definition.maxSpeed*n.PropulsionFactor);
-            n.Velocity=n.Velocity.magnitude>cap+1f?Vector3.MoveTowards(n.Velocity,Vector3.ClampMagnitude(desired,cap),DriveExitBraking*dt):SteerVelocity(n,desired,dt);
+            n.Velocity=n.Velocity.magnitude>cap+1f?Vector3.MoveTowards(n.Velocity,Vector3.ClampMagnitude(desired,cap),DriveExitBraking*dt):SteerVelocity(n,desired,dt,face);
             Vector3 v=n.Velocity;
             n.Position=galaxy.ResolveMovement(n.Position,n.Position+v*dt,Mathf.Max(1.8f,n.Definition.visualLength*.5f),ref v);
             n.Velocity=v;
@@ -206,10 +206,11 @@ namespace UniCom.Prototype
             bool actualClear=clearance>500f+drive*dt+drive*drive/1400f+actualSpoolTravel;
             if(n.Relativistic&&!actualClear){StopNpcDrive(n);CombatMove(n,dir2*cruise,dt);return;}
             if(!n.Relativistic){
-                CombatMove(n,dir2*cruise,dt);
-                if(actualClear&&Vector3.Angle(n.FlightHeading,dir2)<3f&&n.Velocity.magnitude<=cruise+1f&&!galaxy.IsInGravityWell(n.Position))n.Spool+=dt;else n.Spool=0;
+                bool preparing=actualClear&&!galaxy.IsInGravityWell(n.Position);
+                if(preparing)CombatMove(n,Vector3.zero,dt,dir2);else CombatMove(n,dir2*cruise,dt);
+                if(preparing&&Vector3.Angle(n.FlightHeading,dir2)<3f)n.Spool+=dt;else n.Spool=0;
                 n.ChargeProgress=n.Spool>0?Mathf.Clamp01(n.Spool/spoolDuration):0f;
-                if(n.Spool>=spoolDuration){n.Relativistic=true;n.Spool=0;n.ChargeProgress=0;if(n.EventDeparting){n.EventUsedDrive=true;DriveEngagements++;}}
+                if(n.Spool>=spoolDuration&&StoppedForDeparture(n)){n.Relativistic=true;n.Spool=0;n.ChargeProgress=0;if(n.EventDeparting){n.EventUsedDrive=true;DriveEngagements++;}}
                 return;
             }
             n.FlightHeading=dir2;n.Velocity=dir2*Mathf.MoveTowards(n.Velocity.magnitude,drive,220f*dt);
@@ -293,10 +294,10 @@ namespace UniCom.Prototype
             {
                 float brake=Mathf.Max(1f,n.Definition.brakingThrust/n.Definition.CurrentMass*n.PropulsionFactor);
                 float desired=Mathf.Min(cruise,Mathf.Sqrt(2f*brake*distance));
-                CombatMove(n,dir*desired,dt);
-                if(eligible&&Vector3.Angle(n.FlightHeading,dir)<3f&&n.Velocity.magnitude<=cruise+1f)n.Spool+=dt;else n.Spool=0;
+                CombatMove(n,eligible?Vector3.zero:dir*desired,dt,dir);
+                if(eligible&&Vector3.Angle(n.FlightHeading,dir)<3f)n.Spool+=dt;else n.Spool=0;
                 n.ChargeProgress=n.Spool>0?Mathf.Clamp01(n.Spool/spoolDuration):0f;
-                if(n.Spool>=spoolDuration){n.Relativistic=true;n.Spool=0;n.ChargeProgress=0;DriveEngagements++;}
+                if(n.Spool>=spoolDuration&&StoppedForDeparture(n)){n.Relativistic=true;n.Spool=0;n.ChargeProgress=0;DriveEngagements++;}
                 return;
             }
             n.FlightHeading=dir;n.Velocity=dir*Mathf.MoveTowards(n.Velocity.magnitude,driveSpeed,220f*dt);

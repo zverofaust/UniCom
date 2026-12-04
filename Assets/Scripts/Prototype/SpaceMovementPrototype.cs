@@ -476,7 +476,12 @@ namespace UniCom.Prototype
                 else
                 {
                     relativisticCountdown -= Time.deltaTime;
-                    if (relativisticCountdown <= 0f)
+                    if (relativisticCountdown <= 0f && AwaitingDepartureStop())
+                    {
+                        // Spool complete; ignition holds until the ship has stopped.
+                        relativisticCountdown = 0f;
+                    }
+                    else if (relativisticCountdown <= 0f)
                     {
                         // A manual spool is unrestricted. Autopilot-initiated
                         // spools must still be aligned when the countdown ends.
@@ -542,9 +547,10 @@ namespace UniCom.Prototype
             UpdateTow(Time.fixedDeltaTime);
             EndShipInteractions();
             UpdateGammaRadiation();
-            if(playerWrecked)return;
+            if(playerWrecked){manualDeparturePending=false;return;}
             if (IsDocked)
             {
+                manualDeparturePending=false;
                 MaintainDockedShip();
                 return;
             }
@@ -553,6 +559,7 @@ namespace UniCom.Prototype
             bool wasAligning=departureAligning;
             departureAligning=false;
             UpdateNpcTracking();
+            UpdateManualDeparture();
             UpdatePendingObjectInteraction();
             if (IsDocked) return;
             if (stationManeuverActive) { UpdateStationManeuver(dt); return; }
@@ -590,7 +597,7 @@ namespace UniCom.Prototype
             if (autopilotActive && DestinationOutsideInnerRing())
                 autoSpeedDeparturePending = true;
             // Autopilot cuts thrust and coasts while turning to its next route leg,
-            // then spools. Manual drive activation deliberately remains unrestricted.
+            // then spools. Manual departure (J) is handled in RDriveDeparture.cs.
             if (autopilotActive && DestinationOutsideInnerRing() && autoSpeedDeparturePending &&
                 navigationRoute.Count > 0 && !relativisticDriveEngaged &&
                 !relativisticDriveCharging && DriveEligible() &&
@@ -703,8 +710,9 @@ namespace UniCom.Prototype
             if(galaxy.ContainingProtostar(ship.position)!=null)
             {Log(ShipLog.Category.Warning,"R-Drive unavailable: protoplanetary dust interference.");return;}
             if (systemPower[3]<2 || galaxy.IsInGravityWell(ship.position) || relativisticDecelerating || (autopilotActive&&!AutopilotDriveLegSafe(true))) return;
-            // Spool immediately without requiring a stop; the ship coasts meanwhile.
+            // The spool runs while the ship slows; ignition waits for it to stop.
             relativisticDriveCharging = true;
+            departureStallReported = false;
             Log(ShipLog.Category.Systems,"RDrive spool initiated.");
             relativisticCountdown = (activeShipDefinition != null ? activeShipDefinition.rdSpoolTime : 3.75f)*SpoolFactor();
         }
@@ -714,6 +722,7 @@ namespace UniCom.Prototype
             bool wasEngaged = relativisticDriveEngaged;
             if(wasEngaged||relativisticDriveCharging)autoDriveRetryAfter=Time.time+3f;
             autoDriveSpool=false;
+            manualDeparturePending=false;
             if(wasEngaged)Log(ShipLog.Category.Systems,gravityWell?"R-Drive cancelled prematurely due to nearby gravity well. Approaching destination at sublight speed.":"Relativistic Drive disengaged.");
             else if(relativisticDriveCharging)Log(ShipLog.Category.Systems,"RDrive spool cancelled.");
             relativisticDriveCharging = false;
@@ -761,7 +770,8 @@ namespace UniCom.Prototype
                 if(Mathf.Abs(trim)>.01f)rotationInput=trim;
             }
             brakeInput = keyboard.spaceKey.isPressed;
-            if((departureAligning||relativisticDriveCharging)&&(HasManualMovementInput()||RightMouseSteering))
+            ApplyHeldThrustExemption(keyboard);
+            if((departureAligning||relativisticDriveCharging||manualDeparturePending)&&(HasManualMovementInput()||RightMouseSteering))
                 AbortDeparture("manual control");
             if(keyboard.jKey.wasPressedThisFrame)ToggleManualDrive();
             if(trackingNpc!=null&&HasManualMovementInput())StopShipTracking();
@@ -771,6 +781,7 @@ namespace UniCom.Prototype
                 autopilotActive = false;
                 galacticAutopilot = false;
                 autoSpeedDeparturePending = false;
+                heldThrustExempt = false;
             }
             if (brakeInput && relativisticDriveEngaged)
                 DisengageRelativisticDrive();

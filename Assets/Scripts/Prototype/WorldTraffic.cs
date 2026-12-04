@@ -7,6 +7,8 @@ namespace UniCom.Prototype
     internal static class ReactorRules
     {
         internal const int Capacity=12;
+        // A ship, player or NPC, must be slower than this (SU/s) before its R-Drive ignites.
+        internal const float DepartureStopSpeed=1f;
         private static readonly float[] Factors={0,.4f,.7f,1,1.2f,1.4f,1.6f};
         internal static float Factor(int power)=>Factors[Mathf.Clamp(power,0,6)];
         internal static float ShieldDamage(int power)=>Mathf.Lerp(1.25f,.75f,power/6f);
@@ -678,7 +680,7 @@ namespace UniCom.Prototype
             foreach(var member in fleet.Members)if(!member.Retired)spacing=Mathf.Max(spacing,member.Definition.visualLength*1.25f);
             return side*((i%2==0?-1f:1f)*spacing*.5f)-fleet.Heading*(spacing*.866f+spacing*((i-1)/2));
         }
-        private void PlaceFleet(NavalFleet fleet,bool snap,float dt)
+        private void PlaceFleet(NavalFleet fleet,bool snap,float dt,bool braking=false)
         {
             for(int i=0;i<fleet.Members.Count;i++){
                 var npc=fleet.Members[i];if(npc.Retired)continue;
@@ -693,8 +695,9 @@ namespace UniCom.Prototype
                 }else{
                     Vector3 error=slot-npc.Position;
                     float cap=npc.Definition.maxSpeed*npc.PropulsionFactor;
-                    Vector3 desired=Vector3.ClampMagnitude(fleet.Heading*Mathf.Min(fleet.Speed,cap)+error*.8f,cap);
-                    npc.Velocity=npc.Velocity.magnitude>cap+1f?Vector3.MoveTowards(npc.Velocity,desired,DriveExitBraking*dt):SteerVelocity(npc,desired,dt);
+                    // Before a drive departure each ship stops where it is, facing the fleet heading.
+                    Vector3 desired=braking?Vector3.zero:Vector3.ClampMagnitude(fleet.Heading*Mathf.Min(fleet.Speed,cap)+error*.8f,cap);
+                    npc.Velocity=npc.Velocity.magnitude>cap+1f?Vector3.MoveTowards(npc.Velocity,desired,DriveExitBraking*dt):SteerVelocity(npc,desired,dt,braking?fleet.Heading:Vector3.zero);
                     Vector3 v=npc.Velocity;
                     npc.Position=galaxy.ResolveMovement(npc.Position,npc.Position+v*dt,Mathf.Max(1.8f,npc.Definition.visualLength*.5f),ref v);
                     npc.Velocity=v;
@@ -858,16 +861,21 @@ namespace UniCom.Prototype
                     eligible=member.DrivePower>=2&&Vector3.Distance(member.Position,fleet.Position+FormationOffset(fleet,i))<35f&&FlightRoute.WellClearance(galaxy,member.Position,goal+FormationOffset(fleet,i))>500f+drive*dt+drive*drive/1400f;
                 }
                 float spoolTravel=cruise*Mathf.Max(0f,spool-fleet.Spool);
-                bool ready=eligible&&fleet.Speed<=cruise+1f&&FlightRoute.WellClearance(galaxy,fleet.Position,goal)>500f+drive*dt+drive*drive/1400f+spoolTravel;
+                // Preparing: the fleet brakes. Ready: also aligned, so the spool runs.
+                bool preparing=!fleet.Driving&&eligible&&FlightRoute.WellClearance(galaxy,fleet.Position,goal)>500f+drive*dt+drive*drive/1400f+spoolTravel;
+                bool aligned=true,stopped=fleet.Speed<=ReactorRules.DepartureStopSpeed;
                 for(int i=0;i<fleet.Members.Count;i++){
                     var member=fleet.Members[i];if(member.Retired)continue;
-                    ready&=!galaxy.IsInGravityWell(member.Position)&&member.Velocity.magnitude<=member.Definition.maxSpeed*member.PropulsionFactor+1f&&Vector3.Angle(member.FlightHeading,fleet.Heading)<3f&&member.Cooldown<=0&&FlightRoute.WellClearance(galaxy,member.Position,goal+FormationOffset(fleet,i))>500f+drive*dt+drive*drive/1400f+spoolTravel;
+                    preparing&=!galaxy.IsInGravityWell(member.Position)&&member.Cooldown<=0&&FlightRoute.WellClearance(galaxy,member.Position,goal+FormationOffset(fleet,i))>500f+drive*dt+drive*drive/1400f+spoolTravel;
+                    aligned&=Vector3.Angle(member.FlightHeading,fleet.Heading)<3f;
+                    stopped&=member.Velocity.magnitude<=ReactorRules.DepartureStopSpeed;
                 }
+                bool ready=preparing&&aligned;
                 if(!fleet.Driving)fleet.Spool=ready?fleet.Spool+dt:0f;
-                bool rd=eligible&&(fleet.Driving||fleet.Spool>=Mathf.Max(.2f,spool));
+                bool rd=eligible&&(fleet.Driving||ready&&stopped&&fleet.Spool>=Mathf.Max(.2f,spool));
                 if(fleet.Driving&&!rd){fleet.Spool=0;foreach(var member in fleet.Members)member.Cooldown=Mathf.Max(member.Cooldown,member.Definition.rdCooldown);}
                 foreach(var member in fleet.Members)member.ChargeProgress=!rd&&fleet.Spool>0?Mathf.Clamp01(fleet.Spool/Mathf.Max(.2f,spool)):0f;
-                float desiredSpeed=rd?drive:Mathf.Min(cruise*.75f,Mathf.Sqrt(2f*20f*distance))*Mathf.Clamp01(1f-headingError/90f);
+                float desiredSpeed=rd?drive:preparing?0f:Mathf.Min(cruise*.75f,Mathf.Sqrt(2f*20f*distance))*Mathf.Clamp01(1f-headingError/90f);
                 fleet.Speed=Mathf.MoveTowards(fleet.Speed,desiredSpeed,(rd?220f:Mathf.Max(20f,fleet.Speed>cruise?DriveExitBraking:20f))*dt);
                 float speed=fleet.Speed;
                 // Swept collision check for the flagship; detour around blocking bodies.
@@ -883,7 +891,7 @@ namespace UniCom.Prototype
                 }
                 fleet.Position += step;
                 fleet.Driving=rd;
-                PlaceFleet(fleet,false,dt);
+                PlaceFleet(fleet,false,dt,preparing&&!rd);
             }
         }
 
