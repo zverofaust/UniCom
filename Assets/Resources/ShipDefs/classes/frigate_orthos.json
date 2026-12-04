@@ -5,8 +5,8 @@
   "cargoCapacity": 55,
   "maxSpeed": 62,
   "maxTurnRate": 165,
-  "rdInSystemSpeed": 480,
-  "rdInterstellarMultiplier": 30,
+  "rdInSystemSpeed": 438,
+  "rdInterstellarMultiplier": 22.680968,
   "rdSpoolTime": 2.625,
   "fireControlCapacity": 90
 }

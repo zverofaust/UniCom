@@ -12,7 +12,7 @@
   "lateralThrust": 550,
   "assistedBrakingThrust": 511,
   "brakingThrust": 1789,
-  "rdInSystemSpeed": 438,
-  "rdInterstellarMultiplier": 30.57,
+  "rdInSystemSpeed": 480,
+  "rdInterstellarMultiplier": 40.434783,
   "fireControlCapacity": 48
 }

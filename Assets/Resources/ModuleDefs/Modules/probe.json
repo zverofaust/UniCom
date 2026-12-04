@@ -7,7 +7,7 @@
   "stationType": "ResearchOutpost",
   "compatibleClasses": [
     "cutter_osiris",
-    "merchant_odyssey",
+    "cruiser_odyssey",
     "frigate_falcon",
     "cruiser_calliope",
     "cruiser_nebula"

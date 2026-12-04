@@ -6,7 +6,7 @@
   "minColony": 3,
   "stationType": "Shipyard",
   "compatibleClasses": [
-    "merchant_odyssey",
+    "cruiser_odyssey",
     "transport_pellion",
     "cruiser_carrack",
     "battlecruiser_vanguard",
