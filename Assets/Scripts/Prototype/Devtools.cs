@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,486f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,514f));
         private void DrawGlobalDevtools()
         {
             int previousDepth=GUI.depth;
@@ -36,6 +36,10 @@ namespace UniCom.Prototype
                 teleportEnabled=GUI.Toggle(Left(47),teleportEnabled,"Teleport","Button");
                 if(GUI.Button(Right(47),"Freecam"))BeginFreecam();
                 showAllStellarObjects=GUI.Toggle(Row(75),showAllStellarObjects,"Show All Stellar Objects","Button");
+                bool unrestricted=GUI.Toggle(Row(103),unrestrictedCamera,"Unrestricted Camera");
+                if(unrestricted!=unrestrictedCamera)SetUnrestrictedCamera(unrestricted);
+                // Everything below sits one row lower than its figures say.
+                controlsTop+=28;
 
                 Heading(101,"SHIP & CLEANUP");
                 bool enabled=GUI.enabled;

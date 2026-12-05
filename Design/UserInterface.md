@@ -15,6 +15,8 @@ Expanded Sensor map north-up, player-relative pan, grid/path anchored to ship; s
 
 **APPROVED / IMPLEMENTED (source), #52; owner playtested:** the Commerce log entry for a commodity purchase or sale names the docked station (owner: both), and the name is a link that selects it.
 
+**APPROVED / IMPLEMENTED (source), #54; owner playtested:** the owner chose the flight camera's zoom limits and wheel step with temporary Developer Tools sliders, since removed; the values are constants in TacticalCamera.cs. Developer Tools has an **Unrestricted Camera** checkbox with much wider limits and proportional, faster zooming; unticking it brings the zoom back within the gameplay limits.
+
 Sources: UnifiedHud.cs, SensorDisplay.cs, StellarDiscovery.cs, ShipLog.cs, ShipMarket.cs, WindowManager.cs.
 
 **IMPLEMENTED:** weapon group panel adjacent to Sensor; compact selected object at right, ship type in first information row, six square contextual icon positions with empty insets.

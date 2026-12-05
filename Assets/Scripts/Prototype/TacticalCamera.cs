@@ -8,9 +8,16 @@ namespace UniCom.Prototype
         private Camera viewCamera;
         [Header("Camera and tactical overlay")]
         [SerializeField, Range(25f, 75f)] private float initialZoom = 45f;
-        [SerializeField, Range(15f, 35f)] private float minimumZoom = 25f;
-        [SerializeField, Range(75f, 1000f)] private float maximumZoom = 375f;
-        [SerializeField, Min(1f)] private float zoomStep = 6.25f;
+        // Gameplay limits and wheel step chosen by the owner in play (#54). Smaller is closer.
+        private const float MinimumZoom = 50f;
+        private const float MaximumZoom = 150f;
+        private const float ZoomStep = 12f;
+        // The developer "Unrestricted Camera": each wheel notch scales the zoom instead.
+        // Much beyond the far limit the camera would start to cut off the scene.
+        private const float UnrestrictedMinimumZoom = 2f;
+        private const float UnrestrictedMaximumZoom = 2000f;
+        private const float UnrestrictedZoomFactor = 1.35f;
+        private bool unrestrictedCamera;
         private readonly MeshRenderer[] arcSectors = new MeshRenderer[4];
         private Material[] arcMaterials;
         private Vector2 combatCameraPan;
@@ -33,7 +40,7 @@ namespace UniCom.Prototype
                 viewCamera = cameraObject.AddComponent<Camera>();
             }
             viewCamera.orthographic = true;
-            viewCamera.orthographicSize = Mathf.Clamp(initialZoom, minimumZoom, maximumZoom);
+            viewCamera.orthographicSize = Mathf.Clamp(initialZoom, MinimumZoom, MaximumZoom);
             viewCamera.transform.rotation = Quaternion.Euler(65f, 0f, 0f);
             viewCamera.clearFlags = CameraClearFlags.SolidColor;
             viewCamera.backgroundColor = Color.black;
@@ -58,10 +65,22 @@ namespace UniCom.Prototype
             foreach(int id in windowOrder)
                 if(WindowVisible(id)&&WindowRect(id).Contains(guiPointer)){overWindow=true;break;}
             if (!overWindow && !sensorExpanded && !starmapExpanded && Mathf.Abs(scroll) > 0.01f)
-                viewCamera.orthographicSize = Mathf.Clamp(
-                    viewCamera.orthographicSize - Mathf.Sign(scroll) * zoomStep,
-                    minimumZoom, maximumZoom);
+                viewCamera.orthographicSize = unrestrictedCamera
+                    ? Mathf.Clamp(
+                        viewCamera.orthographicSize * Mathf.Pow(UnrestrictedZoomFactor, -Mathf.Sign(scroll)),
+                        UnrestrictedMinimumZoom, UnrestrictedMaximumZoom)
+                    : Mathf.Clamp(
+                        viewCamera.orthographicSize - Mathf.Sign(scroll) * ZoomStep,
+                        MinimumZoom, MaximumZoom);
 
+        }
+
+        // Switching it off brings a zoom outside the gameplay limits straight back within them.
+        private void SetUnrestrictedCamera(bool unrestricted)
+        {
+            unrestrictedCamera = unrestricted;
+            if (!unrestricted && viewCamera != null)
+                viewCamera.orthographicSize = Mathf.Clamp(viewCamera.orthographicSize, MinimumZoom, MaximumZoom);
         }
         private void CreateFireArcOverlay()
         {
