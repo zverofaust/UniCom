@@ -62,6 +62,103 @@ namespace UniCom.Prototype
             }
         }
 
+        // A dead zone is a wall between neighbouring systems that are many jumps apart.
+        // These values are provisional; see Design/Galaxy.md.
+        private const int DeadZoneJumps = 5;
+        private const float LongestCrossLink = 150000f;
+        // Chance of linking across such a wall, from the centre outwards.
+        private const float CoreCrossChance = .95f;
+        private const float InnerMidsCrossChance = .6f;
+        private const float OuterMidsCrossChance = .2f;
+        private const float RimCrossChance = 0f;
+        // How far into the Rim, as a share of its width, the chance is still falling.
+        private const float RimFadeShare = .2f;
+
+        private float CrossChance(float radius)
+        {
+            float core = galaxy.CoreOuterRadius, mids = galaxy.MidsOuterRadius;
+            if (radius <= core) return CoreCrossChance;
+            if (radius <= mids)
+                return Mathf.Lerp(InnerMidsCrossChance, OuterMidsCrossChance,
+                    Mathf.InverseLerp(core, mids, radius));
+            float fadeEnd = Mathf.Lerp(mids, galaxy.SectorOuterRadius, RimFadeShare);
+            return Mathf.Lerp(OuterMidsCrossChance, RimCrossChance,
+                Mathf.InverseLerp(mids, fadeEnd, radius));
+        }
+
+        // Adds short links over walls, mostly near the centre. Runs after the other links,
+        // so it only ever adds to them. Lower connection settings bridge fewer walls.
+        private void BridgeDeadZones(List<int> active)
+        {
+            float strength = Mathf.Clamp01(density / 90f);
+            var neighbours = new List<int>[stars.Count];
+            for (int i = 0; i < stars.Count; i++) neighbours[i] = new List<int>();
+            foreach (var link in Connections)
+            {
+                neighbours[link.From].Add(link.To);
+                neighbours[link.To].Add(link.From);
+            }
+
+            var candidates = new List<Connection>();
+            for (int i = 0; i < active.Count; i++)
+                for (int j = i + 1; j < active.Count; j++)
+                {
+                    int a = active[i], b = active[j];
+                    if (!edgeKeys.Contains(Key(a, b)) && AreLocalNeighbours(active, a, b))
+                        candidates.Add(new Connection(a, b));
+                }
+            // Seeded shuffle, so no direction is favoured.
+            for (int i = candidates.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                var swap = candidates[i];
+                candidates[i] = candidates[j];
+                candidates[j] = swap;
+            }
+
+            foreach (var link in candidates)
+            {
+                if (WithinJumps(neighbours, link.From, link.To, DeadZoneJumps)) continue;
+                Vector3 middle = (stars[link.From].Position + stars[link.To].Position) * .5f;
+                if (rng.NextDouble() >= CrossChance(middle.magnitude) * strength) continue;
+                if (!AddEdge(link.From, link.To)) continue;
+                neighbours[link.From].Add(link.To);
+                neighbours[link.To].Add(link.From);
+            }
+        }
+
+        // True when no other gated system lies in the circle spanning the pair. Links chosen
+        // this way never cross the network's other short links.
+        private bool AreLocalNeighbours(List<int> active, int a, int b)
+        {
+            Vector3 span = stars[a].Position - stars[b].Position;
+            if (span.sqrMagnitude > LongestCrossLink * LongestCrossLink) return false;
+            Vector3 middle = (stars[a].Position + stars[b].Position) * .5f;
+            float reach = span.sqrMagnitude * .25f;
+            foreach (int other in active)
+                if (other != a && other != b && (stars[other].Position - middle).sqrMagnitude < reach)
+                    return false;
+            return true;
+        }
+
+        private static bool WithinJumps(List<int>[] neighbours, int from, int to, int jumps)
+        {
+            var seen = new HashSet<int> { from };
+            var frontier = new List<int> { from };
+            for (int jump = 0; jump < jumps; jump++)
+            {
+                var next = new List<int>();
+                foreach (int system in frontier)
+                    foreach (int other in neighbours[system])
+                    {
+                        if (other == to) return true;
+                        if (seen.Add(other)) next.Add(other);
+                    }
+                frontier = next;
+            }
+            return false;
+        }
+
         private void Generate()
         {
             if (stars.Count < 2) return;
@@ -167,6 +264,7 @@ namespace UniCom.Prototype
                 if (nearest >= 0 && rng.NextDouble() < extraChance)
                     AddEdge(a, nearest);
             }
+            BridgeDeadZones(active);
             for (int i = 0; i < Degree.Length; i++)
                 if (Degree[i] > 0) ConnectedSystems++;
         }

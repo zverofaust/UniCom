@@ -8,9 +8,9 @@ namespace UniCom.Prototype
     [Serializable]
     public sealed class PilotSave
     {
-        // Version 2 added the ship, 3 added Wanted status, 4 added the world and 5 added missions.
-        // Older saves still load.
-        public const int CurrentVersion = 5;
+        // Version 2 added the ship, 3 added Wanted status, 4 added the world, 5 added missions
+        // and 6 marks saves made while a Connections slider was tried (no data now). Older saves still load.
+        public const int CurrentVersion = 6;
         public const int MissionVersion = 5;
         public const int ShipVersion = 2;
         public const int LawVersion = 3;

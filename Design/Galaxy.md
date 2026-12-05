@@ -35,4 +35,8 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 
 **APPROVED / IMPLEMENTED (source), #47; owner playtested:** an eligible host that passes the 50% settlement check takes a seeded 1,000-point development roll, weighted by ring in `RollColonyLevel` (GalaxyChunkPrototype.cs); a result can still be "no colony". First Sector uses the Core weights and Unity Prime stays L5. The Rim's L5 weight is meant to give about two L5 colonies in a 500-star galaxy.
 
+**APPROVED (owner, 2026-12-05), #48:** jump connectivity stays fixed at 90% with no setup slider. A restored slider was tried and removed: the problem was dead zones, not the connection rate.
+
+**APPROVED / IMPLEMENTED (source), #48; owner playtested: dead zones.** Dead zones in the jump network are wanted, but very few in the Core, some in the Mids and most in the Rim, with some bleed into the Mids. After the main network is built, `BridgeDeadZones` (JumpNetworkPrototype.cs) adds links between neighbouring systems that are more than five jumps apart, with a chance that falls from the centre outwards. It only adds links. The chances are provisional.
+
 **APPROVED (owner, 2026-12-05), not built:** Bandit Outposts are not to behave like stations or Pirate Havens. They will be temporary, non-persistent spawns lasting hours or days, and do not appear on the Starmap.

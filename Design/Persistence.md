@@ -50,6 +50,9 @@ Resume rules chosen during implementation, **awaiting owner review**:
 - Deadlines are simulation clock times, so they pause while the game is closed and reloading does not reset them.
 - See [Missions](Missions.md).
 
+## Save version 6
+Saves are written as version 6, which marks those made while a Connections slider was tried (#48). It holds no extra data. The number was kept so those saves still load. Older saves load too; earlier versions of the game cannot open a version 6 save.
+
 ## Earnings figures
 **IMPLEMENTED (2026-12-04); owner playtested.** The earnings tracker's totals are saved with the pilot (`SavedEarnings` in `PilotSave.cs`). The save format version is unchanged: older saves load with empty figures, and an earlier build ignores them and drops them on its next save. See [Economy](Economy.md).
 

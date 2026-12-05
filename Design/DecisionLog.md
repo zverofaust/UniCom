@@ -191,7 +191,10 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-05 (#45): per-type station checkboxes under the Starmap Stations filter. See [UserInterface](UserInterface.md).
 - 2026-12-05 (#46): freight mileage pay capped at 2,000 ₵ per job before premiums. See [Missions](Missions.md).
 - 2026-12-05 (#47): colony development odds rebalanced by ring on a 1,000-point roll, superseding the 100-point weights. Existing seeds develop differently. See [Galaxy](Galaxy.md).
+- 2026-12-05 (#48): the galaxy setup Connections slider is restored (default 90%), superseding the fixed connectivity; it is saved with the pilot (save version 6).
 - 2026-12-05 (#51): R-Drive log wording revised and the spool line counts down live. See [Navigation](Navigation.md).
 - 2026-12-05 (#51), owner revision: the spool line is replaced by the engaged message instead of staying in the log.
 - 2026-12-05 (#45), owner revision: Bandit Outposts are to be temporary spawns and never appear on the Starmap.
 - 2026-12-05 (#46), owner revision: travel pay counts only distance beyond 250,000 SU, superseding pay from the first SU.
+- 2026-12-05 (#48), owner revision: jump network dead zones are kept but graded, very few in the Core and most in the Rim. See [Galaxy](Galaxy.md).
+- 2026-12-05 (#48), owner decision after playtest: the Connections slider is removed again and connectivity stays at 90% with the dead-zone bridging, superseding the issue. The owner playtested and passed #45, #46, #47, #48 and #51.
