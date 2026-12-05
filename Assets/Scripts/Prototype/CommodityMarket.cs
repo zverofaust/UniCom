@@ -256,7 +256,9 @@ namespace UniCom.Prototype
             }
             order.Quantity-=quantity;
             marketMessage=(order.StationSells?"Purchased ":"Sold ")+quantity+" "+CommodityMarket.Names[(int)order.Commodity]+" for "+total+" ₵.";
-            Log(ShipLog.Category.Commerce,marketMessage);
+            // The log is read later and elsewhere, so it also names the station.
+            shipLog.Add(marketTime,ShipLog.Category.Commerce,(order.StationSells?"Purchased ":"Sold ")+quantity+" "+CommodityMarket.Names[(int)order.Commodity]+
+                " for "+total.ToString("N0")+" ₵ at "+dockedStation.Name+".").Station=dockedStation;
             return true;
         }
         private void DrawCommodityMarket(Rect rect)

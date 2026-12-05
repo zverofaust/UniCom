@@ -13,6 +13,8 @@ Expanded Sensor map north-up, player-relative pan, grid/path anchored to ship; s
 
 **IMPLEMENTED (owner playtested), #42:** a Missions tab beside Log and Starmap lists accepted jobs; the station Contacts Job Board lists offers, each with its own Accept button, with a Deliver Cargo turn-in section below at a destination. Missions has two-click Abandon Job; the cargo hold has selectable rows and two-click Jettison Cargo. See [Missions](Missions.md).
 
+**APPROVED / IMPLEMENTED (source), #52; owner playtested:** the Commerce log entry for a commodity purchase or sale names the docked station (owner: both), and the name is a link that selects it.
+
 Sources: UnifiedHud.cs, SensorDisplay.cs, StellarDiscovery.cs, ShipLog.cs, ShipMarket.cs, WindowManager.cs.
 
 **IMPLEMENTED:** weapon group panel adjacent to Sensor; compact selected object at right, ship type in first information row, six square contextual icon positions with empty insets.

@@ -13,6 +13,8 @@ namespace UniCom.Prototype
             public readonly Category Kind;
             // Only a live countdown rewrites its own message; everything else is fixed.
             public string Message {get;internal set;}
+            // A station named in the message, shown as a link that selects it.
+            internal GalaxyChunkPrototype.Body Station {get;set;}
             public Entry(double time,Category kind,string message){Time=time;Kind=kind;Message=message;}
         }
         private readonly List<Entry> entries=new List<Entry>();
@@ -67,7 +69,9 @@ namespace UniCom.Prototype
         private float DrawLinkedLog(ShipLog.Entry entry,GUIStyle style,float width,float y,bool draw)
         {
             var links=new List<GalaxyChunkPrototype.Body>();
-            if(galaxy!=null)foreach(var body in galaxy.Bodies)
+            // An entry that already knows its station is spared the search of the galaxy.
+            if(entry.Station!=null)links.Add(entry.Station);
+            else if(galaxy!=null)foreach(var body in galaxy.Bodies)
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station&&entry.Message.IndexOf(body.Name,StringComparison.Ordinal)>=0)links.Add(body);
             links.Sort((a,b)=>b.Name.Length.CompareTo(a.Name.Length));
             var plain=new GUIStyle(style){wordWrap=false,padding=new RectOffset(0,0,0,0)};
@@ -97,7 +101,8 @@ namespace UniCom.Prototype
             }
             return dy+row;
         }
-        private bool LinkedIntelligence(ShipLog.Entry e)=>e.Kind==ShipLog.Category.Intelligence&&(e.Message.StartsWith("Trade lead (")||e.Message.StartsWith("Rumour ("));
+        private bool HasStationLinks(ShipLog.Entry e)=>e.Station!=null||
+            e.Kind==ShipLog.Category.Intelligence&&(e.Message.StartsWith("Trade lead (")||e.Message.StartsWith("Rumour ("));
         private void DrawShipLog()
         {
             UpdateSpoolMessage();
@@ -130,7 +135,7 @@ namespace UniCom.Prototype
                 {
                     if(!shipLogFilters[(int)entry.Kind])continue;
                     var entryStyle=entry.Kind==ShipLog.Category.Communications?communicationStyle:style;
-                    total+=LinkedIntelligence(entry)?DrawLinkedLog(entry,entryStyle,Mathf.Max(1,width-70),0,false):Mathf.Max(18,entryStyle.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
+                    total+=HasStationLinks(entry)?DrawLinkedLog(entry,entryStyle,Mathf.Max(1,width-70),0,false):Mathf.Max(18,entryStyle.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
                 }
                 float bottom=Mathf.Max(0,total-view.height);
                 if(shipLogRevision!=shipLog.Revision&&shipLogFollow)shipLogScroll.y=bottom;
@@ -144,10 +149,10 @@ namespace UniCom.Prototype
                     if(!shipLogFilters[(int)entry.Kind])continue;
                     var entryStyle=entry.Kind==ShipLog.Category.Communications?communicationStyle:style;
                     long t=(long)entry.Time;
-                    float h=LinkedIntelligence(entry)?DrawLinkedLog(entry,entryStyle,Mathf.Max(1,width-70),0,false):Mathf.Max(18,entryStyle.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
+                    float h=HasStationLinks(entry)?DrawLinkedLog(entry,entryStyle,Mathf.Max(1,width-70),0,false):Mathf.Max(18,entryStyle.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
                     GUI.Label(new Rect(0,y,68,h),string.Format("{0:00}:{1:00}:{2:00}",t/3600,t/60%60,t%60),timeStyle);
                     entryStyle.normal.textColor=LogColor(entry.Kind);
-                    if(LinkedIntelligence(entry))DrawLinkedLog(entry,entryStyle,Mathf.Max(1,width-70),y,true);else GUI.Label(new Rect(70,y,width-70,h),entry.Message,entryStyle);y+=h;
+                    if(HasStationLinks(entry))DrawLinkedLog(entry,entryStyle,Mathf.Max(1,width-70),y,true);else GUI.Label(new Rect(70,y,width-70,h),entry.Message,entryStyle);y+=h;
                 }
                 GUI.EndScrollView();
                 if(Mathf.Abs(before-shipLogScroll.y)>.1f)shipLogFollow=shipLogScroll.y>=bottom-3;
