@@ -620,6 +620,24 @@ namespace UniCom.Prototype
             for(int i=0;i<stationHoverCandidateNames.Length;i++)
                 GUI.Label(new Rect(tip.x+6f,tip.y+3f+i*rowHeight,tip.width-12f,rowHeight),stationHoverCandidateNames[i],style);
         }
+        // Station symbols by system, kept between frames: regrouping the whole galaxy on every
+        // screen event was a large part of the cost of showing everything. Rebuilt every few
+        // seconds in case stations change.
+        private struct StationSymbol { public int Type; public string[] Names; }
+        private readonly List<KeyValuePair<int,StationSymbol[]>> stationSymbols=new List<KeyValuePair<int,StationSymbol[]>>();
+        private GalaxyChunkPrototype stationSymbolsGalaxy;
+        private float stationSymbolsExpiry;
+        private List<KeyValuePair<int,StationSymbol[]>> StationSymbols()
+        {
+            if(stationSymbolsGalaxy==galaxy&&Time.unscaledTime<stationSymbolsExpiry)return stationSymbols;
+            stationSymbolsGalaxy=galaxy;stationSymbolsExpiry=Time.unscaledTime+3f;
+            stationSymbols.Clear();
+            foreach(var group in galaxy.Bodies.Where(body=>body.Kind==GalaxyChunkPrototype.BodyKind.Station).GroupBy(body=>body.SystemIndex))
+                stationSymbols.Add(new KeyValuePair<int,StationSymbol[]>(group.Key,
+                    group.GroupBy(body=>(int)body.StationType).OrderBy(type=>type.Key).Select(type=>new StationSymbol{Type=type.Key,
+                        Names=type.Select(body=>body.Name).OrderBy(name=>name,System.StringComparer.Ordinal).ToArray()}).ToArray()));
+            return stationSymbols;
+        }
         private void DrawModuleMapOverlay(Rect map,Rect bounds)
         {
             Vector2 Point(Vector3 p)=>new Vector2((p.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-p.z)/bounds.height*map.height);
@@ -649,17 +667,18 @@ namespace UniCom.Prototype
                 for(int i=1;i<=96;i++){float a=i*Mathf.PI*2/96;Vector2 next=Point(ship.position+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*150000f);DrawStarmapConnection(previous,next,new Color(.3f,.9f,.7f,.7f));previous=next;}
             }
             if(showStarmapStations||showStarmapHavens){
-                foreach(var group in galaxy.Bodies.Where(body=>body.Kind==GalaxyChunkPrototype.BodyKind.Station&&StarmapStationTypeVisible((int)body.StationType)).GroupBy(body=>body.SystemIndex)){
-                    var star=galaxy.Stars[group.Key];if(IsUnexploredStar(star)||!KnownStar(star.SystemIndex)||!StarmapSystemVisible(star))continue;
+                foreach(var system in StationSymbols()){
+                    var star=galaxy.Stars[system.Key];if(IsUnexploredStar(star)||!KnownStar(star.SystemIndex)||!StarmapSystemVisible(star))continue;
                     Vector2 p=Point(star.Position);if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;
                     int index=0;var old=GUI.color;GUI.color=new Color(.65f,.65f,.65f);
-                    foreach(int type in group.Select(body=>(int)body.StationType).Distinct().OrderBy(type=>type)){
+                    foreach(var symbol in system.Value){
+                        int type=symbol.Type;
+                        if(!StarmapStationTypeVisible(type))continue;
                         float x=p.x+5+(index%3)*12,y=p.y-15-(index/3)*12;
                         Rect icon=new Rect(x,y,11,11);
                         DrawStationTypeIcon(icon,type);
                         if(Event.current.type==EventType.Repaint&&icon.Contains(Event.current.mousePosition))
-                            TrackStarmapStationIcon(map,icon,group.Key,type,group.Where(body=>(int)body.StationType==type)
-                                .Select(body=>body.Name).OrderBy(name=>name,System.StringComparer.Ordinal).ToArray());
+                            TrackStarmapStationIcon(map,icon,system.Key,type,symbol.Names);
                         index++;
                     }
                     GUI.color=old;

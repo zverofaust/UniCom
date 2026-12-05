@@ -153,6 +153,38 @@ namespace UniCom.Prototype
             starmapClipSize = map.size;
             HandleStarmapSelection(map, bounds);
             GUI.BeginGroup(map);
+            // Nothing in here takes input, so it is only worked out when the screen is drawn.
+            if(Event.current.type==EventType.Repaint)DrawStarmapContents(map,bounds);
+            GUI.EndGroup();
+            if (!starmapExpanded)
+            {
+                for (int i = 0; i < StarmapZoomFractions.Length; i++)
+                {
+                    var button = new Rect(map.xMax - 17f, map.y + 24f + i * 20f, 13f, 13f);
+                    if (GUI.Button(button, GUIContent.none)) starmapZoomTier = i;
+                    DrawRadarLine(new Rect(button.x + 3f, button.y + 3f, 7f, 7f),
+                        i == starmapZoomTier ? new Color(0.28f, 0.96f, 1f)
+                            : new Color(0.25f, 0.39f, 0.43f));
+                }
+            }
+            float controlWidth = starmapExpanded ?
+                panel.width * 0.75f - 30f : panel.width - 24f;
+            if (starmapExpanded && selectedNavigationBody != null &&
+                selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star)
+            {
+                if (GUI.Button(new Rect(panel.x + 12f, panel.yMax - 56f,
+                    controlWidth, 25f), "ENGAGE AUTOPILOT"))
+                    PlanGalacticRoute(selectedNavigationBody);
+            }
+            else if (starmapExpanded)
+                GUI.Label(new Rect(panel.x + 12f, panel.yMax - 56f,
+                    controlWidth, 25f), "Select a star system");
+
+
+        }
+
+        private void DrawStarmapContents(Rect map,Rect bounds)
+        {
             DrawWantedMapFill(map,bounds);
             if (showJumpConnections) DrawStarmapJumpLinks(map, bounds);
             foreach (var star in galaxy.Stars)
@@ -189,38 +221,13 @@ namespace UniCom.Prototype
             float playerX = (ship.position.x - bounds.xMin) / bounds.width * map.width;
             float playerY = (bounds.yMax - ship.position.z) / bounds.height * map.height;
             DrawRadarLine(new Rect(playerX - 2f, playerY - 2f, 4f, 4f), new Color(0.25f, 1f, 0.92f));
-            GUI.EndGroup();
-            if (!starmapExpanded)
-            {
-                for (int i = 0; i < StarmapZoomFractions.Length; i++)
-                {
-                    var button = new Rect(map.xMax - 17f, map.y + 24f + i * 20f, 13f, 13f);
-                    if (GUI.Button(button, GUIContent.none)) starmapZoomTier = i;
-                    DrawRadarLine(new Rect(button.x + 3f, button.y + 3f, 7f, 7f),
-                        i == starmapZoomTier ? new Color(0.28f, 0.96f, 1f)
-                            : new Color(0.25f, 0.39f, 0.43f));
-                }
-            }
-            float controlWidth = starmapExpanded ?
-                panel.width * 0.75f - 30f : panel.width - 24f;
-            if (starmapExpanded && selectedNavigationBody != null &&
-                selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star)
-            {
-                if (GUI.Button(new Rect(panel.x + 12f, panel.yMax - 56f,
-                    controlWidth, 25f), "ENGAGE AUTOPILOT"))
-                    PlanGalacticRoute(selectedNavigationBody);
-            }
-            else if (starmapExpanded)
-                GUI.Label(new Rect(panel.x + 12f, panel.yMax - 56f,
-                    controlWidth, 25f), "Select a star system");
-
-
         }
 
         private void DrawStarmapJumpLinks(Rect map,Rect bounds)
         {
             if (jumpNetwork == null) return;
             Color linkColor = new Color(0.48f, 0.52f, 0.55f, 0.52f);
+            BeginStarmapLines();
             foreach (var link in jumpNetwork.Connections)
             {
                 if(!KnownJumpConnection(link.From,link.To))continue;
@@ -238,6 +245,7 @@ namespace UniCom.Prototype
                     continue;
                 DrawStarmapConnection(a, b, linkColor);
             }
+            EndStarmapLines();
         }
 
         private void DrawQuadrants(Rect map,Rect bounds)
@@ -372,6 +380,7 @@ namespace UniCom.Prototype
             if(jurisdictionMapGalaxy!=galaxy)BuildJurisdictionEdges();
             Vector2 Point(Vector2 p)=>new Vector2((p.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-p.y)/bounds.height*map.height);
             Color color=quadrants?new Color(.75f,.55f,.35f,.8f):new Color(.43f,.75f,.85f,.78f);
+            BeginStarmapLines();
             if(smoothBorders&&!quadrants&&KnownSector(1)){
                 float radius=galaxy.RingBoundary(0);
                 for(int i=0;i<180;i++){
@@ -385,14 +394,43 @@ namespace UniCom.Prototype
                 else if(!KnownSector(e.Left)&&!KnownSector(e.Right))continue;
                 DrawStarmapConnection(Point(e.A),Point(e.B),color);
             }
+            EndStarmapLines();
         }
         private void DrawSectorGrid(Rect map,Rect bounds)=>DrawJurisdictionEdges(map,bounds,false);
 
+        // Map lines are sent to the graphics card as one strip per segment, many segments to a
+        // draw call. Drawing them a pixel at a time cost tens of thousands of draw calls once the
+        // whole network was charted. Between Begin and End, draw nothing but lines.
+        private Material starmapLineMaterial;
+        private bool starmapLinesOpen;
+        private void BeginStarmapLines()
+        {
+            if(starmapLinesOpen||Event.current.type!=EventType.Repaint)return;
+            if(starmapLineMaterial==null)
+            {
+                starmapLineMaterial=new Material(Shader.Find("Hidden/Internal-Colored")){hideFlags=HideFlags.HideAndDontSave};
+                starmapLineMaterial.SetInt("_SrcBlend",(int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                starmapLineMaterial.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                starmapLineMaterial.SetInt("_Cull",(int)UnityEngine.Rendering.CullMode.Off);
+                starmapLineMaterial.SetInt("_ZWrite",0);
+                starmapLineMaterial.SetInt("_ZTest",(int)UnityEngine.Rendering.CompareFunction.Always);
+            }
+            starmapLineMaterial.SetPass(0);
+            GL.Begin(GL.QUADS);
+            starmapLinesOpen=true;
+        }
+
+        private void EndStarmapLines()
+        {
+            if(!starmapLinesOpen)return;
+            GL.End();
+            starmapLinesOpen=false;
+        }
+
         private void DrawStarmapConnection(Vector2 a, Vector2 b, Color color)
         {
+            if(Event.current.type!=EventType.Repaint)return;
             // Clip the line segment to the map rectangle before drawing.
-            // Rotating a GUI texture inside a clipped GUI group can truncate
-            // diagonals unexpectedly, so draw unrotated pixel segments instead.
             Vector2 d = b - a;
             float start = 0f, end = 1f;
             float[] p = { -d.x, d.x, -d.y, d.y };
@@ -409,15 +447,22 @@ namespace UniCom.Prototype
                 else end = Mathf.Min(end, t);
                 if (start > end) return;
             }
-            Vector2 from = a + d * start;
-            Vector2 to = a + d * end;
-            float length = Vector2.Distance(from, to);
-            int steps = Mathf.Max(1, Mathf.CeilToInt(length));
-            for (int i = 0; i <= steps; i++)
-            {
-                Vector2 point = Vector2.Lerp(from, to, i / (float)steps);
-                DrawRadarLine(new Rect(point.x, point.y, 1.5f, 1.5f), color);
-            }
+            const float half = .75f;
+            Vector2 offset = new Vector2(half, half);
+            Vector2 from = a + d * start + offset;
+            Vector2 to = a + d * end + offset;
+            Vector2 along = (to - from).sqrMagnitude > .0001f ? (to - from).normalized : Vector2.right;
+            from -= along * half;
+            to += along * half;
+            Vector2 side = new Vector2(-along.y, along.x) * half;
+            bool alone = !starmapLinesOpen;
+            if (alone) BeginStarmapLines();
+            GL.Color(color);
+            GL.Vertex3(from.x + side.x, from.y + side.y, 0f);
+            GL.Vertex3(to.x + side.x, to.y + side.y, 0f);
+            GL.Vertex3(to.x - side.x, to.y - side.y, 0f);
+            GL.Vertex3(from.x - side.x, from.y - side.y, 0f);
+            if (alone) EndStarmapLines();
         }
 
         private void HandleStarmapSelection(Rect map, Rect bounds)
