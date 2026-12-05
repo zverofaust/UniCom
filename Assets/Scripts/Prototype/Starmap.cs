@@ -205,6 +205,8 @@ namespace UniCom.Prototype
             DrawFleetDebugOverlay(map, bounds);
             if (showSectorGrid) DrawSectorGrid(map, bounds);
             if (showQuadrants || !starmapExpanded) DrawQuadrants(map,bounds);
+            // Before the autopilot route, which has priority where the two meet.
+            DrawStarmapSelectionGuide(map,bounds);
             if (autopilotActive && HasNavigationTarget)
             {
                 Vector3 previous = ship.position;
@@ -221,6 +223,42 @@ namespace UniCom.Prototype
             float playerX = (ship.position.x - bounds.xMin) / bounds.width * map.width;
             float playerY = (bounds.yMax - ship.position.z) / bounds.height * map.height;
             DrawRadarLine(new Rect(playerX - 2f, playerY - 2f, 4f, 4f), new Color(0.25f, 1f, 0.92f));
+        }
+
+        // A faint grey dotted line from the ship to whatever is selected.
+        private void DrawStarmapSelectionGuide(Rect map,Rect bounds)
+        {
+            Vector3 target;
+            if(ProbeSelected)target=probePosition;
+            else if(selectedNavigationBody!=null)target=selectedNavigationBody.Position;
+            else return;
+            Vector2 Point(Vector3 p)=>new Vector2((p.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-p.z)/bounds.height*map.height);
+            Vector2 from=Point(ship.position),delta=Point(target)-from;
+            float length=delta.magnitude;
+            if(length<.01f)return;
+            Vector2 direction=delta/length;
+            Color grey=new Color(.72f,.74f,.77f,.4f);
+            int steps=Mathf.Min(600,Mathf.CeilToInt(length/7f));
+            for(int i=0;i<steps;i++)
+            {
+                Vector2 dot=from+direction*(i*7f);
+                if(dot.x<0f||dot.y<0f||dot.x>map.width||dot.y>map.height||OnAutopilotRoute(dot,Point))continue;
+                DrawRadarLine(new Rect(dot.x-1f,dot.y-1f,2f,2f),grey);
+            }
+        }
+
+        private bool OnAutopilotRoute(Vector2 dot,System.Func<Vector3,Vector2> point)
+        {
+            if(!autopilotActive||!HasNavigationTarget)return false;
+            Vector2 previous=point(ship.position);
+            foreach(var waypoint in navigationRoute)
+            {
+                Vector2 next=point(waypoint),leg=next-previous;
+                float along=leg.sqrMagnitude>0f?Mathf.Clamp01(Vector2.Dot(dot-previous,leg)/leg.sqrMagnitude):0f;
+                if((dot-previous-leg*along).sqrMagnitude<9f)return true;
+                previous=next;
+            }
+            return false;
         }
 
         private void DrawStarmapJumpLinks(Rect map,Rect bounds)
