@@ -48,7 +48,7 @@ A mission is a class deriving from `Mission`. It overrides only what it needs:
 - Jobs name no commodity; they are only ever a Cargo Shipment.
 - Pay is a formula, shown in full on each Job Board entry (the Missions tab shows only the payout):
   - Base: volume × 28 ₵/m³, the rate varied by up to 10% either way per offer.
-  - Travel: distance × 0.002 ₵/SU. Distance affects pay only; the time limit still comes from the estimated trip.
+  - Travel (#46, owner revision 2026-12-05): only distance beyond 250,000 SU is paid, at 0.002 ₵/SU, at most 2,000 ₵ per job before hazard and express; the Job Board marks a capped amount. Shorter jobs show "Travel Pay: N/A" and pay 0, and each offer says under its requirement whether Travel Pay applies. Distance affects pay only; the time limit still comes from the estimated trip.
   - Hazard: a bonus from the **destination** system's Authority, up to 25% in the most dangerous.
   - Express Delivery Premium: roughly 10% of the total, rare, shown only at higher Standing.
 - The issuing colony's development governs shipment size. Standing governs which higher-paying jobs are seen.

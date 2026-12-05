@@ -95,6 +95,9 @@ namespace UniCom.Prototype
                 RequirementCheck check=requirement.Check(this);
                 lines.Add(Line("Requires: "+check.Description+(check.Met?"":" - "+check.Shortfall),check.Met?MissionGoodColor:MissionBadColor));
             }
+            lines.Add(Line(offer.PayBreakdown.PaidDistance>0
+                ?"Travel Pay applicable (after "+FreightRules.FreeTravelDistance.ToString("N0")+"SU)"
+                :"Travel Pay not applicable."));
             return lines;
         }
 
@@ -105,7 +108,9 @@ namespace UniCom.Prototype
             var titles=new List<string>
             {
                 "Base Pay: "+offer.Volume.ToString("N0")+" m³ @ "+(offer.RateTenths/10f).ToString("0.#")+" ₵",
-                "Travel Pay: "+offer.Distance.ToString("N0")+" SU @ "+FreightRules.TravelRate.ToString("0.###")+" ₵",
+                pay.PaidDistance>0
+                    ?"Travel Pay: "+pay.PaidDistance.ToString("N0")+" SU @ "+FreightRules.TravelRate.ToString("0.###")+" ₵"
+                    :"Travel Pay: N/A",
                 "Hazard Pay: Authority "+offer.DestinationAuthority+" ("+(pay.HazardFraction*100).ToString("0.#")+"%)"
             };
             var amounts=new List<long>{pay.Base,pay.Travel,pay.Hazard};
@@ -122,7 +127,9 @@ namespace UniCom.Prototype
             {
                 float x=area.x+i*column;
                 GUI.Label(new Rect(x+2,area.y,column-4,PayTitleHeight),titles[i],title);
-                GUI.Label(new Rect(x+2,area.y+PayTitleHeight,column-4,18),amounts[i].ToString("N0")+" ₵",amount);
+                // Column 1 is Travel Pay.
+                string capNote=i==1&&pay.TravelCapped?" (capped)":"";
+                GUI.Label(new Rect(x+2,area.y+PayTitleHeight,column-4,18),amounts[i].ToString("N0")+" ₵"+capNote,amount);
             }
             var total=new GUIStyle(GUI.skin.label){fontSize=13,fontStyle=FontStyle.Bold,padding=new RectOffset(0,0,0,0)};
             GUI.Label(new Rect(area.x,area.y+PayTitleHeight+20,area.width,20),"TOTAL PAY: "+pay.Total.ToString("N0")+" ₵",total);

@@ -72,7 +72,10 @@ namespace UniCom.Prototype
     internal struct FreightPay
     {
         internal long Base;
+        // The part of the distance that travel pay is worked out on.
+        internal long PaidDistance;
         internal long Travel;
+        internal bool TravelCapped;
         internal double HazardFraction;
         internal long Hazard;
         internal long Express;
@@ -108,6 +111,10 @@ namespace UniCom.Prototype
         private const int MeanRateTenths=280;
         private const int RateVariationTenths=28;
         internal const double TravelRate=.002;
+        // Only the distance beyond this is paid for.
+        internal const long FreeTravelDistance=250000;
+        // Most that distance can pay, before hazard and express premiums.
+        internal const long TravelCap=2000;
         private const double GreatestHazardFraction=.25;
         // A system with a station never has an Authority below 2, so full hazard pay is there.
         private const int FullHazardAuthority=2;
@@ -145,10 +152,13 @@ namespace UniCom.Prototype
         // Hazard pay is a share of base plus travel; the express premium is a share of all three.
         internal static FreightPay Pay(int volume,int rateTenths,long distance,int authority,bool express)
         {
+            long paidDistance=Math.Max(0,distance-FreeTravelDistance);
             var pay=new FreightPay
             {
                 Base=Cedi(volume*rateTenths/10.0),
-                Travel=Cedi(distance*TravelRate),
+                PaidDistance=paidDistance,
+                Travel=Math.Min(Cedi(paidDistance*TravelRate),TravelCap),
+                TravelCapped=Cedi(paidDistance*TravelRate)>TravelCap,
                 HazardFraction=HazardFraction(authority)
             };
             pay.Hazard=Cedi((pay.Base+pay.Travel)*pay.HazardFraction);
