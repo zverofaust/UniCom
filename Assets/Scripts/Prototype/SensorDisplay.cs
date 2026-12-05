@@ -209,7 +209,7 @@ namespace UniCom.Prototype
             int seconds=worldTraffic==null?0:worldTraffic.PlayerAlertSeconds;
             return (seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
         }
-        private void DrawDashedRoute(Vector2 a, Vector2 b)
+        private void DrawDashedRoute(Vector2 a, Vector2 b, Color? color = null)
         {
             Vector2 delta = b - a;
             float length = delta.magnitude;
@@ -222,7 +222,7 @@ namespace UniCom.Prototype
                 float distance = i * 7f;
                 Vector2 point = a + direction * distance;
                 DrawRadarLine(new Rect(point.x - 1f, point.y - 1f, 3f, 3f),
-                    new Color(0.30f, 0.90f, 0.40f, 0.38f));
+                    color ?? new Color(0.30f, 0.90f, 0.40f, 0.38f));
             }
         }
 
@@ -367,6 +367,7 @@ namespace UniCom.Prototype
                     GUI.Label(new Rect(Screen.width*.5f+labelWidth*.5f+8,top-26,80,24),countdown,timerStyle);
                 }
             }
+            HandleRoutePreviewInput();
             BeginWindowInput();
             DrawRouted(0, DrawFlightHud);
             if(UnifiedFlight)DrawRouted(11,DrawUnifiedHud);
@@ -376,6 +377,7 @@ namespace UniCom.Prototype
             // IMGUI paints later controls over earlier controls within this OnGUI.
             // Input routing already gives Devtools priority over other windows.
             DrawRouted(5,DrawGlobalDevtools);
+            DrawRoutePreview();
 
             EndWindowInput();
         }
@@ -648,7 +650,7 @@ namespace UniCom.Prototype
             }
             Vector2 pointer=mouse.position.ReadValue();
             Vector2 gui=new Vector2(pointer.x,Screen.height-pointer.y);
-            if(mouse.rightButton.wasPressedThisFrame){
+            if(mouse.rightButton.wasPressedThisFrame&&!OverRoutePreview(gui)){
                 rightSelectionWorld=SelectionWorldPointer(gui);
                 rightSelectionDown=rightSelectionWorld||SelectionMapPointer(gui);
                 rightSelectionHeld=false;rightSelectionTime=Time.unscaledTime;rightSelectionStart=pointer;

@@ -24,6 +24,8 @@ namespace UniCom.Prototype
             internal Color Color;
             internal bool Bold;
             internal GalaxyChunkPrototype.Body Station;
+            // An offer's destination: clicking it also previews the route.
+            internal bool PreviewsRoute;
         }
 
         private static readonly Color MissionTextColor=new Color(.82f,.86f,.9f);
@@ -46,6 +48,13 @@ namespace UniCom.Prototype
             string system=station==null?"":" ("+galaxy.Stars[station.SystemIndex].Name+")";
             MissionLine line=Line(label+": "+site.Name+system);
             line.Station=station;
+            return line;
+        }
+
+        private MissionLine OfferDestinationLine(string label,MissionSite site)
+        {
+            MissionLine line=StationLine(label,site);
+            line.PreviewsRoute=true;
             return line;
         }
 
@@ -76,7 +85,11 @@ namespace UniCom.Prototype
                 else
                 {
                     if(selectedNavigationBody==line.Station)style.normal.textColor=Color.white;
-                    if(GUI.Button(rect,new GUIContent(line.Text,"Select "+line.Station.Name),style))SelectInfoStation(line.Station);
+                    if(GUI.Button(rect,new GUIContent(line.Text,"Select "+line.Station.Name),style))
+                    {
+                        SelectInfoStation(line.Station);
+                        if(line.PreviewsRoute)OpenRoutePreview(line.Station);
+                    }
                 }
                 y+=height;
             }
@@ -91,7 +104,7 @@ namespace UniCom.Prototype
             {
                 Line("PROCUREMENT",null,true),
                 Line("Bring "+offer.Volume.ToString("N0")+" m³ of "+CommodityMarket.Names[(int)offer.Commodity]+" (bought with your own credits)"),
-                StationLine("Deliver to",offer.Destination),
+                OfferDestinationLine("Deliver to",offer.Destination),
                 Line("Time limit: "+MissionTime(offer.TimeLimit))
             };
             AddRequirementLines(lines,offer);
@@ -113,7 +126,7 @@ namespace UniCom.Prototype
             {
                 Line(offer.TypeName.ToUpperInvariant(),offer.Express?TurnInColor:(Color?)null,true),
                 Line("Cargo Shipment: "+offer.Volume.ToString("N0")+" m³ (supplied on acceptance)"),
-                StationLine("Destination",offer.Destination),
+                OfferDestinationLine("Destination",offer.Destination),
                 Line("Time limit: "+MissionTime(offer.TimeLimit)+"     Estimated trip: "+MissionTime(offer.RouteSeconds))
             };
             AddRequirementLines(lines,offer);

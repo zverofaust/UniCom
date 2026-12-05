@@ -154,27 +154,7 @@ namespace UniCom.Prototype
             HandleStarmapSelection(map, bounds);
             GUI.BeginGroup(map);
             DrawWantedMapFill(map,bounds);
-            if (showJumpConnections && jumpNetwork != null)
-            {
-                Color linkColor = new Color(0.48f, 0.52f, 0.55f, 0.52f);
-                foreach (var link in jumpNetwork.Connections)
-                {
-                    if(!KnownJumpConnection(link.From,link.To))continue;
-                    Vector3 from = galaxy.Stars[link.From].Position;
-                    Vector3 to = galaxy.Stars[link.To].Position;
-                    Vector2 a = new Vector2(
-                        (from.x - bounds.xMin) / bounds.width * map.width,
-                        (bounds.yMax - from.z) / bounds.height * map.height);
-                    Vector2 b = new Vector2(
-                        (to.x - bounds.xMin) / bounds.width * map.width,
-                        (bounds.yMax - to.z) / bounds.height * map.height);
-                    // Avoid rendering edges entirely outside one side of the viewport.
-                    if ((a.x < 0 && b.x < 0) || (a.x > map.width && b.x > map.width) ||
-                        (a.y < 0 && b.y < 0) || (a.y > map.height && b.y > map.height))
-                        continue;
-                    DrawStarmapConnection(a, b, linkColor);
-                }
-            }
+            if (showJumpConnections) DrawStarmapJumpLinks(map, bounds);
             foreach (var star in galaxy.Stars)
             {
                 if(!KnownStar(star.SystemIndex)||!StarmapSystemVisible(star))continue;
@@ -235,6 +215,29 @@ namespace UniCom.Prototype
                     controlWidth, 25f), "Select a star system");
 
 
+        }
+
+        private void DrawStarmapJumpLinks(Rect map,Rect bounds)
+        {
+            if (jumpNetwork == null) return;
+            Color linkColor = new Color(0.48f, 0.52f, 0.55f, 0.52f);
+            foreach (var link in jumpNetwork.Connections)
+            {
+                if(!KnownJumpConnection(link.From,link.To))continue;
+                Vector3 from = galaxy.Stars[link.From].Position;
+                Vector3 to = galaxy.Stars[link.To].Position;
+                Vector2 a = new Vector2(
+                    (from.x - bounds.xMin) / bounds.width * map.width,
+                    (bounds.yMax - from.z) / bounds.height * map.height);
+                Vector2 b = new Vector2(
+                    (to.x - bounds.xMin) / bounds.width * map.width,
+                    (bounds.yMax - to.z) / bounds.height * map.height);
+                // Avoid rendering edges entirely outside one side of the viewport.
+                if ((a.x < 0 && b.x < 0) || (a.x > map.width && b.x > map.width) ||
+                    (a.y < 0 && b.y < 0) || (a.y > map.height && b.y > map.height))
+                    continue;
+                DrawStarmapConnection(a, b, linkColor);
+            }
         }
 
         private void DrawQuadrants(Rect map,Rect bounds)

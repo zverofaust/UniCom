@@ -23,7 +23,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Hail (surrender, takings, rumours) | Hail.cs; the buttons that open it and the check that closes it are in TargetPanels.cs |
 | Random encounters (handler, template, hail options) | Encounters.cs, EncounterShips.cs (shared ship behaviour); see [Encounters](Encounters.md) |
 | Distress calls (stranded hauler, UniCom sting, bandit trap) | AssistanceEvents.cs (encounters, part of the WorldTraffic class) |
-| Missions and Job Board (framework, freight rules, trip estimates, game hook-up, screens) | Missions.cs, FreightContracts.cs, JobRoutes.cs, MissionHost.cs, MissionPanels.cs; see [Missions](Missions.md) |
+| Missions and Job Board (framework, freight rules, trip estimates, game hook-up, screens, route preview) | Missions.cs, FreightContracts.cs, JobRoutes.cs, MissionHost.cs, MissionPanels.cs, JobRoutePreview.cs; see [Missions](Missions.md) |
 | Earnings tracker (money in and out against time played, developer report) | EarningsLedger.cs, EarningsPanel.cs; see [Economy](Economy.md) |
 | Cargo hold jettison, Cargo Shipment rows, two-click confirm button | CargoJettison.cs; the hold panel itself is in SensorDisplay.cs |
 | Hostile brackets, player missile lock and its ring | TargetRings.cs |
