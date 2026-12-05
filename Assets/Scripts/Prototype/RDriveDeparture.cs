@@ -15,6 +15,32 @@ namespace UniCom.Prototype
         // W was already held when a departure was requested; ignored until released.
         private bool heldThrustExempt;
         private bool departureStallReported;
+        // The log line counting down the current spool.
+        private ShipLog.Entry spoolEntry;
+
+        private string SpoolCountdownText()=>
+            "R-Drive spool initiated. Engagement in "+Mathf.Max(0f,relativisticCountdown).ToString("0.0")+"s.";
+
+        private void BeginSpoolMessage()
+        {
+            EndSpoolMessage();
+            spoolEntry=shipLog.Add(marketTime,ShipLog.Category.Systems,SpoolCountdownText());
+        }
+
+        // Rewrites the same line from the spool timer. The line is removed when the spool ends,
+        // so the engaged or cancelled message takes its place.
+        private void UpdateSpoolMessage()
+        {
+            if(spoolEntry==null)return;
+            if(relativisticDriveCharging)spoolEntry.Message=SpoolCountdownText();
+            else EndSpoolMessage();
+        }
+
+        private void EndSpoolMessage()
+        {
+            if(spoolEntry!=null)shipLog.Remove(spoolEntry);
+            spoolEntry=null;
+        }
 
         private bool DriveEligible() => systemPower[3]>=2 && !relativisticDecelerating &&
             !galaxy.IsInGravityWell(ship.position) && galaxy.ContainingProtostar(ship.position)==null;
@@ -58,7 +84,9 @@ namespace UniCom.Prototype
                 relativisticDecelerating?"still decelerating":null;
             if(refusal!=null)
             {
-                Log(ShipLog.Category.Warning,"R-Drive unavailable: "+refusal+".");
+                Log(ShipLog.Category.Warning,refusal=="inside a gravity well"
+                    ?"A gravity well is interfering with R-Drive functions."
+                    :"R-Drive unavailable: "+refusal+".");
                 return;
             }
             EndAutomaticFlight();

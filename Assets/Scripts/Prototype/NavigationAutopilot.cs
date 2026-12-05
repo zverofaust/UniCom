@@ -121,7 +121,7 @@ namespace UniCom.Prototype
             autoDriveRetryAfter=0f;
             if(autoSpeedDeparturePending)ExemptHeldThrust();
             if(autoSpeedDeparturePending&&galaxy.IsInGravityWell(ship.position))
-                Log(ShipLog.Category.Systems,"R-Drive unavailable due to nearby gravity well. Moving to a clear area at sublight speed.");
+                Log(ShipLog.Category.Systems,"Moving to escape vector.");
             navigationRoute.Clear();
             routeWaypointIndex = 0;
             routeRefreshTimer = 0f;

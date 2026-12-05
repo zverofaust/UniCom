@@ -495,6 +495,7 @@ namespace UniCom.Prototype
                             relativisticDriveCharging = false;
                             relativisticDriveEngaged = true;
                             autoDriveSpool=false;
+                            EndSpoolMessage();
                             Log(ShipLog.Category.Systems,"Relativistic Drive engaged.");
                             relativisticSpeed = velocity.magnitude;
                         }
@@ -717,8 +718,8 @@ namespace UniCom.Prototype
             // The spool runs while the ship slows; ignition waits for it to stop.
             relativisticDriveCharging = true;
             departureStallReported = false;
-            Log(ShipLog.Category.Systems,"RDrive spool initiated.");
             relativisticCountdown = (activeShipDefinition != null ? activeShipDefinition.rdSpoolTime : 3.75f)*SpoolFactor();
+            BeginSpoolMessage();
         }
 
         private void DisengageRelativisticDrive(bool gravityWell=false)
@@ -728,7 +729,7 @@ namespace UniCom.Prototype
             autoDriveSpool=false;
             manualDeparturePending=false;
             if(wasEngaged)Log(ShipLog.Category.Systems,gravityWell?"R-Drive cancelled prematurely due to nearby gravity well. Approaching destination at sublight speed.":"Relativistic Drive disengaged.");
-            else if(relativisticDriveCharging)Log(ShipLog.Category.Systems,"RDrive spool cancelled.");
+            else if(relativisticDriveCharging){EndSpoolMessage();Log(ShipLog.Category.Systems,"RDrive spool cancelled.");}
             relativisticDriveCharging = false;
             relativisticDriveEngaged = false;
             relativisticSpeed = 0f;

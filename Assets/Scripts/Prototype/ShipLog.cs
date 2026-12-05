@@ -11,17 +11,21 @@ namespace UniCom.Prototype
         {
             public readonly double Time;
             public readonly Category Kind;
-            public readonly string Message;
+            // Only a live countdown rewrites its own message; everything else is fixed.
+            public string Message {get;internal set;}
             public Entry(double time,Category kind,string message){Time=time;Kind=kind;Message=message;}
         }
         private readonly List<Entry> entries=new List<Entry>();
         public IReadOnlyList<Entry> Entries=>entries;
         public int Revision {get;private set;}
-        public void Add(double time,Category kind,string message)
+        public Entry Add(double time,Category kind,string message)
         {
             if(entries.Count>=500)entries.RemoveAt(0);
-            entries.Add(new Entry(time,kind,message));Revision++;
+            var entry=new Entry(time,kind,message);
+            entries.Add(entry);Revision++;
+            return entry;
         }
+        public void Remove(Entry entry){if(entries.Remove(entry))Revision++;}
         public void Clear(){entries.Clear();Revision++;}
     }
 
@@ -96,6 +100,7 @@ namespace UniCom.Prototype
         private bool LinkedIntelligence(ShipLog.Entry e)=>e.Kind==ShipLog.Category.Intelligence&&(e.Message.StartsWith("Trade lead (")||e.Message.StartsWith("Rumour ("));
         private void DrawShipLog()
         {
+            UpdateSpoolMessage();
             Rect panel=DragPanel(ShipLogRect(),6,ref shipLogPosition,70);
             DrawOpaqueDockingBackground(panel);GUI.Box(panel,GUIContent.none);
             Event e=Event.current;
