@@ -65,14 +65,15 @@ namespace UniCom.Prototype
             GUI.Box(map,GUIContent.none);
 
             // The shared map drawing reads these, so they hold their defaults while it runs.
-            bool authority=showAuthorityColors,wanted=showWantedMap,smooth=smoothBorders,wormholes=showChartedWormholes;
+            StarColorMode colorMode=starColorMode;
+            bool wanted=showWantedMap,smooth=smoothBorders,wormholes=showChartedWormholes;
             Vector2 clip=starmapClipSize;
-            showAuthorityColors=showWantedMap=smoothBorders=showChartedWormholes=true;
+            starColorMode=StarColorMode.None;showWantedMap=smoothBorders=showChartedWormholes=true;
             starmapClipSize=map.size;
             GUI.BeginGroup(map);
             DrawRoutePreviewContents(map,RoutePreviewBounds(map));
             GUI.EndGroup();
-            showAuthorityColors=authority;showWantedMap=wanted;smoothBorders=smooth;showChartedWormholes=wormholes;
+            starColorMode=colorMode;showWantedMap=wanted;smoothBorders=smooth;showChartedWormholes=wormholes;
             starmapClipSize=clip;
         }
 

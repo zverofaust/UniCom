@@ -83,7 +83,7 @@ A locked but deselected ship retains dim red world-view targeting corners; selec
 
 **IMPLEMENTED (source; Unity verification pending):** Devtools can trigger live light or heavy Outlaw raids at the nearest eligible station or bridge within 500 SU, the interstellar battle in nearby open space, and transport piracy. These use normal world-event departure and cleanup. Wreck Cleanup removes destroyed ship wrecks across the galaxy. Invincible toggles damage immunity on the player ship. Teleport remains active when the window closes.
 
-**APPROVED / IMPLEMENTED (source), #24:** the Starmap opens in UniCom Authority colour mode, which Reset Filters also restores. The red Wanted system ring sits just outside the star marker.
+**APPROVED / IMPLEMENTED (source), #60, supersedes the Authority default of #24:** a STAR SYSTEM COLOR filter section offers None, Authority and Type, one at a time. None, the default and what Reset Filters restores, draws every system as the same light grey dot; unexplored ones keep their question mark, which has a thin black outline. Each station type in the filter list, and Pirate Havens, shows its map icon. The mode is not saved, like the other Starmap filters. The red Wanted system ring sits just outside the star marker (#24).
 
 **APPROVED / IMPLEMENTED (source), #21:** the legacy Spawn a Battle devtool and its separate two-team combat rules are removed. Trigger Battle (live world event) remains.
 

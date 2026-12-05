@@ -209,3 +209,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-05 (#56): the Regional and Galactic Market Receivers with a timed GMX feed supersede the Galactic Market Receiver's station-detection sweep. See [Economy](Economy.md).
 - 2026-12-05 (#56): after playtest, trade-route ribbons are abandoned as unreadable with many visited systems; the receivers' own map shows exports, imports, volumes and prices only. See [UserInterface](UserInterface.md).
 - 2026-12-05 (#62): scan-revealed systems follow the selected Starmap colour mode, superseding their fixed star-type colour; they stay grey in Authority mode because a scan cannot reveal authority (owner). See [Exploration](Exploration.md).
+- 2026-12-05 (#60): the Starmap's default star colour mode is None (plain grey dots), superseding the Authority default of #24; the Job Board route preview follows the default. See [UserInterface](UserInterface.md).
