@@ -13,6 +13,58 @@ namespace UniCom.Prototype
         private Vector2 starmapPanCenter, starmapPress;
         private bool starmapPanned, starmapPointerDown, starmapDragging;
         private int starmapClickCount;
+        // The Starmap's own selection: a star system, a wormhole or the probe. Kept apart from the
+        // Sensor selection (selectedNavigationBody and friends), which the Starmap never changes.
+        private GalaxyChunkPrototype.Body starmapSelection;
+        private bool starmapProbeSelected,starmapWasExpanded;
+        private bool StarmapProbeSelected=>starmapProbeSelected&&ModuleActive("probe");
+
+        private void ClearStarmapSelection()
+        {
+            starmapSelection=null;starmapProbeSelected=false;
+        }
+
+        // The expanded Starmap can be closed in several ways, so closing is noticed here.
+        private void UpdateStarmapSelection()
+        {
+            if(starmapWasExpanded&&!starmapExpanded)ClearStarmapSelection();
+            starmapWasExpanded=starmapExpanded;
+        }
+
+        private void OpenStarmapOnSystem(GalaxyChunkPrototype.Body star)
+        {
+            starmapExpanded=true;sensorExpanded=false;sensorPanned=false;sensorPointerDown=false;
+            starmapPointerDown=false;starmapDragging=false;
+            starmapPanned=true;starmapPanCenter=new Vector2(star.Position.x,star.Position.z);
+        }
+
+        // Selects the system the ship is in, if any, and returns the view to the ship at the same zoom.
+        private void ShowCurrentLocationOnStarmap()
+        {
+            int system=CurrentMapSystem();
+            ClearStarmapSelection();
+            if(system>=0)starmapSelection=galaxy.Stars[system];
+            starmapPanned=false;
+        }
+
+        // Starmap commands move the ship but leave the Sensor selection as it was.
+        private void KeepingSensorSelection(System.Action command)
+        {
+            var body=selectedNavigationBody;var npc=selectedNpc;
+            command();
+            // A command that went straight into a jump has already cleared everything.
+            if(jumpTransitActive)return;
+            selectedNavigationBody=body;selectedNpc=npc;
+        }
+
+        private void EngageStarmapAutopilot()
+        {
+            var target=starmapSelection;
+            if(target==null)return;
+            pendingInteractionBody=null;pendingStationDock=false;
+            if(wormholePairs.ContainsKey(target))KeepingSensorSelection(()=>SelectNavigationBody(target,true));
+            else PlanGalacticRoute(target);
+        }
         private Vector2 starmapClipSize = new Vector2(188f, 166f);
         // Full-galaxy view plus three progressively closer, ship-centered views.
         private static readonly float[] StarmapZoomFractions = { 1f, 0.4f, 0.15f };
@@ -167,24 +219,11 @@ namespace UniCom.Prototype
                             : new Color(0.25f, 0.39f, 0.43f));
                 }
             }
-            float controlWidth = starmapExpanded ?
-                panel.width * 0.75f - 30f : panel.width - 24f;
-            if (starmapExpanded && selectedNavigationBody != null &&
-                selectedNavigationBody.Kind == GalaxyChunkPrototype.BodyKind.Star)
-            {
-                if (GUI.Button(new Rect(panel.x + 12f, panel.yMax - 56f,
-                    controlWidth, 25f), "ENGAGE AUTOPILOT"))
-                    PlanGalacticRoute(selectedNavigationBody);
-            }
-            else if (starmapExpanded)
-                GUI.Label(new Rect(panel.x + 12f, panel.yMax - 56f,
-                    controlWidth, 25f), "Select a star system");
-
-
         }
 
         private void DrawStarmapContents(Rect map,Rect bounds)
         {
+            if(starmapExpanded)DrawMapBackdrop(map.width,map.height);
             DrawWantedMapFill(map,bounds);
             if (showJumpConnections) DrawStarmapJumpLinks(map, bounds);
             foreach (var star in galaxy.Stars)
@@ -195,7 +234,7 @@ namespace UniCom.Prototype
                 if (x < 0f || x > map.width || y < 0f || y > map.height) continue;
                 DrawChartedStar(star.SystemIndex,x,y);
                 if(showWantedMap&&worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0&&worldTraffic.PlayerAlertLevel<=3&&worldTraffic.PlayerAlertSystem==star.SystemIndex)DrawRadarCircle(x-.75f,y-.75f,5.5f,new Color(1f,.18f,.15f,.95f));
-                if (star == selectedNavigationBody)
+                if (star == starmapSelection)
                 {
                     DrawSelectionCorners(x, y, 7f);
                 }
@@ -225,12 +264,12 @@ namespace UniCom.Prototype
             DrawRadarLine(new Rect(playerX - 2f, playerY - 2f, 4f, 4f), new Color(0.25f, 1f, 0.92f));
         }
 
-        // A faint grey dotted line from the ship to whatever is selected.
+        // A faint grey dotted line from the ship to whatever is selected on the Starmap.
         private void DrawStarmapSelectionGuide(Rect map,Rect bounds)
         {
             Vector3 target;
-            if(ProbeSelected)target=probePosition;
-            else if(selectedNavigationBody!=null)target=selectedNavigationBody.Position;
+            if(StarmapProbeSelected)target=probePosition;
+            else if(starmapSelection!=null)target=starmapSelection.Position;
             else return;
             Vector2 Point(Vector3 p)=>new Vector2((p.x-bounds.xMin)/bounds.width*map.width,(bounds.yMax-p.z)/bounds.height*map.height);
             Vector2 from=Point(ship.position),delta=Point(target)-from;
@@ -509,7 +548,7 @@ namespace UniCom.Prototype
             if (e.type != (starmapExpanded ? EventType.MouseUp : EventType.MouseDown) || e.button != 0 ||
                 !map.Contains(e.mousePosition) || (!starmapExpanded&&e.mousePosition.x>map.xMax-22) || OverGlobalDevtools(e.mousePosition)) return;
             if(HandleModuleMapClick(map,bounds))return;
-            if(ModuleActive("probe")){Vector2 pp=new Vector2(map.x+(probePosition.x-bounds.xMin)/bounds.width*map.width,map.y+(bounds.yMax-probePosition.z)/bounds.height*map.height);if(Vector2.Distance(e.mousePosition,pp)<=7f){SelectProbe(false);TeleportBeside(starmapExpanded?starmapClickCount:e.clickCount,probePosition,0f);e.Use();return;}}
+            if(ModuleActive("probe")){Vector2 pp=new Vector2(map.x+(probePosition.x-bounds.xMin)/bounds.width*map.width,map.y+(bounds.yMax-probePosition.z)/bounds.height*map.height);if(Vector2.Distance(e.mousePosition,pp)<=7f){starmapProbeSelected=true;starmapSelection=null;TeleportBeside(starmapExpanded?starmapClickCount:e.clickCount,probePosition,0f);e.Use();return;}}
             GalaxyChunkPrototype.Body nearest = null;
             float best = 7f;
             foreach (var star in galaxy.Stars)
@@ -528,7 +567,7 @@ namespace UniCom.Prototype
                 float dist = Vector2.Distance(e.mousePosition, p);
                 if (dist < best) { best = dist; nearest = end; }
             }
-            if (nearest!=null){selectedNpc=null;selectedRecoverable=null;selectedProbe=false;selectionFromSensors=false;selectedNavigationBody=nearest;}
+            if (nearest!=null){starmapProbeSelected=false;starmapSelection=nearest;}
             if (teleportEnabled && (starmapExpanded ? starmapClickCount : e.clickCount) >= 2 && !IsDocked)
             {
                 Vector3 point=new Vector3(bounds.xMin+(e.mousePosition.x-map.x)/map.width*bounds.width,

@@ -84,10 +84,10 @@ namespace UniCom.Prototype
                 if(line.Station==null)GUI.Label(rect,line.Text,style);
                 else
                 {
-                    if(selectedNavigationBody==line.Station)style.normal.textColor=Color.white;
+                    if(DestinationSelected(line.Station))style.normal.textColor=Color.white;
                     if(GUI.Button(rect,new GUIContent(line.Text,"Select "+line.Station.Name),style))
                     {
-                        SelectInfoStation(line.Station);
+                        SelectInfoStation(line.Station,!line.PreviewsRoute);
                         if(line.PreviewsRoute)OpenRoutePreview(line.Station);
                     }
                 }

@@ -12,9 +12,10 @@ namespace UniCom.Prototype
         private bool showJumpConnections=true,showChartedWormholes=true;
         private enum StarColorMode { None, Authority, Type }
         private StarColorMode starColorMode=StarColorMode.None;
-        private static readonly Color UnexploredStarColor=new Color(.56f,.58f,.61f,1f);
+        private static readonly Color UnexploredStarColor=new Color(.62f,.64f,.68f,1f);
+        private const float StarDotSize=8f;
         // Every system in the None colour mode.
-        private static readonly Color PlainStarColor=new Color(.74f,.76f,.79f,1f);
+        private static readonly Color PlainStarColor=Color.white; // the dot art is itself light grey
         private GUIStyle unknownStarStyle,unknownStarOutlineStyle;
         private bool KnownStar(int index)=>showAllStellarObjects || knownSystems.Contains(index);
         private bool KnownJumpConnection(int a,int b)=>showAllStellarObjects || exploredSystems.Contains(a)||exploredSystems.Contains(b);
@@ -48,7 +49,7 @@ namespace UniCom.Prototype
         private void DrawUnknownStar(float x,float y,bool question)=>DrawUnknownStar(x,y,question,UnexploredStarColor);
         private void DrawUnknownStar(float x,float y,bool question,Color disc)
         {
-            DrawRadarDisc(x,y,3f,disc);
+            DrawMapDot(x,y,StarDotSize,disc);
             if(!question||Event.current.type!=EventType.Repaint)return;
             if(unknownStarStyle==null)
             {
@@ -72,7 +73,7 @@ namespace UniCom.Prototype
             bool explored=showAllStellarObjects || exploredSystems.Contains(index);
             if(!explored && scannedSystems.Contains(index) && starColorMode==StarColorMode.Authority)DrawUnknownStar(x,y,false);
             else if(explored || scannedSystems.Contains(index))
-                DrawRadarDisc(x,y,3f,ChartedStarColor(index));
+                DrawMapDot(x,y,StarDotSize,ChartedStarColor(index));
             else DrawUnknownStar(x,y,true,starColorMode==StarColorMode.None?PlainStarColor:UnexploredStarColor);
         }
         private Color AuthorityColor(int authority)
@@ -181,7 +182,7 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,20f),"0                 10");y+=24f;
             }
             GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,22f),"DISCOVERY",heading);y+=28f;
-            DrawRadarDisc(rect.x+17f,y+10f,3f,new Color(1f,.8f,.35f));
+            DrawMapDot(rect.x+17f,y+10f,StarDotSize,new Color(1f,.8f,.35f));
             GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Explored");y+=26f;
             DrawUnknownStar(rect.x+17f,y+10f,false);
             GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Scanned");y+=26f;

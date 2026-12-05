@@ -33,7 +33,7 @@ Module HUD power requirements use blue filled / dark unfilled cells; targeted mo
 
 Module HUD descriptions removed; power cells moved up. Cargo Scanner displays scan countdown. Cartography retains expanded map after activation (the market receiver has its own map window, #56).
 
-Active probe is selectable on Starmap and within sensor range on Sensors, with placeholder portrait, distance, status and lifetime. Starmap selection offers Redirect; Sensors has blank action slots. Module buttons LAUNCH/REDIRECT.
+Active probe is always shown and selectable on the Starmap and Sensors, at any range (owner, #59), with placeholder portrait, distance, status and lifetime. Starmap selection offers Redirect; Sensors has blank action slots. Module buttons LAUNCH/REDIRECT.
 
 Hangar Modules uses three slot boxes (unavailable slots blank), selected-slot catalogue grouped Exploration/Utility/Security, compatible hulls first then ascending price, station availability retained. Multi-slot modules occupy multiple boxes in installation order; confirmation dialogs show cost, power, usage and blank preview, or irreversible removal warning.
 
@@ -104,4 +104,8 @@ A locked but deselected ship retains dim red world-view targeting corners; selec
 
 **IMPLEMENTED (source), #61:** map lines are drawn as batched strips (one per segment) instead of one draw per pixel, station symbols are grouped once every few seconds instead of on every screen event, and Starmap contents are only worked out when the screen is drawn. The cause was found by reading the code, not by profiling. Code in Starmap.cs and ModuleHud.cs.
 
-**APPROVED / IMPLEMENTED (source), #58:** both Starmap sizes draw a faint grey dotted line from the ship to the selected object. The green autopilot route is drawn over it, and grey dots lying on the route are left out.
+**APPROVED / IMPLEMENTED (source), #59:** the Starmap and the Sensor have separate selections. The Starmap selects star systems, wormholes and the probe, shown only in its own Selected Object column, with Autopilot (Traverse for a wormhole, Redirect for the probe) and, for visited systems, station names itemized and indented under the STATIONS line. In the system the ship is in, a listed station can be clicked to select it for the Sensor; remote ones cannot. The column holds only a small Current Location button, which selects the ship's system (nothing in interstellar space) and returns the view to the ship at the same zoom, and the Selected Object section. There is no autopilot button below the map. Going through a jump gate or wormhole clears every selection on both maps. The HUD Selected Object panel belongs to the Sensor and flight view. Collapsing the expanded Starmap by any route clears the Starmap selection only; right-clicking a map clears that map's selection. A station link in the current system selects the station for the Sensor; elsewhere it selects the system and opens the expanded Starmap centred on it, except on Job Board offers. This supersedes selecting remote stations from links. Code in Starmap.cs and TargetPanels.cs.
+
+**APPROVED / IMPLEMENTED (source), #58:** both Starmap sizes draw a faint grey dotted line from the ship to the Starmap selection. The green autopilot route is drawn over it, and grey dots lying on the route are left out.
+
+**APPROVED / IMPLEMENTED (source), owner 2026-12-05 with #59:** Starmap systems are drawn with starmap_dot tinted by the star colour mode, probes with a slightly larger teal one on both maps, and wormholes with the Wormhole art on both maps (copies in Assets/Resources/MapIcons). The expanded Sensor map and expanded Starmap have the space background faintly behind them, at a fixed size that map zoom does not change; the small displays do not.

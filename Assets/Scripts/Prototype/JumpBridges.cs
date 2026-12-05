@@ -170,10 +170,8 @@ namespace UniCom.Prototype
             }
             else
             {
-                selectedNpc = null;
-                selectedNavigationBody = target;
                 if (wormholePairs.ContainsKey(target)) ActivateWormhole(target);
-                else ActivateSelectedJumpBridge();
+                else ActivateJumpBridge(target);
             }
         }
 
@@ -193,15 +191,11 @@ namespace UniCom.Prototype
                 CompletePendingInteraction();
         }
 
-        private bool SelectedJumpBridgeInRange =>
-            !jumpTransitActive && selectedNavigationBody != null &&
-            jumpBridgePairs.ContainsKey(selectedNavigationBody) &&
-            Vector3.Distance(ship.position, selectedNavigationBody.Position) <= JumpBridgeActivationRange;
-
-        private void ActivateSelectedJumpBridge()
+        // Passing through a gate never changes what the player has selected.
+        private void ActivateJumpBridge(GalaxyChunkPrototype.Body source)
         {
-            if (!SelectedJumpBridgeInRange) return;
-            var source = selectedNavigationBody;
+            if (jumpTransitActive || source == null || !jumpBridgePairs.ContainsKey(source) ||
+                Vector3.Distance(ship.position, source.Position) > JumpBridgeActivationRange) return;
             var destination = jumpBridgePairs[source];
             if (galacticAutopilot && galacticStopIndex < galacticGateStops.Count &&
                 galacticGateStops[galacticStopIndex] == source) galacticStopIndex++;

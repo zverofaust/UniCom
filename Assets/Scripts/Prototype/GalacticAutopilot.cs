@@ -204,8 +204,7 @@ namespace UniCom.Prototype
                 if (Vector3.Distance(ship.position, gate.Position) <=
                     JumpBridgeActivationRange)
                 {
-                    selectedNavigationBody = gate;
-                    ActivateSelectedJumpBridge();
+                    ActivateJumpBridge(gate);
                 }
             }
             else if (!autopilotActive)

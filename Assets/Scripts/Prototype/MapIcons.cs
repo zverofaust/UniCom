@@ -95,6 +95,22 @@ namespace UniCom.Prototype
             }
             return texture;
         }
+        // A star system or probe: the shaded dot, tinted.
+        private void DrawMapDot(float x,float y,float size,Color tint)
+        {
+            var texture=CelestialMapIcon("starmap_dot");
+            if(texture==null){DrawRadarDisc(x,y,size*.5f-1f,tint);return;}
+            texture.wrapMode=TextureWrapMode.Clamp;
+            var old=GUI.color;GUI.color=tint;
+            GUI.DrawTexture(new Rect(x-size*.5f,y-size*.5f,size,size),texture);
+            GUI.color=old;
+        }
+        // The wormhole artwork carries its own colour.
+        private void DrawWormholeIcon(float x,float y,float size)
+        {
+            if(CelestialMapIcon("Wormhole")==null)DrawMapGlyph(MapGlyph.Anomaly,x,y,size,NeutralMapColor);
+            else DrawCelestialMapIcon("Wormhole",x,y,size,NeutralMapColor);
+        }
         private void DrawCelestialMapIcon(string key,float x,float y,float size,Color fallback)
         {
             var texture=CelestialMapIcon(key);
@@ -122,7 +138,7 @@ namespace UniCom.Prototype
         {
             switch(body.Kind)
             {
-                case GalaxyChunkPrototype.BodyKind.Wormhole: DrawMapGlyph(MapGlyph.Anomaly,x,y,size,body.Tint); break;
+                case GalaxyChunkPrototype.BodyKind.Wormhole: DrawWormholeIcon(x,y,size); break;
                 case GalaxyChunkPrototype.BodyKind.Station:
                     bool outlaw=GalaxyChunkPrototype.IsOutlawStation(body.StationType);
                     DrawMapGlyph(MapGlyph.Station,x,y,size,outlaw?SensorOutlawStationColor(body):NeutralMapColor); break;
@@ -158,7 +174,7 @@ namespace UniCom.Prototype
                 case 13: DrawCelestialMapIcon("star",x,y,size,NeutralMapColor); break;
                 case 14: DrawMapGlyph(MapGlyph.Asteroid,x,y,size,NeutralMapColor); break;
                 case 20: DrawMapGlyph(MapGlyph.Unknown,x,y,size,NeutralMapColor); break;
-                case 21: DrawMapGlyph(MapGlyph.Anomaly,x,y,size,NeutralMapColor); break;
+                case 21: DrawWormholeIcon(x,y,size); break;
                 case 22: DrawMapGlyph(MapGlyph.Transport,x,y,size,NeutralMapColor); break;
                 case 23: DrawMapGlyph(MapGlyph.Freighter,x,y,size,NeutralMapColor); break;
                 case (int)RadarFilter.GravityWells: DrawGravityWellCircle(x,y,size*.43f); break;

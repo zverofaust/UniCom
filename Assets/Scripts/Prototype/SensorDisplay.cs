@@ -634,6 +634,16 @@ namespace UniCom.Prototype
                 informationTab==1&&new Rect(star.x+3,star.y+3,Mathf.Max(0,star.width-6),Mathf.Max(0,star.height-6)).Contains(gui);
         }
 
+        // Which of the two maps a SelectionMapPointer position is on.
+        private bool PointerOnStarmap(Vector2 gui)
+        {
+            for(int i=windowOrder.Count-1;i>=0;i--){
+                int id=windowOrder[i];
+                if(WindowVisible(id)&&WindowRect(id).Contains(gui))return id==1;
+            }
+            return UnifiedFlight&&informationTab==1&&StarmapPanelRect().Contains(gui);
+        }
+
         private bool SelectionWorldPointer(Vector2 gui)
         {
             return !IsDocked&&!sensorExpanded&&!starmapExpanded&&!hudEditing&&
@@ -661,8 +671,12 @@ namespace UniCom.Prototype
                 rightSelectionHeld=true;
             if(mouse.rightButton.wasReleasedThisFrame){
                 if(!rightSelectionHeld&&(rightSelectionWorld?SelectionWorldPointer(gui):SelectionMapPointer(gui))){
-                    selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectedProbe=false;
-                    selectionFromSensors=false;lastWorldClickTime=-10f;
+                    if(!rightSelectionWorld&&PointerOnStarmap(gui))ClearStarmapSelection();
+                    else{
+                        selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectedProbe=false;
+                        selectionFromSensors=false;
+                    }
+                    lastWorldClickTime=-10f;
                 }
                 rightSelectionDown=rightSelectionWorld=rightSelectionHeld=false;
             }else if(!mouse.rightButton.isPressed)

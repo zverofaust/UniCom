@@ -496,8 +496,8 @@ namespace UniCom.Prototype
         private bool ResourceDetected(Recoverable o)=>(showAllStellarObjects&&o.procedural)||Vector3.Distance(ship.position,o.position)<=BaseSensorRange;
         private bool selectedProbe;
         private bool ProbeSelected=>selectedProbe&&ModuleActive("probe")&&selectedNpc==null&&selectedNavigationBody==null&&selectedRecoverable==null;
-        private void SelectProbe(bool sensors){selectedProbe=true;selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectionFromSensors=sensors;}
-        private void DrawProbeMarker(Vector2 p){DrawRadarDisc(p.x,p.y,4f,Color.cyan);if(ProbeSelected)DrawSelectionCorners(p.x,p.y,7f);}
+        private void SelectProbe(){selectedProbe=true;selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectionFromSensors=true;}
+        private void DrawProbeMarker(Vector2 p,bool selected){DrawMapDot(p.x,p.y,11f,new Color(.2f,.95f,.85f));if(selected)DrawSelectionCorners(p.x,p.y,7f);}
         private void DrawProbeInfo(Rect p,bool redirect){
             DrawTargetHeading(p,"Reconnaissance Probe","Probe","");
             Rect art=TargetPortraitRect(p);DrawReadoutInset(art);DrawRadarDisc(art.center.x,art.center.y,Mathf.Min(art.width,art.height)*.2f,Color.cyan);
@@ -685,8 +685,8 @@ namespace UniCom.Prototype
                 }
             }
             if(ModuleActive("probe")){Vector2 p=Point(probePosition);
-                if(ProbeSelected){Vector2 prev=Point(probePosition+Vector3.right*ProbeSensorRange);for(int i=1;i<=64;i++){float angle=i*Mathf.PI*2/64;Vector2 next=Point(probePosition+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*ProbeSensorRange);DrawStarmapConnection(prev,next,new Color(.25f,.85f,1f,.65f));prev=next;}}
-                DrawProbeMarker(p); }
+                if(StarmapProbeSelected){Vector2 prev=Point(probePosition+Vector3.right*ProbeSensorRange);for(int i=1;i<=64;i++){float angle=i*Mathf.PI*2/64;Vector2 next=Point(probePosition+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*ProbeSensorRange);DrawStarmapConnection(prev,next,new Color(.25f,.85f,1f,.65f));prev=next;}}
+                DrawProbeMarker(p,StarmapProbeSelected); }
             if(!string.IsNullOrEmpty(moduleMapMode))GUI.Label(new Rect(8,8,map.width-16,24),moduleMapMode=="transwarp"?"CLICK TO ENGAGE TRANSWARP JUMP":"CLICK ANYWHERE ON STARMAP");
         }
         private void UpdateModuleWorld()

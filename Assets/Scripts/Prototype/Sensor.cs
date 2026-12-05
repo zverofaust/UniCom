@@ -244,6 +244,7 @@ namespace UniCom.Prototype
             GUI.BeginGroup(radar);
             float localCx = radar.width * 0.5f;
             float localCy = radar.height * 0.5f;
+            if(sensorExpanded)DrawMapBackdrop(radar.width,radar.height);
             // Wells are a background overlay, independent of body icon filters.
             if(Event.current.type==EventType.Repaint&&RadarOn(RadarFilter.GravityWells))
                 DrawSensorGravityWells(center,scale,localCx,localCy,radar.width,radar.height);
@@ -298,7 +299,7 @@ namespace UniCom.Prototype
             if(worldTraffic!=null&&worldTraffic.PlayerWantedLevel==0&&worldTraffic.PlayerCrimeSuppressionSeconds(ship.position)>0)
                 DrawSensorDottedCircle(localCx+playerX,localCy+playerY,WorldTraffic.CivilianCommsJamRange*scale,new Color(.65f,.65f,.65f,.38f));
             DrawRecoverableContacts(center,scale,localCx,localCy);
-            if(ModuleActive("probe")&&Vector3.Distance(ship.position,probePosition)<=BaseSensorRange){Vector3 pd=SensorDelta(probePosition-center);Vector2 pp=new Vector2(localCx+pd.x*scale,localCy-pd.z*scale);if(ProbeSelected)DrawRadarCircle(pp.x,pp.y,ProbeSensorRange*scale,new Color(.25f,.85f,1f,.65f));DrawProbeMarker(pp);}
+            if(ModuleActive("probe")){Vector3 pd=SensorDelta(probePosition-center);Vector2 pp=new Vector2(localCx+pd.x*scale,localCy-pd.z*scale);if(ProbeSelected)DrawRadarCircle(pp.x,pp.y,ProbeSensorRange*scale,new Color(.25f,.85f,1f,.65f));DrawProbeMarker(pp,ProbeSelected);}
             int npcContacts = DrawWorldTrafficContacts(scale, localCx+playerX, localCy+playerY, radar.width, radar.height);
             if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(center, scale, localCx, localCy);
             foreach (var body in galaxy.Bodies)
@@ -337,6 +338,26 @@ namespace UniCom.Prototype
                         i == sensorZoomTier ? new Color(0.28f, 0.96f, 1f) : new Color(0.25f, 0.39f, 0.43f));
                 }
             }
+        }
+
+        // A faint star field behind an expanded map. It is tiled at a fixed size, so zooming the
+        // map does not zoom it.
+        private Texture2D mapBackdrop;
+        private void DrawMapBackdrop(float width,float height)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            if(mapBackdrop==null)
+            {
+                var catalog=Resources.Load<CelestialArtCatalog>("UniComCelestialArt");
+                mapBackdrop=catalog!=null?catalog.background:null;
+                if(mapBackdrop==null)return;
+            }
+            const float tile=512f,faintness=.3f;
+            float across=width/tile,down=height/tile;
+            var old=GUI.color;GUI.color=new Color(1f,1f,1f,faintness);
+            GUI.DrawTextureWithTexCoords(new Rect(0,0,width,height),mapBackdrop,
+                new Rect(.5f-across*.5f,.5f-down*.5f,across,down));
+            GUI.color=old;
         }
 
         private void DrawNavigationRoute(Vector3 origin, float scale, float cx, float cy)
@@ -399,7 +420,7 @@ namespace UniCom.Prototype
                 
                 false) return;
             Vector2 local = e.mousePosition - radar.position;
-            if(ModuleActive("probe")&&Vector3.Distance(ship.position,probePosition)<=BaseSensorRange){Vector3 pd=SensorDelta(probePosition-center);if(Vector2.Distance(local,new Vector2(radar.width*.5f+pd.x*scale,radar.height*.5f-pd.z*scale))<=7f){SelectProbe(true);TeleportBeside(sensorExpanded?sensorClickCount:e.clickCount,probePosition,0f);e.Use();return;}}
+            if(ModuleActive("probe")){Vector3 pd=SensorDelta(probePosition-center);if(Vector2.Distance(local,new Vector2(radar.width*.5f+pd.x*scale,radar.height*.5f-pd.z*scale))<=7f){SelectProbe();TeleportBeside(sensorExpanded?sensorClickCount:e.clickCount,probePosition,0f);e.Use();return;}}
             GalaxyChunkPrototype.Body nearest = null;
             float best = float.MaxValue;
             foreach (var body in galaxy.Bodies)

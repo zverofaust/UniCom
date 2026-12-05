@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -57,7 +58,7 @@ namespace UniCom.Prototype
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
             if(!HasSelectedObject){DrawEmptySelection(panel);return;}
-            if(ProbeSelected){DrawProbeInfo(panel,!selectionFromSensors);return;}
+            if(ProbeSelected){DrawProbeInfo(panel,false);return;}
             if(selectedRecoverable!=null){DrawCompactRecoverable(panel);return;}
             if(UnifiedFlight&&selectedNpc!=null){DrawCompactNpc(panel);return;}
             if(UnifiedFlight&&selectedNavigationBody!=null){DrawCompactBody(panel);return;}
@@ -72,7 +73,7 @@ namespace UniCom.Prototype
             }
             else
             {
-                DrawSelectedObjectInfo(info, selectionFromSensors);
+                DrawSelectedObjectInfo(info, selectedNavigationBody, selectionFromSensors);
                 DrawSelectionActions(new Rect(info.x, info.yMax + 7f, info.width, 30f));
             }
             if(scroll)GUI.EndScrollView();
@@ -331,19 +332,43 @@ namespace UniCom.Prototype
                 PlanGalacticRoute(selectedNavigationBody);
         }
 
-        private void DrawStarSystemSummary(Rect info,GalaxyChunkPrototype.Body star,float y,bool known)
+        // Stations, when given, are itemized under the STATIONS line.
+        private void DrawStarSystemSummary(Rect info,GalaxyChunkPrototype.Body star,float y,bool known,
+            List<GalaxyChunkPrototype.Body> listed=null)
         {
             var style=new GUIStyle(GUI.skin.label){fontSize=10,wordWrap=false};
             string[] labels={"PLANETS","COLONIES","STATIONS","UNICOM AUTHORITY"};
             int[] values={star.PlanetCount,star.ColonyCount,star.StationCount,star.UniComAuthority};
+            // The count matches the list, which leaves out what the Starmap never shows.
+            if(known&&listed!=null)values[2]=listed.Count;
             for(int i=0;i<labels.Length;i++)
+            {
                 GUI.Label(new Rect(info.x+10f,y+i*22f,info.width-20f,20f),
                     labels[i]+": "+((known||i==0&&scannedSystems.Contains(star.SystemIndex))?values[i].ToString()+(i==3?" / 10":""):"Unknown"),style);
+                if(i!=2||listed==null)continue;
+                // Stations of the system the ship is in can be selected for the Sensor. Remote ones
+                // are only listed.
+                bool here=star.SystemIndex==CurrentMapSystem();
+                foreach(var station in listed)
+                {
+                    y+=StationRowHeight;
+                    var row=new Rect(info.x+24f,y+i*22f,info.width-30f,20f);
+                    var link=new GUIStyle(style){alignment=TextAnchor.MiddleLeft};
+                    if(here)
+                    {
+                        link.fontStyle=FontStyle.Bold;
+                        link.normal.textColor=selectedNavigationBody==station?Color.white:new Color(.35f,.8f,1f);
+                        if(GUI.Button(row,new GUIContent(station.Name,"Select station"),link))SelectInfoStation(station);
+                    }
+                    else GUI.Label(row,station.Name,link);
+                }
+            }
         }
+        private const float StationRowHeight=20f;
 
-        private void DrawSelectedObjectInfo(Rect info, bool showDistance)
+        private void DrawSelectedObjectInfo(Rect info, GalaxyChunkPrototype.Body body, bool showDistance,
+            List<GalaxyChunkPrototype.Body> listed=null)
         {
-            var body = selectedNavigationBody;
             if (body == null) return;
             GUI.Box(info, ChartedObjectName(body));
             if(IsUnexploredStar(body))
@@ -415,8 +440,8 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
                     "JUMPS: " + JumpDistanceToSystem(body.SystemIndex), style);
                 y += 22f;
-                DrawStarSystemSummary(info,body,y,true);
-                y+=88f;
+                DrawStarSystemSummary(info,body,y,true,listed);
+                y+=88f+(listed!=null?listed.Count*StationRowHeight:0f);
             }
             if (showDistance || bridge)
                 GUI.Label(new Rect(info.x + 10f, y, info.width - 20f, 20f),
@@ -456,11 +481,62 @@ namespace UniCom.Prototype
 
         private Vector2 sensorInfoScroll,starInfoScroll;
 
-        private void SelectInfoStation(GalaxyChunkPrototype.Body station)
+        // A station named in a log, mission or list. In the current system it is selected as a Sensor
+        // object; elsewhere the Starmap selects its system, never the station itself.
+        private void SelectInfoStation(GalaxyChunkPrototype.Body station,bool openStarmap=true)
         {
-            selectedNpc=null;selectedNavigationBody=station;selectionFromSensors=true;
             knownSystems.Add(station.SystemIndex);
+            if(station.SystemIndex==CurrentMapSystem())
+            {
+                selectedNpc=null;selectedRecoverable=null;selectedProbe=false;
+                selectedNavigationBody=station;selectionFromSensors=true;
+                return;
+            }
+            var star=galaxy.Stars[station.SystemIndex];
+            if(openStarmap)OpenStarmapOnSystem(star);
+            starmapSelection=star;starmapProbeSelected=false;
         }
+
+        private bool DestinationSelected(GalaxyChunkPrototype.Body station)=>
+            station.SystemIndex==CurrentMapSystem()?selectedNavigationBody==station:
+                starmapSelection==galaxy.Stars[station.SystemIndex];
+
+        // The stations the player has learned of in a system: all of them once it has been visited.
+        private List<GalaxyChunkPrototype.Body> KnownSystemStations(GalaxyChunkPrototype.Body star)
+        {
+            var stations=new List<GalaxyChunkPrototype.Body>();
+            if(star.Kind!=GalaxyChunkPrototype.BodyKind.Star||IsUnexploredStar(star))return stations;
+            foreach(var body in galaxy.Bodies)
+                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station&&body.SystemIndex==star.SystemIndex&&
+                    body.StationType!=GalaxyChunkPrototype.StationArchetype.BanditOutpost)stations.Add(body);
+            return stations;
+        }
+
+        // The Starmap's Selected Object panel: systems and wormholes, with interstellar commands only.
+        private float StarmapSelectionHeight(List<GalaxyChunkPrototype.Body> stations)
+        {
+            if(StarmapProbeSelected)return 220f;
+            if(starmapSelection==null)return 24f;
+            return SelectedInfoHeight(starmapSelection,false)+44f+stations.Count*StationRowHeight;
+        }
+
+        private void DrawStarmapSelectionPanel(float y,float width,List<GalaxyChunkPrototype.Body> stations)
+        {
+            if(StarmapProbeSelected){DrawProbeInfo(new Rect(6,y,width,220),true);return;}
+            var body=starmapSelection;
+            if(body==null){GUI.Label(new Rect(6,y,width,24),"No object selected");return;}
+            float height=SelectedInfoHeight(body,false)+stations.Count*StationRowHeight;
+            // Only a visited system lists its stations; others keep the plain STATIONS line.
+            DrawSelectedObjectInfo(new Rect(6,y,width,height),body,false,
+                body.Kind==GalaxyChunkPrototype.BodyKind.Star&&!IsUnexploredStar(body)?stations:null);
+            y+=height+8;
+            bool wormhole=wormholePairs.ContainsKey(body);
+            float button=wormhole?(width-7f)*.5f:width;
+            if(HudButton(new Rect(6,y,button,30),"Autopilot"))EngageStarmapAutopilot();
+            if(wormhole&&HudButton(new Rect(13+button,y,button,30),"Traverse"))
+                KeepingSensorSelection(()=>RequestObjectInteraction(body));
+        }
+
         private void DrawExpandedSelection(Rect panel, bool sensors)
         {
             float x=panel.x+panel.width*.75f+8,width=panel.xMax-x-14;
@@ -477,16 +553,26 @@ namespace UniCom.Prototype
             }
             float contentWidth=Mathf.Max(1,width-22);
             float npcPanelHeight=Mathf.Max(300f,Mathf.Min(420f,contentWidth*.95f+120f));
-            float contentHeight=(sensors&&star!=null?242+stations*24:122)+Mathf.Max(340f,npcPanelHeight+72f);
+            var knownStations=!sensors&&starmapSelection!=null?KnownSystemStations(starmapSelection):new List<GalaxyChunkPrototype.Body>();
+            float contentHeight=sensors?(star!=null?242+stations*24:122)+Mathf.Max(340f,npcPanelHeight+72f):
+                88+StarmapSelectionHeight(knownStations);
             Vector2 scroll=GUI.BeginScrollView(column,sensors?sensorInfoScroll:starInfoScroll,new Rect(0,0,contentWidth,Mathf.Max(column.height,contentHeight)));
             if(sensors)sensorInfoScroll=scroll;else starInfoScroll=scroll;
             var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold};
             float y=4,w=contentWidth-12;
-            GUI.Label(new Rect(6,y,w,22),sensors?"SYSTEM INFO":"CURRENT LOCATION",heading);y+=24;
-            GUI.Label(new Rect(6,y,w,20),"System: "+(star==null?"N/A":star.Name));y+=22;
-            GUI.Label(new Rect(6,y,w,20),"Ring: "+GalaxyChunkPrototype.RegionName(galaxy.GetRegion(ship.position)));y+=22;
-            GUI.Label(new Rect(6,y,w,20),"Sector: "+galaxy.GetSector(ship.position).ToString("000"));y+=22;
-            GUI.Label(new Rect(6,y,w,20),"Quadrant: "+galaxy.QuadrantName(ship.position));y+=22;
+            if(sensors)
+            {
+                GUI.Label(new Rect(6,y,w,22),"SYSTEM INFO",heading);y+=24;
+                GUI.Label(new Rect(6,y,w,20),"System: "+(star==null?"N/A":star.Name));y+=22;
+                GUI.Label(new Rect(6,y,w,20),"Ring: "+GalaxyChunkPrototype.RegionName(galaxy.GetRegion(ship.position)));y+=22;
+                GUI.Label(new Rect(6,y,w,20),"Sector: "+galaxy.GetSector(ship.position).ToString("000"));y+=22;
+                GUI.Label(new Rect(6,y,w,20),"Quadrant: "+galaxy.QuadrantName(ship.position));y+=22;
+            }
+            else
+            {
+                if(GUI.Button(new Rect(6,y,Mathf.Min(w,130),22),"Current Location"))ShowCurrentLocationOnStarmap();
+                y+=22;
+            }
             if(sensors&&star!=null)
             {
                 string[] lines={"Star type: "+GalaxyChunkPrototype.StellarTypeName(star.StarType),"Planets: "+star.PlanetCount,"Moons: "+moons,"Colonies: "+star.ColonyCount,"UniCom authority: "+star.UniComAuthority+" / 10","Stations: "+stations};
@@ -500,16 +586,17 @@ namespace UniCom.Prototype
                     }
             }
             y+=8;GUI.Label(new Rect(6,y,w,22),"SELECTED OBJECT",heading);y+=24;
-            if(!sensors&&showWantedMap&&worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0&&selectedNavigationBody!=null&&worldTraffic.PlayerAlertApplies(galaxy.Stars[selectedNavigationBody.SystemIndex].Position)){
+            if(!sensors&&showWantedMap&&worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0&&starmapSelection!=null&&worldTraffic.PlayerAlertApplies(starmapSelection.Position)){
                 var warning=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,normal={textColor=new Color(1f,.35f,.25f)}};
                 GUI.Label(new Rect(6,y,w,22),"Wanted Level "+worldTraffic.PlayerAlertLevel+"  "+WantedCountdown(),warning);y+=24;
             }
-            if(ProbeSelected)DrawProbeInfo(new Rect(6,y,w,220),!sensors);
+            if(!sensors)DrawStarmapSelectionPanel(y,w,knownStations);
+            else if(ProbeSelected)DrawProbeInfo(new Rect(6,y,w,220),false);
             else if(selectedNpc!=null){Rect targetPanel=new Rect(6,y,w,npcPanelHeight);GUI.Box(targetPanel,GUIContent.none);DrawCompactNpc(targetPanel);}
             else if(selectedNavigationBody!=null)
             {
                 float height=SelectedInfoHeight(selectedNavigationBody,sensors);
-                DrawSelectedObjectInfo(new Rect(6,y,w,height),sensors);
+                DrawSelectedObjectInfo(new Rect(6,y,w,height),selectedNavigationBody,sensors);
                 DrawSelectionActions(new Rect(6,y+height+8,w,30));
             }
             else GUI.Label(new Rect(6,y,w,24),"No object selected");

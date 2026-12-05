@@ -57,6 +57,7 @@ namespace UniCom.Prototype
             Vector3 entry,Vector3 exit,bool wormhole)
         {
             EndShipInteractions(true);
+            ClearAllSelections();
             StopForManeuver();
             Log(ShipLog.Category.Navigation,(wormhole?"Wormhole traversal initiated.":"Jump initiated: "+ChartedObjectName(source)+"."));
             portalSource=source;portalIsWormhole=wormhole;
@@ -65,6 +66,13 @@ namespace UniCom.Prototype
             jumpTransitActive=true;
             portalPhase=PortalPhase.Enter;
             SetManeuverLeg(source.Position);
+        }
+        // Going through a gate or wormhole leaves nothing selected, on either map.
+        private void ClearAllSelections()
+        {
+            selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectedProbe=false;
+            selectionFromSensors=false;
+            ClearStarmapSelection();
         }
         private void ActivatePortalArtwork(GalaxyChunkPrototype.Body body, bool arrival)
         {
@@ -104,7 +112,7 @@ namespace UniCom.Prototype
             }
             Log(ShipLog.Category.Navigation,portalIsWormhole?"Wormhole traversal complete.":"Jump complete. Entering "+ChartedObjectName(galaxy.Stars[jumpTransitDestination.SystemIndex])+" system.");
             var completedSource=portalSource;
-            selectedNavigationBody=jumpTransitDestination;
+            ClearAllSelections();
             autopilotDestination=null;autopilotPointValid=false;autopilotBodyArrivalValid=false;
             navigationRoute.Clear();
             jumpTransitActive=false;wormholeTransitSource=null;jumpTransitDestination=null;portalSource=null;

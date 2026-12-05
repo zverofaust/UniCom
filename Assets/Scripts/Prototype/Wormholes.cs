@@ -137,8 +137,8 @@ namespace UniCom.Prototype
                     }
                 }
                 if(a.x<0||a.y<0||a.x>map.width||a.y>map.height)continue;
-                DrawMapGlyph(MapGlyph.Anomaly,a.x,a.y,12f,end.Tint);
-                if(end==selectedNavigationBody)DrawSelectionCorners(a.x,a.y,9f);
+                DrawWormholeIcon(a.x,a.y,12f);
+                if(end==starmapSelection)DrawSelectionCorners(a.x,a.y,9f);
             }
         }
     }
