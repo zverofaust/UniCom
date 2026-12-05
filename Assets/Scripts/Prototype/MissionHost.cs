@@ -13,7 +13,7 @@ namespace UniCom.Prototype
         {
             // Which refresh period of the simulation clock these offers belong to.
             internal long Period;
-            internal List<FreightMission> Offers=new List<FreightMission>();
+            internal List<Mission> Offers=new List<Mission>();
         }
 
         private readonly MissionLog missionLog=new MissionLog();
@@ -57,12 +57,22 @@ namespace UniCom.Prototype
             }
             MissionSite issuer=SiteFor(dockedStation);
             int seed=unchecked((galaxy.GalaxySeed*397^issuer.Body)*397^(int)board.Period);
-            board.Offers=FreightRules.CreateOffers(issuer,destinations,FederationStanding,Mathf.Clamp(Colony(dockedStation),0,5),
-                issuer.Body+":"+board.Period,new System.Random(seed));
+            int development=Mathf.Clamp(Colony(dockedStation),0,5);
+            // Procurement is listed first, with its own random sequence.
+            commodityMarkets.TryGetValue(dockedStation,out CommodityMarket market);
+            market?.Advance(marketTime);
+            if(market!=null)
+            {
+                var candidates=ProcurementRules.Candidates(c=>market.Sells(c)||playerCargo.Quantity(c)>0);
+                foreach(ProcurementMission offer in ProcurementRules.CreateOffers(issuer,candidates,FederationStanding,development,
+                    issuer.Body+":"+board.Period,new System.Random(unchecked(seed^0x50524F43))))board.Offers.Add(offer);
+            }
+            foreach(FreightMission offer in FreightRules.CreateOffers(issuer,destinations,FederationStanding,development,
+                issuer.Body+":"+board.Period,new System.Random(seed)))board.Offers.Add(offer);
             return board;
         }
 
-        private void AcceptJob(JobBoard board,FreightMission offer)
+        private void AcceptJob(JobBoard board,Mission offer)
         {
             if(!IsDocked||playerWrecked||!board.Offers.Contains(offer))return;
             if(!missionLog.Accept(offer,this))return;
@@ -127,11 +137,35 @@ namespace UniCom.Prototype
         bool IMissionPlayer.HasModule(string id)=>
             activeShipDefinition!=null&&Array.IndexOf(activeShipDefinition.installedModules,id)>=0;
 
-        void IMissionPlayer.Pay(long amount,string payer)
+        int IMissionPlayer.CargoCapacity=>PlayerCargoCapacity;
+
+        int IMissionPlayer.CargoHeld(WorldTraffic.Commodity commodity)=>playerCargo.Quantity(commodity);
+
+        int IMissionPlayer.DeliverableCargo(WorldTraffic.Commodity commodity)=>
+            IsDocked?playerCargo.Saleable(commodity,dockedStation.SystemIndex,marketTime):playerCargo.Quantity(commodity);
+
+        bool IMissionPlayer.TakeCargo(WorldTraffic.Commodity commodity,int quantity)
+        {
+            if(!IsDocked||quantity<=0||playerCargo.Saleable(commodity,dockedStation.SystemIndex,marketTime)<quantity)return false;
+            playerCargo.RemoveForSale(commodity,quantity,dockedStation.SystemIndex,marketTime);
+            if(playerCargo.Quantity(commodity)==0)playerAverageCosts[(int)commodity]=0;
+            Log(ShipLog.Category.Commerce,"Delivered "+quantity.ToString("N0")+" "+CommodityMarket.Names[(int)commodity]+".");
+            return true;
+        }
+
+        bool IMissionPlayer.StationSells(MissionSite station,WorldTraffic.Commodity commodity)
+        {
+            Body body=SiteBody(station);
+            if(body==null||!commodityMarkets.TryGetValue(body,out CommodityMarket market))return false;
+            market.Advance(marketTime);
+            return market.Sells(commodity);
+        }
+
+        void IMissionPlayer.Pay(long amount,string payer,EarningsKind kind)
         {
             long received=Math.Max(0,Math.Min(amount,long.MaxValue-playerCredits));
             playerCredits+=received;
-            earnings.Record(EarningsKind.Freight,received);
+            earnings.Record(kind,received);
             Log(ShipLog.Category.Commerce,"Received "+received.ToString("N0")+" ₵ from "+payer+".");
         }
 

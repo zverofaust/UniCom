@@ -12,14 +12,17 @@ namespace UniCom.Prototype
         {
             var accepted=new List<SavedMission>();
             foreach(Mission mission in missionLog.Missions)
-                if(mission is FreightMission freight)accepted.Add(FreightSave.Capture(freight));
+            {
+                SavedMission saved=CaptureMission(mission);
+                if(saved!=null)accepted.Add(saved);
+            }
             var boards=new List<SavedJobBoard>();
             foreach(var pair in jobBoards)
             {
                 // Boards from an earlier period are replaced on the next visit, so they are not kept.
                 if(pair.Value.Period!=JobBoardPeriod)continue;
                 var offers=new List<SavedMission>();
-                foreach(FreightMission offer in pair.Value.Offers)offers.Add(FreightSave.Capture(offer));
+                foreach(Mission offer in pair.Value.Offers)offers.Add(CaptureMission(offer));
                 boards.Add(new SavedJobBoard{body=galaxy.Bodies.IndexOf(pair.Key),name=pair.Key.Name,period=pair.Value.Period,offers=offers.ToArray()});
             }
             var shipments=new List<SavedShipment>();
@@ -38,31 +41,98 @@ namespace UniCom.Prototype
                     if(s!=null)playerShipments.Load(new Shipment(s.id,s.volume,s.destination));
             if(save.accepted!=null)
                 foreach(SavedMission entry in save.accepted)
-                    missionLog.Restore(RestoreFreight(entry));
+                    missionLog.Restore(RestoreMission(entry));
             if(save.boards==null)return;
             foreach(SavedJobBoard entry in save.boards)
             {
                 if(entry==null||entry.offers==null)continue;
                 Body station=SavedStation(entry.body,entry.name);
                 // Offers priced by an earlier formula are discarded and the board is made afresh.
-                if(station==null||Array.Exists(entry.offers,o=>o==null||o.rateTenths<=0||
-                    o.payout!=FreightRules.Pay(o.volume,o.rateTenths,o.distance,o.destinationAuthority,o.express).Total))continue;
+                if(station==null||Array.Exists(entry.offers,OutdatedOffer))continue;
                 var board=new JobBoard{Period=entry.period};
                 foreach(SavedMission offer in entry.offers)
                 {
-                    FreightMission restored=RestoreFreight(offer);
+                    Mission restored=RestoreMission(offer);
                     if(restored!=null)board.Offers.Add(restored);
                 }
                 jobBoards[station]=board;
             }
         }
 
-        private FreightMission RestoreFreight(SavedMission save)
+        private static SavedMission CaptureMission(Mission mission)
         {
-            FreightMission mission=FreightSave.Restore(save);
+            if(mission is FreightMission freight)return FreightSave.Capture(freight);
+            if(mission is ProcurementMission procurement)return ProcurementSave.Capture(procurement);
+            return null;
+        }
+
+        private static bool OutdatedOffer(SavedMission o)
+        {
+            if(o==null)return true;
+            if(o.type==ProcurementSave.Type)
+                return !Enum.TryParse(o.commodity,out WorldTraffic.Commodity commodity)||
+                    o.payout!=ProcurementRules.Payout(commodity,o.volume);
+            return o.rateTenths<=0||
+                o.payout!=FreightRules.Pay(o.volume,o.rateTenths,o.distance,o.destinationAuthority,o.express).Total;
+        }
+
+        private Mission RestoreMission(SavedMission save)
+        {
+            Mission mission=save!=null&&save.type==ProcurementSave.Type
+                ?(Mission)ProcurementSave.Restore(save)
+                :FreightSave.Restore(save);
             if(mission!=null&&SiteBody(mission.Destination)!=null)return mission;
             if(save!=null)Debug.LogWarning("UniCom: a saved job to '"+save.destinationName+"' could not be restored.");
             return null;
+        }
+    }
+
+    // Between a procurement mission and its saved record.
+    internal static class ProcurementSave
+    {
+        internal const string Type="procurement";
+
+        internal static SavedMission Capture(ProcurementMission m)
+        {
+            return new SavedMission
+            {
+                type=Type,
+                id=m.Id,
+                status=m.Status.ToString(),
+                issuerBody=m.Issuer.Body,
+                issuerName=m.Issuer.Name,
+                destinationBody=m.Destination.Body,
+                destinationName=m.Destination.Name,
+                timeLimit=m.TimeLimit,
+                deadline=m.Deadline,
+                finishedAt=m.FinishedAt,
+                payout=m.Payout,
+                stage=m.Stage,
+                stageStarted=m.StageStarted,
+                outcome=m.Outcome,
+                volume=m.Volume,
+                commodity=m.Commodity.ToString()
+            };
+        }
+
+        // Null for a record this version cannot understand.
+        internal static ProcurementMission Restore(SavedMission s)
+        {
+            if(s==null||s.type!=Type||s.volume<=0||s.payout<0)return null;
+            if(!Enum.TryParse(s.status,out MissionStatus status))return null;
+            if(!Enum.TryParse(s.commodity,out WorldTraffic.Commodity commodity))return null;
+            return new ProcurementMission(new MissionSite(s.destinationBody,s.destinationName),commodity,s.volume)
+            {
+                Id=s.id,
+                Status=status,
+                TimeLimit=s.timeLimit,
+                Deadline=s.deadline,
+                FinishedAt=s.finishedAt,
+                Payout=s.payout,
+                Stage=s.stage,
+                StageStarted=s.stageStarted,
+                Outcome=s.outcome??""
+            };
         }
     }
 

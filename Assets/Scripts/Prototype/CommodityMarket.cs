@@ -15,6 +15,13 @@ namespace UniCom.Prototype
         public static readonly string[] Names={"Raw Materials","Volatiles","Manufactured Goods","Provisions","Fuel","Advanced Components","Black Market Goods","Pharmaceuticals"};
         private static readonly int[] Values={10,15,50,20,30,100,200,75};
         public static int ReferencePrice(Commodity commodity)=>Values[(int)commodity];
+        // A new order's price is its reference price, times the side's factor, times a roll
+        // between the least and the least plus the spread.
+        private const float SellOrderFactor=.90f, BuyOrderFactor=1.10f, LeastRoll=.5f, RollSpread=1f;
+        // The most any station can ever offer for a unit.
+        public static int BestBuyPrice(Commodity commodity)=>
+            Mathf.RoundToInt(Values[(int)commodity]*(BuyOrderFactor*(LeastRoll+RollSpread)));
+        public bool Sells(Commodity commodity)=>Orders.Exists(o=>o.Commodity==commodity&&o.StationSells);
         private static readonly int[] Minimum={10,51,151,401,1001}, Maximum={50,150,400,1000,2500};
         private static readonly int[,] Weights={
             {65,25,8,2,0},{50,30,15,4,1},{35,32,23,8,2},
@@ -77,7 +84,7 @@ namespace UniCom.Prototype
             int roll=rng.Next(100),tier=0;
             while(tier<4 && roll>=Weights[level,tier]){roll-=Weights[level,tier];tier++;}
             int capacity=rng.Next(Minimum[tier],Maximum[tier]+1);
-            float factor=(sells?.90f:1.10f)*(.5f+(float)rng.NextDouble());
+            float factor=(sells?SellOrderFactor:BuyOrderFactor)*(LeastRoll+(float)rng.NextDouble()*RollSpread);
             return new Order{Commodity=c,StationSells=sells,Capacity=capacity,Quantity=capacity,
                 BasePrice=Mathf.Max(1,Mathf.RoundToInt(Values[(int)c]*factor)),
                 Expiry=now+900+rng.Next(1801),LastUpdate=now};

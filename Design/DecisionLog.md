@@ -199,3 +199,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-05 (#48), owner revision: jump network dead zones are kept but graded, very few in the Core and most in the Rim. See [Galaxy](Galaxy.md).
 - 2026-12-05 (#48), owner decision after playtest: the Connections slider is removed again and connectivity stays at 90% with the dead-zone bridging, superseding the issue. The owner playtested and passed #45, #46, #47, #48 and #51.
 - 2026-12-05 (#49): Pharmaceuticals added as the Research Outpost export. See [Economy](Economy.md).
+- 2026-12-05 (#44): Procurement contracts added to the Job Board. See [Missions](Missions.md).

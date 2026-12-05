@@ -11,6 +11,8 @@ namespace UniCom.Prototype
     {
         // Work and other income.
         Freight,
+        // The goods bought for these are counted under Trading.
+        Procurement,
         Trading,
         Surrenders,
         Robbery,

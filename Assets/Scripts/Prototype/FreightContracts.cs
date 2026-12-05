@@ -188,6 +188,12 @@ namespace UniCom.Prototype
 
         private static double Clamp01(double value)=>value<0?0:value>1?1:value;
 
+        // A load size in m³, in steps of 5.
+        internal static int RollVolume(float standing,int development,Random rng)=>
+            VolumeOfSize(RollSize(standing,development,rng),rng);
+
+        private static int VolumeOfSize(int size,Random rng)=>rng.Next(SmallestLoad[size]/5,LargestLoad[size]/5+1)*5;
+
         internal static List<FreightMission> CreateOffers(MissionSite issuer,IReadOnlyList<FreightDestination> destinations,float standing,int development,string idPrefix,Random rng)
         {
             var offers=new List<FreightMission>();
@@ -199,7 +205,7 @@ namespace UniCom.Prototype
             {
                 FreightDestination destination=reachable[rng.Next(reachable.Count)];
                 int size=i<GuaranteedSmall?0:RollSize(standing,development,rng);
-                int volume=rng.Next(SmallestLoad[size]/5,LargestLoad[size]/5+1)*5;
+                int volume=VolumeOfSize(size,rng);
                 TryTimeLimit(destination.RouteSeconds,out double timeLimit);
                 var offer=new FreightMission(volume,destination.RouteSeconds)
                 {

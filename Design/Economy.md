@@ -5,7 +5,7 @@
 
 Sources: CommodityMarket.cs, ShipMarket.cs, StationContacts.cs, WorldTraffic.cs. See [CrimeAndLaw](CrimeAndLaw.md).
 
-**APPROVED / IMPLEMENTED framework:** universal Dock, conditional Hangar (Shipyards and Unity guaranteed); Market commodities, ships and Market Leads; Hangar maintenance, upgrades and modules. Contacts Rumours, Job Board and Commissions (Commissions remains a placeholder). The Job Board offers freight delivery contracts (#42, see [Missions](Missions.md)). Their Cargo Shipments use hold space but are not commodities and cannot be sold. Ship sales still require a Hangar. Colony development and archetype gate services; no colony upgrade ceiling. Service discovery and inventory tuning remain future work.
+**APPROVED / IMPLEMENTED framework:** universal Dock, conditional Hangar (Shipyards and Unity guaranteed); Market commodities, ships and Market Leads; Hangar maintenance, upgrades and modules. Contacts Rumours, Job Board and Commissions (Commissions remains a placeholder). The Job Board offers freight delivery contracts (#42) and commodity procurement contracts (#44), see [Missions](Missions.md). Their Cargo Shipments use hold space but are not commodities and cannot be sold. Ship sales still require a Hangar. Colony development and archetype gate services; no colony upgrade ceiling. Service discovery and inventory tuning remain future work.
 
 **APPROVED 2026-12-01:** Civilian bounties accumulate monetary liabilities for illicit commerce and piracy; Commercial Hubs provide full settlement without changing Standing or Wanted. Coercion preserves cargo and ammunition; destruction yields less recoverable cargo. Ammunition resupply via Consumables planned. See CrimeAndLaw.md.
 
@@ -22,7 +22,7 @@ Pirate Havens have a fixed Level 3 economy, not derived from a colony: Outlaws h
 
 ## Earnings tracker
 **IMPLEMENTED (2026-12-04, owner request); owner playtested.** A developer tool for tuning income.
-- Records credits received and paid by source (freight, trading, surrenders, station robbery, assistance, ships, modules, upgrades, repairs, consumables, bribes, credits taken, credits lost in destruction) against time played, with time spent travelling (autopilot, R-Drive, transit) shown separately.
+- Records credits received and paid by source (freight, procurement, trading, surrenders, station robbery, assistance, ships, modules, upgrades, repairs, consumables, bribes, credits taken, credits lost in destruction) against time played, with time spent travelling (autopilot, R-Drive, transit) shown separately.
 - Two running totals, both saved with the pilot: everything recorded, and a measurement the owner can restart. Open it from Devtools, **Earnings Report**.
 - Bank transfers and injected funds are not income. Using injected funds, Free Stuff, Teleport or the developer ship list marks the figures as not a fair test.
 - Trading counts cargo when bought, so it is negative while cargo is unsold. It includes sales of salvaged, mined and stolen goods, and cargo sold along with a traded-in ship.

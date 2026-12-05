@@ -280,6 +280,8 @@ namespace UniCom.Prototype
         public long distance;
         public int destinationAuthority;
         public bool express;
+        // Procurement.
+        public string commodity;
     }
 
     [Serializable]

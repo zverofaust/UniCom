@@ -26,7 +26,7 @@ A mission is a class deriving from `Mission`. It overrides only what it needs:
 
 ### Adding a mission type
 1. Derive from `Mission` in a file named for the type.
-2. Make its offers and add them to a board (`CurrentJobBoard`, MissionHost.cs). Boards hold only freight offers at present.
+2. Make its offers and add them to a board (`CurrentJobBoard`, MissionHost.cs). Boards hold freight and procurement offers.
 3. Give it a saved form (SavingMissions.cs, `SavedMission`).
 
 ## Freight delivery
@@ -81,6 +81,16 @@ A mission is a class deriving from `Mission`. It overrides only what it needs:
 - Hailing the destination station gets a reply saying whether the shipment is aboard.
 - Accepting a job makes the destination system known, so a route can be plotted.
 - The Missions tab keeps the last 10 finished jobs.
+
+## Procurement
+**APPROVED / IMPLEMENTED #44; owner playtested.** A separate mission type on the same Job Board, Missions tab, deadlines and save. Code in ProcurementContracts.cs; tuning in `ProcurementRules`.
+
+- A station asks for a quantity of a real commodity (never Black Market Goods) that it is not selling. The player buys it with their own credits and turns it in at that station. Accepting supplies nothing; delivery takes the quantity and pays once.
+- Accept needs: the ship's total hold able to take the quantity (occupied space ignored), none of that commodity aboard, and the station still not selling it. Offers are not made for commodities already aboard. Unmet conditions are shown on the offer. After acceptance the goods can be traded for as usual.
+- Pay is a premium on the most any station's buy order could offer: quantity × `CommodityMarket.BestBuyPrice` × (1 + 10%).
+
+Implementation choices, awaiting owner review: two offers per board, listed above freight; load sizes follow the freight range; 30-minute time limit; locally stolen goods cannot be turned in; no penalty for failure; the earnings tracker records the pay as Procurement and the goods under Trading.
+
 ## Trip estimate
 Code: `JobRoutes.cs`, built on `FlightEta` (the galactic autopilot's figure).
 - Uses direct flight or the Jump Bridges the player's autopilot would use at the time the offers are made, including bridge transit.

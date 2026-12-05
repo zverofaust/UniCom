@@ -14,7 +14,7 @@ namespace UniCom.Prototype
 
         private Rect EarningsRect()
         {
-            const float width=460f,height=498f;
+            const float width=460f,height=524f;
             return new Rect(Mathf.Max(4f,(Screen.width-width)*.5f),Mathf.Max(4f,(Screen.height-height)*.5f),width,height);
         }
 

@@ -10,6 +10,7 @@ namespace UniCom.Prototype
         private const float TurnInSectionHeight=130f;
         private const float PayTitleHeight=28f;
         private const float PayBlockHeight=70f;
+        private const float ProcurementPayHeight=42f;
         private const float AbandonButtonHeight=24f;
         private static readonly Color TurnInColor=new Color(1f,.82f,.2f);
         private Vector2 jobBoardScroll;
@@ -81,7 +82,32 @@ namespace UniCom.Prototype
             }
         }
 
-        private List<MissionLine> OfferLines(FreightMission offer)
+        private List<MissionLine> OfferLines(Mission offer)=>
+            offer is FreightMission freight?FreightOfferLines(freight):ProcurementOfferLines((ProcurementMission)offer);
+
+        private List<MissionLine> ProcurementOfferLines(ProcurementMission offer)
+        {
+            var lines=new List<MissionLine>
+            {
+                Line("PROCUREMENT",null,true),
+                Line("Bring "+offer.Volume.ToString("N0")+" m³ of "+CommodityMarket.Names[(int)offer.Commodity]+" (bought with your own credits)"),
+                StationLine("Deliver to",offer.Destination),
+                Line("Time limit: "+MissionTime(offer.TimeLimit))
+            };
+            AddRequirementLines(lines,offer);
+            return lines;
+        }
+
+        private void AddRequirementLines(List<MissionLine> lines,Mission offer)
+        {
+            foreach(MissionRequirement requirement in offer.Requirements)
+            {
+                RequirementCheck check=requirement.Check(this);
+                lines.Add(Line("Requires: "+check.Description+(check.Met?"":" - "+check.Shortfall),check.Met?MissionGoodColor:MissionBadColor));
+            }
+        }
+
+        private List<MissionLine> FreightOfferLines(FreightMission offer)
         {
             var lines=new List<MissionLine>
             {
@@ -90,15 +116,25 @@ namespace UniCom.Prototype
                 StationLine("Destination",offer.Destination),
                 Line("Time limit: "+MissionTime(offer.TimeLimit)+"     Estimated trip: "+MissionTime(offer.RouteSeconds))
             };
-            foreach(MissionRequirement requirement in offer.Requirements)
-            {
-                RequirementCheck check=requirement.Check(this);
-                lines.Add(Line("Requires: "+check.Description+(check.Met?"":" - "+check.Shortfall),check.Met?MissionGoodColor:MissionBadColor));
-            }
+            AddRequirementLines(lines,offer);
             lines.Add(Line(offer.PayBreakdown.PaidDistance>0
                 ?"Travel Pay applicable (after "+FreightRules.FreeTravelDistance.ToString("N0")+"SU)"
                 :"Travel Pay not applicable."));
             return lines;
+        }
+
+        private static float OfferPayHeight(Mission offer)=>offer is FreightMission?PayBlockHeight:ProcurementPayHeight;
+
+        private void DrawOfferPay(Mission offer,Rect area)
+        {
+            if(offer is FreightMission freight){DrawPayBreakdown(freight,area);return;}
+            var procurement=(ProcurementMission)offer;
+            var style=new GUIStyle(GUI.skin.label){fontSize=11,padding=new RectOffset(0,0,0,0)};
+            style.normal.textColor=MissionTextColor;
+            GUI.Label(new Rect(area.x,area.y,area.width,18),procurement.Volume.ToString("N0")+" m³ @ "+
+                ProcurementRules.UnitPay(procurement.Commodity).ToString("N0")+" ₵",style);
+            var total=new GUIStyle(GUI.skin.label){fontSize=13,fontStyle=FontStyle.Bold,padding=new RectOffset(0,0,0,0)};
+            GUI.Label(new Rect(area.x,area.y+19,area.width,20),"TOTAL PAY: "+procurement.Payout.ToString("N0")+" ₵",total);
         }
 
         // The whole pay formula, in columns across the bottom of an offer.
@@ -172,23 +208,24 @@ namespace UniCom.Prototype
             float textWidth=Mathf.Max(1,width-buttonWidth-20);
             var cards=new List<List<MissionLine>>();
             float total=0;
-            foreach(FreightMission offer in board.Offers)
+            foreach(Mission offer in board.Offers)
             {
                 List<MissionLine> lines=OfferLines(offer);
                 cards.Add(lines);
-                total+=MissionLinesHeight(lines,textWidth)+PayBlockHeight+14;
+                total+=MissionLinesHeight(lines,textWidth)+OfferPayHeight(offer)+14;
             }
-            FreightMission accepted=null;
+            Mission accepted=null;
             jobBoardScroll=GUI.BeginScrollView(view,jobBoardScroll,new Rect(0,0,width,Mathf.Max(total,view.height)));
             float y=4;
             for(int i=0;i<cards.Count;i++)
             {
-                FreightMission offer=board.Offers[i];
+                Mission offer=board.Offers[i];
                 float textHeight=MissionLinesHeight(cards[i],textWidth);
-                float height=textHeight+PayBlockHeight+10;
+                float payHeight=OfferPayHeight(offer);
+                float height=textHeight+payHeight+10;
                 GUI.Box(new Rect(4,y,width-4,height),GUIContent.none);
                 DrawMissionLines(cards[i],12,y+5,textWidth);
-                DrawPayBreakdown(offer,new Rect(12,y+7+textHeight,width-20,PayBlockHeight));
+                DrawOfferPay(offer,new Rect(12,y+7+textHeight,width-20,payHeight));
                 bool old=GUI.enabled;
                 GUI.enabled=old&&missionLog.CanAccept(offer,this);
                 if(GUI.Button(new Rect(width-buttonWidth-8,y+(textHeight-30)*.5f+5,buttonWidth,30),"Accept"))accepted=offer;
@@ -205,6 +242,8 @@ namespace UniCom.Prototype
             var lines=new List<MissionLine>();
             if(mission is FreightMission freight)
                 lines.Add(Line("Cargo Shipment: "+freight.Volume.ToString("N0")+" m³"));
+            if(mission is ProcurementMission procurement)
+                lines.Add(Line("Goods: "+procurement.Volume.ToString("N0")+" m³ of "+CommodityMarket.Names[(int)procurement.Commodity]));
             lines.Add(Line("Time limit: "+MissionTime(mission.TimeLimit)));
             lines.Add(StationLine("Origin",mission.Issuer));
             lines.Add(Line(mission.TurnInStatus(this),mission.ReadyToTurnIn(this)?MissionGoodColor:MissionBadColor));
@@ -270,8 +309,10 @@ namespace UniCom.Prototype
                 lines.Add(Line(mission.Outcome,statusColor));
                 lines.Add(Line("Time limit: "+MissionTime(mission.TimeLimit)));
             }
+            // Procurement's other conditions apply only to accepting, so they are not repeated.
             foreach(MissionRequirement requirement in mission.Requirements)
-                lines.Add(Line("Required to accept: "+requirement.Check(this).Description));
+                if(!(mission is ProcurementMission)||requirement is CargoCapacityRequirement)
+                    lines.Add(Line("Required to accept: "+requirement.Check(this).Description));
             lines.Add(Line("Payout: "+mission.Payout.ToString("N0")+" ₵"));
             return lines;
         }

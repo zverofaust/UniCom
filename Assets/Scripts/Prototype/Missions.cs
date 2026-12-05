@@ -78,7 +78,13 @@ namespace UniCom.Prototype
         void LoadShipment(Shipment shipment);
         void UnloadShipment(string id);
         bool HasModule(string id);
-        void Pay(long amount,string payer);
+        int CargoCapacity{get;}
+        // All of a commodity aboard, and the part of it that may be handed over here.
+        int CargoHeld(WorldTraffic.Commodity commodity);
+        int DeliverableCargo(WorldTraffic.Commodity commodity);
+        bool TakeCargo(WorldTraffic.Commodity commodity,int quantity);
+        bool StationSells(MissionSite station,WorldTraffic.Commodity commodity);
+        void Pay(long amount,string payer,EarningsKind kind);
         void Transmit(string speaker,string message);
         void Report(string message,bool warning);
     }
@@ -154,6 +160,8 @@ namespace UniCom.Prototype
         internal abstract string TypeName{get;}
         internal abstract string Objective{get;}
         internal virtual string Progress(IMissionPlayer player)=>"";
+        // The line the earnings tracker records the payout under.
+        internal virtual EarningsKind PayKind=>EarningsKind.Freight;
         internal double TimeRemaining(double clock)=>System.Math.Max(0,Deadline-clock);
 
         internal virtual void OnAccepted(IMissionPlayer player){}
@@ -183,7 +191,7 @@ namespace UniCom.Prototype
             Status=MissionStatus.Completed;
             FinishedAt=player.Clock;
             Outcome="Completed. Paid "+Payout.ToString("N0")+" ₵.";
-            player.Pay(Payout,Destination.Name);
+            player.Pay(Payout,Destination.Name,PayKind);
             player.Report(TypeName+" completed: "+Objective+".",false);
         }
 
