@@ -200,3 +200,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-05 (#48), owner decision after playtest: the Connections slider is removed again and connectivity stays at 90% with the dead-zone bridging, superseding the issue. The owner playtested and passed #45, #46, #47, #48 and #51.
 - 2026-12-05 (#49): Pharmaceuticals added as the Research Outpost export. See [Economy](Economy.md).
 - 2026-12-05 (#44): Procurement contracts added to the Job Board. See [Missions](Missions.md).
+- 2026-12-05 (#50): Market Leads become one chance roll per station per system visit, with a Standing-scaled bribe, superseding repeatable requests and the flat 50 credit bribe for leads. See [Economy](Economy.md).
+- 2026-12-05: the owner playtested and passed #44, #49 and #50; #43 asked for a payment source selector.

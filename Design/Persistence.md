@@ -53,8 +53,8 @@ Resume rules chosen during implementation, **awaiting owner review**:
 ## Save version 6
 Saves are written as version 6, which marks those made while a Connections slider was tried (#48). It holds no extra data. The number was kept so those saves still load. Older saves load too; earlier versions of the game cannot open a version 6 save.
 
-## Procurement jobs
-**IMPLEMENTED #44, owner playtested.** Procurement jobs and offers are saved with missions. The save format version is unchanged: older saves load without them, and an earlier build ignores them.
+## Market Leads attempts and Procurement jobs
+**IMPLEMENTED #44 and #50, owner playtested.** Used Market Leads attempts, including unpaid offers, are saved with the world. Procurement jobs and offers are saved with missions. The save format version is unchanged: older saves load without them, and an earlier build ignores them.
 
 ## Earnings figures
 **IMPLEMENTED (2026-12-04); owner playtested.** The earnings tracker's totals are saved with the pilot (`SavedEarnings` in `PilotSave.cs`). The save format version is unchanged: older saves load with empty figures, and an earlier build ignores them and drops them on its next save. See [Economy](Economy.md).

@@ -535,6 +535,7 @@ namespace UniCom.Prototype
             TickEarnings(Time.fixedDeltaTime);
             UpdateMissions();
             UpdateStellarDiscovery();
+            UpdateLeadVisits();
             if(worldTraffic!=null){
                 worldTraffic.PlayerStandingTenths=FederationStandingTenths;
                 SyncModuleStates();

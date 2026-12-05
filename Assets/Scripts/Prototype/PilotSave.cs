@@ -190,9 +190,22 @@ namespace UniCom.Prototype
         public SavedMarket[] markets;
         public SavedShipStock[] shipStocks;
         public SavedIllicit[] illicit;
+        // Market Leads attempts used during the current system visit.
+        public SavedLeadVisit[] leadVisits;
         // Telematics hacking during the current docking session.
         public int hackFailures;
         public bool hackAccess;
+    }
+
+    [Serializable]
+    public sealed class SavedLeadVisit
+    {
+        public int body;
+        public string name;
+        public bool offered;
+        public long cost;
+        public string commodity;
+        public bool buy;
     }
 
     [Serializable]

@@ -166,7 +166,7 @@ namespace UniCom.Prototype
         public int PlayerCargoCapacity=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.cargoCapacity));
         private void InitializeCommodityMarkets(int seed)
         {
-            commodityMarkets.Clear();stationContactRecords.Clear();illicitStationRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=0;playerBankCredits=500;marketTime=0;ResetShipLog();
+            commodityMarkets.Clear();stationContactRecords.Clear();leadVisits.Clear();illicitStationRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=0;playerBankCredits=500;marketTime=0;ResetShipLog();
             ResetMissions();
             earnings.Clear();
             var rng=new System.Random(unchecked(seed^0x4D41524B));

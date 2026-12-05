@@ -37,6 +37,7 @@ namespace UniCom.Prototype
                 markets=CaptureMarkets(),
                 shipStocks=CaptureShipStocks(),
                 illicit=CaptureIllicit(),
+                leadVisits=CaptureLeadVisits(),
                 hackFailures=hackSessionFailures,
                 hackAccess=hackSessionAccess
             };
@@ -120,6 +121,46 @@ namespace UniCom.Prototype
             RestoreMarkets(save.markets);
             RestoreShipStocks(save.shipStocks);
             RestoreIllicit(save.illicit);
+            RestoreLeadVisits(save.leadVisits);
+        }
+
+        private SavedLeadVisit[] CaptureLeadVisits()
+        {
+            var saved=new List<SavedLeadVisit>();
+            foreach(var pair in leadVisits)
+            {
+                LeadVisit visit=pair.Value;
+                saved.Add(new SavedLeadVisit
+                {
+                    body=galaxy.Bodies.IndexOf(pair.Key),
+                    name=pair.Key.Name,
+                    offered=visit.Offered,
+                    cost=visit.Cost,
+                    commodity=((WorldTraffic.Commodity)visit.Commodity).ToString(),
+                    buy=visit.Buy
+                });
+            }
+            return saved.ToArray();
+        }
+
+        private void RestoreLeadVisits(SavedLeadVisit[] saved)
+        {
+            leadVisits.Clear();
+            if(saved==null)return;
+            foreach(SavedLeadVisit entry in saved)
+            {
+                if(entry==null)continue;
+                Body station=SavedStation(entry.body,entry.name);
+                if(station==null)continue;
+                bool known=Enum.TryParse(entry.commodity,out WorldTraffic.Commodity commodity);
+                leadVisits[station]=new LeadVisit
+                {
+                    Offered=entry.offered&&known&&entry.cost>0,
+                    Cost=entry.cost,
+                    Commodity=(int)commodity,
+                    Buy=entry.buy
+                };
+            }
         }
 
         // Replaces the set, which also forgets the starting location that a new galaxy marks as visited.
