@@ -27,9 +27,9 @@ Resume rules chosen during implementation, **awaiting owner review**:
 
 ## Stage 3 as built (world)
 - Code: `SavingWorld.cs` (capture and restore), `SavedWorld` and related classes in `PilotSave.cs`.
-- Saved: visited sectors, explored, known and scanned systems, charted wormholes, commodity orders for markets that have been viewed or queried, ships already bought from a shipyard's current stock, robbery, theft and hacking cooldowns, and the docked hacking session (failed attempts and access).
+- Saved: visited sectors, explored, known and scanned systems, charted wormholes, commodity orders for markets with stock still short from the player's trading (see below), ships already bought from a shipyard's current stock, robbery, theft and hacking cooldowns, and the docked hacking session (failed attempts and access).
 - Save format version 4. Older saves still load without world data.
-- Not saved: station contact conversations and bribes, hail rumours already given, identified ships, map pings and surveys in progress. A market's random sequence restarts, so replacement orders after resuming can repeat earlier ones.
+- Not saved: station contact conversations and bribes, hail rumours already given, identified ships, map pings and surveys in progress. Since #55 market refreshes are reproduced exactly after resuming (see Markets since #55).
 
 ## Stage 4 as built (law)
 - Code: `SavingLaw.cs` (capture and restore, part of `WorldTraffic`), `SavedLaw` and related classes in `PilotSave.cs`.
@@ -104,3 +104,6 @@ Not saved: individual ambient NPCs, projectiles, effects. HUD layout already use
 ## Still open
 - Owner review of the stage 2 and stage 4 resume rules above.
 - Ambient NPCs are not saved, so closing the game during a fight removes the attackers. Whether that should be possible (for example, save nearby hostile ships or have them return on resume).
+
+## Markets since #55
+**IMPLEMENTED (source); owner playtested and passed 2026-12-05.** An untraded market, or one whose traded stock has refilled, is rebuilt from the seed and clock and not saved. Markets from older saves are carried over with their orders and stay saved (`schedule` and `fromEarlierSave` in `SavedMarket`). The save format version is unchanged.

@@ -216,6 +216,9 @@ namespace UniCom.Prototype
         public int body;
         public string name;
         public double nextRefresh;
+        // 0 in saves made before markets ran on a fixed schedule (#55).
+        public int schedule;
+        public bool fromEarlierSave;
         public SavedOrder[] orders;
     }
 

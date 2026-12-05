@@ -3,135 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using Commodity = UniCom.Prototype.WorldTraffic.Commodity;
 using Body = UniCom.Prototype.GalaxyChunkPrototype.Body;
-using Archetype = UniCom.Prototype.GalaxyChunkPrototype.StationArchetype;
 
 namespace UniCom.Prototype
 {
-    // Spot orders are independent of contracted NPC cargo and production.
-    public sealed partial class CommodityMarket
-    {
-        // Set once the market has moved on from its generated state, so it needs saving.
-        private bool advanced;
-        public static readonly string[] Names={"Raw Materials","Volatiles","Manufactured Goods","Provisions","Fuel","Advanced Components","Black Market Goods","Pharmaceuticals"};
-        private static readonly int[] Values={10,15,50,20,30,100,200,75};
-        public static int ReferencePrice(Commodity commodity)=>Values[(int)commodity];
-        // A new order's price is its reference price, times the side's factor, times a roll
-        // between the least and the least plus the spread.
-        private const float SellOrderFactor=.90f, BuyOrderFactor=1.10f, LeastRoll=.5f, RollSpread=1f;
-        // The most any station can ever offer for a unit.
-        public static int BestBuyPrice(Commodity commodity)=>
-            Mathf.RoundToInt(Values[(int)commodity]*(BuyOrderFactor*(LeastRoll+RollSpread)));
-        public bool Sells(Commodity commodity)=>Orders.Exists(o=>o.Commodity==commodity&&o.StationSells);
-        private static readonly int[] Minimum={10,51,151,401,1001}, Maximum={50,150,400,1000,2500};
-        private static readonly int[,] Weights={
-            {65,25,8,2,0},{50,30,15,4,1},{35,32,23,8,2},
-            {22,30,30,14,4},{12,23,32,24,9},{5,15,30,32,18}};
-        public sealed class Order
-        {
-            public Commodity Commodity;
-            public bool StationSells;
-            public int Quantity, Capacity, BasePrice;
-            internal double Expiry, Recovery, LastUpdate;
-            public int Price
-            {
-                get
-                {
-                    float remaining=(float)Quantity/Mathf.Max(1,Capacity);
-                    return Mathf.Max(1,Mathf.RoundToInt(BasePrice*(StationSells?1f+.5f*(1f-remaining):1f-.5f*(1f-remaining))));
-                }
-            }
-        }
-        public readonly List<Order> Orders=new List<Order>();
-        private readonly System.Random rng;
-        private readonly Body station;
-        public CommodityMarket(Body station,int seed)
-        {
-            this.station=station;rng=new System.Random(seed);
-            Generate(0);
-        }
-        private bool Wildcard=>station.StationType==Archetype.PirateHaven || station.StationType==Archetype.CommercialHub || (station.SystemIndex==0 && station.Name=="Unity Stardock");
-        private bool PrimaryExport(Commodity c)
-        {
-            switch(station.StationType)
-            {
-                case Archetype.MiningStation:return c==Commodity.RawMaterials;
-                case Archetype.VolatileExtractionPlant:return c==Commodity.Volatiles;
-                case Archetype.ManufacturingFacility:return c==Commodity.ManufacturedGoods;
-                case Archetype.HighTechManufacturingFacility:return c==Commodity.AdvancedComponents;
-                case Archetype.FuelRefinery:return c==Commodity.Fuel;
-                case Archetype.AgriculturalStation:return c==Commodity.Provisions;
-                case Archetype.ResearchOutpost:return c==Commodity.Pharmaceuticals;
-                default:return false;
-            }
-        }
-        private bool PrimaryImport(Commodity c)
-        {
-            switch(station.StationType)
-            {
-                case Archetype.MiningStation:case Archetype.VolatileExtractionPlant:return c==Commodity.Fuel||c==Commodity.Provisions;
-                case Archetype.ManufacturingFacility:return c==Commodity.RawMaterials||c==Commodity.Fuel;
-                case Archetype.HighTechManufacturingFacility:return c==Commodity.ManufacturedGoods||c==Commodity.RawMaterials;
-                case Archetype.FuelRefinery:return c==Commodity.Volatiles;
-                case Archetype.AgriculturalStation:return c==Commodity.ManufacturedGoods||c==Commodity.Fuel;
-                case Archetype.Shipyard:return c==Commodity.ManufacturedGoods||c==Commodity.AdvancedComponents;
-                case Archetype.ResearchOutpost:return c==Commodity.AdvancedComponents||c==Commodity.Provisions;
-                default:return false;
-            }
-        }
-        private Order Create(Commodity c,bool sells,double now)
-        {
-            int level=station.StationType==Archetype.PirateHaven?3:Mathf.Clamp(station.Parent==null?0:station.Parent.ColonyLevel,0,5);
-            int roll=rng.Next(100),tier=0;
-            while(tier<4 && roll>=Weights[level,tier]){roll-=Weights[level,tier];tier++;}
-            int capacity=rng.Next(Minimum[tier],Maximum[tier]+1);
-            float factor=(sells?SellOrderFactor:BuyOrderFactor)*(LeastRoll+(float)rng.NextDouble()*RollSpread);
-            return new Order{Commodity=c,StationSells=sells,Capacity=capacity,Quantity=capacity,
-                BasePrice=Mathf.Max(1,Mathf.RoundToInt(Values[(int)c]*factor)),
-                Expiry=now+900+rng.Next(1801),LastUpdate=now};
-        }
-        private bool Eligible(Commodity c,bool sells)
-        {
-            // Havens fence contraband: Black Market Goods are purchase-only.
-            // Other commodities retain normal Haven wildcard availability.
-            if(station.StationType==Archetype.PirateHaven && c==Commodity.BlackMarketGoods)return !sells;
-            if(Wildcard)return rng.NextDouble()<.65;
-            if(sells)return PrimaryExport(c) || (c==Commodity.BlackMarketGoods && rng.NextDouble()<.12);
-            return rng.NextDouble()<(PrimaryImport(c)?.90:PrimaryExport(c)?.08:.25);
-        }
-        private void Generate(double now)
-        {
-            for(int i=0;i<Names.Length;i++)
-            {
-                var c=(Commodity)i;
-                // Even exhausted orders retain their side until expiry.
-                if(Orders.Exists(o=>o.Commodity==c))continue;
-                bool sells=Eligible(c,true),buys=Eligible(c,false);
-                if(!sells&&!buys)continue;
-                // Preserve specialist exports; otherwise choose fairly when both sides qualify.
-                bool side=sells&&(!buys||(!Wildcard&&PrimaryExport(c))||rng.Next(2)==0);
-                Orders.Add(Create(c,side,now));
-            }
-        }
-        private double nextRefresh=300;
-        public void Advance(double now)
-        {
-            advanced=true;
-            for(int i=Orders.Count-1;i>=0;i--)
-            {
-                var o=Orders[i];
-                if(now>=o.Expiry){Orders.RemoveAt(i);continue;}
-                // Equal absolute recovery rate for every colony level.
-                o.Recovery+=(now-o.LastUpdate)/12.0;o.LastUpdate=now;
-                int units=(int)Math.Min(o.Recovery,int.MaxValue);
-                if(units>0){o.Quantity=Mathf.Min(o.Capacity,o.Quantity+units);o.Recovery-=units;}
-                if(o.Quantity==o.Capacity)o.Recovery=0;
-            }
-            if(now<nextRefresh)return;
-            nextRefresh=now+300;
-            Generate(now);
-        }
-    }
-
     public sealed partial class SpaceMovementPrototype
     {
         private readonly Dictionary<Body,CommodityMarket> commodityMarkets=new Dictionary<Body,CommodityMarket>();
@@ -254,7 +128,7 @@ namespace UniCom.Prototype
                 earnings.Record(EarningsKind.Trading,total);
                 if(playerCargo.Quantity(order.Commodity)==0)playerAverageCosts[index]=0;
             }
-            order.Quantity-=quantity;
+            order.Take(quantity,marketTime);
             marketMessage=(order.StationSells?"Purchased ":"Sold ")+quantity+" "+CommodityMarket.Names[(int)order.Commodity]+" for "+total+" ₵.";
             // The log is read later and elsewhere, so it also names the station.
             shipLog.Add(marketTime,ShipLog.Category.Commerce,(order.StationSells?"Purchased ":"Sold ")+quantity+" "+CommodityMarket.Names[(int)order.Commodity]+

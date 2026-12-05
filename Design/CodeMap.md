@@ -13,7 +13,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Security and crime (offences, Wanted incidents, witnesses, alerts, responders, Standing checks) | WorldSecurity.cs (part of the WorldTraffic class); responder flight is in NpcCombat.cs |
 | World events (outlaw raids, piracy, fleet battles) | WorldEvents.cs (part of the WorldTraffic class); the per-tick call is in WorldTraffic.cs |
 | Flight background | ScrollingSpaceBackground.cs, StarfieldDetail.cs (faint dust and nebulae), Assets/Resources/FX/WarpStarfield.shader |
-| Economy and stations | CommodityMarket.cs, ShipMarket.cs, StationServices.cs, StationContacts.cs, StationDocking.cs (docking, station window, standing), Bank.cs (deposits, withdrawals, bank page), IllicitActivities.cs (robbery, theft, hacking, traffic readout) |
+| Economy and stations | MarketSimulation.cs (station orders, refresh schedule, saving them), CommodityMarket.cs (player money, trading, market screen), ShipMarket.cs, StationServices.cs, StationContacts.cs, StationDocking.cs (docking, station window, standing), Bank.cs (deposits, withdrawals, bank page), IllicitActivities.cs (robbery, theft, hacking, traffic readout) |
 | Docking and transit requests | JumpBridges.cs, Wormholes.cs |
 | Navigation | NavigationAutopilot.cs, GalacticAutopilot.cs, InteractionManeuvers.cs, RDriveDeparture.cs (coasting departure, manual R key) |
 | Starmap (window, zoom, pan, drawing, borders, Wanted shading, map clicks) | Starmap.cs; helpers it shares with the Sensor display are in SensorDisplay.cs |

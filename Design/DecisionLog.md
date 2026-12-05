@@ -204,3 +204,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-05 (#50): Market Leads become one chance roll per station per system visit, with a Standing-scaled bribe, superseding repeatable requests and the flat 50 credit bribe for leads. See [Economy](Economy.md).
 - 2026-12-05: the owner playtested and passed #44, #49 and #50; #43 asked for a payment source selector.
 - 2026-12-05: the owner playtested and passed #43.
+- 2026-12-05 (#55): station markets refresh on fixed five-minute boundaries, superseding refreshes triggered by whatever queried them. See [Economy](Economy.md).
