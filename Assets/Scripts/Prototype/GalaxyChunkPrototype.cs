@@ -940,14 +940,14 @@ namespace UniCom.Prototype
         private int RollColonyLevel(Body body)
         {
             GalacticRegion region = GetRegion(Stars[body.SystemIndex].Position);
-            // Probabilities: Uncolonized, L1, L2, L3, L4, L5.
+            // Weights out of 1,000: Uncolonized, L1, L2, L3, L4, L5.
             // First Sector uses the developed Core distribution.
             int[] weights = region == GalacticRegion.Rim
-                ? new[] { 45, 30, 20, 5, 0, 0 }
+                ? new[] { 450, 250, 180, 85, 30, 5 }
                 : region == GalacticRegion.Mids
-                    ? new[] { 20, 26, 26, 22, 5, 1 }
-                    : new[] { 5, 18, 23, 38, 15, 1 };
-            int roll = (int)((uint)StableArtHash(body.SystemIndex, body.Name, 67) % 100u);
+                    ? new[] { 200, 240, 240, 200, 90, 30 }
+                    : new[] { 50, 170, 230, 300, 200, 50 };
+            int roll = (int)((uint)StableArtHash(body.SystemIndex, body.Name, 67) % 1000u);
             int cumulative = 0;
             for (int level = 0; level < weights.Length; level++)
             {
