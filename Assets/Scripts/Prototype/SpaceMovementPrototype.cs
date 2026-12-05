@@ -457,6 +457,7 @@ namespace UniCom.Prototype
                 receiverMapOpen = false;
             }
             UpdateStarmapSelection();
+            if(galaxyStarted&&!playerWrecked)UpdateProbeFlight();
             if(freecamActive){UpdateFreecam();if(galaxyStarted&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive)UpdateModuleEffects();return;}
             if (!galaxyStarted || playerWrecked) return;
             if (jumpTransitActive || stationManeuverActive) return;

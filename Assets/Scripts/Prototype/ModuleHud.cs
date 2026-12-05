@@ -693,6 +693,12 @@ namespace UniCom.Prototype
         {
             UpdateMapSweeps();
             if(!starmapExpanded)moduleMapMode=null;
+        }
+        // Run every frame, apart from the other module effects, so that a launched probe goes on
+        // flying and exploring while the ship is docked, jumping or manoeuvring.
+        private void UpdateProbeFlight()
+        {
+            SyncModuleStates();
             if(moduleStates.TryGetValue("probe",out var p)&&p.active){
                 if(Time.time>=probeExpires){p.active=false;p.readyAt=Time.time+600f;}
                 else{
