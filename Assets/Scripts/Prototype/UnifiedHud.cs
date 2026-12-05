@@ -488,8 +488,12 @@ namespace UniCom.Prototype
         if(GUI.Button(new Rect(area.x+bw+6,area.y,bw,32),"Replenish Consumables for "+replenish.ToString("N0")+" ₵")&&TrySpendCredits(replenish,EarningsKind.Consumables)){if(probe!=null)probe.charges+=probes;Log(ShipLog.Category.Commerce,"Consumables replenished for "+replenish.ToString("N0")+" ₵.");}
         GUI.enabled=old;
         GUI.Label(new Rect(area.x,area.y+34,area.width,24),d.displayName+"-class   |   Available Credits: "+AvailablePurchaseCredits.ToString("N0")+" ₵");
+        DrawPaymentSourceSelector(new Rect(area.x,area.y+34,area.width,24));
+        var source=new GUIStyle(GUI.skin.label){fontSize=10,wordWrap=true};
+        if(damage>0)GUI.Label(new Rect(area.x,area.y+56,bw,30),PaymentSource(repair),source);
+        if(probes>0)GUI.Label(new Rect(area.x+bw+6,area.y+56,bw,30),PaymentSource(replenish),source);
         if(infoBaseId!=d.id||infoBase==null){infoBaseId=d.id;infoBase=ShipDefinition.Resolve(d.id);}
-        DrawShipProfile(new Rect(area.x,area.y+60,area.width,Mathf.Max(1,area.height-60)),ref maintenanceProfileScroll,d,infoBase,false);
+        DrawShipProfile(new Rect(area.x,area.y+88,area.width,Mathf.Max(1,area.height-88)),ref maintenanceProfileScroll,d,infoBase,false);
     }
     private string hudTipText;
     private Rect hudTipAnchor;

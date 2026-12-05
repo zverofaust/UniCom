@@ -140,6 +140,7 @@ namespace UniCom.Prototype
             var stock=CurrentShipStock();if(stock==null)return;
             if(!stock.Offers.Contains(selectedShipOffer)||selectedShipOffer.Stock<=0)selectedShipOffer=null;
             GUI.Label(new Rect(rect.x,rect.y,rect.width,22),"Available Credits: "+AvailablePurchaseCredits.ToString("N0")+" ₵");
+            DrawPaymentSourceSelector(new Rect(rect.x,rect.y,rect.width,22));
             var view=new Rect(rect.x,rect.y+24,rect.width,Mathf.Max(1,rect.height-60));
             DrawReadoutInset(view);
             float w=Mathf.Max(1,view.width-24);
@@ -182,7 +183,7 @@ namespace UniCom.Prototype
             float x=rect.x+12,y=rect.y+28,inner=w-24;
             var heading=new GUIStyle(GUI.skin.label){fontSize=16,fontStyle=FontStyle.Bold};
             GUI.Label(new Rect(x,y,inner,24),d.displayName+"-class — "+ShipTypeLabel(d),heading);
-            float profileHeight=Mathf.Max(60,rect.height-300);
+            float profileHeight=Mathf.Max(60,rect.height-320);
             DrawShipProfile(new Rect(x,y+28,inner,profileHeight),ref purchaseProfileScroll,d,activeShipDefinition,true);
             y+=profileHeight+34;
             long net=NetShipPrice(o,out long cargoCredit);
@@ -190,8 +191,9 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x,y+22,inner,22),"Current ship trade-in: "+TradeInValue().ToString("N0")+" ₵");
             GUI.Label(new Rect(x,y+44,inner,22),"Excess cargo credit: "+cargoCredit.ToString("N0")+" ₵");
             GUI.Label(new Rect(x,y+68,inner,24),(net<0?"Net reimbursement: "+(-net).ToString("N0"):"Final cost: "+net.ToString("N0"))+" ₵    Available: "+AvailablePurchaseCredits.ToString("N0")+" ₵",heading);
+            if(net>0)GUI.Label(new Rect(x,y+92,inner,22),PaymentSource(net));
             var wrap=new GUIStyle(GUI.skin.label){wordWrap=true};
-            GUI.Label(new Rect(x,y+94,inner,65),freeStuff?"Free Stuff enabled: current ship surrendered without reimbursement. Highest-value cargo transfers first; excess cargo is removed without credit.":"Your current ship will be surrendered at 50% of its factory value plus one third of paid upgrade costs. Cargo transfers highest acquisition value first; excess cargo is liquidated at 50% of its weighted acquisition cost and credited toward the purchase.",wrap);
+            GUI.Label(new Rect(x,y+114,inner,65),freeStuff?"Free Stuff enabled: current ship surrendered without reimbursement. Highest-value cargo transfers first; excess cargo is removed without credit.":"Your current ship will be surrendered at 50% of its factory value plus one third of paid upgrade costs. Cargo transfers highest acquisition value first; excess cargo is liquidated at 50% of its weighted acquisition cost and credited toward the purchase.",wrap);
             if(playerShipments.Volume>Mathf.FloorToInt(d.cargoCapacity))
                 GUI.Label(new Rect(x,rect.yMax-66,inner,20),"Your Cargo Shipments ("+playerShipments.Volume+" m³) do not fit this hull.",new GUIStyle(GUI.skin.label){normal={textColor=new Color(1f,.45f,.45f)}});
             bool old=GUI.enabled;GUI.enabled=old&&CanPurchaseShip(o,net);

@@ -903,11 +903,14 @@ namespace UniCom.Prototype
             SyncModuleStates();
             if(!moduleStates.TryGetValue("probe",out var s))return;
             int unitPrice=freeStuff?0:1000;
+            GUI.Label(new Rect(area.x,area.y,area.width,22),"Available Credits: "+AvailablePurchaseCredits.ToString("N0")+" ₵");
+            DrawPaymentSourceSelector(new Rect(area.x,area.y,area.width,22));
             GUI.Label(new Rect(area.x,area.y+100,area.width,24),"Reconnaissance probes: "+s.charges+" / 5   Unit price: "+unitPrice.ToString("N0")+" ₵");
             int count=freeStuff?Math.Max(0,5-s.charges):(int)Math.Min(5-s.charges,Math.Max(0,AvailablePurchaseCredits/1000));
             bool old=GUI.enabled;GUI.enabled=old&&count>0;
             if(GUI.Button(new Rect(area.x,area.y+128,area.width,28),"Purchase "+count+" probes — "+(count*unitPrice)+" ₵")&&TrySpendCredits(count*unitPrice,EarningsKind.Consumables)){s.charges+=count;}
             GUI.enabled=old;
+            if(s.charges<5)GUI.Label(new Rect(area.x,area.y+158,area.width,24),PaymentSource((long)Math.Max(1,count)*unitPrice));
         }
     }
 }

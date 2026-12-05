@@ -42,6 +42,7 @@ namespace UniCom.Prototype
             var slots=ModuleSlotContents(d);
             DrawModuleSockets(new Rect(rect.x,rect.y,rect.width,112),d,true);
             GUI.Label(new Rect(rect.x,rect.y+114,rect.width,20),"Module Slots: "+slots.Count(a=>a!=null)+" / "+d.auxiliarySlots+"    Available: "+AvailablePurchaseCredits.ToString("N0")+" ₵");
+            DrawPaymentSourceSelector(new Rect(rect.x,rect.y+114,rect.width,20));
             if(selectedModuleSlot<0||selectedModuleSlot>=d.auxiliarySlots)return;
             var installed=slots[selectedModuleSlot];
             var list=new Rect(rect.x,rect.y+138,rect.width,Mathf.Max(24,rect.height-180));
@@ -111,7 +112,7 @@ namespace UniCom.Prototype
             var m=pendingModule;var d=activeShipDefinition;
             if(m==null)return;
             if(d!=moduleShopOwner||dockedStation!=moduleShopStation){pendingModule=null;return;}
-            float width=Mathf.Min(460,outer.width-24),height=pendingModuleRemoval?180:300;
+            float width=Mathf.Min(460,outer.width-24),height=pendingModuleRemoval?180:322;
             Rect p=new Rect(outer.center.x-width/2,outer.center.y-height/2,width,height);
             DrawOpaqueDockingBackground(p);GUI.Box(p,pendingModuleRemoval?"Uninstall "+m.name:"Purchase & Install");
             var wrap=new GUIStyle(GUI.skin.label){wordWrap=true};
@@ -121,6 +122,7 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(p.x+112,p.y+35,p.width-128,25),m.name,new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold});
                 GUI.Label(new Rect(p.x+112,p.y+62,p.width-128,22),"Cost: "+(freeStuff?0:m.price).ToString("N0")+" ₵");
                 GUI.Label(new Rect(p.x+112,p.y+84,p.width-128,22),"Slots: "+m.slots);
+                GUI.Label(new Rect(p.x+16,p.yMax-66,p.width-32,20),PaymentSource(freeStuff?0:m.price));
                 GUI.Label(new Rect(p.x+16,p.y+128,p.width-32,42),"Power: "+ModulePowerDescription(m),wrap);
                 GUI.Label(new Rect(p.x+16,p.y+172,p.width-32,72),ModuleUsage(m),wrap);
             }

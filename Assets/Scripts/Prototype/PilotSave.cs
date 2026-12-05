@@ -25,6 +25,8 @@ namespace UniCom.Prototype
         public double clock;
         public long shipCredits;
         public long bankCredits;
+        // The chosen payment source. Saves without it pay from the Wallet.
+        public bool payFromBank;
         public int standingHundredths;
         public SavedShip shipState;
         public SavedLaw lawState;

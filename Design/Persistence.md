@@ -56,6 +56,9 @@ Saves are written as version 6, which marks those made while a Connections slide
 ## Market Leads attempts and Procurement jobs
 **IMPLEMENTED #44 and #50, owner playtested.** Used Market Leads attempts, including unpaid offers, are saved with the world. Procurement jobs and offers are saved with missions. The save format version is unchanged: older saves load without them, and an earlier build ignores them.
 
+## Payment source
+**IMPLEMENTED #43; owner playtested.** The CGB Balance or Wallet choice is saved with the pilot (`payFromBank` in `PilotSave.cs`). The save format version is unchanged: older saves load as Wallet, and an earlier build ignores it.
+
 ## Earnings figures
 **IMPLEMENTED (2026-12-04); owner playtested.** The earnings tracker's totals are saved with the pilot (`SavedEarnings` in `PilotSave.cs`). The save format version is unchanged: older saves load with empty figures, and an earlier build ignores them and drops them on its next save. See [Economy](Economy.md).
 

@@ -142,6 +142,7 @@ namespace UniCom.Prototype
             marketTime=save.clock;
             playerCredits=save.shipCredits;
             playerBankCredits=save.bankCredits;
+            payFromBank=save.payFromBank;
             SetFederationStanding(save.standingHundredths/100f);
             SavedWorld world=save.version>=PilotSave.WorldVersion?save.worldState:null;
             if(world!=null)RestoreWorld(world);
@@ -204,6 +205,7 @@ namespace UniCom.Prototype
                 clock=marketTime,
                 shipCredits=playerCredits,
                 bankCredits=playerBankCredits,
+                payFromBank=payFromBank,
                 standingHundredths=FederationStandingTenths,
                 shipState=CaptureShip(),
                 lawState=worldTraffic==null?new SavedLaw{iffSystem=-1}:worldTraffic.CaptureLaw(),

@@ -150,14 +150,51 @@ namespace UniCom.Prototype
         private Vector2 salesScroll,offersScroll;
         public long PlayerCredits=>playerCredits;
         public long PlayerBankCredits=>playerBankCredits;
+        // The player's chosen payment source for purchases: the Wallet (shipboard credits) or
+        // the CGB account. It pays first, and the other covers any shortfall. One setting for the
+        // Market and Hangar selectors, saved with the pilot.
+        private bool payFromBank;
+        // Pirate Havens have no CGB access, whatever is chosen.
+        private bool BankPaymentAllowed=>dockedStation==null||!GalaxyChunkPrototype.IsOutlawStation(dockedStation.StationType);
+        private bool UsingBankBalance=>payFromBank&&BankPaymentAllowed;
         // Saturating total for affordability checks; neither account may go negative.
-        public long AvailablePurchaseCredits=>playerCredits>long.MaxValue-playerBankCredits?long.MaxValue:playerCredits+playerBankCredits;
+        public long AvailablePurchaseCredits=>!BankPaymentAllowed?playerCredits:
+            playerCredits>long.MaxValue-playerBankCredits?long.MaxValue:playerCredits+playerBankCredits;
+        // How an affordable cost is divided between the accounts: the chosen one first.
+        private void SplitPayment(long cost,out long fromWallet,out long fromBank)
+        {
+            if(UsingBankBalance){fromBank=System.Math.Min(playerBankCredits,cost);fromWallet=cost-fromBank;}
+            else{fromWallet=System.Math.Min(playerCredits,cost);fromBank=cost-fromWallet;}
+        }
+        private string PaymentSource(long cost)
+        {
+            if(cost<=0)return "Nothing to pay.";
+            if(cost>AvailablePurchaseCredits)return BankPaymentAllowed?"Not enough credits.":"Not enough in your Wallet (no CGB access here).";
+            SplitPayment(cost,out long fromWallet,out long fromBank);
+            string wallet="Wallet "+fromWallet.ToString("N0")+" ₵",bank="CGB Balance "+fromBank.ToString("N0")+" ₵";
+            if(fromBank==0)return "Pays from: "+wallet;
+            if(fromWallet==0)return "Pays from: "+bank;
+            return "Pays from: "+(UsingBankBalance?bank+" + "+wallet:wallet+" + "+bank);
+        }
+        // Sits at the right-hand end of the given line.
+        private void DrawPaymentSourceSelector(Rect line)
+        {
+            const float labelWidth=112f,bankWidth=112f,walletWidth=66f;
+            float x=line.xMax-labelWidth-bankWidth-walletWidth;
+            GUI.Label(new Rect(x,line.y,labelWidth,22),"Payment Source:");
+            var bank=new Rect(x+labelWidth,line.y,bankWidth,22);
+            bool old=GUI.enabled;GUI.enabled=old&&BankPaymentAllowed;
+            if(GUI.Toggle(bank,UsingBankBalance,"CGB Balance")&&!UsingBankBalance&&BankPaymentAllowed)payFromBank=true;
+            GUI.enabled=old;
+            if(!BankPaymentAllowed)QueueHudTooltip(bank,"No CGB access at Pirate Havens.");
+            if(GUI.Toggle(new Rect(bank.xMax,line.y,walletWidth,22),!UsingBankBalance,"Wallet")&&UsingBankBalance)payFromBank=false;
+        }
         private bool TrySpendCredits(long amount,EarningsKind purpose)
         {
             if(amount<0||amount>AvailablePurchaseCredits)return false;
-            long fromShip=System.Math.Min(playerCredits,amount);
-            playerCredits-=fromShip;
-            playerBankCredits-=amount-fromShip;
+            SplitPayment(amount,out long fromWallet,out long fromBank);
+            playerCredits-=fromWallet;
+            playerBankCredits-=fromBank;
             earnings.Record(purpose,-amount);
             return true;
         }
@@ -166,7 +203,7 @@ namespace UniCom.Prototype
         public int PlayerCargoCapacity=>activeShipDefinition==null?0:Mathf.Max(0,Mathf.FloorToInt(activeShipDefinition.cargoCapacity));
         private void InitializeCommodityMarkets(int seed)
         {
-            commodityMarkets.Clear();stationContactRecords.Clear();leadVisits.Clear();illicitStationRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=0;playerBankCredits=500;marketTime=0;ResetShipLog();
+            commodityMarkets.Clear();stationContactRecords.Clear();leadVisits.Clear();illicitStationRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=0;playerBankCredits=500;payFromBank=false;marketTime=0;ResetShipLog();
             ResetMissions();
             earnings.Clear();
             var rng=new System.Random(unchecked(seed^0x4D41524B));
@@ -229,6 +266,7 @@ namespace UniCom.Prototype
             if(!market.Orders.Contains(selectedSale)||!OrderVisible(selectedSale))selectedSale=null;
             if(!market.Orders.Contains(selectedOffer)||!OrderVisible(selectedOffer))selectedOffer=null;
             GUI.Label(new Rect(rect.x,rect.y,rect.width,22),"Available Credits: "+AvailablePurchaseCredits+" ₵     Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity);
+            DrawPaymentSourceSelector(new Rect(rect.x,rect.y,rect.width,22));
             float width=(rect.width-8)/2;
             DrawOrderSheet(new Rect(rect.x,rect.y+26,width,rect.height-50),market,true,ref selectedSale,ref salesScroll);
             DrawOrderSheet(new Rect(rect.x+width+8,rect.y+26,width,rect.height-50),market,false,ref selectedOffer,ref offersScroll);
@@ -302,6 +340,8 @@ namespace UniCom.Prototype
             if(entered!=transactionText){transactionText=entered;int.TryParse(entered,out transactionQuantity);}
             bool valid=int.TryParse(transactionText,out int amount)&&amount>0&&amount<=max;
             GUI.Label(new Rect(x,y+140,inner,24),"Total ₵: "+(valid?((long)amount*EffectiveCommodityPrice(order)).ToString("N0"):"Invalid quantity"));
+            if(order.StationSells&&valid)
+                GUI.Label(new Rect(x,y+160,inner,24),PaymentSource((long)amount*EffectiveCommodityPrice(order)));
             bool enabled=GUI.enabled;GUI.enabled=enabled&&valid;
             if(GUI.Button(new Rect(x,rect.yMax-48,inner*.55f-4,34),"Confirm "+(order.StationSells?"Buy":"Sell")))
             {

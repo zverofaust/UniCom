@@ -112,6 +112,7 @@ namespace UniCom.Prototype
             var d=activeShipDefinition;if(d==null)return;
             var f=ShipDefinition.Resolve(d.id);
             GUI.Label(new Rect(rect.x,rect.y,rect.width,22),"Available Credits: "+AvailablePurchaseCredits.ToString("N0")+" ₵");
+            DrawPaymentSourceSelector(new Rect(rect.x,rect.y,rect.width,22));
             float w=rect.width/5f;
             for(int i=0;i<5;i++)if(GUI.Toggle(new Rect(rect.x+i*w,rect.y+25,w-2,28),upgradeCategory==i,UpgradeNames[i],"Button")&&upgradeCategory!=i){upgradeCategory=i;upgradeQuantity=1;}
             if(!StationOffersUpgrade(dockedStation,upgradeCategory)){GUI.Label(new Rect(rect.x,rect.y+62,rect.width,24),"This upgrade is not offered here.");return;}
@@ -127,7 +128,8 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(rect.x,y,rect.width,24),"Purchase: +"+upgradeQuantity+(c==4?" holds":" performance increments"));y+=24;
             GUI.Label(new Rect(rect.x,y,rect.width,24),"Result: "+UpgradeReadout(f,c,current+upgradeQuantity));y+=24;
             long cost=freeStuff?0:UpgradeCost(f,c,current,upgradeQuantity);
-            GUI.Label(new Rect(rect.x,y,rect.width,24),"Cost: "+cost.ToString("N0")+" ₵");y+=25;
+            GUI.Label(new Rect(rect.x,y,rect.width,24),"Cost: "+cost.ToString("N0")+" ₵");y+=22;
+            GUI.Label(new Rect(rect.x,y,rect.width,24),PaymentSource(cost));y+=25;
             bool old=GUI.enabled;GUI.enabled=old&&StationOffersUpgrade(dockedStation,c)&&cost<=AvailablePurchaseCredits;
             if(GUI.Button(new Rect(rect.x,y,rect.width,30),"PURCHASE UPGRADE")&&StationOffersUpgrade(dockedStation,c)&&cost<=AvailablePurchaseCredits&&upgradeQuantity<=remaining)
             {
