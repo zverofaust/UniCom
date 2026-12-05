@@ -11,7 +11,8 @@ namespace UniCom.Prototype
         {
             "commodity_rawmaterials","commodity_volatiles","commodity_manufacturedgoods",
             "commodity_provisions","commodity_fuel","commodity_advancecomponents",
-            "commodity_blackmarketgoods"
+            // Pharmaceuticals have no artwork of their own yet, so they share their exporter's.
+            "commodity_blackmarketgoods","station_research"
         };
         private readonly Dictionary<string,Texture2D> typeIcons=new Dictionary<string,Texture2D>();
 

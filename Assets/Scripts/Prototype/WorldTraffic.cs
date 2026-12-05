@@ -27,7 +27,8 @@ namespace UniCom.Prototype
         public enum Assignment { Commercial, Patrol, Guard, Orbit, Fleet }
         public enum State { Transit, Docked, Holding, Jumping }
         public enum PersistenceReason { CargoScan, Attack, Tracking, Contract }
-        public enum Commodity { RawMaterials, Volatiles, ManufacturedGoods, Provisions, Fuel, AdvancedComponents, BlackMarketGoods }
+        // New commodities go at the end, so existing ids stay the same.
+        public enum Commodity { RawMaterials, Volatiles, ManufacturedGoods, Provisions, Fuel, AdvancedComponents, BlackMarketGoods, Pharmaceuticals }
 
         // Contract cargo is independent of the player-facing spot market.
         // Quantities are cargo-capacity units, not mass or market inventory.
@@ -1199,6 +1200,8 @@ namespace UniCom.Prototype
                     return Commodity.ManufacturedGoods;
                 case GalaxyChunkPrototype.StationArchetype.HighTechManufacturingFacility:
                     return Commodity.AdvancedComponents;
+                case GalaxyChunkPrototype.StationArchetype.ResearchOutpost:
+                    return Commodity.Pharmaceuticals;
                 default: return null;
             }
         }

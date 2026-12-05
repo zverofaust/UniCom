@@ -12,8 +12,8 @@ namespace UniCom.Prototype
     {
         // Set once the market has moved on from its generated state, so it needs saving.
         private bool advanced;
-        public static readonly string[] Names={"Raw Materials","Volatiles","Manufactured Goods","Provisions","Fuel","Advanced Components","Black Market Goods"};
-        private static readonly int[] Values={10,15,50,20,30,100,200};
+        public static readonly string[] Names={"Raw Materials","Volatiles","Manufactured Goods","Provisions","Fuel","Advanced Components","Black Market Goods","Pharmaceuticals"};
+        private static readonly int[] Values={10,15,50,20,30,100,200,75};
         public static int ReferencePrice(Commodity commodity)=>Values[(int)commodity];
         private static readonly int[] Minimum={10,51,151,401,1001}, Maximum={50,150,400,1000,2500};
         private static readonly int[,] Weights={
@@ -53,6 +53,7 @@ namespace UniCom.Prototype
                 case Archetype.HighTechManufacturingFacility:return c==Commodity.AdvancedComponents;
                 case Archetype.FuelRefinery:return c==Commodity.Fuel;
                 case Archetype.AgriculturalStation:return c==Commodity.Provisions;
+                case Archetype.ResearchOutpost:return c==Commodity.Pharmaceuticals;
                 default:return false;
             }
         }
