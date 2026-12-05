@@ -116,7 +116,7 @@ namespace UniCom.Prototype
             StopFlight();ClearCombatState();
             ShipExplosion(ship.position,activeShipDefinition.visualLength);
             ship.GetComponent<ShipSpriteRuntime>()?.SetShipVisible(false);
-            sensorExpanded=false;starmapExpanded=false;
+            sensorExpanded=false;starmapExpanded=false;receiverMapOpen=false;
             Log(ShipLog.Category.Warning,"Ship destroyed. Choose recovery option.");
         }
     }

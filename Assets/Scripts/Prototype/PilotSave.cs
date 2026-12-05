@@ -194,9 +194,32 @@ namespace UniCom.Prototype
         public SavedIllicit[] illicit;
         // Market Leads attempts used during the current system visit.
         public SavedLeadVisit[] leadVisits;
+        // The market receiver's last snapshot. Empty in older saves.
+        public SavedMarketFeed marketFeed;
         // Telematics hacking during the current docking session.
         public int hackFailures;
         public bool hackAccess;
+    }
+
+    [Serializable]
+    public sealed class SavedMarketFeed
+    {
+        public string receiver;
+        public bool received;
+        public double receivedAt;
+        public float x;
+        public float z;
+        public float progress;
+        public SavedFeedStation[] stations;
+    }
+
+    [Serializable]
+    public sealed class SavedFeedStation
+    {
+        public int body;
+        public string name;
+        // Four numbers for each order: commodity, 1 if the station sells, quantity, price.
+        public int[] orders;
     }
 
     [Serializable]

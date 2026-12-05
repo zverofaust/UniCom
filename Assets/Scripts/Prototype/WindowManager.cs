@@ -5,7 +5,7 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private readonly List<int> windowOrder=new List<int>{1,2,3,4,6,7,9,10,13,12};
+        private readonly List<int> windowOrder=new List<int>{1,2,3,4,6,7,9,10,13,12,ReceiverMapWindow};
         private int activeWindowInput,windowCapture=-1;
         private EventType windowEventType;
         private bool routingPointer;
@@ -13,6 +13,7 @@ namespace UniCom.Prototype
         {
             if(id==13)return PlayerStatusCardVisible;
             if(id==12)return shipInfoOpen&&UnifiedFlight;
+            if(id==ReceiverMapWindow)return receiverMapOpen&&!sensorExpanded&&!starmapExpanded;
             if(UnifiedFlight)return false;
             if(sensorExpanded||starmapExpanded)return id==1&&starmapExpanded||id==2&&sensorExpanded;
             if(IsDocked)return id==7;
@@ -21,12 +22,12 @@ namespace UniCom.Prototype
         private bool WindowVisible(int id)=>WindowEligible(id);
         private Rect WindowRect(int id)
         {
-            switch(id){case 13:return PlayerStatusCardRect();case 12:return ShipInfoRect();case 11:return UnifiedHudRect();case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return WeaponPanelRect();default:return WindowBarRect();}
+            switch(id){case ReceiverMapWindow:return ReceiverMapRect();case 13:return PlayerStatusCardRect();case 12:return ShipInfoRect();case 11:return UnifiedHudRect();case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return WeaponPanelRect();default:return WindowBarRect();}
         }
         private void RaiseWindow(int id){if(windowOrder.Remove(id))windowOrder.Add(id);}
         private void DrawManagedWindow(int id)
         {
-            switch(id){case 13:DrawPlayerStatusCard();break;case 12:DrawShipInfo();break;case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDirectionalCombat();break;}
+            switch(id){case ReceiverMapWindow:DrawReceiverMapWindow();break;case 13:DrawPlayerStatusCard();break;case 12:DrawShipInfo();break;case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDirectionalCombat();break;}
         }
         private Rect WindowBarRect()
         {

@@ -85,6 +85,7 @@ namespace UniCom.Prototype
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station && body.StationType!=GalaxyChunkPrototype.StationArchetype.BanditOutpost)
                     commodityMarkets.Add(body,new CommodityMarket(body,rng.Next()));
             InitializeShipMarkets(seed);
+            ResetMarketFeed();
             ResetMarketSelection();
         }
         private void ResetMarketSelection()

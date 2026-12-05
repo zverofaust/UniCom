@@ -454,6 +454,7 @@ namespace UniCom.Prototype
                 if(freecamActive){freecamActive=false;if(viewCamera!=null){viewCamera.orthographicSize=freecamOriginalOrthoSize;viewCamera.fieldOfView=freecamOriginalFov;}PositionCamera(true);return;}
                 sensorExpanded = false;
                 starmapExpanded = false;
+                receiverMapOpen = false;
             }
             if(freecamActive){UpdateFreecam();if(galaxyStarted&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive)UpdateModuleEffects();return;}
             if (!galaxyStarted || playerWrecked) return;
@@ -536,6 +537,7 @@ namespace UniCom.Prototype
             UpdateMissions();
             UpdateStellarDiscovery();
             UpdateLeadVisits();
+            TickMarketFeed(Time.fixedDeltaTime);
             if(worldTraffic!=null){
                 worldTraffic.PlayerStandingTenths=FederationStandingTenths;
                 SyncModuleStates();

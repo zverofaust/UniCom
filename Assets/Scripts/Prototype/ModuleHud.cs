@@ -15,16 +15,13 @@ namespace UniCom.Prototype
         private WorldTraffic.Npc cargoScanTarget;
         private float cargoScanEnds, surveyUntil;
         private Vector3 surveyOrigin, surveyDirection;
-        private const float SurveyRange=600000f, SurveyDuration=3f, MarketSweepDuration=3f;
+        private const float SurveyRange=600000f, SurveyDuration=3f;
         private readonly Dictionary<int,float> surveyPings=new Dictionary<int,float>();
-        private readonly Dictionary<int,float> marketPings=new Dictionary<int,float>();
 
 
         private float SurveyProgress=>Mathf.Clamp01(1f-(surveyUntil-Time.time)/SurveyDuration);
-        private float MarketRadius=>250000f*Mathf.Clamp01((Time.time-(marketPingUntil-60f))/MarketSweepDuration);
         private bool SurveyReached(Vector3 point){Vector3 delta=point-surveyOrigin;if(delta.magnitude>SurveyRange)return false;float angle=Vector3.SignedAngle(surveyDirection,delta,Vector3.up);return delta.sqrMagnitude<1f||angle>=-12.5f&&angle<=Mathf.Lerp(-12.5f,12.5f,SurveyProgress);}
         private void UpdateMapSweeps(){
-            if(Time.time<marketPingUntil){foreach(var signal in marketSignals){int i=signal.system;if(!marketPings.ContainsKey(i)&&Vector3.Distance(galaxy.Stars[i].Position,marketPingOrigin)<=MarketRadius){marketPings[i]=Time.time;knownSystems.Add(i);}}}
             if(surveyUntil<=0)return;
             foreach(var star in galaxy.Stars)if(!surveyPings.ContainsKey(star.SystemIndex)&&SurveyReached(star.Position)){RecordStellarScan(star.SystemIndex);surveyPings[star.SystemIndex]=Time.time;}
 
@@ -492,8 +489,7 @@ namespace UniCom.Prototype
             selectedNpc=null;selectedNavigationBody=null;return true;
         }
         private string moduleMapMode;
-        private float marketPingUntil;
-        private Vector3 marketPingOrigin, probePosition, probeDestination;
+        private Vector3 probePosition, probeDestination;
         private float probeExpires;
         private const float ProbeSensorRange=6000f;
         
@@ -511,10 +507,9 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x,y,w,r),"Lifetime: "+Mathf.CeilToInt(Mathf.Max(0,probeExpires-Time.time))+"s",style);
             if(redirect){if(GUI.Button(new Rect(p.x+5,p.yMax-30,p.width-10,25),"Redirect")&&moduleStates.TryGetValue("probe",out var state))ActivateModule("probe",state);}else FillTargetActions(p,0);
         }
-        private readonly List<(int system,int stationType)> marketSignals=new List<(int,int)>();
-        private static bool ModulePowerActivated(string id)=>id=="iff"||id=="jammer";
+        private static bool ModulePowerActivated(string id)=>id=="iff"||id=="jammer"||IsMarketReceiver(id);
         private bool ModuleActive(string id)=>moduleStates.TryGetValue(id,out var s)&&(ModulePowerActivated(id)||s.active)&&ModuleConditions(id,s);
-        private static bool ModuleImplemented(string id)=>id=="cargo_scanner"||id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||id=="market_receiver"||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer"||id=="iff";
+        private static bool ModuleImplemented(string id)=>id=="cargo_scanner"||id=="repair"||id=="radiation"||id=="emp"||id=="cloak"||id=="cartography"||id=="transwarp"||IsMarketReceiver(id)||id=="probe"||id=="salvage"||id=="mining"||id=="tractor"||id=="interdictor"||id=="jammer"||id=="iff";
         private void ActivateModule(string id,ModuleState s)
         {
             if(ModulePowerActivated(id))return;
@@ -535,17 +530,6 @@ namespace UniCom.Prototype
                         n.ModuleStunnedUntil=Time.time+5f;
                     }
                 s.readyAt=Time.time+300f;Log(ShipLog.Category.Systems,"EMP pulse emitted.");return;
-            }
-            if(id=="market_receiver"){
-                starmapExpanded=true;sensorExpanded=false;starmapPanned=false;moduleMapMode=null;
-                marketSignals.Clear();marketPings.Clear();marketPingOrigin=ship.position;marketPingUntil=Time.time+60f;
-                foreach(var station in galaxy.Bodies){
-                    if(station.Kind!=GalaxyChunkPrototype.BodyKind.Station)continue;
-                    if(Vector3.Distance(galaxy.Stars[station.SystemIndex].Position,marketPingOrigin)>250000f)continue;
-                    var signal=(station.SystemIndex,(int)station.StationType);
-                    if(!marketSignals.Contains(signal))marketSignals.Add(signal);
-                }
-                s.readyAt=Time.time+600f;Log(ShipLog.Category.Intelligence,"Galactic Market Receiver: "+marketSignals.Count+" station-type signals found.");return;
             }
             if(!s.active&&!ModuleConditions(id,s))return;
             s.active=!s.active;Log(ShipLog.Category.Systems,ModuleName(id)+(s.active?" activated.":" deactivated."));
@@ -660,11 +644,9 @@ namespace UniCom.Prototype
             if(starmapExpanded){
                 foreach(var ping in surveyPings)DrawMapPing(Point(galaxy.Stars[ping.Key].Position),Time.time-ping.Value,Color.green);
             }
-            if(moduleMapMode=="transwarp"||starmapExpanded&&Time.time<marketPingUntil&&MarketRadius<250000f){
-                bool jump=moduleMapMode=="transwarp";Vector3 origin=jump?ship.position:marketPingOrigin;
-                float radius=jump?150000f:MarketRadius;
-                Vector2 previous=Point(origin+Vector3.right*radius);
-                for(int i=1;i<=96;i++){float a=i*Mathf.PI*2/96;Vector2 next=Point(origin+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*radius);DrawStarmapConnection(previous,next,new Color(.3f,.9f,.7f,.7f));previous=next;}
+            if(moduleMapMode=="transwarp"){
+                Vector2 previous=Point(ship.position+Vector3.right*150000f);
+                for(int i=1;i<=96;i++){float a=i*Mathf.PI*2/96;Vector2 next=Point(ship.position+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*150000f);DrawStarmapConnection(previous,next,new Color(.3f,.9f,.7f,.7f));previous=next;}
             }
             if(showStarmapStations||showStarmapHavens){
                 foreach(var group in galaxy.Bodies.Where(body=>body.Kind==GalaxyChunkPrototype.BodyKind.Station&&StarmapStationTypeVisible((int)body.StationType)).GroupBy(body=>body.SystemIndex)){
@@ -682,27 +664,6 @@ namespace UniCom.Prototype
                     }
                     GUI.color=old;
                 }
-            }
-            if((showStarmapStations||showStarmapHavens)&&starmapExpanded&&Time.time<marketPingUntil)foreach(var group in marketSignals.Where(s=>StarmapStationTypeVisible(s.stationType)).GroupBy(s=>s.system)){
-                var star=galaxy.Stars[group.Key];
-                if(!marketPings.TryGetValue(group.Key,out var reached)||!KnownStar(star.SystemIndex)||!StarmapSystemVisible(star))continue;
-                Vector2 p=Point(star.Position);
-                if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;
-                int index=0;var old=GUI.color;GUI.color=new Color(.45f,1f,.55f);
-                DrawRadarCircle(p.x,p.y,7f,new Color(.3f,1f,.45f,.85f));
-                foreach(var signal in group.OrderBy(s=>s.stationType)){
-                    float x=p.x+5+(index%3)*12,y=p.y-15-(index/3)*12;
-                    float age=Time.time-reached;GUI.color=new Color(.45f,1f,.55f,age<.35f?.45f+.55f*Mathf.Abs(Mathf.Sin(age*30f)):1f);
-                    Rect icon=new Rect(x,y,11,11);
-                    DrawStationTypeIcon(icon,signal.stationType);
-                    // Market sweeps reveal station types, not undiscovered names.
-                    if(Event.current.type==EventType.Repaint&&icon.Contains(Event.current.mousePosition))
-                        TrackStarmapStationIcon(map,icon,group.Key,signal.stationType,IsUnexploredStar(star)?null:
-                            galaxy.Bodies.Where(body=>body.Kind==GalaxyChunkPrototype.BodyKind.Station&&body.SystemIndex==group.Key&&
-                                (int)body.StationType==signal.stationType).Select(body=>body.Name).OrderBy(name=>name,System.StringComparer.Ordinal).ToArray());
-                    DrawMapPing(new Vector2(x+5.5f,y+5.5f),age,new Color(.45f,1f,.55f));index++;
-                }
-                GUI.color=old;
             }
             if(ModuleActive("probe")){Vector2 p=Point(probePosition);
                 if(ProbeSelected){Vector2 prev=Point(probePosition+Vector3.right*ProbeSensorRange);for(int i=1;i<=64;i++){float angle=i*Mathf.PI*2/64;Vector2 next=Point(probePosition+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*ProbeSensorRange);DrawStarmapConnection(prev,next,new Color(.25f,.85f,1f,.65f));prev=next;}}
@@ -743,7 +704,8 @@ namespace UniCom.Prototype
             switch(id){
                 case "cargo_scanner":return 1;
                 case "tractor":case "repair":case "jammer":return 3;
-                case "probe":case "salvage":case "mining":case "market_receiver":case "cartography":case "iff":return 2;
+                case "probe":case "salvage":case "mining":case "cartography":case "iff":return 2;
+                case "market_receiver":case "market_receiver_regional":return 1;
                 case "cloak":case "emp":return 4;
                 case "radiation":case "interdictor":case "transwarp":return 6;
                 default:return 0;
@@ -789,7 +751,7 @@ namespace UniCom.Prototype
                 var s=moduleStates[id];
                 var m=ModuleDefinition.Catalogue.FirstOrDefault(a=>a.id==id);
                 PowerRowGeometry(x,y,w,row,out Rect label,out Rect minus,out Rect plus,out Rect cells);
-                string name=id=="market_receiver"?"SIGNAL RECEIVER":(m?.name??id).ToUpperInvariant();
+                string name=IsMarketReceiver(id)?"SIGNAL RECEIVER":(m?.name??id).ToUpperInvariant();
                 GUI.Label(label,name,FitPowerLabel(small,name,label.width,label.height));
                 var buttonStyle=FitPowerLabel(new GUIStyle(GUI.skin.button){fontSize=12},"+",minus.width,minus.height);
                 if(GUI.Button(minus,"-",buttonStyle))s.power=Mathf.Max(0,s.power-1);
@@ -849,7 +811,8 @@ namespace UniCom.Prototype
                 var label=new GUIStyle(GUI.skin.label){wordWrap=true,alignment=TextAnchor.MiddleCenter,fontSize=11};
                 GUI.Label(new Rect(p.x+3,p.y+4*sy,p.width-6,34),m.name.ToUpperInvariant(),label);
 
-                int required=ModulePowerRequirement(id);
+                // Receivers run on one power and use any extra, so all six cells are shown.
+                int required=IsMarketReceiver(id)?6:ModulePowerRequirement(id);
                 int allocated=s.power;
                 if(required>0){
                     GUI.Label(new Rect(p.x+3,p.y+42*sy,p.width-6,16),"POWER",label);
@@ -872,6 +835,8 @@ namespace UniCom.Prototype
                     var d=ship.GetComponent<ShipDurability>();
                     if(d!=null)GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),d.Hull.ToString("0")+" / "+d.MaxHull.ToString("0")+" HP\n+10 HP/sec",label);
                 }
+                if(IsMarketReceiver(id))
+                    GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),FeedAgeText()+"\n"+FeedNextText(),label);
                 if(id=="jammer")
                     GUI.Label(new Rect(p.x+3,p.y+106*sy,p.width-6,42),ModuleActive(id)?"Scan protection active":"Scan protection offline",label);
                 if(id=="iff"&&worldTraffic!=null)
@@ -888,6 +853,11 @@ namespace UniCom.Prototype
                 bool powerActivated=ModulePowerActivated(id);
                 string status=powerActivated?(ModuleActive(id)?"ACTIVE":"Insufficient power"):!implemented?"Effect pending":s.active?(id=="cargo_scanner"?"SCANNING "+Mathf.CeilToInt(Mathf.Max(0,cargoScanEnds-Time.time))+"s":"ACTIVE"):Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);
+                if(IsMarketReceiver(id))
+                {
+                    if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),"OPEN MAP"))OpenReceiverMap();
+                    continue;
+                }
                 if(powerActivated)
                 {
                     GUI.Label(new Rect(p.x+4,p.yMax-32,p.width-8,26),"AUTO / POWER",label);

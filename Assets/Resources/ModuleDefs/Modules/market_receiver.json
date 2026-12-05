@@ -2,9 +2,9 @@
   "id": "market_receiver",
   "name": "Galactic Market Receiver",
   "slots": 1,
-  "price": 18000,
+  "price": 250000,
   "minColony": 2,
   "stationType": "CommercialHub",
   "compatibleClasses": [],
-  "description": "Extended market coverage"
+  "description": "Galaxy-wide market feed"
 }

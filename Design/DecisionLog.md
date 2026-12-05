@@ -206,3 +206,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-05: the owner playtested and passed #43.
 - 2026-12-05 (#55): station markets refresh on fixed five-minute boundaries, superseding refreshes triggered by whatever queried them. See [Economy](Economy.md).
 - 2026-12-05 (#57): station types are rebalanced with a reserved 5% of Shipyards (first 10%, lowered after playtest) and 10% of spread-out Commercial Hubs, and fixed proportions for the rest, superseding the host-weighted draw; existing saves change type. See [Galaxy](Galaxy.md).
+- 2026-12-05 (#56): the Regional and Galactic Market Receivers with a timed GMX feed supersede the Galactic Market Receiver's station-detection sweep. See [Economy](Economy.md).
+- 2026-12-05 (#56): after playtest, trade-route ribbons are abandoned as unreadable with many visited systems; the receivers' own map shows exports, imports, volumes and prices only. See [UserInterface](UserInterface.md).

@@ -1,0 +1,10 @@
+{
+  "id": "market_receiver_regional",
+  "name": "Regional Market Receiver",
+  "slots": 1,
+  "price": 50000,
+  "minColony": 2,
+  "stationType": "CommercialHub",
+  "compatibleClasses": [],
+  "description": "Regional market feed"
+}

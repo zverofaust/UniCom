@@ -107,3 +107,6 @@ Not saved: individual ambient NPCs, projectiles, effects. HUD layout already use
 
 ## Markets since #55
 **IMPLEMENTED (source); owner playtested and passed 2026-12-05.** An untraded market, or one whose traded stock has refilled, is rebuilt from the seed and clock and not saved. Markets from older saves are carried over with their orders and stay saved (`schedule` and `fromEarlierSave` in `SavedMarket`). The save format version is unchanged.
+
+## Market receiver feed (#56)
+**IMPLEMENTED (source); owner playtested and passed 2026-12-05.** The last snapshot, its time and place of receipt, and the progress towards the next are saved with the pilot (`marketFeed` in `SavedWorld`), so reloading shows the same data and does not bring the next snapshot forward. The save format version is unchanged.

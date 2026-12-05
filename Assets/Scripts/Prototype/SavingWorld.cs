@@ -38,6 +38,7 @@ namespace UniCom.Prototype
                 shipStocks=CaptureShipStocks(),
                 illicit=CaptureIllicit(),
                 leadVisits=CaptureLeadVisits(),
+                marketFeed=CaptureMarketFeed(),
                 hackFailures=hackSessionFailures,
                 hackAccess=hackSessionAccess
             };
@@ -122,6 +123,7 @@ namespace UniCom.Prototype
             RestoreShipStocks(save.shipStocks);
             RestoreIllicit(save.illicit);
             RestoreLeadVisits(save.leadVisits);
+            RestoreMarketFeed(save.marketFeed);
         }
 
         private SavedLeadVisit[] CaptureLeadVisits()

@@ -14,7 +14,7 @@ namespace UniCom.Prototype
         private static int ModuleCategory(string id)
         {
             switch(id){
-                case "market_receiver":case "cartography":case "probe":case "radiation":case "transwarp":return 0;
+                case "market_receiver":case "market_receiver_regional":case "cartography":case "probe":case "radiation":case "transwarp":return 0;
                 case "cargo_scanner":case "tractor":case "salvage":case "mining":case "repair":case "teleporter":return 1;
                 default:return 2;
             }
@@ -32,6 +32,7 @@ namespace UniCom.Prototype
         private bool CanInstallShopModule(ModuleDefinition m,ShipDefinition d)
         {
             if(m==null||d==null||!HasHangar(dockedStation)||!StationOffersModule(dockedStation,m)||!m.Compatible(d)||AvailablePurchaseCredits<(freeStuff?0:m.price)||d.installedModules.Contains(m.id))return false;
+            if(IsMarketReceiver(m.id)&&d.installedModules.Any(IsMarketReceiver))return false;
             var slots=ModuleSlotContents(d);
             return selectedModuleSlot>=0&&selectedModuleSlot<d.auxiliarySlots&&slots[selectedModuleSlot]==null&&slots.Count(a=>a!=null)+m.slots<=d.auxiliarySlots;
         }
@@ -57,7 +58,7 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(4,y,w-8,23),categories[cat],new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold});y+=25;
                 foreach(var m in visible.Where(a=>ModuleCategory(a.id)==cat).OrderBy(a=>!a.Compatible(d)).ThenBy(a=>a.price).ThenBy(a=>a.slots)){
                     bool owned=d.installedModules.Contains(m.id),compatible=m.Compatible(d);
-                    string status=owned?"Installed":!compatible?"Incompatible hull":slots.Count(a=>a!=null)+m.slots>d.auxiliarySlots?"Insufficient slots":AvailablePurchaseCredits<(freeStuff?0:m.price)?"Insufficient credits":"";
+                    string status=owned?"Installed":!compatible?"Incompatible hull":IsMarketReceiver(m.id)&&d.installedModules.Any(IsMarketReceiver)?"Only one market receiver per ship":slots.Count(a=>a!=null)+m.slots>d.auxiliarySlots?"Insufficient slots":AvailablePurchaseCredits<(freeStuff?0:m.price)?"Insufficient credits":"";
                     Rect row=new Rect(3,y,w-6,25);
                     bool selectable=installed==null&&compatible&&!owned;
                     if(Event.current.type==EventType.MouseDown&&Event.current.button==0&&row.Contains(Event.current.mousePosition)&&selectable){selectedShopModule=m;Event.current.Use();}
@@ -82,6 +83,7 @@ namespace UniCom.Prototype
         private string ModulePowerDescription(ModuleDefinition m)
         {
             string power=ModulePowerRequirement(m.id)+" dedicated reactor power";
+            if(IsMarketReceiver(m.id))power+=" or more (more refreshes sooner)";
             if(m.id=="radiation"||m.id=="emp")power+="; Shields off";
             if(m.id=="transwarp")power+="; R-Drive off";
             if(m.id=="repair")power+="; all other systems off";
@@ -94,7 +96,8 @@ namespace UniCom.Prototype
                 case "tractor":return "Select a wreck or shield-depleted ship within 80 SU and activate to tow it. Extra power increases holding strength.";
                 case "salvage":return "Select a wreck within 50 SU and activate to recover commodities through repeated extraction attempts.";
                 case "mining":return "Select an asteroid or comet within 50 SU and activate to extract resources into the cargo hold.";
-                case "market_receiver":return "Activate to sweep the expanded Starmap for stations within 250,000 SU.";
+                case "market_receiver":return "Works while powered. Receives timed market snapshots from visited systems across the galaxy. One receiver per ship.";
+                case "market_receiver_regional":return "Works while powered. Receives timed market snapshots from visited systems within 500,000 SU. One receiver per ship.";
                 case "cartography":return "Activate and aim the survey cone on the Starmap. Click to scan a 25-degree sector up to 600,000 SU away.";
                 case "probe":return "Launch a reconnaissance probe to a selected Starmap destination. Redirect it during its ten-minute lifetime.";
                 case "radiation":return "Disable conventional shields and activate to protect the hull against neutron-star radiation.";
@@ -106,6 +109,13 @@ namespace UniCom.Prototype
                 case "transwarp":return "Disable R-Drive power, activate and select a Starmap destination within 150,000 SU for an instant jump.";
                 default:return m.description+" (Operational effect pending.)";
             }
+        }
+        // A module bought before its price rose must not take the other modules' value with it.
+        private static void RemoveModuleInvestment(ShipDefinition d,ModuleDefinition removed)
+        {
+            long others=ModuleDefinition.Catalogue.Where(m=>d.installedModules.Contains(m.id)).Sum(m=>(long)m.price);
+            long least=Math.Min(d.moduleInvestment,others);
+            d.moduleInvestment=Math.Max(least,d.moduleInvestment-removed.price);
         }
         private void DrawModuleConfirmation(Rect outer)
         {
@@ -130,7 +140,7 @@ namespace UniCom.Prototype
             if(GUI.Button(new Rect(p.x+16,p.yMax-42,bw,30),"Cancel")){pendingModule=null;return;}
             bool old=GUI.enabled;GUI.enabled=old&&(pendingModuleRemoval?d!=null&&d.installedModules.Contains(m.id):CanInstallShopModule(m,d));
             if(GUI.Button(new Rect(p.x+22+bw,p.yMax-42,bw,30),pendingModuleRemoval?"Confirm Removal":"Confirm Purchase")){
-                if(pendingModuleRemoval){d.installedModules=d.installedModules.Where(id=>id!=m.id).ToArray();d.moduleInvestment=Math.Max(0,d.moduleInvestment-m.price);Log(ShipLog.Category.Commerce,m.name+" permanently removed (no refund).");}
+                if(pendingModuleRemoval){d.installedModules=d.installedModules.Where(id=>id!=m.id).ToArray();RemoveModuleInvestment(d,m);Log(ShipLog.Category.Commerce,m.name+" permanently removed (no refund).");}
                 else{long cost=freeStuff?0:m.price;if(!TrySpendCredits(cost,EarningsKind.Modules)){GUI.enabled=old;return;}d.moduleInvestment+=cost;d.installedModules=d.installedModules.Concat(new[]{m.id}).ToArray();Log(ShipLog.Category.Commerce,m.name+" installed.");}
                 SyncModuleStates();pendingModule=null;selectedShopModule=null;
             }
