@@ -47,30 +47,6 @@ namespace UniCom.Prototype
             "Pirate Haven", "Bandit Outpost"
         };
 
-        private StationArchetype ChooseStationArchetype(Body host)
-        {
-            // Weighted selection: exclusions are absolute, preferences influence
-            // likelihood without excluding otherwise valid station types.
-            int[] weights = { 10, 10, 10, 10, 10, 10, 10, 10, 10 };
-            char planetClass = host.PlanetClass;
-            bool gasMoon = host.Kind == BodyKind.Moon && host.Parent != null &&
-                host.Parent.Kind == BodyKind.GasGiant;
-            if (planetClass == 'L' || planetClass == 'O') weights[0] = 0;
-            else if (planetClass == 'M') weights[0] = 3;
-            if (gasMoon || planetClass == 'O') weights[1] = 30;
-            if (gasMoon || planetClass == 'L' || planetClass == 'O') weights[4] = 25;
-            weights[5] = planetClass == 'M' || planetClass == 'O' ? 40 : 2;
-            int total = 0;
-            foreach (int weight in weights) total += weight;
-            int roll = (int)((uint)StableArtHash(host.SystemIndex, host.Name, 97) % (uint)total);
-            for (int i = 0; i < weights.Length; i++)
-            {
-                if (roll < weights[i]) return (StationArchetype)i;
-                roll -= weights[i];
-            }
-            return StationArchetype.CommercialHub;
-        }
-
         public enum StellarType { YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar, BlueGiant }
         public const char ProtoplanetClass = 'P';
         public static bool IsNaturallyIsolated(StellarType type) =>
@@ -514,6 +490,43 @@ namespace UniCom.Prototype
             }
         }
 
+        private static string TripTime(float seconds)
+        {
+            int total = Mathf.RoundToInt(seconds);
+            return (total / 60) + ":" + (total % 60).ToString("00");
+        }
+
+        // Runs after placement, which does not depend on type, and before Pirate Havens exist.
+        private StationAllocation.Result AssignStationArchetypes(JumpNetworkPrototype network)
+        {
+            var stations = new List<Body>();
+            var sites = new List<StationAllocation.Site>();
+            foreach (var body in Bodies)
+            {
+                if (body.Kind != BodyKind.Station || IsUnityStation(body)) continue;
+                Body host = body.Parent;
+                stations.Add(body);
+                sites.Add(new StationAllocation.Site
+                {
+                    System = body.SystemIndex, Position = body.Position, PlanetClass = host.PlanetClass,
+                    GasGiantMoon = OrbitsGasGiant(host.Kind, host.Parent),
+                    ShipyardKey = (uint)StableArtHash(host.SystemIndex, host.Name, 103),
+                    TypeKey = (uint)StableArtHash(host.SystemIndex, host.Name, 97)
+                });
+            }
+            var positions = new List<Vector3>();
+            foreach (var star in Stars) positions.Add(star.Position);
+            var bridges = new List<Vector2Int>();
+            foreach (var link in network.Connections) bridges.Add(new Vector2Int(link.From, link.To));
+            StationAllocation.Result result = StationAllocation.Allocate(positions, bridges, sites);
+            for (int i = 0; i < stations.Count; i++)
+            {
+                stations[i].StationType = result.Types[i];
+                SetStationVisualType(stations[i], 0);
+            }
+            return result;
+        }
+
         public void GenerateColoniesAndStations(JumpNetworkPrototype network)
         {
             colonyNetwork=network;
@@ -549,6 +562,7 @@ namespace UniCom.Prototype
                     Debug.LogWarning("Could not place station around " + colony.Name);
             }
 
+            StationAllocation.Result stationChoice=AssignStationArchetypes(network);
             GenerateSystemAuthority(network);
             GeneratePirateHavens(network);
             // Summarize actual generated bodies after station placement, not
@@ -595,6 +609,9 @@ namespace UniCom.Prototype
                 stationReport.Append(" | ").Append(StationArchetypeNames[i])
                     .Append(": ").Append(stationTypes[i]);
             Debug.Log(stationReport.ToString());
+            Debug.Log(string.Format(
+                "UniCom Commercial Hub access (estimated trip from ordinary stations) | Typical: {0} | Worst: {1}",
+                TripTime(stationChoice.TypicalHubSeconds), TripTime(stationChoice.WorstHubSeconds)));
 
             Debug.Log("UniCom generated " + Stars.Count + " / " +
                 RequestedStarCount + " requested star systems.");
@@ -969,9 +986,9 @@ namespace UniCom.Prototype
             var pos = host.Position + new Vector3(Mathf.Cos(angle) * orbit, 0f, Mathf.Sin(angle) * orbit);
             if (!Clearance(pos, 28f, 20f)) return false;
             bool capital = host.Name == "Unity Prime" && host.SystemIndex == 0;
-            // Assign the archetype before Add creates its artwork.
+            // Ordinary stations get their real type once all are placed (AssignStationArchetypes).
             StationArchetype type=capital?StationArchetype.TerminusStation:
-                archetype??ChooseStationArchetype(host);
+                archetype??StationArchetype.MiningStation;
             Body station=Add(BodyKind.Station,pos,28f,system,capital?"Unity Stardock":name,host,stationType:type);
             if(type==StationArchetype.PirateHaven)station.Outfit=outfit;
             return true;

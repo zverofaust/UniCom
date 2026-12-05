@@ -32,7 +32,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Developer tools (remove for production) | Devtools.cs; freecam is still in SpaceMovementPrototype.cs. TeleportTo stays in SensorDisplay.cs because TransWarp uses it |
 | Saving (autosave, resume prompt, save file) | Saving.cs (game hook-up), SavingShip.cs (ship, cargo, position), SavingLaw.cs (Wanted, alerts, IFF), SavingWorld.cs (discovery, markets, cooldowns), SavingMissions.cs (jobs and job board offers), PilotSave.cs (saved data and file storage); see [Persistence](Persistence.md) |
 | HUD and windows | UnifiedHud.cs, ModuleHud.cs, WindowManager.cs |
-| Galaxy generation | GalaxyChunkPrototype.cs, JumpNetworkPrototype.cs, BodySizing.cs (gas giant moon classes, planet and moon sizes) |
+| Galaxy generation | GalaxyChunkPrototype.cs, StationAllocation.cs (station types and Hub spread), JumpNetworkPrototype.cs, BodySizing.cs (gas giant moon classes, planet and moon sizes) |
 | Planet artwork | PlanetSurface.cs (materials), Assets/Shaders/PlanetSurface.cginc (spin and defocus), DiffuseSpriteShadow.cs (contact shadows and where ship shadows may fall) |
 | Ships and equipment | ShipDefinition.cs, ShipUpgrades.cs, ShipModules.cs, ModuleDefinition.cs |
 
