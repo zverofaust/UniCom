@@ -55,8 +55,12 @@ namespace UniCom.Prototype
         }
         private void DrawChartedStar(int index,float x,float y)
         {
-            if(showAllStellarObjects || exploredSystems.Contains(index))DrawRadarDisc(x,y,3f,showAuthorityColors?AuthorityColor(galaxy.Stars[index].UniComAuthority):galaxy.Stars[index].Tint);
-            else if(scannedSystems.Contains(index))DrawRadarDisc(x,y,3f,galaxy.Stars[index].Tint);
+            // Systems revealed by a scan follow the colour mode like explored ones, except that a
+            // scan cannot tell a system's authority: they stay grey in that mode.
+            bool explored=showAllStellarObjects || exploredSystems.Contains(index);
+            if(!explored && scannedSystems.Contains(index) && showAuthorityColors)DrawUnknownStar(x,y,false);
+            else if(explored || scannedSystems.Contains(index))
+                DrawRadarDisc(x,y,3f,showAuthorityColors?AuthorityColor(galaxy.Stars[index].UniComAuthority):galaxy.Stars[index].Tint);
             else DrawUnknownStar(x,y,true);
         }
         private Color AuthorityColor(int authority)
