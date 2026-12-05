@@ -50,6 +50,9 @@ Resume rules chosen during implementation, **awaiting owner review**:
 - Deadlines are simulation clock times, so they pause while the game is closed and reloading does not reset them.
 - See [Missions](Missions.md).
 
+## Earnings figures
+**IMPLEMENTED (2026-12-04); owner playtested.** The earnings tracker's totals are saved with the pilot (`SavedEarnings` in `PilotSave.cs`). The save format version is unchanged: older saves load with empty figures, and an earlier build ignores them and drops them on its next save. See [Economy](Economy.md).
+
 ## Protecting unreadable saves
 **IMPLEMENTED in source (2026-12-03), awaiting Unity playtest.** The screen wording is awaiting owner review.
 - A save that is damaged or from a newer format is reported on the saved pilot screen. If an earlier copy can be read, it can be continued.

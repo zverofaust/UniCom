@@ -483,9 +483,9 @@ namespace UniCom.Prototype
         long replenish=freeStuff?0:probes*1000L;
         float bw=(area.width-6)/2;
         bool old=GUI.enabled;GUI.enabled=old&&damage>0&&AvailablePurchaseCredits>=repair;
-        if(GUI.Button(new Rect(area.x,area.y,bw,32),"Repair Hull for "+repair.ToString("N0")+" ₵")&&TrySpendCredits(repair)){playerDurability.RepairHull(damage);Log(ShipLog.Category.Commerce,"Hull repaired for "+repair.ToString("N0")+" ₵.");}
+        if(GUI.Button(new Rect(area.x,area.y,bw,32),"Repair Hull for "+repair.ToString("N0")+" ₵")&&TrySpendCredits(repair,EarningsKind.Repairs)){playerDurability.RepairHull(damage);Log(ShipLog.Category.Commerce,"Hull repaired for "+repair.ToString("N0")+" ₵.");}
         GUI.enabled=old&&probes>0&&AvailablePurchaseCredits>=replenish;
-        if(GUI.Button(new Rect(area.x+bw+6,area.y,bw,32),"Replenish Consumables for "+replenish.ToString("N0")+" ₵")&&TrySpendCredits(replenish)){if(probe!=null)probe.charges+=probes;Log(ShipLog.Category.Commerce,"Consumables replenished for "+replenish.ToString("N0")+" ₵.");}
+        if(GUI.Button(new Rect(area.x+bw+6,area.y,bw,32),"Replenish Consumables for "+replenish.ToString("N0")+" ₵")&&TrySpendCredits(replenish,EarningsKind.Consumables)){if(probe!=null)probe.charges+=probes;Log(ShipLog.Category.Commerce,"Consumables replenished for "+replenish.ToString("N0")+" ₵.");}
         GUI.enabled=old;
         GUI.Label(new Rect(area.x,area.y+34,area.width,24),d.displayName+"-class   |   Available Credits: "+AvailablePurchaseCredits.ToString("N0")+" ₵");
         if(infoBaseId!=d.id||infoBase==null){infoBaseId=d.id;infoBase=ShipDefinition.Resolve(d.id);}

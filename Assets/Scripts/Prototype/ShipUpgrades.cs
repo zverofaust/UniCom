@@ -131,7 +131,7 @@ namespace UniCom.Prototype
             bool old=GUI.enabled;GUI.enabled=old&&StationOffersUpgrade(dockedStation,c)&&cost<=AvailablePurchaseCredits;
             if(GUI.Button(new Rect(rect.x,y,rect.width,30),"PURCHASE UPGRADE")&&StationOffersUpgrade(dockedStation,c)&&cost<=AvailablePurchaseCredits&&upgradeQuantity<=remaining)
             {
-                if(!TrySpendCredits(cost)){GUI.enabled=old;return;}d.upgradeInvestment+=cost;d.upgradeSteps[c]+=upgradeQuantity;
+                if(!TrySpendCredits(cost,EarningsKind.Upgrades)){GUI.enabled=old;return;}d.upgradeInvestment+=cost;d.upgradeSteps[c]+=upgradeQuantity;
                 ApplyPurchasedUpgrades(d,f);
                 Log(ShipLog.Category.Commerce,UpgradeNames[c]+" upgraded for "+cost.ToString("N0")+" ₵.");
                 upgradeQuantity=1;

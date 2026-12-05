@@ -168,6 +168,7 @@ namespace UniCom.Prototype
                 long amount=System.Math.Min(long.MaxValue-playerCredits,
                     (long)Mathf.RoundToInt((100f+colony*150f+authority*60f)*(1f+experience*2f)*Random.Range(.65f,1.35f)));
                 playerCredits+=amount;
+                earnings.Record(EarningsKind.Robbery,amount);
                 reward="Seized "+amount.ToString("N0")+" ₵.";
                 Log(ShipLog.Category.Commerce,"Station robbery: "+reward);
             }

@@ -129,7 +129,7 @@ namespace UniCom.Prototype
             bool old=GUI.enabled;GUI.enabled=old&&(pendingModuleRemoval?d!=null&&d.installedModules.Contains(m.id):CanInstallShopModule(m,d));
             if(GUI.Button(new Rect(p.x+22+bw,p.yMax-42,bw,30),pendingModuleRemoval?"Confirm Removal":"Confirm Purchase")){
                 if(pendingModuleRemoval){d.installedModules=d.installedModules.Where(id=>id!=m.id).ToArray();d.moduleInvestment=Math.Max(0,d.moduleInvestment-m.price);Log(ShipLog.Category.Commerce,m.name+" permanently removed (no refund).");}
-                else{long cost=freeStuff?0:m.price;if(!TrySpendCredits(cost)){GUI.enabled=old;return;}d.moduleInvestment+=cost;d.installedModules=d.installedModules.Concat(new[]{m.id}).ToArray();Log(ShipLog.Category.Commerce,m.name+" installed.");}
+                else{long cost=freeStuff?0:m.price;if(!TrySpendCredits(cost,EarningsKind.Modules)){GUI.enabled=old;return;}d.moduleInvestment+=cost;d.installedModules=d.installedModules.Concat(new[]{m.id}).ToArray();Log(ShipLog.Category.Commerce,m.name+" installed.");}
                 SyncModuleStates();pendingModule=null;selectedShopModule=null;
             }
             GUI.enabled=old;

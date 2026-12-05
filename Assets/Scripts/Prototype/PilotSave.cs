@@ -30,6 +30,8 @@ namespace UniCom.Prototype
         public SavedLaw lawState;
         public SavedWorld worldState;
         public SavedMissions missionState;
+        // Empty in older saves.
+        public SavedEarnings earningsState;
         // Describes the galaxy the seed produced when saving. Empty in older saves.
         public string galaxyFingerprint;
 
@@ -200,6 +202,30 @@ namespace UniCom.Prototype
         public string name;
         public double nextRefresh;
         public SavedOrder[] orders;
+    }
+
+    [Serializable]
+    public sealed class SavedEarnings
+    {
+        public SavedEarningsPeriod total;
+        public SavedEarningsPeriod measurement;
+    }
+
+    [Serializable]
+    public sealed class SavedEarningsPeriod
+    {
+        public double seconds;
+        public double travelSeconds;
+        public bool devtools;
+        public SavedEarningsLine[] lines;
+    }
+
+    [Serializable]
+    public sealed class SavedEarningsLine
+    {
+        public string kind;
+        public long received;
+        public long paid;
     }
 
     [Serializable]

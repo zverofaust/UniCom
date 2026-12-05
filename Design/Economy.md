@@ -16,3 +16,16 @@ Sources: CommodityMarket.cs, ShipMarket.cs, StationContacts.cs, WorldTraffic.cs.
 
 ## Pirate Haven economy and services (approved; core rules implemented in source)
 Pirate Havens have a fixed Level 3 economy, not derived from a colony: Outlaws have no colonies. Their market can carry any commodity, but Black Market Goods have purchase orders only (always eligible when generating or refreshing orders); other commodities retain wildcard availability. The existing mutual exclusion of buy and sell orders for each commodity remains mandatory. Havens may carry any module or ship type, without conventional station-archetype stock restrictions. No bank, no System Telemetry hacking and no robbery or commodity theft services at a Haven. Neutrality at actual Standing <= -5.00 permits docking; above that threshold Pirates are hostile. Exact inventory composition, pricing and replenishment remain to be designed/balanced; until then Havens use the standard order generation. Bandit Outposts are never dockable by the player and are not conventional market/service stations.
+
+## Earnings tracker
+**IMPLEMENTED (2026-12-04, owner request); owner playtested.** A developer tool for tuning income.
+- Records credits received and paid by source (freight, trading, surrenders, station robbery, assistance, ships, modules, upgrades, repairs, consumables, bribes, credits taken, credits lost in destruction) against time played, with time spent travelling (autopilot, R-Drive, transit) shown separately.
+- Two running totals, both saved with the pilot: everything recorded, and a measurement the owner can restart. Open it from Devtools, **Earnings Report**.
+- Bank transfers and injected funds are not income. Using injected funds, Free Stuff, Teleport or the developer ship list marks the figures as not a fair test.
+- Trading counts cargo when bought, so it is negative while cargo is unsold. It includes sales of salvaged, mined and stolen goods, and cargo sold along with a traded-in ship.
+- Recording starts when this was added; earlier earnings are not known. Time the game is left idle counts as time played.
+- Code: EarningsLedger.cs (figures) and EarningsPanel.cs (timing, saving, window). Every new way of gaining or paying credits must record it.
+
+## Pacing goal and money sinks
+- Owner goal (2026-12-04): 50-100 hours of progression before the end game (battleships, interdictor cruisers and other special ships).
+- PROPOSED, not decided: freight as the income benchmark; stage-by-stage earnings targets; further money sinks (fuel, tolls or jump bridge fees, hull-specific running costs, ammunition).

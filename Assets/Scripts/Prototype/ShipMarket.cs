@@ -128,7 +128,10 @@ namespace UniCom.Prototype
                 if(playerCargo.Quantity((Commodity)i)==0)playerAverageCosts[i]=0;
             }
             Log(ShipLog.Category.Commerce,"Acquired "+offer.Definition.displayName+"-class. "+(net<0?"Net reimbursement: "+(-net).ToString("N0"):"Net cost: "+net.ToString("N0"))+" ₵.");
-            if(net<0)playerCredits-=net;else if(!TrySpendCredits(net))return false;
+            if(net<0){playerCredits-=net;earnings.Record(EarningsKind.Ships,-net);}
+            else if(!TrySpendCredits(net,EarningsKind.Ships))return false;
+            earnings.Record(EarningsKind.Trading,credit);
+            earnings.Record(EarningsKind.Ships,-credit);
             offer.Stock--;selectedShipOffer=null;shipPurchase=null;
             return true;
         }

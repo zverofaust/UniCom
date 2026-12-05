@@ -531,6 +531,7 @@ namespace UniCom.Prototype
         {
             if (!galaxyStarted) return;
             marketTime+=Time.fixedDeltaTime;
+            TickEarnings(Time.fixedDeltaTime);
             UpdateMissions();
             UpdateStellarDiscovery();
             if(worldTraffic!=null){

@@ -196,6 +196,7 @@ namespace UniCom.Prototype
             LoseShipments("taken by "+taker);
             if(playerCredits<=0)return;
             Log(ShipLog.Category.Commerce,taker+" took "+playerCredits.ToString("N0")+" ₵.");
+            earnings.Record(EarningsKind.Taken,-playerCredits);
             playerCredits=0;
         }
 
@@ -212,6 +213,7 @@ namespace UniCom.Prototype
         {
             long received=Math.Min(amount,long.MaxValue-playerCredits);
             playerCredits+=received;
+            earnings.Record(EarningsKind.Assistance,received);
             Log(ShipLog.Category.Commerce,"Received "+received.ToString("N0")+" ₵ from "+payer+".");
         }
 

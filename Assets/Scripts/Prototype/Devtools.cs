@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,458f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,486f));
         private void DrawGlobalDevtools()
         {
             int previousDepth=GUI.depth;
@@ -80,6 +80,7 @@ namespace UniCom.Prototype
                     Log(ShipLog.Category.Systems,call);
                 }
                 GUI.enabled=enabled;
+                if(GUI.Button(Row(415),"Earnings Report"))earningsVisible=!earningsVisible;
                 if(playerShipDropdown)DrawDeveloperShipSelection(panel);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }
@@ -88,6 +89,7 @@ namespace UniCom.Prototype
                 playerShipDropdown=false;
                 if(draggingPanel==5)draggingPanel=0;
             }
+            DrawEarningsReport();
             GUI.depth=previousDepth;
         }
 
@@ -149,6 +151,7 @@ namespace UniCom.Prototype
                 var runtime=ship.GetComponent<ShipSpriteRuntime>();
                 if(runtime.SelectShip(developerShipSprites[i].name.Substring(5)))
                 {
+                    earnings.MarkDevtools();
                     lifepodActive=false;recoveryOffer=false;playerWrecked=false;
                     for(int power=0;power<systemPower.Length;power++)systemPower[power]=3;
                     ApplyShipDefinition(activeShipDefinition);
@@ -177,13 +180,13 @@ namespace UniCom.Prototype
             bool valid=long.TryParse(injectFundsText,out long amount)&&amount>0&&amount<=long.MaxValue-playerCredits;
             bool enabled=GUI.enabled;GUI.enabled=enabled&&valid;
             if(GUI.Button(new Rect(rect.x+12f,rect.y+92f,(w-30f)*.5f,32f),"Inject"))
-            {playerCredits+=amount;injectFundsOpen=false;}
+            {playerCredits+=amount;earnings.MarkDevtools();injectFundsOpen=false;}
             GUI.enabled=enabled;
             if(GUI.Button(new Rect(rect.center.x+3f,rect.y+92f,(w-30f)*.5f,32f),"Cancel"))injectFundsOpen=false;
             if(Event.current.isMouse)Event.current.Use();
         }
         private bool OverGlobalDevtools(Vector2 point) =>
-            injectFundsOpen || draggingPanel==5 || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && (GlobalDevtoolsPanel.Contains(point)||(playerShipDropdown&&DeveloperShipDropdownRect(GlobalDevtoolsPanel).Contains(point))));
+            injectFundsOpen || draggingPanel==5 || (earningsVisible && EarningsRect().Contains(point)) || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && (GlobalDevtoolsPanel.Contains(point)||(playerShipDropdown&&DeveloperShipDropdownRect(GlobalDevtoolsPanel).Contains(point))));
         private void DrawFleetDebugOverlay(Rect map, Rect bounds)
         {
             if (!showStandingFleets || !showAllStellarObjects || worldTraffic == null) return;

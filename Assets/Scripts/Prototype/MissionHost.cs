@@ -131,6 +131,7 @@ namespace UniCom.Prototype
         {
             long received=Math.Max(0,Math.Min(amount,long.MaxValue-playerCredits));
             playerCredits+=received;
+            earnings.Record(EarningsKind.Freight,received);
             Log(ShipLog.Category.Commerce,"Received "+received.ToString("N0")+" ₵ from "+payer+".");
         }
 

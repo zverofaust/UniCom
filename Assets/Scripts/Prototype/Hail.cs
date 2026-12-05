@@ -125,7 +125,7 @@ namespace UniCom.Prototype
             if(!CanHailNpc(n)||!n.HailCompliant)return;
             long amount=System.Math.Min(worldTraffic.SurrenderedCredits(n),long.MaxValue-playerCredits);
             if(amount<=0){Log(ShipLog.Category.Communications,n.Definition.displayName+": No further credits available.");return;}
-            n.HailCredits-=amount;playerCredits+=amount;
+            n.HailCredits-=amount;playerCredits+=amount;earnings.Record(EarningsKind.Surrenders,amount);
             Log(ShipLog.Category.Commerce,"Received "+amount.ToString("N0")+" ₵ from "+n.Definition.displayName+".");
         }
         private void TakeHailCargo(WorldTraffic.Npc n)

@@ -144,12 +144,13 @@ namespace UniCom.Prototype
         public long PlayerBankCredits=>playerBankCredits;
         // Saturating total for affordability checks; neither account may go negative.
         public long AvailablePurchaseCredits=>playerCredits>long.MaxValue-playerBankCredits?long.MaxValue:playerCredits+playerBankCredits;
-        private bool TrySpendCredits(long amount)
+        private bool TrySpendCredits(long amount,EarningsKind purpose)
         {
             if(amount<0||amount>AvailablePurchaseCredits)return false;
             long fromShip=System.Math.Min(playerCredits,amount);
             playerCredits-=fromShip;
             playerBankCredits-=amount-fromShip;
+            earnings.Record(purpose,-amount);
             return true;
         }
         public int PlayerCargoQuantity(Commodity commodity)=>playerCargo.Quantity(commodity);
@@ -159,6 +160,7 @@ namespace UniCom.Prototype
         {
             commodityMarkets.Clear();stationContactRecords.Clear();illicitStationRecords.Clear();playerCargo.Clear();Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);playerCredits=0;playerBankCredits=500;marketTime=0;ResetShipLog();
             ResetMissions();
+            earnings.Clear();
             var rng=new System.Random(unchecked(seed^0x4D41524B));
             foreach(var body in galaxy.Bodies)
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station && body.StationType!=GalaxyChunkPrototype.StationArchetype.BanditOutpost)
@@ -196,7 +198,7 @@ namespace UniCom.Prototype
             {
                 int held=playerCargo.Quantity(order.Commodity);
                 playerAverageCosts[index]=(playerAverageCosts[index]*held+total)/(held+quantity);
-                if(!TrySpendCredits(total))return false;
+                if(!TrySpendCredits(total,EarningsKind.Trading))return false;
                 playerCargo.Add(order.Commodity,quantity);
             }
             else
@@ -204,6 +206,7 @@ namespace UniCom.Prototype
                 if(total>long.MaxValue-playerCredits)return false;
                 playerCargo.RemoveForSale(order.Commodity,quantity,dockedStation.SystemIndex,marketTime);
                 playerCredits+=total;
+                earnings.Record(EarningsKind.Trading,total);
                 if(playerCargo.Quantity(order.Commodity)==0)playerAverageCosts[index]=0;
             }
             order.Quantity-=quantity;

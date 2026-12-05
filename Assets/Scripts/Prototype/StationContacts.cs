@@ -85,7 +85,7 @@ if(lead==null){topic.Waiting=false;ContactLine(topic,leads.Count>0?"I've told yo
 if(topic.NeedsBribe&&!topic.Paid){
 if(!bribe){topic.Waiting=true;ContactLine(topic,"I might have heard something, if you make it worth my while...");return;}
 if(!topic.Waiting||playerCredits<50)return;
-playerCredits-=50;topic.Paid=true;Log(ShipLog.Category.Commerce,"Contact bribe paid: 50 ₵.");}
+playerCredits-=50;earnings.Record(EarningsKind.Bribes,-50);topic.Paid=true;Log(ShipLog.Category.Commerce,"Contact bribe paid: 50 ₵.");}
 topic.Waiting=false;topic.Given.Add(lead.Key);knownSystems.Add(lead.System);ContactLine(topic,lead.Message);
 if(lead.Ship!=null&&worldTraffic!=null)worldTraffic.Retain(lead.Ship,WorldTraffic.PersistenceReason.Contract,300f);
 Log(ShipLog.Category.Intelligence,(contactTopicIndex==0?"Rumour":contactTopicIndex==2?"Whisper":"Trade lead")+" ("+dockedStation.Name+"): "+lead.Message);}

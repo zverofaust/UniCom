@@ -112,7 +112,7 @@ namespace UniCom.Prototype
             }
             playerCargo.Clear();System.Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);
             LoseShipments("lost with the ship");
-            if(playerCredits>0){Log(ShipLog.Category.Warning,"Shipboard credits lost: "+playerCredits.ToString("N0")+" ₵.");playerCredits=0;}
+            if(playerCredits>0){Log(ShipLog.Category.Warning,"Shipboard credits lost: "+playerCredits.ToString("N0")+" ₵.");earnings.Record(EarningsKind.Destroyed,-playerCredits);playerCredits=0;}
             StopFlight();ClearCombatState();
             ShipExplosion(ship.position,activeShipDefinition.visualLength);
             ship.GetComponent<ShipSpriteRuntime>()?.SetShipVisible(false);
