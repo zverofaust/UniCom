@@ -34,3 +34,5 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 **IMPLEMENTED (source):** Every planet in a protostar system is a Protoplanet. Protostar systems generate no gas giants or moons. In neutron systems, rocky planets and moons draw only Class D (airless) or Class Y (extreme), and gas giants remain Class J. Both stellar types generate without jump bridges, colonies, stations (including Pirate Havens), UniCom Authority or local UniCom traffic bases. See [Art Direction](ArtDirection.md) for Protoplanet artwork.
 
 **APPROVED / IMPLEMENTED (source), #47; owner playtested:** an eligible host that passes the 50% settlement check takes a seeded 1,000-point development roll, weighted by ring in `RollColonyLevel` (GalaxyChunkPrototype.cs); a result can still be "no colony". First Sector uses the Core weights and Unity Prime stays L5. The Rim's L5 weight is meant to give about two L5 colonies in a 500-star galaxy.
+
+**APPROVED (owner, 2026-12-05), not built:** Bandit Outposts are not to behave like stations or Pirate Havens. They will be temporary, non-persistent spawns lasting hours or days, and do not appear on the Starmap.

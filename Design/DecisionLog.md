@@ -188,8 +188,10 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-04 (#42), owner revision after the first playtest: freight uses an unsellable abstract Cargo Shipment instead of real commodities (superseding the issue's sellable, replaceable cargo, and closing the sell-and-expire exploit); delivery is a Deliver Cargo button in a Job Board turn-in section instead of completing on docking; Abandon Job and a two-click Jettison Cargo button added. See [Missions](Missions.md).
 - 2026-12-04 (#42), owner's second revision: freight pay is a shown formula (28 ₵/m³ ±10% base, 0.01 ₵/SU travel, up to 25% hazard pay by destination Authority, rare Express premium behind Standing); colony development governs shipment size; jobs name no commodity. Supersedes the issue's pay by commodity and issuing-Authority size bias. Jettison is blocked while the R-Drive is engaged, allowed while spooling or on autopilot. See [Missions](Missions.md).
 - 2026-12-04 (#42), owner tuning: travel rate lowered from 0.01 to 0.002 ₵/SU; full hazard pay moved to Authority 2. The owner playtested the Job Board work and passed it.
+- 2026-12-05 (#45): per-type station checkboxes under the Starmap Stations filter. See [UserInterface](UserInterface.md).
 - 2026-12-05 (#46): freight mileage pay capped at 2,000 ₵ per job before premiums. See [Missions](Missions.md).
 - 2026-12-05 (#47): colony development odds rebalanced by ring on a 1,000-point roll, superseding the 100-point weights. Existing seeds develop differently. See [Galaxy](Galaxy.md).
 - 2026-12-05 (#51): R-Drive log wording revised and the spool line counts down live. See [Navigation](Navigation.md).
 - 2026-12-05 (#51), owner revision: the spool line is replaced by the engaged message instead of staying in the log.
+- 2026-12-05 (#45), owner revision: Bandit Outposts are to be temporary spawns and never appear on the Starmap.
 - 2026-12-05 (#46), owner revision: travel pay counts only distance beyond 250,000 SU, superseding pay from the first SU.
