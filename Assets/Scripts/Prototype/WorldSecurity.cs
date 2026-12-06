@@ -336,7 +336,7 @@ namespace UniCom.Prototype
             n.Incident=null;n.CombatOpponent=null;n.ModuleHostile=false;n.CombatAlert=false;n.ThreatUntil=0;n.Intent=CombatIntent.Routine;
             n.SecurityTravel=false;n.SecurityRoute=null;ClearCombatReaction(n);
             if(reacted){n.Path=null;StopNpcDrive(n);}
-            if(n.DedicatedResponder&&!n.HailRestrained)n.Retired=true;
+            if(n.DedicatedResponder&&!n.HailRestrained)BeginResponderDeparture(n);
         }
         private sealed class LocalSecurityAlert
         {

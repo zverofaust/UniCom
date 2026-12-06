@@ -48,8 +48,12 @@ namespace UniCom.Prototype
             {
                 var departing=departingEventShips[i];
                 float trackingRange=Mathf.Max(PlayerSensorRange,activationRange);
-                if(departing.EventUsedDrive && (departing.Position-observer).sqrMagnitude>trackingRange*trackingRange &&
-                    (departing.EventSystem<0 || SystemAt(departing.Position)!=departing.EventSystem))departing.Retired=true;
+                // Universal departure rule (#67): vanish once out of the player's sensor range,
+                // or 60 seconds after leaving the system, whichever comes first.
+                if(departing.DepartureLeftSystemAt<0&&SystemAt(departing.Position)<0)departing.DepartureLeftSystemAt=simulationTime;
+                bool outOfRange=departing.EventUsedDrive&&(departing.Position-observer).sqrMagnitude>trackingRange*trackingRange;
+                bool timedOut=departing.DepartureLeftSystemAt>=0&&simulationTime-departing.DepartureLeftSystemAt>=60.0;
+                if(outOfRange||timedOut)departing.Retired=true;
                 if(departing.Retired)departingEventShips.RemoveAt(i);
             }
             if(activeWorldEvent==null)
@@ -117,6 +121,16 @@ namespace UniCom.Prototype
             BeginEscape(n);
             n.ReactionReadyAt=-1f;n.CombatRecognized=true;
             if(n.EventExitBridge==null)departingEventShips.Add(n);
+        }
+
+        // Sends a finished UniCom responder away from the player by R-Drive; it despawns
+        // under the same rule as outlaw raiders instead of vanishing on the spot (#67).
+        private void BeginResponderDeparture(Npc n)
+        {
+            if(n.Retired||n.EventDeparting)return;
+            n.EventSystem=-1;
+            n.EventAnchor=trafficObserver;
+            BeginEventDeparture(n);
         }
 
         private void TryStartWorldEvent(Vector3 observer)

@@ -113,6 +113,7 @@ namespace UniCom.Prototype
             internal Npc PiracyShadowTarget;
             internal GalaxyChunkPrototype.Body EventExitBridge;
             internal int EventSystem;
+            internal double DepartureLeftSystemAt=-1;
             internal Vector3 EventAnchor;
             internal SecurityIncident Incident;
             internal bool DedicatedResponder,SecurityTravel,SecurityTracker;

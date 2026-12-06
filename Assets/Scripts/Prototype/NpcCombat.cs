@@ -189,7 +189,9 @@ namespace UniCom.Prototype
             float plannedSpool=Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(6));
             float spoolTravel=n.Relativistic?0f:n.Definition.maxSpeed*Mathf.Max(0f,plannedSpool-n.Spool);
             float clearance=FlightRoute.WellClearance(galaxy,n.Position,n.Position+delta);
-            bool safe=!galaxy.IsInGravityWell(n.Position)&&clearance>500f+plannedDrive*dt+plannedDrive*plannedDrive/1400f+spoolTravel;
+            // A departing ship in deep space never plans to stop, so it needs no braking distance (#67).
+            bool deepSpaceDeparture=n.EventDeparting&&!galaxy.IsInsideSolarSystem(n.Position);
+            bool safe=!galaxy.IsInGravityWell(n.Position)&&(deepSpaceDeparture?clearance>500f:clearance>500f+plannedDrive*dt+plannedDrive*plannedDrive/1400f+spoolTravel);
             if(!safe||n.Cooldown>0){
                 StopNpcDrive(n);
                 CombatMove(n,dir2*n.Definition.maxSpeed*n.PropulsionFactor,dt);return;
@@ -207,7 +209,7 @@ namespace UniCom.Prototype
                 : n.Definition.rdInSystemSpeed*n.DriveFactor;
             float spoolDuration=Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(n.DrivePower));
             float actualSpoolTravel=n.Relativistic?0f:cruise*Mathf.Max(0f,spoolDuration-n.Spool);
-            bool actualClear=clearance>500f+drive*dt+drive*drive/1400f+actualSpoolTravel;
+            bool actualClear=deepSpaceDeparture?clearance>500f+drive*dt:clearance>500f+drive*dt+drive*drive/1400f+actualSpoolTravel;
             if(n.Relativistic&&!actualClear){StopNpcDrive(n);CombatMove(n,dir2*cruise,dt);return;}
             if(!n.Relativistic){
                 bool preparing=actualClear&&!galaxy.IsInGravityWell(n.Position);
