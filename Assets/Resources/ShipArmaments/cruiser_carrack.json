@@ -45,7 +45,7 @@
                 }
             ],
             "bearing": -90.0,
-            "arc": 180.0,
+            "arc": 160.0,
             "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
@@ -69,7 +69,7 @@
                 }
             ],
             "bearing": -90.0,
-            "arc": 180.0,
+            "arc": 160.0,
             "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
@@ -93,7 +93,7 @@
                 }
             ],
             "bearing": -90.0,
-            "arc": 180.0,
+            "arc": 160.0,
             "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
@@ -117,7 +117,7 @@
                 }
             ],
             "bearing": 90.0,
-            "arc": 180.0,
+            "arc": 160.0,
             "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
@@ -141,7 +141,7 @@
                 }
             ],
             "bearing": 90.0,
-            "arc": 180.0,
+            "arc": 160.0,
             "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
@@ -165,7 +165,7 @@
                 }
             ],
             "bearing": 90.0,
-            "arc": 180.0,
+            "arc": 160.0,
             "traverse": 360.0,
             "salvoInterval": 0.10000000149011612,
             "usePivot": false,
