@@ -24,7 +24,7 @@ namespace UniCom.Prototype
             routePreviewOrigin=dockedStation;
             routePreviewDestination=destination;
             // The size of the minimized Starmap, beside the click and kept on screen.
-            float width=Mathf.Max(220f,Screen.width*HudWeights[0]),height=Mathf.Max(200f,HudHeight-23f);
+            float width=Mathf.Max(220f,Screen.width*HudRowWeights[0]),height=Mathf.Max(200f,HudHeight-23f);
             Vector2 pointer=mouse.position.ReadValue();
             float x=pointer.x+24f,y=Screen.height-pointer.y-height*.5f;
             if(x+width>Screen.width-4f)x=pointer.x-24f-width;

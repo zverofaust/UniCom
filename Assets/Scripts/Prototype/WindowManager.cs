@@ -5,14 +5,22 @@ namespace UniCom.Prototype
 {
     public sealed partial class SpaceMovementPrototype
     {
-        private readonly List<int> windowOrder=new List<int>{1,2,3,4,6,7,9,10,13,12,ReceiverMapWindow};
+        private readonly List<int> windowOrder=CreateWindowOrder();
         private int activeWindowInput,windowCapture=-1;
         private EventType windowEventType;
         private bool routingPointer;
+        private static List<int> CreateWindowOrder()
+        {
+            var order=new List<int>{1,2,3,4,6,7,9,10,13};
+            for(int panel=0;panel<HudPanelCount;panel++)order.Add(HudWindowBase+panel);
+            order.Add(ReceiverMapWindow);
+            return order;
+        }
+        private static bool IsHudWindow(int id)=>id>=HudWindowBase&&id<HudWindowBase+HudPanelCount;
         private bool WindowEligible(int id)
         {
+            if(IsHudWindow(id))return HudWindowEligible(id-HudWindowBase);
             if(id==13)return PlayerStatusCardVisible;
-            if(id==12)return shipInfoOpen&&UnifiedFlight;
             if(id==ReceiverMapWindow)return receiverMapOpen&&!sensorExpanded&&!starmapExpanded;
             if(UnifiedFlight)return false;
             if(sensorExpanded||starmapExpanded)return id==1&&starmapExpanded||id==2&&sensorExpanded;
@@ -22,17 +30,18 @@ namespace UniCom.Prototype
         private bool WindowVisible(int id)=>WindowEligible(id);
         private Rect WindowRect(int id)
         {
-            switch(id){case ReceiverMapWindow:return ReceiverMapRect();case 13:return PlayerStatusCardRect();case 12:return ShipInfoRect();case 11:return UnifiedHudRect();case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return WeaponPanelRect();default:return WindowBarRect();}
+            if(IsHudWindow(id))return HudPanelRect(id-HudWindowBase);
+            switch(id){case ReceiverMapWindow:return ReceiverMapRect();case 13:return PlayerStatusPortraitRect();case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return WeaponPanelRect();default:return new Rect(-100,-100,0,0);}
         }
         private void RaiseWindow(int id){if(windowOrder.Remove(id))windowOrder.Add(id);}
         private void DrawManagedWindow(int id)
         {
-            switch(id){case ReceiverMapWindow:DrawReceiverMapWindow();break;case 13:DrawPlayerStatusCard();break;case 12:DrawShipInfo();break;case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDirectionalCombat();break;}
-        }
-        private Rect WindowBarRect()
-        {
-            if(UnifiedFlight)return UnifiedHudRect();
-            return new Rect(-100,-100,0,0);
+            if(IsHudWindow(id))
+            {
+                DrawHudPanel(id-HudWindowBase);
+                return;
+            }
+            switch(id){case ReceiverMapWindow:DrawReceiverMapWindow();break;case 13:DrawPlayerStatusCard();break;case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDirectionalCombat();break;}
         }
         private void BeginWindowInput()
         {
@@ -40,6 +49,8 @@ namespace UniCom.Prototype
             routingPointer=e.isMouse||e.type==EventType.ScrollWheel;
             activeWindowInput=0;
             if(!routingPointer)return;
+            // Holding CTRL in flight gives weapon aiming priority: no window sees the pointer.
+            if(UnifiedFlight&&!IsDocked&&DirectionalManual&&windowCapture<0){activeWindowInput=0;return;}
             if(windowCapture>=0&&(e.type==EventType.MouseDrag||e.type==EventType.MouseUp))
             {activeWindowInput=windowCapture;return;}
             if(OverGlobalDevtools(e.mousePosition))activeWindowInput=5;
@@ -51,7 +62,6 @@ namespace UniCom.Prototype
                     int id=windowOrder[i];
                     if(WindowVisible(id)&&WindowRect(id).Contains(e.mousePosition)){activeWindowInput=id;break;}
                 }
-                if(activeWindowInput==0&&UnifiedFlight&&(UnifiedHudRect().Contains(e.mousePosition)||HudEditTab().Contains(e.mousePosition)||(hudEditing&&HudInputRect().Contains(e.mousePosition))))activeWindowInput=11;
             }
             if(e.type==EventType.MouseDown)
             {windowCapture=activeWindowInput;if(activeWindowInput!=13)RaiseWindow(activeWindowInput);}

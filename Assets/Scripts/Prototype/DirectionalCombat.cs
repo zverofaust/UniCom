@@ -311,7 +311,8 @@ namespace UniCom.Prototype
             var mouse=Mouse.current;if(freecamActive||mouse==null)return false;
             if(!mouse.leftButton.isPressed){directionalHudPress=false;return false;}
             Vector2 p=mouse.position.ReadValue();p.y=Screen.height-p.y;
-            bool blocked=WeaponPointerOverHud(p);
+            // Holding CTRL gives aiming priority: the interface is ignored by the cursor.
+            bool blocked=!DirectionalManual&&WeaponPointerOverHud(p);
             if(mouse.leftButton.wasPressedThisFrame&&blocked)directionalHudPress=true;
             return !blocked&&!directionalHudPress;
         }

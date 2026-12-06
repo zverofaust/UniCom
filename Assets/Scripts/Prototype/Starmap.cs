@@ -93,7 +93,14 @@ namespace UniCom.Prototype
         }
 
         private Rect StarmapPanelRect() => starmapExpanded ? ExpandedNavigationRect() :
-            (UnifiedFlight ? HudSection(0) : FloatingRect(starmapPosition, new Rect(14f, Screen.height - 272f, 220f, 258f)));
+            (UnifiedFlight ? HudSection(HudStarmap) : FloatingRect(starmapPosition, new Rect(14f, Screen.height - 272f, 220f, 258f)));
+
+        private void SetStarmapExpanded(bool expanded)
+        {
+            starmapExpanded = expanded;
+            starmapPanned=false;starmapPointerDown=false;starmapDragging=false;
+            if (expanded) { sensorExpanded = false; sensorPanned=false; sensorPointerDown=false; }
+        }
 
         private void DrawStarmapWindow()
         {
@@ -103,12 +110,19 @@ namespace UniCom.Prototype
             GUI.Box(panel, GUIContent.none);
             
             DrawStarmap(panel);
-            if (GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f),
-                starmapExpanded ? "↙" : "↗"))
+            // Expanded: arrow left of the X. Minimized: the arrow sits in the title row beside the window's X.
+            Rect arrow = starmapExpanded ? new Rect(panel.xMax - 58f, panel.y + 2f, 26f, 19f)
+                : new Rect(HudPanelRect(HudStarmap).xMax - 56f, HudPanelRect(HudStarmap).y + 2f, 26f, 19f);
+            if (GUI.Button(arrow, starmapExpanded ? "↙" : "↗"))
             {
-                starmapExpanded = !starmapExpanded;
-                starmapPanned=false;starmapPointerDown=false;starmapDragging=false;
-                if (starmapExpanded) { sensorExpanded = false; sensorPanned=false; sensorPointerDown=false; }
+                // The arrow shrinks the expanded Starmap to its window, or expands the window.
+                SetStarmapExpanded(!starmapExpanded);
+                if (!starmapExpanded) SetHudPanelOpen(HudStarmap, true);
+            }
+            if (starmapExpanded && GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f), "X"))
+            {
+                SetStarmapExpanded(false);
+                SetHudPanelOpen(HudStarmap, false);
             }
             if (starmapExpanded) DrawExpandedSelection(panel, false);
         }

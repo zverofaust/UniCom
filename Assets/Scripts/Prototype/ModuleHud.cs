@@ -604,14 +604,14 @@ namespace UniCom.Prototype
             if(Event.current.type!=EventType.Repaint)return;
             Vector2 mouse=Event.current.mousePosition;
             bool allowed=stationHoverCandidateNames!=null&&stationHoverCandidateNames.Length>0&&
-                !hudEditing&&!starmapDragging&&!starmapPointerDown&&!OverGlobalDevtools(mouse)&&!PlayerStatusContains(mouse);
+                !starmapDragging&&!starmapPointerDown&&!OverGlobalDevtools(mouse)&&!PlayerStatusContains(mouse);
             if(allowed)
             {
                 for(int i=windowOrder.Count-1;i>=0;i--)
                 {
                     int id=windowOrder[i];
                     if(!WindowVisible(id)||!WindowRect(id).Contains(mouse))continue;
-                    allowed=id==1;
+                    allowed=id==1||id==HudWindowBase+HudStarmap;
                     break;
                 }
             }
@@ -813,7 +813,13 @@ namespace UniCom.Prototype
                 y+=row;
             }
         }
-        private Rect ModulePanelRect(int index)=>HudSection(6+index);
+        // The three module slots share the Modules panel, side by side.
+        private Rect ModulePanelRect(int index)
+        {
+            Rect p=HudSection(HudModules);
+            float width=(p.width-(ModulePanelCount-1)*ModulePanelGap)/ModulePanelCount;
+            return new Rect(p.x+index*(width+ModulePanelGap),p.y,width,p.height);
+        }
         private float CargoScanChance(ModuleState s,WorldTraffic.Npc target)=>target==null?0f:Mathf.Clamp01(1f-.5f*Mathf.Clamp01(Vector3.Distance(ship.position,target.Position)/120f)+.05f*Mathf.Max(0,s.power-1));
         private bool ModuleTargetInRange(string id){
             if(id=="cargo_scanner")return selectedNpc!=null&&!selectedNpc.Retired&&selectedNpc.State!=WorldTraffic.State.Docked&&Vector3.Distance(ship.position,selectedNpc.Position)<=120f;

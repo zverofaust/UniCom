@@ -30,7 +30,7 @@ namespace UniCom.Prototype
         }
 
         private Rect SensorPanelRect() => sensorExpanded ? ExpandedNavigationRect() :
-            (UnifiedFlight ? HudSection(2) : FloatingRect(sensorPosition, new Rect(Screen.width - 234f, Screen.height - 272f, 220f, 258f)));
+            (UnifiedFlight ? HudSection(HudSensor) : FloatingRect(sensorPosition, new Rect(Screen.width - 234f, Screen.height - 272f, 220f, 258f)));
 
         private enum RadarFilter { Light, Medium, Large, Stations, Bridges, Outposts, Wrecks, UniCom, Civilian, Hostile, Unidentified, Planets, Moons, Stars, Small, Orbits, Range, Grid, Labels, Route, UnknownSignals, Anomalies, Transport, Freighter, GravityWells, PirateHavens }
         private const uint AllRadarFilters = (1u << ((int)RadarFilter.PirateHavens+1)) - 1u;

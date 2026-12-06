@@ -7,7 +7,6 @@ namespace UniCom.Prototype
     private static readonly string[] powerNames={"PROPULSION","SHIELDS","SENSORS","R-DRIVE","FIRE CONTROL"};
     private static readonly int[] allocatableSystems={0,1,3,4};
     private const int ReactorCapacity=ReactorRules.Capacity;
-    private int informationTab;
     private bool UnifiedFlight=>galaxyStarted&&!IsDocked&&!sensorExpanded&&!starmapExpanded;
     private float PowerFactor(int i)=>ReactorRules.Factor(systemPower[i]);
     private float ShieldDamageFactor=>ReactorRules.ShieldDamage(systemPower[1]);
@@ -22,210 +21,9 @@ namespace UniCom.Prototype
         if(i==1&&ship!=null){var d=ship.GetComponent<ShipDurability>();if(d!=null){d.RegenerationMultiplier=PowerFactor(1);d.ShieldDamageMultiplier=ShieldDamageFactor;}}
         if(i==3&&value<2&&(relativisticDriveEngaged||relativisticDriveCharging))DisengageRelativisticDrive();
     }
-    private float HudHeight=>Mathf.Min(228f,Screen.height*.32f*228f/250f);
-    private Rect UnifiedHudRect()=>new Rect(0,Screen.height-HudHeight,Screen.width,HudHeight);
-    private Rect HudEditTab()=>new Rect(0,UnifiedHudRect().y-23,38,23);
-    private Rect HudInputRect()=>new Rect(0,UnifiedHudRect().y-23,Screen.width,HudHeight+23);
-    private static readonly int[] DefaultHudOrder={0,1,5,9,2,4,3,6,7,8};
-    private static readonly float[] HudWeights={.1955f,.106f,.165f,.105f,.105f,.0885f,.07f,.07f,.07f,.025f};
-    private static readonly string[] HudNames={"Meta Info","Power Core","Sensor","Combat","Selection","Cargo","Module 1","Module 2","Module 3","HP"};
-    private int[] hudOrder;
-    private float[] hudWidths=(float[])HudWeights.Clone();
-    private static readonly float[] HudMin={.12f,.085f,.12f,.085f,.085f,.065f,.045f,.045f,.045f,.02f};
-    private static readonly float[] HudMax={.29f,.19f,.32f,.19f,.20f,.19f,.14f,.14f,.14f,.065f};
-    private int[] hudSessionOrder;
-    private float[] hudSessionWidths;
-    private int hudResize=-1,hudResizeEdge;
-    private float hudResizeStart;
-    private float[] hudResizeOriginal;
-    private int[] hudDragOriginal;
-    private bool hudEditing;
-    private int hudDragged=-1;
-    private void EnsureHudOrder()
-    {
-        if(hudOrder!=null)return;
-        hudOrder=(int[])DefaultHudOrder.Clone();
-        string[] saved=PlayerPrefs.GetString("UniCom.HudLayout.v2",PlayerPrefs.GetString("UniCom.HudLayout.v1","")).Split(',');
-        if(saved.Length==9||saved.Length==10){
-            var candidate=new System.Collections.Generic.List<int>();var seen=new bool[10];bool valid=true;
-            foreach(string item in saved){
-                if(!int.TryParse(item,out int id)||id<0||id>=saved.Length||seen[id]){valid=false;break;}
-                seen[id]=true;candidate.Add(id);
-            }
-            if(valid){if(saved.Length==9)candidate.Insert(candidate.IndexOf(2),9);hudOrder=candidate.ToArray();}
-        }
-        string[] widths=PlayerPrefs.GetString("UniCom.HudWidths.v2",PlayerPrefs.GetString("UniCom.HudWidths.v1","")).Split(',');
-        if(widths.Length==9||widths.Length==10)for(int i=0;i<widths.Length;i++)
-            if(float.TryParse(widths[i],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float v)&&!float.IsNaN(v)&&!float.IsInfinity(v))
-                hudWidths[i]=Mathf.Clamp(v-(widths.Length==9&&i==2?HudWeights[9]:0),HudMin[i],HudMax[i]);
-    }
-    private void SaveHudOrder()
-    {
-        PlayerPrefs.SetString("UniCom.HudLayout.v2",string.Join(",",hudOrder));
-        PlayerPrefs.SetString("UniCom.HudWidths.v2",string.Join(",",System.Array.ConvertAll(hudWidths,v=>v.ToString("R",System.Globalization.CultureInfo.InvariantCulture))));
-        PlayerPrefs.Save();
-    }
-    private float[] HudResolvedWidths()
-    {
-        var result=(float[])hudWidths.Clone();
-        float sum=0;
-        for(int i=0;i<result.Length;i++){result[i]=Mathf.Clamp(result[i],HudMin[i],HudMax[i]);sum+=result[i];}
-        float delta=1-sum,capacity=0;
-        for(int i=0;i<result.Length;i++)capacity+=delta>=0?HudMax[i]-result[i]:result[i]-HudMin[i];
-        if(capacity>.000001f)for(int i=0;i<result.Length;i++){
-            float room=delta>=0?HudMax[i]-result[i]:result[i]-HudMin[i];
-            result[i]+=delta*room/capacity;
-        }
-        return result;
-    }
-    private Rect HudFullPanel(int id)
-    {
-        EnsureHudOrder();Rect p=UnifiedHudRect();
-        var widths=HudResolvedWidths();
-        int index=System.Array.IndexOf(hudOrder,id);
-        float x=0;
-        for(int i=0;i<index;i++)x+=p.width*widths[hudOrder[i]];
-        return new Rect(x+3,p.y+1,Mathf.Max(1,p.width*widths[id]-6),p.height-4);
-    }
-    private void ResizeHudPanel(float mouseX)
-    {
-        int index=System.Array.IndexOf(hudOrder,hudResize);
-        int neighbor=index+hudResizeEdge;
-        if(neighbor<0||neighbor>=hudOrder.Length)return;
-        int other=hudOrder[neighbor];
-        float delta=(mouseX-hudResizeStart)*hudResizeEdge/Mathf.Max(1,Screen.width);
-        float low=Mathf.Max(HudMin[hudResize]-hudResizeOriginal[hudResize],hudResizeOriginal[other]-HudMax[other]);
-        float high=Mathf.Min(HudMax[hudResize]-hudResizeOriginal[hudResize],hudResizeOriginal[other]-HudMin[other]);
-        delta=Mathf.Clamp(delta,low,high);
-        hudWidths=(float[])hudResizeOriginal.Clone();
-        hudWidths[hudResize]+=delta;hudWidths[other]-=delta;
-    }
-    private bool HudEdgeMovable(int id,int edge)
-    {
-        int i=System.Array.IndexOf(hudOrder,id)+edge;
-        return i>=0&&i<hudOrder.Length;
-    }
-    private Rect HudSection(int i)
-    {
-        Rect p=HudFullPanel(i);
-        if(i==2||i==9)return new Rect(p.x,p.y+23,p.width,p.height-23);
-        if(i==0||i==1)return new Rect(p.x,p.y+23,p.width,p.height-23);
-        return p;
-    }
-    private Rect CompactSelectedRect()=>HudSection(4);
-    private void DrawHudGrip(Rect p,float radius,float gap,Color color)
-    {
-        for(int y=0;y<3;y++)for(int x=0;x<2;x++){
-            Vector2 c=p.center+new Vector2((x-.5f)*gap,(y-1)*gap);
-            // Small filled circles made of horizontal strips.
-            for(int dy=-Mathf.CeilToInt(radius);dy<=Mathf.CeilToInt(radius);dy++){
-                float half=Mathf.Sqrt(Mathf.Max(0,radius*radius-dy*dy));
-                if(half>0)DrawRadarLine(new Rect(c.x-half,c.y+dy,half*2,1),color);
-            }
-        }
-    }
-    private void HandleHudReorder()
-    {
-        Event e=Event.current;
-        if(!hudEditing)return;
-        if(e.type==EventType.MouseDown&&e.button==0){
-            foreach(int id in hudOrder){
-                Rect r=HudFullPanel(id);
-                if(e.mousePosition.y<r.y||e.mousePosition.y>r.yMax)continue;
-                int edge=Mathf.Abs(e.mousePosition.x-r.x)<=5?-1:Mathf.Abs(e.mousePosition.x-r.xMax)<=5?1:0;
-                if(edge!=0&&HudEdgeMovable(id,edge)){hudResize=id;hudResizeEdge=edge;hudResizeStart=e.mousePosition.x;hudResizeOriginal=HudResolvedWidths();e.Use();return;}
-            }
-            foreach(int id in hudOrder)if(HudFullPanel(id).Contains(e.mousePosition)){
-                hudDragged=id;hudDragOriginal=(int[])hudOrder.Clone();e.Use();break;
-            }
-        }else if(e.type==EventType.MouseDrag&&hudResize>=0){ResizeHudPanel(e.mousePosition.x);e.Use();
-        }else if(e.type==EventType.MouseUp&&hudResize>=0){hudResize=-1;hudResizeOriginal=null;e.Use();
-        }else if(e.type==EventType.MouseDrag&&hudDragged>=0){
-            Rect p=UnifiedHudRect();
-            if(p.Contains(e.mousePosition)){
-                var list=new System.Collections.Generic.List<int>(hudOrder);
-                int old=list.IndexOf(hudDragged);
-                int target=-1;
-                foreach(int id in hudOrder)if(id!=hudDragged&&HudFullPanel(id).Contains(e.mousePosition)){target=list.IndexOf(id);break;}
-                if(target>=0){
-                    list.RemoveAt(old);list.Insert(target,hudDragged);
-                    hudOrder=list.ToArray();
-                }
-            }
-            e.Use();
-        }else if(e.type==EventType.MouseUp&&hudDragged>=0){
-            if(!UnifiedHudRect().Contains(e.mousePosition))hudOrder=hudDragOriginal;
-            hudDragged=-1;hudDragOriginal=null;e.Use();
-        }
-    }
-    private void DrawUnifiedHud()
-    {
-        EnsureHudOrder();Rect p=UnifiedHudRect();hudTipText=null;DrawOpaqueDockingBackground(p);
-        if(GUI.Button(HudEditTab(),GUIContent.none)){
-            hudEditing=!hudEditing;hudDragged=-1;hudResize=-1;hudDragOriginal=null;
-            if(hudEditing){shipInfoOpen=false;hudSessionOrder=(int[])hudOrder.Clone();hudSessionWidths=(float[])hudWidths.Clone();}
-            else{SaveHudOrder();hudSessionOrder=null;hudSessionWidths=null;}
-        }
-        DrawHudGrip(HudEditTab(),2,6,hudEditing?new Color(.4f,.85f,1):Color.white);
-        if(hudEditing){
-            if(GUI.Button(new Rect(42,p.y-23,54,23),"Reset")){hudOrder=(int[])DefaultHudOrder.Clone();hudWidths=(float[])HudWeights.Clone();hudDragged=-1;hudResize=-1;}
-            Color oldColor=GUI.contentColor;GUI.contentColor=new Color(1,.25f,.25f);
-            bool cancel=GUI.Button(new Rect(100,p.y-23,28,23),"X");GUI.contentColor=oldColor;
-            if(cancel){hudOrder=hudSessionOrder;hudWidths=hudSessionWidths;hudEditing=false;hudDragged=-1;hudResize=-1;hudSessionOrder=null;hudSessionWidths=null;}
-            HandleHudReorder();
-        }
-        bool enabled=GUI.enabled;GUI.enabled=enabled&&!hudEditing;
-        Event e=Event.current;EventType previous=e.type;
-        if(hudEditing&&(e.isMouse||e.type==EventType.ScrollWheel))e.type=EventType.Ignore;
-        Rect left=HudSection(0);string[] tabs={"LOG","STARMAP","MISSIONS"};
-        for(int i=0;i<3;i++)if(GUI.Toggle(new Rect(left.x+i*left.width/3,p.y+1,left.width/3-2,22),informationTab==i,tabs[i],"Button"))informationTab=i;
-        if(informationTab==0)DrawShipLog();
-        else if(informationTab==1)DrawStarmapWindow();
-        else DrawMissionsPanel(left);
-        Rect reactor=HudSection(1);
-        if(GUI.Toggle(new Rect(reactor.x,p.y+1,reactor.width,22),shipInfoOpen,"Ship Info","Button")!=shipInfoOpen){shipInfoOpen=!shipInfoOpen;if(shipInfoOpen)RaiseWindow(12);}
-        DrawPowerPanel(reactor);
-        DrawCargoInventory();
-        DrawIntegrityBars();
-        DrawSensorWindow();
-        DrawDirectionalCombat();
-        DrawModuleHud();
-        DrawFloatingSelectedObject();
-        Rect nav=HudSection(2);
-        GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),"SPD "+velocity.magnitude.ToString("0.0")+" U/s");
-        GUI.Label(new Rect(nav.x,p.y+1,nav.width,22),autopilotActive||trackingNpc!=null?"AUTO: ON":"AUTO: OFF",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight});
-        GUI.enabled=enabled;
-        if(hudEditing){
-            e.type=previous;
-            foreach(int id in hudOrder){
-                Rect r=HudFullPanel(id);
-                DrawRadarLine(r,new Color(0,0,0,.78f));
-                if(id==hudDragged)GUI.Box(r,GUIContent.none);
-                foreach(int edge in new[]{-1,1}){
-                    float x=edge<0?r.x:r.xMax-2;
-                    bool movable=HudEdgeMovable(id,edge);
-                    DrawRadarLine(new Rect(x,r.y+2,2,r.height-4),movable?new Color(.35f,.8f,1,.9f):new Color(.35f,.45f,.5f,.5f));
-                }
-                var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=12,fontStyle=FontStyle.Bold,wordWrap=true};
-                GUI.Label(new Rect(r.x,r.center.y-55,r.width,30),HudNames[id],style);
-                DrawHudGrip(r,4,12,id==hudDragged?new Color(.4f,.85f,1):Color.white);
-            }
-        }else if(!string.IsNullOrEmpty(hudTipText))DrawHudTooltip(hudTipAnchor,hudTipText);
-        if(HudEditTab().Contains(Event.current.mousePosition))DrawHudTooltip(HudEditTab(),"Modify HUD");
-    }
-
-    private bool shipInfoOpen;
-    private Vector2? shipInfoPosition;
     private Vector2 shipInfoScroll;
     private string shipInfoSpriteId;
     private Sprite shipInfoSprite;
-    private Rect ShipInfoRect()
-    {
-        float top=PlayerStatusFullInset+8f;
-        float w=Mathf.Min(650,Screen.width-16),h=Mathf.Max(100,Mathf.Min(650,Screen.height-HudHeight-top-8));
-        Vector2 pos=shipInfoPosition??new Vector2((Screen.width-w)*.5f,top);
-        return new Rect(Mathf.Clamp(pos.x,0,Mathf.Max(0,Screen.width-w)),Mathf.Clamp(pos.y,top,Mathf.Max(top,Screen.height-HudHeight-h)),w,h);
-    }
     private static string InfoNumber(float value)=>value.ToString("0.##");
     private void InfoStat(float x,ref float y,float w,string label,string value,Color? comparison=null)
     {
@@ -356,16 +154,16 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(p.center.x,p.yMax-19,p.width*.5f,17),"New ship",new GUIStyle(style){normal={textColor=new Color(.35f,1f,.48f)}});
         }
     }
-    private void DrawShipInfo()
+    private void DrawShipInfo(Rect area)
     {
-        var d=activeShipDefinition;if(d==null)return;
-        Rect p=DragPanel(ShipInfoRect(),12,ref shipInfoPosition,36);
-        shipInfoPosition=p.position;p=ShipInfoRect();
-        DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
-        GUI.Label(new Rect(p.x+10,p.y+3,p.width-48,26),"SHIP INFO  |  "+d.displayName+"-class",new GUIStyle(GUI.skin.label){fontSize=16,fontStyle=FontStyle.Bold});
-        if(GUI.Button(new Rect(p.xMax-30,p.y+4,25,24),"X")){shipInfoOpen=false;return;}
-        if(infoBaseId!=d.id||infoBase==null){infoBaseId=d.id;infoBase=ShipDefinition.Resolve(d.id);}
-        DrawShipProfile(new Rect(p.x+8,p.y+34,p.width-16,p.height-42),ref shipInfoScroll,d,infoBase,false);
+        var d=activeShipDefinition;
+        if(d==null)return;
+        if(infoBaseId!=d.id||infoBase==null)
+        {
+            infoBaseId=d.id;
+            infoBase=ShipDefinition.Resolve(d.id);
+        }
+        DrawShipProfile(new Rect(area.x+6,area.y+4,area.width-12,area.height-4),ref shipInfoScroll,d,infoBase,false);
     }
     private void InfoProfileMeter(float x,ref float y,float w,string label,float current,float maximum,float reference,Color color,bool purchase)
     {
@@ -536,7 +334,7 @@ namespace UniCom.Prototype
     }
     private void DrawIntegrityBars()
     {
-        Rect b=HudSection(9);float column=Mathf.Max(1,(b.width-9)*.5f);
+        Rect b=HudSection(HudIntegrity);float column=Mathf.Max(1,(b.width-9)*.5f);
         DrawReadoutInset(b);
         if(playerDurability==null)return;
         float sh=playerDurability.Shields/Mathf.Max(1,playerDurability.MaxShields),hu=playerDurability.Hull/Mathf.Max(1,playerDurability.MaxHull);

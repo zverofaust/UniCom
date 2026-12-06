@@ -94,7 +94,7 @@ namespace UniCom.Prototype
 
         private Rect DragPanel(Rect panel, int id, ref Vector2? position, float reservedRight)
         {
-            if(UnifiedFlight&&id!=5&&id!=12)return panel;
+            if(UnifiedFlight&&id!=5)return panel;
             Event e = Event.current;
             Rect header = new Rect(panel.x, panel.y, panel.width - reservedRight, 32f);
             if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition) &&
@@ -263,7 +263,7 @@ namespace UniCom.Prototype
         private bool CargoInventoryVisible => galaxyStarted && transactionOrder==null && shipPurchase==null;
         private Rect CargoInventoryRect()
         {
-            if(UnifiedFlight)return HudSection(5);
+            if(UnifiedFlight)return HudSection(HudCargo);
             float height=128f+Mathf.Max(1,CargoRowCount())*20f;
             return FloatingRect(cargoInventoryPosition,new Rect(14f,14f,240f,height));
         }
@@ -313,7 +313,6 @@ namespace UniCom.Prototype
             }
             GUI.Label(new Rect(x,panel.yMax-46,w,20),"Volume: "+PlayerCargoUsed+" / "+PlayerCargoCapacity,right);
             DrawJettisonButton(new Rect(panel.x+5,panel.yMax-25,panel.width-10,22));
-            if(Event.current.isMouse && panel.Contains(Event.current.mousePosition))Event.current.Use();
         }
 
         private void OnGUI()
@@ -342,7 +341,7 @@ namespace UniCom.Prototype
             }
             if(worldTraffic!=null&&worldTraffic.PlayerWantedLevel>0){
                 var wantedStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=15};wantedStyle.normal.textColor=new Color(1f,.35f,.25f);
-                float top=UnifiedHudRect().y;
+                float top=Screen.height-HudHeight;
                 var pursuitStyle=new GUIStyle(wantedStyle){fontStyle=FontStyle.Italic,fontSize=11};
                 GUI.Label(new Rect(Screen.width*.5f-150,top-43,300,18),worldTraffic.PlayerPursuitStatus,pursuitStyle);
                 string wanted="WANTED LEVEL "+worldTraffic.PlayerWantedLevel;
@@ -356,7 +355,7 @@ namespace UniCom.Prototype
                 int seconds=worldTraffic.PlayerCrimeSuppressionSeconds(ship.position);
                 if(seconds>0)
                 {
-                    float top=UnifiedHudRect().y;
+                    float top=Screen.height-HudHeight;
                     var crimeStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=15};
                     crimeStyle.normal.textColor=new Color(1f,.72f,.25f);
                     const string crime="CRIME IN PROGRESS";
@@ -370,10 +369,11 @@ namespace UniCom.Prototype
             HandleRoutePreviewInput();
             BeginWindowInput();
             DrawRouted(0, DrawFlightHud);
-            if(UnifiedFlight)DrawRouted(11,DrawUnifiedHud);
+            if(UnifiedFlight)hudTipText=null;
             foreach(int id in windowOrder.ToArray())
                 if(WindowVisible(id))DrawRouted(id,()=>DrawManagedWindow(id));
             DrawStarmapStationHover();
+            if(UnifiedFlight)DrawHudTooltips();
             // IMGUI paints later controls over earlier controls within this OnGUI.
             // Input routing already gives Devtools priority over other windows.
             DrawRouted(5,DrawGlobalDevtools);
@@ -421,9 +421,8 @@ namespace UniCom.Prototype
             if(texture!=null)GUI.DrawTexture(rect,texture,ScaleMode.ScaleToFit,true);
             else GUI.Label(rect,"PILOT",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=11});
         }
-        // Fixed top HUD; the central location block uses two row heights.
+        // The portrait is fixed top left; the location block uses two row heights.
         private float PlayerStatusBarHeight=>Mathf.Clamp(Screen.height*.026f,19f,24f);
-        private Rect PlayerStatusCardRect()=>new Rect(0,0,Screen.width,PlayerStatusBarHeight);
         private Rect PlayerStatusPortraitRect()
         {
             float side=PlayerStatusBarHeight*4f;
@@ -435,10 +434,9 @@ namespace UniCom.Prototype
             return new Rect((Screen.width-width)*.5f,0,width,PlayerStatusBarHeight*2f);
         }
         private bool PlayerStatusCardVisible=>galaxyStarted&&ship!=null&&!playerWrecked&&!freecamActive&&!injectFundsOpen;
-        private float PlayerStatusTopInset=>PlayerStatusCardVisible?PlayerStatusBarHeight:0f;
         private float PlayerStatusFullInset=>PlayerStatusCardVisible?PlayerStatusBarHeight*2f:0f;
         private bool PlayerStatusContains(Vector2 point)=>PlayerStatusCardVisible&&
-            (PlayerStatusCardRect().Contains(point)||PlayerLocationRect().Contains(point)||PlayerStatusPortraitRect().Contains(point));
+            (PlayerStatusPortraitRect().Contains(point)||!UnifiedFlight&&PlayerLocationRect().Contains(point));
         private string PlayerAgeLabel()
         {
             long minutes=(long)System.Math.Max(0,marketTime/60d);
@@ -468,49 +466,38 @@ namespace UniCom.Prototype
         private void DrawPlayerStatusCard()
         {
             if(!PlayerStatusCardVisible)return;
-            int previousDepth=GUI.depth;GUI.depth=-50;
-            Rect p=PlayerStatusCardRect(),location=PlayerLocationRect();
-            DrawOpaqueDockingBackground(p);GUI.Box(p,GUIContent.none);
+            int previousDepth=GUI.depth;
+            GUI.depth=-50;
             Rect portrait=PlayerStatusPortraitRect();
-            DrawOpaqueDockingBackground(portrait);DrawPlayerPortrait(portrait);
+            DrawOpaqueDockingBackground(portrait);
+            DrawPlayerPortrait(portrait);
+            if(GUI.Button(portrait,GUIContent.none,GUIStyle.none))SetHudPanelOpen(HudPlayerInfo,!hudPanelOpen[HudPlayerInfo]);
+            if(portrait.Contains(Event.current.mousePosition))DrawHudTooltip(portrait,"Player Info");
+            if(!UnifiedFlight)DrawLocationStrip(PlayerLocationRect());
+            GUI.depth=previousDepth;
+        }
+        private void DrawLocationStrip(Rect location)
+        {
             int smallFont=Screen.width<1100?10:11,largeFont=Screen.width<1100?10:12;
             var caption=new GUIStyle(GUI.skin.label){fontSize=smallFont,alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip};
             caption.normal.textColor=new Color(.62f,.76f,.84f);
             var valueStyle=new GUIStyle(GUI.skin.label){fontSize=largeFont,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip};
-            float leftX=portrait.xMax+2f,leftWidth=Mathf.Max(0,location.xMin-leftX-2f);
-            float nameWidth=leftWidth*.40f,ageWidth=leftWidth*.30f;
-            DrawStatusCell(new Rect(leftX,2,nameWidth-2,p.height-4),"Pilot",pilotName,caption,new GUIStyle(valueStyle){fontStyle=FontStyle.Normal,richText=false});
-            DrawStatusCell(new Rect(leftX+nameWidth,2,ageWidth-2,p.height-4),"Age",PlayerAgeLabel(),caption,valueStyle);
-            DrawStatusCell(new Rect(leftX+nameWidth+ageWidth,2,leftWidth-nameWidth-ageWidth,p.height-4),"Standing",FederationStanding.ToString("+0.00;-0.00;0.00"),caption,valueStyle);
-
-            // Reserve the rightmost portion for the existing Devtools toggle.
-            float rightX=location.xMax+2f,rightWidth=Mathf.Max(0,GlobalDevtoolsButton.xMin-rightX-4f);
-            float bankWidth=rightWidth*.43f;
-            DrawStatusCell(new Rect(rightX,2,bankWidth-2,p.height-4),"CGB Balance",playerBankCredits.ToString("N0")+" ₵",caption,valueStyle);
-            int wanted=worldTraffic==null?0:worldTraffic.PlayerWantedLevel;
-            int alert=worldTraffic==null?0:worldTraffic.PlayerAlertLevel;
-            var status=new GUIStyle(valueStyle);
-            if(wanted>0)status.normal.textColor=new Color(1f,.35f,.25f);
-            DrawStatusCell(new Rect(rightX+bankWidth,2,rightWidth-bankWidth,p.height-4),"Wanted",
-                wanted>0?"Level "+wanted+" • "+WantedCountdown():alert>0?"Level "+alert+" • Outside jurisdiction":"None",caption,status);
-
             DrawOpaqueDockingBackground(location);GUI.Box(location,GUIContent.none);
             int system=CurrentMapSystem();
             string systemName=system>=0?galaxy.Stars[system].Name:"Interstellar space";
-            float rowHeight=p.height,authorityWidth=location.width*.23f,alertWidth=location.width*.27f;
-            DrawStatusCell(new Rect(location.x+3,3,location.width-authorityWidth-alertWidth-5,rowHeight-5),"Location",systemName,caption,valueStyle);
-            DrawStatusCell(new Rect(location.xMax-authorityWidth-alertWidth,3,authorityWidth-2,rowHeight-5),"Authority",system>=0?galaxy.Stars[system].UniComAuthority+"/10":"—",caption,valueStyle);
+            float rowHeight=PlayerStatusBarHeight,authorityWidth=location.width*.23f,alertWidth=location.width*.27f;
+            DrawStatusCell(new Rect(location.x+3,location.y+3,location.width-authorityWidth-alertWidth-5,rowHeight-5),"Location",systemName,caption,valueStyle);
+            DrawStatusCell(new Rect(location.xMax-authorityWidth-alertWidth,location.y+3,authorityWidth-2,rowHeight-5),"Authority",system>=0?galaxy.Stars[system].UniComAuthority+"/10":"—",caption,valueStyle);
             int localAlert=worldTraffic==null?0:worldTraffic.SystemSecurityAlert(system);
             var alertStyle=new GUIStyle(valueStyle);
             if(localAlert>0)alertStyle.normal.textColor=new Color(1f,.65f,.25f);
-            DrawStatusCell(new Rect(location.xMax-alertWidth,3,alertWidth-3,rowHeight-5),"Security Alert",system>=0?localAlert+"/5":"—",caption,alertStyle);
+            DrawStatusCell(new Rect(location.xMax-alertWidth,location.y+3,alertWidth-3,rowHeight-5),"Security Alert",system>=0?localAlert+"/5":"—",caption,alertStyle);
             var region=galaxy.GetRegion(ship.position);
             string rim=region==GalaxyChunkPrototype.GalacticRegion.FirstSector?"First Sector":region==GalaxyChunkPrototype.GalacticRegion.Core?"The Core":region==GalaxyChunkPrototype.GalacticRegion.Mids?"The Mids":"The Rim";
-            float column=(location.width-6)/3f,lowerY=rowHeight+1f;
+            float column=(location.width-6)/3f,lowerY=location.y+rowHeight+1f;
             DrawStatusCell(new Rect(location.x+3,lowerY,column-2,rowHeight-4),"Sector",galaxy.GetSector(ship.position).ToString("000"),caption,valueStyle);
             DrawStatusCell(new Rect(location.x+3+column,lowerY,column-2,rowHeight-4),"Rim",rim,caption,valueStyle);
             DrawStatusCell(new Rect(location.x+3+column*2,lowerY,column,rowHeight-4),"Quadrant",galaxy.QuadrantName(ship.position),caption,valueStyle);
-            GUI.depth=previousDepth;
         }
         private void DrawFlightHud()
         {
@@ -621,33 +608,35 @@ namespace UniCom.Prototype
 
         private bool SelectionMapPointer(Vector2 gui)
         {
-            if(OverGlobalDevtools(gui)||hudEditing||PlayerStatusContains(gui))return false;
-            // Respect the topmost floating window before considering a HUD map.
+            if(OverGlobalDevtools(gui)||PlayerStatusContains(gui))return false;
+            // Only the topmost window under the pointer counts.
             for(int i=windowOrder.Count-1;i>=0;i--){
                 int id=windowOrder[i];
                 if(!WindowVisible(id)||!WindowRect(id).Contains(gui))continue;
+                if(id==HudWindowBase+HudSensor)return !ProtostarSensorBlocked&&InsideMapEdge(SensorPanelRect(),gui);
+                if(id==HudWindowBase+HudStarmap)return InsideMapEdge(StarmapPanelRect(),gui);
                 return (id==1||id==2&&!ProtostarSensorBlocked)&&ExpandedRadarViewport(WindowRect(id)).Contains(gui);
             }
-            if(!UnifiedFlight)return false;
-            Rect sensor=SensorPanelRect(),star=StarmapPanelRect();
-            return !ProtostarSensorBlocked&&new Rect(sensor.x+3,sensor.y+3,Mathf.Max(0,sensor.width-6),Mathf.Max(0,sensor.height-6)).Contains(gui)||
-                informationTab==1&&new Rect(star.x+3,star.y+3,Mathf.Max(0,star.width-6),Mathf.Max(0,star.height-6)).Contains(gui);
+            return false;
         }
+
+        // A minimized map fills its panel apart from a thin border.
+        private static bool InsideMapEdge(Rect map,Vector2 gui)=>
+            new Rect(map.x+3,map.y+3,Mathf.Max(0,map.width-6),Mathf.Max(0,map.height-6)).Contains(gui);
 
         // Which of the two maps a SelectionMapPointer position is on.
         private bool PointerOnStarmap(Vector2 gui)
         {
             for(int i=windowOrder.Count-1;i>=0;i--){
                 int id=windowOrder[i];
-                if(WindowVisible(id)&&WindowRect(id).Contains(gui))return id==1;
+                if(WindowVisible(id)&&WindowRect(id).Contains(gui))return id==1||id==HudWindowBase+HudStarmap;
             }
-            return UnifiedFlight&&informationTab==1&&StarmapPanelRect().Contains(gui);
+            return false;
         }
-
         private bool SelectionWorldPointer(Vector2 gui)
         {
-            return !IsDocked&&!sensorExpanded&&!starmapExpanded&&!hudEditing&&
-                new Rect(0,PlayerStatusTopInset,Screen.width,Mathf.Max(0,Screen.height-HudHeight-PlayerStatusTopInset)).Contains(gui)&&
+            return !IsDocked&&!sensorExpanded&&!starmapExpanded&&
+                new Rect(0,0,Screen.width,Screen.height).Contains(gui)&&
                 !WeaponPointerOverHud(gui);
         }
 
@@ -685,8 +674,8 @@ namespace UniCom.Prototype
 
         private void DrawWorldDirectionIndicators()
         {
-            if(!UnifiedFlight||hudEditing||jumpTransitActive||viewCamera==null||ship==null||radarPixel==null)return;
-            Rect viewport=new Rect(0,PlayerStatusTopInset,Screen.width,Mathf.Max(0,Screen.height-HudHeight-PlayerStatusTopInset));
+            if(!UnifiedFlight||jumpTransitActive||viewCamera==null||ship==null||radarPixel==null)return;
+            Rect viewport=new Rect(0,0,Screen.width,Screen.height);
             if(viewport.width<80||viewport.height<80)return;
             BeginDirectionArrows();
             float rangeSquared=BaseSensorRange*BaseSensorRange;
@@ -767,12 +756,7 @@ namespace UniCom.Prototype
                 npc.Affiliation==WorldTraffic.Npc.Allegiance.Pirate&&FederationStanding>-5f));
         private bool WeaponPointerOverHud(Vector2 gui)
         {
-            if(WindowBarRect().Contains(gui)||OverGlobalDevtools(gui)||PlayerStatusContains(gui))return true;
-            if(UnifiedFlight){
-                if(HudEditTab().Contains(gui)||hudEditing&&HudInputRect().Contains(gui))return true;
-                for(int i=0;i<9;i++)if(HudSection(i).Contains(gui))return true;
-            }
-            if(SensorPanelRect().Contains(gui)||WeaponPanelRect().Contains(gui))return true;
+            if(OverGlobalDevtools(gui)||PlayerStatusContains(gui))return true;
             foreach(int id in windowOrder)if(WindowVisible(id)&&WindowRect(id).Contains(gui))return true;
             return devtoolsVisible&&selectedNavigationBody!=null&&new Rect(14,174,230,311).Contains(gui);
         }
@@ -783,7 +767,7 @@ namespace UniCom.Prototype
                 viewCamera == null || ship == null) return;
             Vector2 position = mouse.position.ReadValue();
             Vector2 gui = new Vector2(position.x, Screen.height - position.y);
-            bool blocked = WindowBarRect().Contains(gui) || OverGlobalDevtools(gui) || PlayerStatusContains(gui) || (UnifiedFlight && (HudEditTab().Contains(gui) || (hudEditing && HudInputRect().Contains(gui))));
+            bool blocked = OverGlobalDevtools(gui) || PlayerStatusContains(gui);
             foreach(int id in windowOrder)if(WindowVisible(id)&&WindowRect(id).Contains(gui))blocked=true;
 
             if (devtoolsVisible)

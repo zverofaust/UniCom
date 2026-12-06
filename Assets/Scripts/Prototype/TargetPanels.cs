@@ -76,7 +76,6 @@ namespace UniCom.Prototype
                 DrawSelectionActions(new Rect(info.x, info.yMax + 7f, info.width, 30f));
             }
             if(scroll)GUI.EndScrollView();
-            if (Event.current.isMouse && panel.Contains(Event.current.mousePosition)) Event.current.Use();
         }
 
         private void DrawObjectPortrait(Rect p,Sprite sprite)

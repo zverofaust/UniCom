@@ -49,11 +49,11 @@ namespace UniCom.Prototype
         }
         private Rect ShipLogRect()
         {
-            if(UnifiedFlight)return HudSection(0);
+            if(UnifiedFlight)return HudSection(HudLog);
             float w=Mathf.Min(shipLogSize.x,Screen.width),h=Mathf.Min(shipLogSize.y,Screen.height);
             return FloatingRect(shipLogPosition,new Rect(14,Mathf.Max(0,Screen.height-286-h),w,h));
         }
-        private bool OverShipLog(Vector2 point)=>galaxyStarted&&(WindowVisible(6)||(UnifiedFlight&&informationTab==0))&&(shipLogResizing||draggingPanel==6||ShipLogRect().Contains(point));
+        private bool OverShipLog(Vector2 point)=>galaxyStarted&&(WindowVisible(6)||UnifiedFlight)&&(shipLogResizing||draggingPanel==6||ShipLogRect().Contains(point));
         private static Color LogColor(ShipLog.Category kind)
         {
             switch(kind)
@@ -164,7 +164,7 @@ namespace UniCom.Prototype
                 if(UnifiedFlight)QueueHudTooltip(anchor,shipLogFilterNames[hoveredFilter]);
                 else DrawHudTooltip(anchor,shipLogFilterNames[hoveredFilter]);
             }
-            if((e.isMouse||e.type==EventType.ScrollWheel)&&panel.Contains(e.mousePosition))e.Use();
+            if(e.type==EventType.ScrollWheel&&panel.Contains(e.mousePosition))e.Use();
         }
         private void ScanSelectedCargo()
         {

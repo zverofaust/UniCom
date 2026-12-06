@@ -19,7 +19,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Starmap (window, zoom, pan, drawing, borders, Wanted shading, map clicks) | Starmap.cs; helpers it shares with the Sensor display are in SensorDisplay.cs |
 | Sensor display (window, filters, map drawing, interference, pan, map clicks) | Sensor.cs; NPC contacts on it are drawn by WorldTraffic.cs |
 | Target panels (selected ship, station, body, wreck; action buttons; info column of the expanded maps) | TargetPanels.cs; wreck and probe actions are also in ModuleHud.cs |
-| Ship follow, cargo window, player status card, world clicks and markers, panel dragging, shared map drawing helpers | SensorDisplay.cs (the name is historical) |
+| Ship follow, cargo window, portrait and location strip, world clicks and markers, docking window dragging, shared map drawing helpers | SensorDisplay.cs (the name is historical) |
 | Hail (surrender, takings, rumours) | Hail.cs; the buttons that open it and the check that closes it are in TargetPanels.cs |
 | Random encounters (handler, template, hail options) | Encounters.cs, EncounterShips.cs (shared ship behaviour); see [Encounters](Encounters.md) |
 | Distress calls (stranded hauler, UniCom sting, bandit trap) | AssistanceEvents.cs (encounters, part of the WorldTraffic class) |
@@ -31,7 +31,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Commodity and station type icons | CommodityIcons.cs, Assets/Resources/CommodityIcons |
 | Developer tools (remove for production) | Devtools.cs; freecam is still in SpaceMovementPrototype.cs. TeleportTo stays in SensorDisplay.cs because TransWarp uses it |
 | Saving (autosave, resume prompt, save file) | Saving.cs (game hook-up), SavingShip.cs (ship, cargo, position), SavingLaw.cs (Wanted, alerts, IFF), SavingWorld.cs (discovery, markets, cooldowns), SavingMissions.cs (jobs and job board offers), PilotSave.cs (saved data and file storage); see [Persistence](Persistence.md) |
-| HUD and windows | UnifiedHud.cs, ModuleHud.cs, WindowManager.cs |
+| HUD and windows | FloatingHud.cs (floating panels, launcher, Player Info), UnifiedHud.cs (reactor, integrity bars, ship profile; the name is historical), ModuleHud.cs, WindowManager.cs |
 | Galaxy generation | GalaxyChunkPrototype.cs, StationAllocation.cs (station types and Hub spread), JumpNetworkPrototype.cs, BodySizing.cs (gas giant moon classes, planet and moon sizes) |
 | Planet artwork | PlanetSurface.cs (materials), Assets/Shaders/PlanetSurface.cginc (spin and defocus), DiffuseSpriteShadow.cs (contact shadows and where ship shadows may fall) |
 | Ships and equipment | ShipDefinition.cs, ShipUpgrades.cs, ShipModules.cs, ModuleDefinition.cs |

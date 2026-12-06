@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private Material combatLineMaterial;
         private Vector2? weaponPanelPosition;
         private float PlayerFireRange=>systemPower[4]==0?0f:DirectionalRange;
-        private Rect WeaponPanelRect()=>UnifiedFlight?HudSection(3):FloatingRect(weaponPanelPosition,new Rect(Screen.width-326,Screen.height*.5f-155,312,334));
+        private Rect WeaponPanelRect()=>UnifiedFlight?HudSection(HudWeapons):FloatingRect(weaponPanelPosition,new Rect(Screen.width-326,Screen.height*.5f-155,312,334));
         private bool CombatTargetValid(WorldTraffic.Npc n)=>n!=null&&!n.Retired&&n.State!=WorldTraffic.State.Docked&&n.State!=WorldTraffic.State.Jumping&&!n.Relativistic&&n.Visual!=null&&n.Visual.gameObject.activeInHierarchy;
         private void InitCombatNpc(WorldTraffic.Npc n)
         {

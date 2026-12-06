@@ -61,7 +61,7 @@ namespace UniCom.Prototype
             float scroll = mouse.scroll.ReadValue().y;
             Vector2 pointer=mouse.position.ReadValue();
             Vector2 guiPointer=new Vector2(pointer.x,Screen.height-pointer.y);
-            bool overWindow=injectFundsOpen||OverGlobalDevtools(guiPointer)||WindowBarRect().Contains(guiPointer);
+            bool overWindow=injectFundsOpen||OverGlobalDevtools(guiPointer);
             foreach(int id in windowOrder)
                 if(WindowVisible(id)&&WindowRect(id).Contains(guiPointer)){overWindow=true;break;}
             if (!overWindow && !sensorExpanded && !starmapExpanded && Mathf.Abs(scroll) > 0.01f)
@@ -94,7 +94,6 @@ namespace UniCom.Prototype
             Vector3 target = ship.position - viewCamera.transform.forward * 1200f;
             // Hard lock to the ship. A smoothed camera falls hundreds of units behind
             // at relativistic speeds and introduces Update/FixedUpdate jitter.
-            if(UnifiedFlight&&viewCamera.orthographic)target-=viewCamera.transform.up*(viewCamera.orthographicSize*(HudHeight-PlayerStatusTopInset)/Mathf.Max(1,Screen.height));
             // Smooth only the local look-ahead offset, never the ship-follow
             // position itself. This preserves the existing hard follow at speed.
             viewCamera.transform.position = target + UpdateCombatCameraPan();
@@ -108,7 +107,7 @@ namespace UniCom.Prototype
                 Application.isFocused && !freecamActive && !stationManeuverActive &&
                 !jumpTransitActive && !relativisticDriveEngaged &&
                 !relativisticDriveCharging && !playerWrecked && !lifepodActive &&
-                !hudEditing && !injectFundsOpen && directionalPlayer != null &&
+                !injectFundsOpen && directionalPlayer != null &&
                 worldTraffic != null && playerDurability != null && !playerDurability.IsDestroyed;
 
             // Freecam bypasses PositionCamera in LateUpdate; discard an old offset
@@ -121,8 +120,7 @@ namespace UniCom.Prototype
 
             float height = Mathf.Max(1f, Screen.height);
             float width = Mathf.Max(1f, Screen.width);
-            float playableTop=height-PlayerStatusTopInset;
-            float playableHeight = Mathf.Max(1f, playableTop - HudHeight);
+            float playableHeight = height;
             var mouse = Mouse.current;
             bool aiming = DirectionalManual && mouse != null;
             Vector2 desired = Vector2.zero;
@@ -133,14 +131,14 @@ namespace UniCom.Prototype
                 // Do not introduce a new pan when the cursor is over HUD controls.
                 // Hold the existing offset until the cursor returns to the world.
                 if (pointer.x < 0f || pointer.x > width ||
-                    pointer.y < HudHeight || pointer.y > playableTop ||
-                    WeaponPointerOverHud(gui))
+                    pointer.y < 0f || pointer.y > height ||
+                    (!DirectionalManual && WeaponPointerOverHud(gui)))
                     desired = combatCameraPan;
                 else
                 {
                     Vector2 normalized = new Vector2(
                         (pointer.x - width * .5f) / (width * .5f),
-                        (pointer.y - (HudHeight + playableHeight * .5f)) / (playableHeight * .5f));
+                        (pointer.y - playableHeight * .5f) / (playableHeight * .5f));
                     // Each axis starts independently at its corresponding viewport edge.
                     Vector2 edge=new Vector2(
                         Mathf.Sign(normalized.x)*Mathf.InverseLerp(CombatCameraEdgeThreshold,1f,Mathf.Abs(normalized.x)),
