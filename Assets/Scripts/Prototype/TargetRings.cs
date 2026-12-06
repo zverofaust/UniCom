@@ -9,6 +9,9 @@ namespace UniCom.Prototype
     {
         private static readonly Color HostileBracketColor=new Color(.58f,.07f,.07f,.95f);
         private static readonly Color SelectedHostileBracketColor=new Color(1f,.2f,.2f,1f);
+        // Hostile but not yet aggressive to the player (#73): orange until it fires on you or you fire on it.
+        private static readonly Color WaryBracketColor=new Color(.85f,.42f,.04f,.95f);
+        private static readonly Color SelectedWaryBracketColor=new Color(1f,.62f,.1f,1f);
         private static readonly Color LockRingColor=new Color(1f,.86f,.15f,.9f);
         private readonly List<MeshFilter> targetRings=new List<MeshFilter>();
         private readonly Dictionary<WorldTraffic.Npc,float> lockRingProgress=new Dictionary<WorldTraffic.Npc,float>();
@@ -32,6 +35,16 @@ namespace UniCom.Prototype
             return Mathf.Clamp(Mathf.Abs(edge.x-screen.x)+8f,12f,1000f);
         }
 
+        // The colour shows the threat the ship poses now, not its stance (see NpcStance.cs):
+        // red while Aggressive and still coming at the player, orange otherwise, including an
+        // Aggressive ship that is fleeing. It goes back to red if it turns on the player again.
+        private bool SensorAggressive(WorldTraffic.Npc n)=>
+            StanceOf(n)==NpcStance.Aggressive&&n.Intent!=WorldTraffic.CombatIntent.Escape;
+
+        private Color HostileTint(WorldTraffic.Npc npc,bool selected)=>SensorAggressive(npc)
+            ?(selected?SelectedHostileBracketColor:HostileBracketColor)
+            :(selected?SelectedWaryBracketColor:WaryBracketColor);
+
         // Unselected hostiles only; the selected ship's brackets come from the selection indicator.
         private void DrawHostileBrackets()
         {
@@ -44,7 +57,7 @@ namespace UniCom.Prototype
                 if((n.Visual.position-ship.position).sqrMagnitude>rangeSquared)continue;
                 Vector3 p=viewCamera.WorldToScreenPoint(n.Visual.position);
                 if(p.z<=0f)continue;
-                DrawSelectionCorners(p.x,Screen.height-p.y,ShipBracketHalf(n,p),HostileBracketColor);
+                DrawSelectionCorners(p.x,Screen.height-p.y,ShipBracketHalf(n,p),HostileTint(n,false));
             }
         }
 

@@ -524,7 +524,7 @@ namespace UniCom.Prototype
                 if (selectedNpc.Visual == null) return;
                 Vector3 p = viewCamera.WorldToScreenPoint(selectedNpc.Visual.position);
                 if (p.z <= 0f) return;
-                Color? tint = SensorHostile(selectedNpc) ? SelectedHostileBracketColor : (Color?)null;
+                Color? tint = SensorHostile(selectedNpc) ? HostileTint(selectedNpc,true) : (Color?)null;
                 DrawSelectionCorners(p.x, Screen.height - p.y, ShipBracketHalf(selectedNpc, p), tint);
                 return;
             }
@@ -685,12 +685,12 @@ namespace UniCom.Prototype
                     Vector3 point=NpcPosition(npc);
                     if((point-ship.position).sqrMagnitude>rangeSquared)continue;
                     if(npc==selectedNpc)continue;
-                    DrawOffscreenChevron(viewport,point,npc.Definition.visualLength*.5f,HostileBracketColor,npc);
+                    DrawOffscreenChevron(viewport,point,npc.Definition.visualLength*.5f,HostileTint(npc,false),npc);
                 }
             if(selectedRecoverable!=null)DrawOffscreenChevron(viewport,selectedRecoverable.position,0f,Color.white);
             else if(ShipContactAvailable(selectedNpc)&&worldTraffic!=null)
                 // One arrow, coloured like the corner brackets: bright red when hostile.
-                DrawOffscreenChevron(viewport,NpcPosition(selectedNpc),selectedNpc.Definition.visualLength*.5f,SensorHostile(selectedNpc)?SelectedHostileBracketColor:Color.white,selectedNpc);
+                DrawOffscreenChevron(viewport,NpcPosition(selectedNpc),selectedNpc.Definition.visualLength*.5f,SensorHostile(selectedNpc)?HostileTint(selectedNpc,true):Color.white,selectedNpc);
             else if(selectedNavigationBody!=null)
                 DrawOffscreenChevron(viewport,selectedNavigationBody.Position,selectedNavigationBody.Radius,Color.white);
         }
@@ -751,9 +751,7 @@ namespace UniCom.Prototype
 
         // Process clicks in Update, not IMGUI: IMGUI clickCount and event consumption
         // can differ between layouts and can silently discard clicks.
-        private bool SensorHostile(WorldTraffic.Npc npc)=>npc.EventOutlaw||engagedNpcs.Contains(npc)||npc.TestAggressive||npc.ModuleHostile||
-            (!npc.TestEnemy&&(npc.Affiliation==WorldTraffic.Npc.Allegiance.Bandit||
-                npc.Affiliation==WorldTraffic.Npc.Allegiance.Pirate&&FederationStanding>-5f));
+        private bool SensorHostile(WorldTraffic.Npc npc)=>StanceOf(npc)!=NpcStance.Neutral;
         private bool WeaponPointerOverHud(Vector2 gui)
         {
             if(OverGlobalDevtools(gui)||PlayerStatusContains(gui))return true;

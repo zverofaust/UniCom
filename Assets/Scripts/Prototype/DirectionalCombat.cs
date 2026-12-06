@@ -371,7 +371,7 @@ namespace UniCom.Prototype
                 var opponent=n.CombatOpponent;
                 bool npcTarget=WorldTraffic.ContactAvailable(opponent);
                 var stationTarget=WorldTraffic.RaidStationTarget(n);
-                bool playerTarget=!npcTarget&&available&&(n.EventParticipant?n.RaidRetaliates:engagedNpcs.Contains(n)||n.TestAggressive||n.ModuleHostile)&&(!ModuleActive("cloak")||Vector3.Distance(n.Position,ship.position)<=25f);
+                bool playerTarget=!npcTarget&&available&&NpcTargetsPlayer(n)&&(!ModuleActive("cloak")||Vector3.Distance(n.Position,ship.position)<=25f);
                 bool attack=n.CanRespondToCombat&&(npcTarget&&CombatTargetValid(opponent)||playerTarget||stationTarget!=null)&&n.Intent!=WorldTraffic.CombatIntent.Escape&&(n.Incident==null||n.Incident.Contact);
                 if(!attack&&!directionalNpcBatteries.ContainsKey(n))continue;
                 if(!directionalNpcBatteries.TryGetValue(n,out var battery)){battery=new DirectionalBattery(n.Definition.id);directionalNpcBatteries[n]=battery;}
@@ -444,7 +444,7 @@ namespace UniCom.Prototype
                     if(!beam||Time.time>=shot.impactFxAt){WeaponImpactFx(shot.kind,end,-shot.direction,shot.line.startColor);shot.impactFxAt=Time.time+.10f;}
                     if(hit!=null){
                         if(shot.owner==null){
-                            bool newlyEngaged=engagedNpcs.Add(hit);
+                            bool newlyEngaged=ProvokeNpc(hit);
                             if(newlyEngaged){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.TestEnemy)hit.TestAggressive=true;}
                             if(damage>0&&worldTraffic.ReportPlayerAssault(hit,ship.position,out var witness))Log(ShipLog.Category.Warning,witness.Authority+" "+witness.Definition.displayName+" witnessed an unlawful attack ("+Vector3.Distance(ship.position,witness.Position).ToString("0")+" SU). Wanted status applied.");
                         }

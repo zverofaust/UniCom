@@ -110,6 +110,8 @@ namespace UniCom.Prototype
             internal bool RaidRetaliates,EventParticipant,EventOutlaw,EventDeparting,EventUsedDrive;
             internal bool EventScriptedCombat,PiracyScanning,PiracyHolding;
             internal bool BattleShotFired;
+            // Latched once this ship has turned on the player; cleared only by surrender (see NpcStance.cs).
+            internal bool AggressiveToPlayer;
             internal Npc PiracyShadowTarget;
             internal GalaxyChunkPrototype.Body EventExitBridge;
             internal int EventSystem;
