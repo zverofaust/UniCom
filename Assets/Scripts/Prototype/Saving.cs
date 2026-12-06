@@ -14,7 +14,6 @@ namespace UniCom.Prototype
         private SaveProblem saveProblem;
         private bool savedShipMissing;
         private string savedPilotError="";
-        private bool newPilotChosen;
         private bool autosaveActive;
         private float nextAutosave;
         private bool saveFailureReported;
@@ -36,30 +35,6 @@ namespace UniCom.Prototype
             }
         }
 
-        // Shown before galaxy setup when a save file exists. Returns false when setup should be drawn.
-        private bool DrawSavedPilotPrompt()
-        {
-            if(!savedPilotChecked)CheckSavedPilot();
-            bool nothingToShow=savedPilot==null&&saveProblem==SaveProblem.None;
-            if(nothingToShow||newPilotChosen)return false;
-            float width=Mathf.Min(480f,Screen.width-24f);
-            var panel=new Rect((Screen.width-width)*.5f,Mathf.Max(12f,(Screen.height-290f)*.5f),width,290f);
-            GUI.Box(panel,"UNICOM | SAVED PILOT");
-            float x=panel.x+18f;
-            float inner=width-36f;
-            var note=new GUIStyle(GUI.skin.label){wordWrap=true,fontSize=11};
-            if(savedPilot!=null)DrawSavedPilotSummary(x,panel.y,inner);
-            GUI.Label(new Rect(x,panel.y+126f,inner,102f),SavedPilotNote(),note);
-            float half=(inner-8f)*.5f;
-            bool canContinue=savedPilot!=null&&!savedShipMissing;
-            bool previousEnabled=GUI.enabled;
-            GUI.enabled=previousEnabled&&canContinue;
-            if(GUI.Button(new Rect(x,panel.y+236f,half,36f),"CONTINUE"))ContinueSavedPilot();
-            GUI.enabled=previousEnabled;
-            if(GUI.Button(new Rect(x+half+8f,panel.y+236f,half,36f),"NEW PILOT"))ChooseNewPilot();
-            return true;
-        }
-
         private void CheckSavedPilot()
         {
             savedPilotChecked=true;
@@ -71,15 +46,6 @@ namespace UniCom.Prototype
             if(savedShipMissing)Debug.LogWarning("UniCom: saved ship '"+savedPilot.shipState.shipId+"' is not available.");
         }
 
-        private void DrawSavedPilotSummary(float x,float top,float inner)
-        {
-            var plain=new GUIStyle(GUI.skin.label){richText=false};
-            GUI.Label(new Rect(x,top+34f,inner,22f),savedPilot.pilotName,plain);
-            GUI.Label(new Rect(x,top+56f,inner,22f),"Shipboard credits: "+savedPilot.shipCredits.ToString("N0")+" ₵    CGB: "+savedPilot.bankCredits.ToString("N0")+" ₵");
-            GUI.Label(new Rect(x,top+78f,inner,22f),"Standing: "+(savedPilot.standingHundredths/100f).ToString("0.00"));
-            GUI.Label(new Rect(x,top+100f,inner,22f),"Galaxy: "+savedPilot.starCount+" systems, seed "+savedPilot.galaxySeed);
-        }
-
         private string SavedPilotNote()
         {
             if(savedPilotError.Length>0)return savedPilotError;
@@ -87,7 +53,7 @@ namespace UniCom.Prototype
             if(savedShipMissing)
             {
                 return "This pilot's ship ("+savedPilot.shipState.shipId+") is not available in this version of the game, so it cannot be continued. "
-                    +"NEW PILOT keeps a copy of this pilot first."+leaveAlone;
+                    +"New Game keeps a copy of this pilot first."+leaveAlone;
             }
             if(saveProblem==SaveProblem.None)return "Starting a new pilot replaces this one.";
             string reason=saveProblem==SaveProblem.NewerVersion
@@ -97,14 +63,15 @@ namespace UniCom.Prototype
             return reason+choice+" The file is copied aside before anything new is written."+leaveAlone;
         }
 
-        private void ChooseNewPilot()
+        // Returns false when the old pilot could not be copied aside, so New Game must not go ahead.
+        private bool ChooseNewPilot()
         {
             if(savedShipMissing&&!TryKeepSavedPilot(out string failure))
             {
                 savedPilotError="A copy of this pilot could not be made, so nothing has been changed. "+failure;
-                return;
+                return false;
             }
-            newPilotChosen=true;
+            return true;
         }
 
         private bool TryKeepSavedPilot(out string failure)

@@ -6,6 +6,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Topic | Files |
 |---|---|
 | Startup, flight, main loop | SpaceMovementPrototype.cs |
+| Main menu (Continue, New Game, Exit, New Galaxy Options, version text) | MainMenu.cs; art and font copies in Assets/Resources/MainMenu and Assets/Resources/Fonts; texture import settings in Assets/Editor/MainMenuImportSettings.cs |
 | Combat | DirectionalCombat.cs (mounts, aiming, shots), ShipCombat.cs (shared state, per-frame update, NPC damage), ShipDestruction.cs (destruction, recovery, explosions), ShipDurability.cs, WeaponDefinition.cs, WeaponMagazine.cs, ShipArmament.cs, WeaponEffects.cs, WeaponAudio.cs |
 | NPC ship data, traffic population, UniCom fleets, scans, hail surrender, test spawns, visuals | WorldTraffic.cs |
 | NPC combat (threat reactions, escape, security pursuit, attack flying) | NpcCombat.cs, NpcStrafing.cs (combat positioning) (part of the WorldTraffic class) |

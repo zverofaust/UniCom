@@ -328,7 +328,7 @@ namespace UniCom.Prototype
             if(freecamActive)return;
             if (!galaxyStarted)
             {
-                if(!DrawSavedPilotPrompt())DrawGalaxySetup();
+                DrawMainMenu();
                 return;
             }
             GUI.color = Color.white;
