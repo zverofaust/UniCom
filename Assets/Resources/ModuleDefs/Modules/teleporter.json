@@ -2,7 +2,7 @@
   "id": "teleporter",
   "name": "Ship-to-Ship Teleporter",
   "slots": 1,
-  "price": 25000,
+  "price": 225000,
   "minColony": 3,
   "stationType": "ResearchOutpost",
   "compatibleClasses": [],

@@ -2,7 +2,7 @@
   "id": "radiation",
   "name": "Radiation Dampener",
   "slots": 1,
-  "price": 18000,
+  "price": 68000,
   "minColony": 2,
   "stationType": "ResearchOutpost",
   "compatibleClasses": [],

@@ -2,7 +2,7 @@
   "id": "jammer",
   "name": "Scan Blocker",
   "slots": 1,
-  "price": 30000,
+  "price": 66000,
   "minColony": 3,
   "stationType": "HighTechManufacturingFacility",
   "compatibleClasses": [],

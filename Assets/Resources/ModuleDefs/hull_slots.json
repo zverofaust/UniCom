@@ -139,6 +139,10 @@
     {
       "id": "battleship_dreadnought",
       "slots": 3
+    },
+    {
+      "id": "interdictor",
+      "slots": 3
     }
   ]
 }

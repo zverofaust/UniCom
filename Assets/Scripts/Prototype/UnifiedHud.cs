@@ -261,7 +261,9 @@ namespace UniCom.Prototype
                 if(Event.current.type==EventType.MouseDown&&Event.current.button==0&&group.Contains(Event.current.mousePosition)){
                     selectedModuleSlot=i;selectedShopModule=null;moduleScroll=Vector2.zero;Event.current.Use();
                 }
-                if(module!=null){
+                if(module!=null&&d.IsBuiltInModule(module.id)){
+                    GUI.Label(new Rect(group.x,cy+side/2+2,group.width,20),"Built-in",label);
+                }else if(module!=null){
                     float bw=Mathf.Min(100,group.width);
                     if(GUI.Button(new Rect(mid-bw/2,cy+side/2+2,bw,20),"Uninstall")){pendingModule=module;pendingModuleRemoval=true;}
                 }

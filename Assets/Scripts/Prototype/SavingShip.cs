@@ -135,6 +135,7 @@ namespace UniCom.Prototype
             definition.upgradeInvestment=save.upgradeInvestment;
             definition.installedModules=save.modules==null?new string[0]:(string[])save.modules.Clone();
             definition.moduleInvestment=save.moduleInvestment;
+            definition.NormalizeInstalledModules();
             ApplyPurchasedUpgrades(definition,factory);
         }
 

@@ -1,7 +1,7 @@
 {
   "id": "mining",
   "name": "Mining Rig",
-  "slots": 2,
+  "slots": 1,
   "price": 22000,
   "minColony": 2,
   "stationType": "MiningStation",

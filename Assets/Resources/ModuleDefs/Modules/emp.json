@@ -2,7 +2,7 @@
   "id": "emp",
   "name": "EMP Pulse Generator",
   "slots": 2,
-  "price": 90000,
+  "price": 120000,
   "minColony": 4,
   "stationType": "Shipyard",
   "compatibleClasses": [

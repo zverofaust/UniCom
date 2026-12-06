@@ -2,7 +2,7 @@
   "id": "transwarp",
   "name": "TransWarp Drive",
   "slots": 2,
-  "price": 250000,
+  "price": 300000,
   "minColony": 4,
   "stationType": "Shipyard",
   "compatibleClasses": [

@@ -2,7 +2,7 @@
   "id": "repair",
   "name": "Self-Repair System",
   "slots": 2,
-  "price": 55000,
+  "price": 85000,
   "minColony": 3,
   "stationType": "Shipyard",
   "compatibleClasses": [

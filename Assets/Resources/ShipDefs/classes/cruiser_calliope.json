@@ -14,5 +14,6 @@
   "brakingThrust": 2061,
   "rdInSystemSpeed": 385,
   "rdInterstellarMultiplier": 23.35,
-  "fireControlCapacity": 225
+  "fireControlCapacity": 225,
+  "builtInModules": ["transwarp"]
 }

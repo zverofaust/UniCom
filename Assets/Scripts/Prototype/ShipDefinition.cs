@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace UniCom.Prototype
@@ -35,7 +37,29 @@ namespace UniCom.Prototype
         public float cargoCapacity = 0f;
         public int auxiliarySlots = 0;
         public string[] installedModules = new string[0];
+        // Modules the hull is built with (#74). They always sit in the first slots and cannot be uninstalled;
+        // a fresh Resolve starts with them, so they never carry over to another ship.
+        public string[] builtInModules = new string[0];
         public long moduleInvestment;
+        public bool IsBuiltInModule(string moduleId)=>builtInModules!=null&&Array.IndexOf(builtInModules,moduleId)>=0;
+        // Used after loading a save: puts the built-in modules back and drops modules that no longer exist
+        // or no longer fit this hull (for example Boarding Pods, or the Dreadnought's Interdictor Generator).
+        public void NormalizeInstalledModules()
+        {
+            var catalogue=ModuleDefinition.Catalogue;
+            var result=new List<string>();int used=0;
+            foreach(string id in builtInModules){var m=catalogue.FirstOrDefault(a=>a.id==id);if(m==null||result.Contains(id))continue;result.Add(id);used+=m.slots;}
+            bool dropped=false;long paid=0;
+            foreach(string id in installedModules??new string[0])
+            {
+                if(result.Contains(id))continue;
+                var m=catalogue.FirstOrDefault(a=>a.id==id);
+                if(m==null||!m.Compatible(this)||used+m.slots>auxiliarySlots){dropped=true;continue;}
+                result.Add(id);used+=m.slots;paid+=m.price;
+            }
+            installedModules=result.ToArray();
+            if(dropped)moduleInvestment=Math.Min(moduleInvestment,paid);
+        }
         public int fireControlCapacity=-1;
         public float FireControlRange
         {
@@ -77,6 +101,8 @@ namespace UniCom.Prototype
             string baseId=unicom ? id.Substring(0,id.Length-7) : id;
             string[] parts = baseId.Split('_');
             string type = parts.Length > 1 ? parts[0] : "shuttle";
+            // The Interdictor's art is named without a type prefix; it is a heavy (Battleship-role) hull (#75).
+            if(baseId=="interdictor")type="battleship";
             // Type-level baseline; authored type/class JSON can override these
             // values for specialist courier, interceptor or capital hulls.
             switch(type)
@@ -96,6 +122,7 @@ namespace UniCom.Prototype
             if (classAsset != null) JsonUtility.FromJsonOverwrite(classAsset.text, def);
             def.id = id;
             def.auxiliarySlots = ModuleDefinition.SlotsFor(baseId);
+            def.installedModules = (string[])def.builtInModules.Clone();
             // A legacy "dreadnought" ID prefix still means the Battleship role.
             def.shipType = type == "dreadnought" ? "battleship" : type;
             if (classAsset == null) def.displayName = parts.Length > 1 ? ToTitle(baseId.Substring(type.Length + 1)) : ToTitle(id);
