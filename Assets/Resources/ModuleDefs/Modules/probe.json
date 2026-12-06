@@ -1,7 +1,7 @@
 {
   "id": "probe",
   "name": "Probe Launcher",
-  "slots": 2,
+  "slots": 1,
   "price": 40000,
   "minColony": 3,
   "stationType": "ResearchOutpost",
@@ -10,7 +10,10 @@
     "cruiser_odyssey",
     "frigate_falcon",
     "cruiser_calliope",
-    "cruiser_nebula"
+    "cruiser_nebula",
+    "frigate_pilum",
+    "frigate_myrmidon",
+    "corvette_swift"
   ],
   "description": "Reconnaissance probes"
 }

@@ -13,6 +13,8 @@ Sources: ShipDefinition.cs, UnifiedHud.cs, ShipMarket.cs.
 
 **APPROVED / IMPLEMENTED (source), #15:** the Odyssey is the dedicated explorer and has the fastest factory R-Drive in both modes across the roster, including UniCom variants (Orthos and Odyssey R-Drive speeds swapped). It can mount the Probe Launcher alongside the Stellar Cartography Bay; by owner decision it is also listed for the Mining Rig and Self-Repair, not TransWarp. Sensor range unchanged. Its spool time follows the fleet-wide #16 reduction, which supersedes the 5 s suggestion on #15. Values live in Assets/Resources/ShipDefs and ModuleDefs.
 
+**APPROVED / IMPLEMENTED (source), #63:** the Probe Launcher also mounts on the Pilum, Myrmidon and Swift (and their UniCom variants), and takes a single slot (owner revision: the Hammerhead, Dreadnought and Valiant were removed, the Swift added). Compatibility list: Assets/Resources/ModuleDefs/Modules/probe.json.
+
 **APPROVED / IMPLEMENTED (source):** module compatibility IDs corrected by owner decision: Osiris (corvette_osiris) can mount Cloak and Probe Launcher but not TransWarp; Viceroy (frigate_viceroy) can mount Cloak and Boarding Pods.
 
 **APPROVED / IMPLEMENTED (source), #22:** the Hanuman matches the Providence R-Drive: freighter-baseline spool, same in-system and effective interstellar speed. Values in Assets/Resources/ShipDefs.
