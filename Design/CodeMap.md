@@ -27,6 +27,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Missions and Job Board (framework, freight rules, trip estimates, game hook-up, screens, route preview) | Missions.cs, FreightContracts.cs, JobRoutes.cs, MissionHost.cs, MissionPanels.cs, JobRoutePreview.cs; see [Missions](Missions.md) |
 | Earnings tracker (money in and out against time played, developer report) | EarningsLedger.cs, EarningsPanel.cs; see [Economy](Economy.md) |
 | Cargo hold jettison, Cargo Shipment rows, two-click confirm button | CargoJettison.cs; the hold panel itself is in SensorDisplay.cs |
+| Job board rolls (how many jobs, expiry) | MissionRolls.cs; board handling in MissionHost.cs |
 | Hostile brackets, player missile lock and its ring | TargetRings.cs |
 | Shared IMGUI style helpers (text that ignores the mouse) | UiStyles.cs |
 | Clicking off-screen direction arrows | DirectionArrows.cs; drawing is in SensorDisplay.cs |

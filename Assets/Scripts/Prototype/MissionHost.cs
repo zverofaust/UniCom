@@ -11,8 +11,9 @@ namespace UniCom.Prototype
     {
         private sealed class JobBoard
         {
-            // Which refresh period of the simulation clock these offers belong to.
-            internal long Period;
+            // The simulation clock time this board was rolled, and when its offers expire (#71).
+            internal long Rolled;
+            internal double ExpiresAt;
             internal List<Mission> Offers=new List<Mission>();
         }
 
@@ -35,14 +36,13 @@ namespace UniCom.Prototype
 
         private Body SiteBody(MissionSite site)=>site==null?null:SavedStation(site.Body,site.Name);
 
-        private long JobBoardPeriod=>(long)(marketTime/FreightRules.BoardSeconds);
-
-        // Offers stay as they were until the period ends; accepted ones do not come back.
+        // A station's board is rolled the first time the player docks and again 15 minutes later,
+        // live if the player is still docked. Accepted offers leave it and do not come back.
         private JobBoard CurrentJobBoard()
         {
             if(!PostsLawfulJobs(dockedStation))return null;
-            if(jobBoards.TryGetValue(dockedStation,out JobBoard board)&&board.Period==JobBoardPeriod)return board;
-            board=new JobBoard{Period=JobBoardPeriod};
+            if(jobBoards.TryGetValue(dockedStation,out JobBoard board)&&marketTime<board.ExpiresAt)return board;
+            board=new JobBoard{Rolled=(long)marketTime,ExpiresAt=marketTime+FreightRules.BoardSeconds};
             jobBoards[dockedStation]=board;
             var stations=new List<Body>();
             foreach(Body body in galaxy.Bodies)
@@ -56,19 +56,28 @@ namespace UniCom.Prototype
                     Vector3.Distance(dockedStation.Position,destination.Position),galaxy.Stars[destination.SystemIndex].UniComAuthority));
             }
             MissionSite issuer=SiteFor(dockedStation);
-            int seed=unchecked((galaxy.GalaxySeed*397^issuer.Body)*397^(int)board.Period);
+            int seed=unchecked((galaxy.GalaxySeed*397^issuer.Body)*397^(int)board.Rolled);
             int development=Mathf.Clamp(Colony(dockedStation),0,5);
+            // How many jobs appear, and how many of them are procurement (about one in four).
+            var rollRandom=new System.Random(unchecked(seed^0x524F4C4C));
+            int count=MissionRoll.Count(FederationStanding,rollRandom);
+            int procurementWanted=MissionRoll.ProcurementCount(count,rollRandom);
             // Procurement is listed first, with its own random sequence.
             commodityMarkets.TryGetValue(dockedStation,out CommodityMarket market);
             market?.Advance(marketTime);
-            if(market!=null)
+            if(market!=null&&procurementWanted>0)
             {
                 var candidates=ProcurementRules.Candidates(c=>market.Sells(c)||playerCargo.Quantity(c)>0);
-                foreach(ProcurementMission offer in ProcurementRules.CreateOffers(issuer,candidates,FederationStanding,development,
-                    issuer.Body+":"+board.Period,new System.Random(unchecked(seed^0x50524F43))))board.Offers.Add(offer);
+                foreach(ProcurementMission offer in ProcurementRules.CreateOffers(issuer,candidates,FederationStanding,development,procurementWanted,
+                    issuer.Body+":"+board.Rolled,new System.Random(unchecked(seed^0x50524F43))))board.Offers.Add(offer);
             }
-            foreach(FreightMission offer in FreightRules.CreateOffers(issuer,destinations,FederationStanding,development,
-                issuer.Body+":"+board.Period,new System.Random(seed)))board.Offers.Add(offer);
+            // Freight takes up the rest, including any procurement that could not be offered.
+            int freightWanted=count-board.Offers.Count;
+            if(freightWanted>0)
+            {
+                foreach(FreightMission offer in FreightRules.CreateOffers(issuer,destinations,FederationStanding,development,freightWanted,
+                    issuer.Body+":"+board.Rolled,new System.Random(seed)))board.Offers.Add(offer);
+            }
             return board;
         }
 

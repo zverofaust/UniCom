@@ -76,8 +76,8 @@ A mission is a class deriving from `Mission`. It overrides only what it needs:
 - No limit on active jobs beyond cargo space.
 - Delivery pays shipboard credits and gives no Standing.
 - Pirate Havens and Bandit Outposts neither offer nor receive jobs.
-- Volumes run from 5 to 550 m³, about the largest hold before upgrades. A board of 8 offers always has at least 2 small ones (25 m³ or less).
-- A station's offers are replaced every 15 minutes of game time; accepted offers do not return.
+- Volumes run from 20 to 550 m³, about the largest hold before upgrades (#71: 20 m³ is the minimum for freight and procurement).
+- **APPROVED (owner, 2026-12-06, #71), supersedes the fixed board of 8 freight and 2 procurement offers on a shared clock:** a station's board is rolled the first time the player docks, its offers last 15 minutes, and it is rolled again after that (live if the player is docked, otherwise at the next docking). An empty roll is not rerolled early. At Standing 0 or below there is about a 50% chance of any job, then roughly 35% one, 12% two and 3% three; extra jobs are added as Standing rises (about ten at +10.00), and Standing below 0 never lowers the baseline. About one job in four is procurement. Each offer shows a small red expiry timer. A job leaves the board when accepted and takes no further part in the roll; accepted jobs keep their own time limits. Code in MissionRolls.cs; values are provisional.
 - Hailing the destination station gets a reply saying whether the shipment is aboard.
 - Accepting a job makes the destination system known, so a route can be plotted.
 - The Missions tab keeps the last 10 finished jobs.
@@ -89,7 +89,7 @@ A mission is a class deriving from `Mission`. It overrides only what it needs:
 - Accept needs: the ship's total hold able to take the quantity (occupied space ignored), none of that commodity aboard, and the station still not selling it. Offers are not made for commodities already aboard. Unmet conditions are shown on the offer. After acceptance the goods can be traded for as usual.
 - Pay is a premium on the most any station's buy order could offer: quantity × `CommodityMarket.BestBuyPrice` × (1 + 10%).
 
-Implementation choices, awaiting owner review: two offers per board, listed above freight; load sizes follow the freight range; 30-minute time limit; locally stolen goods cannot be turned in; no penalty for failure; the earnings tracker records the pay as Procurement and the goods under Trading.
+Implementation choices, awaiting owner review: procurement is listed above freight; load sizes follow the freight range; 30-minute time limit; locally stolen goods cannot be turned in; no penalty for failure; the earnings tracker records the pay as Procurement and the goods under Trading.
 
 ## Trip estimate
 Code: `JobRoutes.cs`, built on `FlightEta` (the galactic autopilot's figure).

@@ -101,7 +101,7 @@ namespace UniCom.Prototype
     // All values are provisional.
     internal static class FreightRules
     {
-        internal const int OffersPerBoard=8;
+        // How long a board's offers last before it is rolled again.
         internal const double BoardSeconds=900;
         // The allowance for docking, detours and recovering cargo, on top of the estimated trip.
         private const double AllowanceFraction=.5;
@@ -124,13 +124,12 @@ namespace UniCom.Prototype
         private const float ExpressStanding=2f;
         private const double ExpressChance=.1;
         // Small, medium, large and very large loads, in m³.
-        private static readonly int[] SmallestLoad={5,30,105,305};
+        // No load is smaller than 20 m³ (#71).
+        private static readonly int[] SmallestLoad={20,30,105,305};
         private static readonly int[] LargestLoad={25,100,300,550};
         // Chance of each size, with the least and the most development and Standing.
         private static readonly double[] LowWeights={50,35,12,3};
         private static readonly double[] HighWeights={25,28,30,17};
-        // Boards always carry this many small loads, so small ships have work.
-        private const int GuaranteedSmall=2;
 
         // False when the trip and its full allowance do not fit; the allowance is never trimmed.
         internal static bool TryTimeLimit(double routeSeconds,out double timeLimit)
@@ -194,17 +193,17 @@ namespace UniCom.Prototype
 
         private static int VolumeOfSize(int size,Random rng)=>rng.Next(SmallestLoad[size]/5,LargestLoad[size]/5+1)*5;
 
-        internal static List<FreightMission> CreateOffers(MissionSite issuer,IReadOnlyList<FreightDestination> destinations,float standing,int development,string idPrefix,Random rng)
+        internal static List<FreightMission> CreateOffers(MissionSite issuer,IReadOnlyList<FreightDestination> destinations,float standing,int development,int count,string idPrefix,Random rng)
         {
             var offers=new List<FreightMission>();
             var reachable=new List<FreightDestination>();
             foreach(FreightDestination destination in destinations)
                 if(destination.Station.Body!=issuer.Body&&TryTimeLimit(destination.RouteSeconds,out _))reachable.Add(destination);
             if(reachable.Count==0)return offers;
-            for(int i=0;i<OffersPerBoard;i++)
+            for(int i=0;i<count;i++)
             {
                 FreightDestination destination=reachable[rng.Next(reachable.Count)];
-                int size=i<GuaranteedSmall?0:RollSize(standing,development,rng);
+                int size=RollSize(standing,development,rng);
                 int volume=VolumeOfSize(size,rng);
                 TryTimeLimit(destination.RouteSeconds,out double timeLimit);
                 var offer=new FreightMission(volume,destination.RouteSeconds)

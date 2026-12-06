@@ -212,15 +212,19 @@ namespace UniCom.Prototype
                 GUI.Label(area,"No lawful work is posted here.");
                 return;
             }
-            double refresh=(board.Period+1)*FreightRules.BoardSeconds-marketTime;
-            GUI.Label(new Rect(area.x,area.y,area.width,20),"Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity+" m³     New offers in "+MissionTime(refresh));
+            double refresh=board.ExpiresAt-marketTime;
+            GUI.Label(new Rect(area.x,area.y,area.width,20),"Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity+" m³");
             var view=new Rect(area.x,area.y+22,area.width,Mathf.Max(24,area.height-22));
             DrawReadoutInset(view);
             if(board.Offers.Count==0)
             {
-                GUI.Label(new Rect(view.x+8,view.y+6,view.width-16,22),"No jobs are posted at the moment.");
+                GUI.Label(new Rect(view.x+8,view.y+6,view.width-16,22),"No jobs are posted at the moment. Check again in "+MissionTime(refresh)+".");
                 return;
             }
+            // A small red timer on each offer: the board is rolled again when it runs out.
+            var expiryStyle=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.UpperRight,padding=new RectOffset(0,0,0,0)};
+            expiryStyle.normal.textColor=new Color(.95f,.25f,.25f);
+            StillText(expiryStyle);
             const float buttonWidth=84f;
             float width=Mathf.Max(1,view.width-24);
             float textWidth=Mathf.Max(1,width-buttonWidth-20);
@@ -244,9 +248,10 @@ namespace UniCom.Prototype
                 GUI.Box(new Rect(4,y,width-4,height),GUIContent.none);
                 DrawMissionLines(cards[i],12,y+5,textWidth);
                 DrawOfferPay(offer,new Rect(12,y+7+textHeight,width-20,payHeight));
+                GUI.Label(new Rect(width-buttonWidth-8,y+3,buttonWidth,12),"EXPIRES "+MissionTime(refresh),expiryStyle);
                 bool old=GUI.enabled;
                 GUI.enabled=old&&missionLog.CanAccept(offer,this);
-                if(GUI.Button(new Rect(width-buttonWidth-8,y+(textHeight-30)*.5f+5,buttonWidth,30),"Accept"))accepted=offer;
+                if(GUI.Button(new Rect(width-buttonWidth-8,y+(textHeight-30)*.5f+9,buttonWidth,30),"Accept"))accepted=offer;
                 GUI.enabled=old;
                 y+=height+4;
             }

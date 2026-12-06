@@ -292,7 +292,9 @@ namespace UniCom.Prototype
     {
         public int body;
         public string name;
+        // When the board was rolled, and when its offers expire. Boards saved without an expiry are rolled afresh.
         public long period;
+        public double expiresAt;
         public SavedMission[] offers;
     }
 

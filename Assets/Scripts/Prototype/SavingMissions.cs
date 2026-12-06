@@ -19,11 +19,11 @@ namespace UniCom.Prototype
             var boards=new List<SavedJobBoard>();
             foreach(var pair in jobBoards)
             {
-                // Boards from an earlier period are replaced on the next visit, so they are not kept.
-                if(pair.Value.Period!=JobBoardPeriod)continue;
+                // Expired boards are rolled afresh on the next visit, so they are not kept.
+                if(marketTime>=pair.Value.ExpiresAt)continue;
                 var offers=new List<SavedMission>();
                 foreach(Mission offer in pair.Value.Offers)offers.Add(CaptureMission(offer));
-                boards.Add(new SavedJobBoard{body=galaxy.Bodies.IndexOf(pair.Key),name=pair.Key.Name,period=pair.Value.Period,offers=offers.ToArray()});
+                boards.Add(new SavedJobBoard{body=galaxy.Bodies.IndexOf(pair.Key),name=pair.Key.Name,period=pair.Value.Rolled,expiresAt=pair.Value.ExpiresAt,offers=offers.ToArray()});
             }
             var shipments=new List<SavedShipment>();
             foreach(Shipment s in playerShipments.Shipments)
@@ -48,8 +48,8 @@ namespace UniCom.Prototype
                 if(entry==null||entry.offers==null)continue;
                 Body station=SavedStation(entry.body,entry.name);
                 // Offers priced by an earlier formula are discarded and the board is made afresh.
-                if(station==null||Array.Exists(entry.offers,OutdatedOffer))continue;
-                var board=new JobBoard{Period=entry.period};
+                if(station==null||entry.expiresAt<=marketTime||Array.Exists(entry.offers,OutdatedOffer))continue;
+                var board=new JobBoard{Rolled=entry.period,ExpiresAt=entry.expiresAt};
                 foreach(SavedMission offer in entry.offers)
                 {
                     Mission restored=RestoreMission(offer);

@@ -104,6 +104,8 @@ namespace UniCom.Prototype
             if (!IsDocked || ship == null) return;
             ship.position = dockedShipPosition;
             ship.rotation = dockedShipRotation;
+            // Rolls the station's board on docking, and again when it expires while docked (#71).
+            CurrentJobBoard();
             velocity = Vector3.zero;
             angularVelocity = 0f;
             forwardInput = lateralInput = rotationInput = 0f;

@@ -117,7 +117,6 @@ namespace UniCom.Prototype
     // All values are provisional.
     internal static class ProcurementRules
     {
-        internal const int OffersPerBoard=2;
         internal const double TimeLimit=1800;
         // Paid on top of the most any station could offer for the same goods.
         internal const double Premium=.10;
@@ -137,11 +136,11 @@ namespace UniCom.Prototype
         }
 
         internal static List<ProcurementMission> CreateOffers(MissionSite issuer,List<Commodity> candidates,
-            float standing,int development,string idPrefix,Random rng)
+            float standing,int development,int count,string idPrefix,Random rng)
         {
             var offers=new List<ProcurementMission>();
             var remaining=new List<Commodity>(candidates);
-            for(int i=0;i<OffersPerBoard&&remaining.Count>0;i++)
+            for(int i=0;i<count&&remaining.Count>0;i++)
             {
                 int pick=rng.Next(remaining.Count);
                 Commodity commodity=remaining[pick];
