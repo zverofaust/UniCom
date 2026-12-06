@@ -512,6 +512,31 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(p.x+5f,p.y-8f,48f,16f),"Probe",label);
         }
         // Abandoning, arrival and power loss all end a deployment and start the cooldown.
+        // Any way of ending the cloak (button, power loss, being found) starts the same cooldown (#76).
+        private const float CloakCooldown=60f;
+        private void EndCloak(ModuleState s,string message)
+        {
+            s.active=false;
+            s.readyAt=Time.time+CloakCooldown;
+            Log(ShipLog.Category.Systems,message);
+        }
+        // The cloak cannot be switched on while a ship or other space object is this close (#76).
+        private string CloakBlocker()
+        {
+            if(ship==null)return null;
+            float range=WorldTraffic.CloakDecloakRadius;
+            if(ShipWithinDecloakRange())return "ship";
+            foreach(var o in recoverables)if(o!=null&&Vector3.Distance(o.position,ship.position)<=range)return o.kind=="wreck"?"wreck":"object";
+            if(galaxy!=null)foreach(var b in galaxy.Bodies)if(Vector3.Distance(b.Position,ship.position)-b.Radius<=range)return "object";
+            return null;
+        }
+        private bool ShipWithinDecloakRange()
+        {
+            if(worldTraffic==null||ship==null)return false;
+            foreach(var n in worldTraffic.Ships)
+                if(!n.Retired&&n.State!=WorldTraffic.State.Docked&&Vector3.Distance(n.Position,ship.position)<=WorldTraffic.CloakDecloakRadius)return true;
+            return false;
+        }
         private void EndProbe(ModuleState s)
         {
             s.active=false;
@@ -548,6 +573,9 @@ namespace UniCom.Prototype
                 s.readyAt=Time.time+300f;Log(ShipLog.Category.Systems,"EMP pulse emitted.");return;
             }
             if(!s.active&&!ModuleConditions(id,s))return;
+            if(id=="cloak"&&!s.active&&Time.time<s.readyAt)return;
+            if(id=="cloak"&&!s.active){string near=CloakBlocker();if(near!=null){Log(ShipLog.Category.Warning,"Cloak cannot engage: a "+near+" is within "+WorldTraffic.CloakDecloakRadius.ToString("0")+" SU.");return;}}
+            if(id=="cloak"&&s.active){EndCloak(s,"Cloaking Device deactivated.");return;}
             s.active=!s.active;Log(ShipLog.Category.Systems,ModuleName(id)+(s.active?" activated.":" deactivated."));
         }
         private bool HandleModuleMapClick(Rect map,Rect bounds)
@@ -754,8 +782,8 @@ namespace UniCom.Prototype
                 case "tractor":case "repair":case "jammer":return 3;
                 case "probe":case "salvage":case "mining":case "cartography":case "iff":return 2;
                 case "market_receiver":case "market_receiver_regional":return 1;
-                case "cloak":case "emp":return 4;
-                case "radiation":case "interdictor":case "transwarp":return 6;
+                case "emp":return 4;
+                case "cloak":case "radiation":case "interdictor":case "transwarp":return 6;
                 default:return 0;
             }
         }
@@ -771,6 +799,7 @@ namespace UniCom.Prototype
         private void UpdateModuleEffects()
         {
             SyncModuleStates();
+            UpdateCloakFx();
             UpdateModuleWorld();
             UpdateCargoScan();
             UpdateIdentificationScan();
@@ -782,7 +811,8 @@ namespace UniCom.Prototype
             {
                 var s=pair.Value;
                 if(!s.active)continue;
-                if(!ModuleConditions(pair.Key,s)){Log(ShipLog.Category.Warning,ModuleName(pair.Key)+" deactivated: power requirements not met.");s.active=false;if(pair.Key=="probe")EndProbe(s);continue;}
+                if(!ModuleConditions(pair.Key,s)){Log(ShipLog.Category.Warning,ModuleName(pair.Key)+" deactivated: power requirements not met.");s.active=false;if(pair.Key=="probe")EndProbe(s);if(pair.Key=="cloak")s.readyAt=Time.time+CloakCooldown;continue;}
+                if(pair.Key=="cloak"&&ShipWithinDecloakRange()){EndCloak(s,"Cloak disrupted: another ship came within "+WorldTraffic.CloakDecloakRadius.ToString("0")+" SU.");continue;}
                 if(pair.Key=="repair")
                 {
                     var d=ship==null?null:ship.GetComponent<ShipDurability>();
@@ -834,6 +864,7 @@ namespace UniCom.Prototype
                 var target=extractionKind==id&&extractionTarget!=null?extractionTarget:selectedRecoverable;
                 return target!=null&&(id=="salvage")== (target.kind=="wreck")&&Vector3.Distance(ship.position,target.position)<=50;
             }
+            if(id=="cloak")return moduleStates.TryGetValue(id,out var cs)&&cs.active||CloakBlocker()==null;
             return true;
         }
         private bool SelectWorldRecoverable(Vector2 screen){
@@ -905,7 +936,7 @@ namespace UniCom.Prototype
                 }
                 bool implemented=ModuleImplemented(id);
                 bool powerActivated=ModulePowerActivated(id);
-                string status=powerActivated?(ModuleActive(id)?"ACTIVE":"Insufficient power"):!implemented?"Effect pending":s.active?(id=="cargo_scanner"?"SCANNING "+Mathf.CeilToInt(Mathf.Max(0,cargoScanEnds-Time.time))+"s":"ACTIVE"):Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?"Out of range":id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
+                string status=powerActivated?(ModuleActive(id)?"ACTIVE":"Insufficient power"):!implemented?"Effect pending":s.active?(id=="cargo_scanner"?"SCANNING "+Mathf.CeilToInt(Mathf.Max(0,cargoScanEnds-Time.time))+"s":"ACTIVE"):Time.time<s.readyAt?"Cooldown "+Mathf.CeilToInt(s.readyAt-Time.time)+"s":(id=="tractor"||id=="salvage"||id=="mining"||id=="cargo_scanner")&&selectedRecoverable==null&&selectedNpc==null&&selectedNavigationBody==null?"No Target":id=="cargo_scanner"&&selectedNpc==null?"Invalid Target":!ModuleTargetInRange(id)?(id=="cloak"?"Too close to objects":"Out of range"):id=="tractor"&&TractorShielded?"Target shielded":ModuleConditions(id,s)?"READY":"Insufficient power";
                 GUI.Label(new Rect(p.x+3,p.yMax-60,p.width-6,24),status,label);
                 if(IsMarketReceiver(id))
                 {
@@ -918,7 +949,7 @@ namespace UniCom.Prototype
                     continue;
                 }
                 bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleTargetInRange(id)&&(id!="tractor"||!TractorShielded)&&ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
-                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"ABANDON":"LAUNCH"):s.active?"STOP":id=="cargo_scanner"?"SCAN":"USE"))ActivateModule(id,s);
+                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"ABANDON":"LAUNCH"):s.active?(id=="cloak"?"DEACTIVATE":"STOP"):id=="cargo_scanner"?"SCAN":id=="cloak"?"ACTIVATE":"USE"))ActivateModule(id,s);
                 GUI.enabled=old;
             }
         }

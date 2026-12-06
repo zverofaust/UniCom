@@ -94,7 +94,7 @@ namespace UniCom.Prototype
             if(n.Incident!=null)observer=n.Incident.LastPosition;else if(opponent!=null)observer=opponent.Position;
             else if(stationTarget!=null)observer=stationTarget.Position;
             float distance=Vector3.Distance(n.Position,observer);
-            bool visible=CombatTargetAvailable&&(!PlayerCloaked||distance<=25f);
+            bool visible=CombatTargetAvailable&&(!PlayerCloaked||distance<=CloakDecloakRadius);
             bool directThreat=n.Incident!=null||opponent!=null||stationTarget!=null||visible&&(n.RaidRetaliates||n.CombatAlert||n.ModuleHostile||n.TestAggressive||simulationTime<n.ThreatUntil);
             bool threatened=directThreat||n.FleetSupport;
             if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted&&(n.EventDeparting||n.HailForcedEscape||n.Authority==Organization.None||n.GovernmentHauler||n.HailNextDemand>0))return;

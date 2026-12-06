@@ -103,7 +103,7 @@ namespace UniCom.Prototype
                 case "radiation":return "Disable conventional shields and activate to protect the hull against neutron-star radiation.";
                 case "repair":return "Divert all other subsystem power away and activate to repair hull damage at 10 HP per second.";
                 case "jammer":return "Activate to interfere with customs cargo inspections and reduce the chance of contraband detection.";
-                case "cloak":return "Activate to conceal the ship from NPC detection beyond close proximity.";
+                case "cloak":return "Activate to hide the ship from sensors and sight. Any ship coming within 50 SU sees through it and shuts it off. Deactivating, or being found, starts a 60-second cooldown.";
                 case "emp":return "Disable shields and activate to briefly stun hostile ships within 100 SU.";
                 case "interdictor":return "Activate to create a temporary artificial gravity well that disrupts relativistic travel within 150 SU.";
                 case "transwarp":return "Disable R-Drive power, activate and select a Starmap destination within 150,000 SU for an instant jump.";
@@ -138,7 +138,7 @@ namespace UniCom.Prototype
             }
             float bw=(p.width-38)/2;
             if(GUI.Button(new Rect(p.x+16,p.yMax-42,bw,30),"Cancel")){pendingModule=null;return;}
-            bool old=GUI.enabled;GUI.enabled=old&&(pendingModuleRemoval?d!=null&&d.installedModules.Contains(m.id):CanInstallShopModule(m,d));
+            bool old=GUI.enabled;GUI.enabled=old&&(pendingModuleRemoval?d!=null&&d.installedModules.Contains(m.id)&&!d.IsBuiltInModule(m.id):CanInstallShopModule(m,d));
             if(GUI.Button(new Rect(p.x+22+bw,p.yMax-42,bw,30),pendingModuleRemoval?"Confirm Removal":"Confirm Purchase")){
                 if(pendingModuleRemoval){d.installedModules=d.installedModules.Where(id=>id!=m.id).ToArray();RemoveModuleInvestment(d,m);Log(ShipLog.Category.Commerce,m.name+" permanently removed (no refund).");}
                 else{long cost=freeStuff?0:m.price;if(!TrySpendCredits(cost,EarningsKind.Modules)){GUI.enabled=old;return;}d.moduleInvestment+=cost;d.installedModules=d.installedModules.Concat(new[]{m.id}).ToArray();Log(ShipLog.Category.Commerce,m.name+" installed.");}

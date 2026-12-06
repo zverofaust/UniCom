@@ -327,6 +327,8 @@ namespace UniCom.Prototype
         private float tickAccumulator, visualTimer;
         private int nextId;
         private float simulationTime;
+        // Inside this range a cloaked ship is seen again and its cloak is forced off (#76).
+        public const float CloakDecloakRadius=50f;
         public bool PlayerInspectable,PlayerCloaked;
         private static ReactorProfile RoutineReactorProfile(Npc n)
         {
@@ -358,7 +360,7 @@ namespace UniCom.Prototype
         private bool AdvanceInspection(Npc n,float dt,Vector3 observer){
             if(n.ModuleTowed)return true;
             float distance=Vector3.Distance(n.Position,observer);
-            if(PlayerCloaked&&distance>25){n.ModuleHostile=false;n.TestAggressive=false;}
+            if(PlayerCloaked&&distance>CloakDecloakRadius){n.ModuleHostile=false;n.TestAggressive=false;}
             if(n.ModuleHostile&&!n.GovernmentHauler&&n.CanRespondToCombat){AdvanceTestEnemyPursuit(n,dt,observer);return true;}
             if(n.ReactionPending&&n.InspectionUntil<=0&&!n.WasInspectionManeuvering)return false;
             if(!CanInspect(n)||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>InspectionRadius(n)||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;n.InspectionHailed=false;return false;}

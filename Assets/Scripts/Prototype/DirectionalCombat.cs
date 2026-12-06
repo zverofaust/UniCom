@@ -65,7 +65,8 @@ namespace UniCom.Prototype
         private readonly Dictionary<string,DirectionalBattery> playerMagazineCache=new Dictionary<string,DirectionalBattery>();
         private string directionalShipId;
         private readonly WeaponGroupControls directionalGroups=new WeaponGroupControls();
-        private bool DirectionalManual => !freecamActive&&Keyboard.current!=null&&(Keyboard.current.leftCtrlKey.isPressed||Keyboard.current.rightCtrlKey.isPressed);
+        // Weapons are completely disabled while the cloak is active (#76): no manual, autonomous or guided fire.
+        private bool DirectionalManual => !freecamActive&&!ModuleActive("cloak")&&Keyboard.current!=null&&(Keyboard.current.leftCtrlKey.isPressed||Keyboard.current.rightCtrlKey.isPressed);
         private bool DirectionalMousePoint(out Vector3 point)
         {
             point=Vector3.zero;
@@ -321,7 +322,7 @@ namespace UniCom.Prototype
             UpdateWeaponAudio();
             EnsureDirectionalPlayer();
             if(directionalPlayer==null||worldTraffic==null)return;
-            bool available=!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!playerWrecked&&!lifepodActive&&playerDurability!=null&&!playerDurability.IsDestroyed;
+            bool available=!ModuleActive("cloak")&&!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!playerWrecked&&!lifepodActive&&playerDurability!=null&&!playerDurability.IsDestroyed;
             if(!freecamActive&&Keyboard.current!=null&&!IsDocked){
                 if(Keyboard.current.digit1Key.wasPressedThisFrame)CycleDirectionalGroup(WeaponGroup.Primary);
                 if(Keyboard.current.digit2Key.wasPressedThisFrame)CycleDirectionalGroup(WeaponGroup.Secondary);
@@ -371,7 +372,7 @@ namespace UniCom.Prototype
                 var opponent=n.CombatOpponent;
                 bool npcTarget=WorldTraffic.ContactAvailable(opponent);
                 var stationTarget=WorldTraffic.RaidStationTarget(n);
-                bool playerTarget=!npcTarget&&available&&NpcTargetsPlayer(n)&&(!ModuleActive("cloak")||Vector3.Distance(n.Position,ship.position)<=25f);
+                bool playerTarget=!npcTarget&&available&&NpcTargetsPlayer(n)&&(!ModuleActive("cloak")||Vector3.Distance(n.Position,ship.position)<=WorldTraffic.CloakDecloakRadius);
                 bool attack=n.CanRespondToCombat&&(npcTarget&&CombatTargetValid(opponent)||playerTarget||stationTarget!=null)&&n.Intent!=WorldTraffic.CombatIntent.Escape&&(n.Incident==null||n.Incident.Contact);
                 if(!attack&&!directionalNpcBatteries.ContainsKey(n))continue;
                 if(!directionalNpcBatteries.TryGetValue(n,out var battery)){battery=new DirectionalBattery(n.Definition.id);directionalNpcBatteries[n]=battery;}
@@ -552,6 +553,15 @@ namespace UniCom.Prototype
                     GUI.color=previous;GUI.Label(rect,DirectionalMountLabel(m.authored),cell);y+=row;
                 }
                 y+=2;
+            }
+            // A red X over the whole panel shows the weapons are offline while cloaked.
+            if(ModuleActive("cloak")){
+                var old=GUI.matrix;var color=GUI.color;GUI.color=new Color(.9f,.1f,.08f,.9f);
+                float diagonal=Mathf.Sqrt(p.width*p.width+p.height*p.height),angle=Mathf.Atan2(p.height,p.width)*Mathf.Rad2Deg;
+                Vector2 centre=new Vector2(p.width*.5f,p.height*.5f);
+                GUIUtility.RotateAroundPivot(angle,centre);GUI.DrawTexture(new Rect(centre.x-diagonal*.5f,centre.y-2f,diagonal,4f),Texture2D.whiteTexture);GUI.matrix=old;
+                GUIUtility.RotateAroundPivot(-angle,centre);GUI.DrawTexture(new Rect(centre.x-diagonal*.5f,centre.y-2f,diagonal,4f),Texture2D.whiteTexture);GUI.matrix=old;
+                GUI.color=color;
             }
             GUI.EndGroup();
         }

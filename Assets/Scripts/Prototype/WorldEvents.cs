@@ -553,7 +553,7 @@ namespace UniCom.Prototype
             float rangeSquared=n.Definition.sensorRange*n.Definition.sensorRange;
             float playerDistance=(n.Position-observer).sqrMagnitude;
             if(!CombatTargetAvailable||playerDistance>rangeSquared||SystemAt(observer)!=current.System||
-                PlayerCloaked&&playerDistance>25f*25f||
+                PlayerCloaked&&playerDistance>CloakDecloakRadius*CloakDecloakRadius||
                 current.Site!=null&&!NearRaidSite(current,observer))n.RaidRetaliates=false;
             Npc target=null;
             int bestPriority=int.MaxValue;

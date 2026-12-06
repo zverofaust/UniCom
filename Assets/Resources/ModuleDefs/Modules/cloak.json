@@ -1,8 +1,8 @@
 {
   "id": "cloak",
   "name": "Cloaking Device",
-  "slots": 2,
-  "price": 120000,
+  "slots": 1,
+  "price": 300000,
   "minColony": 4,
   "stationType": "Shipyard",
   "compatibleClasses": [

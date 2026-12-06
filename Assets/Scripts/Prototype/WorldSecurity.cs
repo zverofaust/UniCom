@@ -518,7 +518,7 @@ namespace UniCom.Prototype
                         if(n.Authority==Organization.None||n.TestEnemy||n.HailRestrained||!ContactAvailable(n)||!InJurisdiction(incident,n.Position))continue;
                         if(SystemAt(n.Position)<0&&(incident.Level<4||n.Authority!=Organization.Navy))continue;
                         float distance=Vector3.Distance(n.Position,position);
-                        if(suspect==null&&PlayerCloaked&&distance>25f)continue;
+                        if(suspect==null&&PlayerCloaked&&distance>CloakDecloakRadius)continue;
                         if(distance>n.Definition.sensorRange)continue;
                         incident.SensorContact=true;
                         if(distance<=VisualSightRange)incident.Contact=true;
