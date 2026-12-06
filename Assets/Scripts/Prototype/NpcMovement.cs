@@ -22,10 +22,11 @@ namespace UniCom.Prototype
                 var dest = ports[(i + offset) % ports.Count];
                 if (dest == home) continue;
                 Vector3 dir = (dest.Position - home.Position).normalized;
-                float approachPadding=Mathf.Max(12f,Mathf.Max(5f,npc.Definition.visualLength*.5f)+2f);
-                Vector3 a = home.Position + dir * (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 40f : GalaxyChunkPrototype.ObstacleSurfaceDistance(home,dir,GalaxyChunkPrototype.IsUnityStation(home)?approachPadding:12f));
+                // The ship's middle ends up this far outside the station's collision edge.
+                float approachPadding=Mathf.Max(6f,Mathf.Max(5f,npc.Definition.visualLength*.5f)+2f);
+                Vector3 a = home.Position + dir * (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 40f : GalaxyChunkPrototype.ObstacleSurfaceDistance(home,dir,home.Kind==GalaxyChunkPrototype.BodyKind.Station?approachPadding:12f));
                 Vector3 b = dest.Position - dir * (dest.Kind == GalaxyChunkPrototype.BodyKind.Station ?
-                    GalaxyChunkPrototype.ObstacleSurfaceDistance(dest,-dir,GalaxyChunkPrototype.IsUnityStation(dest)?approachPadding:12f) : 40f);
+                    GalaxyChunkPrototype.ObstacleSurfaceDistance(dest,-dir,approachPadding) : 40f);
                 if (Vector3.Dot(b-a, dir) < 100f || FindNpcPath(a,b,npc)==null) continue;
                 npc.A = a; npc.B = b; npc.Destination = dest; return true;
             }
@@ -34,7 +35,7 @@ namespace UniCom.Prototype
             for (int i = 0; i < 24; i++)
             {
                 Vector3 dir = Quaternion.Euler(0f, angle + i * 15f, 0f) * Vector3.forward;
-                Vector3 a = home.Position + dir * GalaxyChunkPrototype.ObstacleSurfaceDistance(home,dir,GalaxyChunkPrototype.IsUnityStation(home)?Mathf.Max(12f,Mathf.Max(5f,npc.Definition.visualLength*.5f)+2f):12f);
+                Vector3 a = home.Position + dir * GalaxyChunkPrototype.ObstacleSurfaceDistance(home,dir,home.Kind==GalaxyChunkPrototype.BodyKind.Station?Mathf.Max(6f,Mathf.Max(5f,npc.Definition.visualLength*.5f)+2f):12f);
                 Vector3 b = a + dir * (350f + (float)random.NextDouble() * 650f);
                 if (!Clear(a,b,npc)) continue;
                 npc.A = a; npc.B = b; npc.Destination = null; return true;
@@ -85,7 +86,7 @@ namespace UniCom.Prototype
                 float t = Mathf.Clamp01(Vector3.Dot(body.Position-a, ab) / Mathf.Max(.001f, ab.sqrMagnitude));
                 float padding=Mathf.Max(5f,npc.Definition.visualLength*.5f);
                 if(GalaxyChunkPrototype.TryStardockSegmentClear(body,a,b,padding,out bool rectangleClear)){if(!rectangleClear)return false;continue;}
-                float radius = body.Radius + padding;
+                float radius = GalaxyChunkPrototype.CollisionRadius(body) + padding;
                 if((a-body.Position).sqrMagnitude<radius*radius&&Vector3.Dot(ab,a-body.Position)>=0&&ab.sqrMagnitude>.001f)continue;
                 if ((body.Position - (a + ab*t)).sqrMagnitude < radius*radius) return false;
             }

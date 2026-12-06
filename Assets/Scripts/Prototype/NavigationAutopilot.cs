@@ -325,7 +325,7 @@ namespace UniCom.Prototype
         // Gravity wells affect drive eligibility, never sublight route clearance.
         private static float NavigationClearance(GalaxyChunkPrototype.Body body)
         {
-            return body.Radius + 5f;
+            return GalaxyChunkPrototype.CollisionRadius(body) + 5f;
         }
 
         private bool RouteSegmentClear(Vector3 a, Vector3 b, GalaxyChunkPrototype.Body destination)

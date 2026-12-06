@@ -1244,15 +1244,29 @@ namespace UniCom.Prototype
 
         // The artwork defines an oriented rectangle on the XZ plane.
         // Ordinary stations and stars retain their circular physical footprints.
+        // Physical size of a station, as a share of its 512px artwork (owner mockup, 2026-12-06):
+        // the visible disc fills about 85% of the canvas. Change this one number to retune.
+        public const float StationHullShare=.85f;
+        // Stardock collides as a 1600x400 px rectangle centred on its 1774x887 px artwork.
+        private const float StardockCollisionWidthPx=1600f,StardockCollisionHeightPx=400f;
+
+        // Radius used for every circular collision and clearance test.
+        public static float CollisionRadius(Body body)=>
+            body.Kind==BodyKind.Station&&!IsUnityStation(body)?body.Radius*StationHullShare:body.Radius;
+
         private static bool StardockFootprint(Body body,out Vector3 center,out Vector3 right,out Vector3 forward,out Vector2 half)
         {
-            center=body.Position;right=Vector3.right;forward=Vector3.forward;half=Vector2.one*body.Radius;
+            center=body.Position;right=Vector3.right;forward=Vector3.forward;half=Vector2.one*CollisionRadius(body);
             if(!IsUnityStation(body)||body.ArtworkVisual==null||body.ArtworkSprite==null)return false;
             Transform visual=body.ArtworkVisual;
             Bounds bounds=body.ArtworkSprite.bounds;
+            Rect rect=body.ArtworkSprite.rect;
+            Vector3 extents=bounds.extents;
+            extents.x*=Mathf.Min(1f,StardockCollisionWidthPx/Mathf.Max(1f,rect.width));
+            extents.y*=Mathf.Min(1f,StardockCollisionHeightPx/Mathf.Max(1f,rect.height));
             center=visual.TransformPoint(bounds.center);center.y=0f;
-            Vector3 x=visual.TransformVector(Vector3.right*bounds.extents.x);
-            Vector3 z=visual.TransformVector(Vector3.up*bounds.extents.y);
+            Vector3 x=visual.TransformVector(Vector3.right*extents.x);
+            Vector3 z=visual.TransformVector(Vector3.up*extents.y);
             x.y=z.y=0f;
             half=new Vector2(x.magnitude,z.magnitude);
             if(half.x<.001f||half.y<.001f)return false;
@@ -1268,12 +1282,12 @@ namespace UniCom.Prototype
         // the oriented rectangle, not its bounding circle.
         public static float ObstacleEnvelopeRadius(Body body)
         {
-            if(!StardockFootprint(body,out var center,out _,out _,out var half))return body.Radius;
+            if(!StardockFootprint(body,out var center,out _,out _,out var half))return CollisionRadius(body);
             return Vector3.Distance(center,body.Position)+half.magnitude;
         }
         public static float ObstacleSurfaceDistance(Body body,Vector3 direction,float padding=0f)
         {
-            if(!StardockFootprint(body,out var center,out var right,out var forward,out var half))return body.Radius+padding;
+            if(!StardockFootprint(body,out var center,out var right,out var forward,out var half))return CollisionRadius(body)+padding;
             direction.y=0f;
             if(direction.sqrMagnitude<.0001f)direction=Vector3.forward;
             direction.Normalize();
@@ -1369,7 +1383,7 @@ namespace UniCom.Prototype
                     displacement = to - from;
                     continue;
                 }
-                float radius = body.Radius + shipRadius;
+                float radius = CollisionRadius(body) + shipRadius;
                 Vector2 origin = new Vector2(from.x - body.Position.x, from.z - body.Position.z);
                 Vector2 motion = new Vector2(displacement.x, displacement.z);
                 float distanceSquared = origin.sqrMagnitude;
