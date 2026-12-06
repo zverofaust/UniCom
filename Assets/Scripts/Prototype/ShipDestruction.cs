@@ -16,7 +16,9 @@ namespace UniCom.Prototype
             combatShipId=null;EnsureCombatShip();
             playerDurability.Initialize(activeShipDefinition);
             playerWrecked=false;recoveryOffer=false;
-            runtime.SetShipVisible(!IsDocked);
+            // Docking hides the hull by deactivating its object, and undocking shows it again.
+            // The renderer must be on now, or a ship accepted while docked stays invisible after undocking (#70).
+            runtime.SetShipVisible(true);
         }
         private void RandomRecovery(){
             var safe=new List<GalaxyChunkPrototype.Body>();var fallback=new List<GalaxyChunkPrototype.Body>();
