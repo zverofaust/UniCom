@@ -128,7 +128,7 @@ namespace UniCom.Prototype
                 DrawReadoutInset(view);
                 float width=Mathf.Max(1,view.width-20);
                 var style=new GUIStyle(GUI.skin.label){fontSize=11,wordWrap=true,richText=false};
-                var timeStyle=new GUIStyle(style);timeStyle.normal.textColor=new Color(.55f,.60f,.66f);
+                var timeStyle=new GUIStyle(style);timeStyle.normal.textColor=new Color(.55f,.60f,.66f);StillText(timeStyle);
                 var communicationStyle=new GUIStyle(style){fontStyle=FontStyle.BoldAndItalic};
                 float total=0;
                 foreach(var entry in shipLog.Entries)
@@ -152,6 +152,7 @@ namespace UniCom.Prototype
                     float h=HasStationLinks(entry)?DrawLinkedLog(entry,entryStyle,Mathf.Max(1,width-70),0,false):Mathf.Max(18,entryStyle.CalcHeight(new GUIContent(entry.Message),Mathf.Max(1,width-70)));
                     GUI.Label(new Rect(0,y,68,h),string.Format("{0:00}:{1:00}:{2:00}",t/3600,t/60%60,t%60),timeStyle);
                     entryStyle.normal.textColor=LogColor(entry.Kind);
+                    StillText(entryStyle);
                     if(HasStationLinks(entry))DrawLinkedLog(entry,entryStyle,Mathf.Max(1,width-70),y,true);else GUI.Label(new Rect(70,y,width-70,h),entry.Message,entryStyle);y+=h;
                 }
                 GUI.EndScrollView();

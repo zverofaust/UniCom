@@ -63,7 +63,8 @@ namespace UniCom.Prototype
             var style=new GUIStyle(GUI.skin.label){fontSize=11,wordWrap=true,richText=false,padding=new RectOffset(0,0,0,0)};
             if(line.Bold||line.Station!=null)style.fontStyle=FontStyle.Bold;
             style.normal.textColor=line.Station==null?line.Color:MissionLinkColor;
-            return style;
+            // Only station links react to the mouse; the rest of the text stays still (#72).
+            return line.Station==null?StillText(style):style;
         }
 
         private static float MissionLinesHeight(List<MissionLine> lines,float width)
@@ -144,9 +145,11 @@ namespace UniCom.Prototype
             var procurement=(ProcurementMission)offer;
             var style=new GUIStyle(GUI.skin.label){fontSize=11,padding=new RectOffset(0,0,0,0)};
             style.normal.textColor=MissionTextColor;
+            StillText(style);
             GUI.Label(new Rect(area.x,area.y,area.width,18),procurement.Volume.ToString("N0")+" m³ @ "+
                 ProcurementRules.UnitPay(procurement.Commodity).ToString("N0")+" ₵",style);
             var total=new GUIStyle(GUI.skin.label){fontSize=13,fontStyle=FontStyle.Bold,padding=new RectOffset(0,0,0,0)};
+            StillText(total);
             GUI.Label(new Rect(area.x,area.y+19,area.width,20),"TOTAL PAY: "+procurement.Payout.ToString("N0")+" ₵",total);
         }
 
@@ -170,6 +173,7 @@ namespace UniCom.Prototype
             }
             var title=new GUIStyle(GUI.skin.label){fontSize=10,wordWrap=true,alignment=TextAnchor.LowerCenter,padding=new RectOffset(0,0,0,0)};
             title.normal.textColor=MissionTextColor;
+            StillText(title);
             var amount=new GUIStyle(title){fontSize=12,alignment=TextAnchor.MiddleCenter};
             float column=area.width/titles.Count;
             for(int i=0;i<titles.Count;i++)
@@ -181,6 +185,7 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(x+2,area.y+PayTitleHeight,column-4,18),amounts[i].ToString("N0")+" ₵"+capNote,amount);
             }
             var total=new GUIStyle(GUI.skin.label){fontSize=13,fontStyle=FontStyle.Bold,padding=new RectOffset(0,0,0,0)};
+            StillText(total);
             GUI.Label(new Rect(area.x,area.y+PayTitleHeight+20,area.width,20),"TOTAL PAY: "+pay.Total.ToString("N0")+" ₵",total);
         }
 
@@ -278,7 +283,9 @@ namespace UniCom.Prototype
                 total+=Mathf.Max(buttonSize+12,MissionLinesHeight(lines,textWidth)+34)+4;
             }
             var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,fontSize=13,padding=new RectOffset(0,0,0,0)};
+            StillText(heading);
             var title=new GUIStyle(heading){normal={textColor=TurnInColor}};
+            StillText(title);
             var action=new GUIStyle(GUI.skin.button){fontStyle=FontStyle.Bold,fontSize=16,wordWrap=true};
             Mission delivered=null;
             turnInScroll=GUI.BeginScrollView(section,turnInScroll,new Rect(0,0,width,Mathf.Max(total,section.height-4)));
