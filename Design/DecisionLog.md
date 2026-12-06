@@ -230,14 +230,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-06 (#71): job boards rolled per station on docking, 15 minute expiry with a red timer, far fewer jobs, 20 m³ minimum load. See Missions.md. Implemented in source; not runtime-tested.
 - 2026-12-06 (owner, APPROVED): every NPC has one of three stances toward the player. **Neutral**: indifferent. **Hostile**: may be fired on openly but is not targeting the player. **Aggressive**: targets the player in line with its combat protocol (a civilian's protocol is still to flee). Firing on any NPC makes it Aggressive. An Aggressive NPC returns to Hostile or Neutral only if it surrenders. Crime and Standing for attacking neutral ships stay separate from the stance. Hostile and Aggressive ships are marked orange and red on the flight view. Implemented as StanceOf (NpcStance.cs), which the indicators, the sensor's hostile test and combat now share; events and encounters still set their own flags underneath. Not runtime-tested.
 - 2026-12-06 (owner): the orange/red marker shows the threat a ship poses now, not its stance. An Aggressive ship that flees (Escape) is shown orange, as it is no longer an immediate threat, and returns to red if it turns on the player again. The stance itself does not change. Not runtime-tested.
-
+- 2026-12-06 (owner): the orange/red marker now follows the ship's lasting attitude to the player, not who it is shooting at this second. Once a ship has turned on the player (fired on it, or been fired on) it stays Aggressive and red, even while it picks another target, loses sight or is out of range; it goes orange only while fleeing, or after it surrenders. Implemented as a latch (AggressiveToPlayer) in StanceOf. Not runtime-tested.
 - 2026-12-06 (owner): station collision tightened. Ordinary stations collide as a circle of 85% of their 512 px art (GalaxyChunkPrototype.StationHullShare; owner text said a full 512 px circle but the mockup measures about 85%, so one constant to retune). Unity Stardock collides as a rectangle equal to 1600x400 px centred on its 1774x887 px art. NPC route planning and arrival points use the same shapes (CollisionRadius). Not runtime-tested.
-
-
-
-
-
-
-
-
-
