@@ -698,13 +698,31 @@ namespace UniCom.Prototype
             UpdateRotation(dt);
         }
 
+        // Turn command for RMB nose-aiming (#68). Asks only for the turn speed the
+        // ship can still brake from before reaching the aim point, so it stops on
+        // target instead of overshooting and teetering.
+        private float MouseAimTurnInput(float errorDegrees)
+        {
+            float fullSpeed = maxAngularSpeed * 1.5f * (relativisticDriveEngaged ? relativisticTurnMultiplier : 1f);
+            float brake = angularBraking * 1.5f;
+            float safeSpeed = Mathf.Sqrt(2f * brake * Mathf.Abs(errorDegrees) * 0.7f);
+            return Mathf.Sign(errorDegrees) * Mathf.Clamp01(safeSpeed / Mathf.Max(1f, fullSpeed));
+        }
+
         private void UpdateRotation(float dt)
         {
             float mouseTurnScale = RightMouseSteering&&DirectionalMousePoint(out _) ? 1.5f : 1f;
             float turnScale = (relativisticDriveEngaged ? relativisticTurnMultiplier : 1f)*mouseTurnScale;
             if (Mathf.Abs(rotationInput) > 0.01f)
-                angularVelocity = Mathf.MoveTowards(angularVelocity,
-                    rotationInput * maxAngularSpeed * turnScale, angularAcceleration * turnScale * dt);
+            {
+                float targetSpeed = rotationInput * maxAngularSpeed * turnScale;
+                // While RMB-aiming, slowing the turn (or reversing it) uses the
+                // ship's braking rate rather than its weaker acceleration rate (#68).
+                bool slowing = mouseTurnScale > 1f &&
+                    (targetSpeed * angularVelocity < 0f || Mathf.Abs(targetSpeed) < Mathf.Abs(angularVelocity));
+                float rate = slowing ? angularBraking * mouseTurnScale : angularAcceleration * turnScale;
+                angularVelocity = Mathf.MoveTowards(angularVelocity, targetSpeed, rate * dt);
+            }
             else
                 angularVelocity = Mathf.MoveTowards(angularVelocity, 0f, angularBraking * mouseTurnScale * dt);
             ship.Rotate(Vector3.up, angularVelocity * dt, Space.World);
@@ -775,7 +793,7 @@ namespace UniCom.Prototype
             if(RightMouseSteering&&DirectionalMousePoint(out var aim)){
                 lateralInput=(keyboard.dKey.isPressed?1f:0f)-(keyboard.aKey.isPressed?1f:0f);
                 float error=DirectionalBearing(ship,aim-ship.position);
-                rotationInput=Mathf.Clamp(error/25f,-1f,1f);
+                rotationInput=MouseAimTurnInput(error);
                 float trim=(keyboard.eKey.isPressed?1f:0f)-(keyboard.qKey.isPressed?1f:0f);
                 if(Mathf.Abs(trim)>.01f)rotationInput=trim;
             }
