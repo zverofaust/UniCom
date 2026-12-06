@@ -316,7 +316,7 @@ namespace UniCom.Prototype
             ReportVictimOffences(suspect,witness,witness,suspect.Position,witness.Authority==Organization.None?CrimeOffence.CivilianAssault:CrimeOffence.AuthorityAssault);
         }
         private void AssignIncident(Npc n,SecurityIncident incident){
-            if(n.HailRestrained||n.Authority==Organization.None||!ContactAvailable(n)||n.Incident==incident)return;
+            if(n.HailRestrained||n.Authority==Organization.None||n.GovernmentHauler||!ContactAvailable(n)||n.Incident==incident)return;
             n.Incident=incident;n.CombatOpponent=incident.Suspect;
             if(n.CanRespondToCombat)n.DecisionAt=0;
             RequestCombatReaction(n);
@@ -405,7 +405,7 @@ namespace UniCom.Prototype
         }
         private float InspectionRadius(Npc n)=>80f+SystemSecurityAlert(n.Home.SystemIndex)*20f;
         internal float InspectionCooldown(Npc n)=>Mathf.Max(60f,300f-SystemSecurityAlert(n.Home.SystemIndex)*45f);
-        private bool CanInspect(Npc n)=>n.Authority==Organization.PACE||n.Authority==Organization.ComSec;
+        private bool CanInspect(Npc n)=>!n.GovernmentHauler&&(n.Authority==Organization.PACE||n.Authority==Organization.ComSec);
         private int ResponseCapacity(SecurityIncident incident)=>Mathf.Min(12,1+(incident.Authority-1)/3+(incident.Level-1)*2);
         private float ResponseInterval(SecurityIncident incident)
         {

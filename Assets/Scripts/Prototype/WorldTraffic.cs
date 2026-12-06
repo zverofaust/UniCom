@@ -104,6 +104,8 @@ namespace UniCom.Prototype
             internal long HailCredits=-1;
             internal bool HailRestrained=>HailCompliant||HailPoweredDown||HailAbandoned||HailEscapePending;
             internal Npc CombatOpponent,InspectionOpponent;
+            // The UniCom Herakles is a government cargo hauler: it witnesses and reports, but never patrols, scans or fights.
+            internal bool GovernmentHauler=>!TestEnemy&&!EventParticipant&&Definition!=null&&Definition.id=="transport_herakles_unicom";
             internal GalaxyChunkPrototype.Body RaidStation;
             internal bool RaidRetaliates,EventParticipant,EventOutlaw,EventDeparting,EventUsedDrive;
             internal bool EventScriptedCombat,PiracyScanning,PiracyHolding;
@@ -266,7 +268,7 @@ namespace UniCom.Prototype
                 return SurrenderResponse.Surrender;
             }
             if(pressure<.35f&&civilian)return SurrenderResponse.Ignore;
-            if(civilian||hullFraction<.25f||pressure>1.6f)
+            if(civilian||n.GovernmentHauler||hullFraction<.25f||pressure>1.6f)
             {
                 RequestCombatReaction(n,true);
                 Retain(n,PersistenceReason.Attack,125f);
@@ -354,7 +356,7 @@ namespace UniCom.Prototype
             if(n.ModuleTowed)return true;
             float distance=Vector3.Distance(n.Position,observer);
             if(PlayerCloaked&&distance>25){n.ModuleHostile=false;n.TestAggressive=false;}
-            if(n.ModuleHostile&&n.CanRespondToCombat){AdvanceTestEnemyPursuit(n,dt,observer);return true;}
+            if(n.ModuleHostile&&!n.GovernmentHauler&&n.CanRespondToCombat){AdvanceTestEnemyPursuit(n,dt,observer);return true;}
             if(n.ReactionPending&&n.InspectionUntil<=0&&!n.WasInspectionManeuvering)return false;
             if(!CanInspect(n)||!PlayerInspectable||n.Relativistic||n.State==State.Docked||n.State==State.Jumping||distance>InspectionRadius(n)||Time.time<n.InspectionReady){n.InspectionUntil=0;n.InspectionRepeated=false;n.InspectionHailed=false;return false;}
             if(!n.InspectionHailed){n.InspectionHailed=true;CivilianCrimeMessage?.Invoke(n.Authority+" "+n.Definition.displayName+": Pilot, please submit to contra-scan.");}

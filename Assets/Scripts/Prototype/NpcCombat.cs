@@ -72,7 +72,7 @@ namespace UniCom.Prototype
             }
             else victim.CombatAlert=true;
             victim.ThreatUntil=Mathf.Max(victim.ThreatUntil,simulationTime+6f);
-            bool commercialEscape=attacked&&victim.Authority==Organization.None&&!victim.TestEnemy&&!victim.EventScriptedCombat&&victim.Affiliation!=Npc.Allegiance.Pirate&&
+            bool commercialEscape=attacked&&(victim.Authority==Organization.None||victim.GovernmentHauler)&&!victim.TestEnemy&&!victim.EventScriptedCombat&&victim.Affiliation!=Npc.Allegiance.Pirate&&
                 (victim.Role==Role.Merchant||victim.Role==Role.Hauler);
             RequestCombatReaction(victim,commercialEscape);
         }
@@ -97,7 +97,7 @@ namespace UniCom.Prototype
             bool visible=CombatTargetAvailable&&(!PlayerCloaked||distance<=25f);
             bool directThreat=n.Incident!=null||opponent!=null||stationTarget!=null||visible&&(n.RaidRetaliates||n.CombatAlert||n.ModuleHostile||n.TestAggressive||simulationTime<n.ThreatUntil);
             bool threatened=directThreat||n.FleetSupport;
-            if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted&&(n.EventDeparting||n.HailForcedEscape||n.Authority==Organization.None||n.HailNextDemand>0))return;
+            if(n.Intent==CombatIntent.Escape&&!n.EscapeCompleted&&(n.EventDeparting||n.HailForcedEscape||n.Authority==Organization.None||n.GovernmentHauler||n.HailNextDemand>0))return;
             if(!threatened&&!n.ForceEscapeAfterReaction)
             {
                 // A brief loss of contact cannot restart recognition after repeated attacks.
@@ -113,6 +113,8 @@ namespace UniCom.Prototype
                 n.InspectionOpponent=null;n.InspectionUntil=0;n.InspectionRepeated=false;n.InspectionHailed=false;
                 if(n.ForceEscapeAfterReaction){n.ForceEscapeAfterReaction=false;BeginEscape(n);return;}
             }
+            // Any threat it reacts to means flight, never an attack.
+            if(n.GovernmentHauler){BeginEscape(n);return;}
             if(n.FleetSupport&&!directThreat){n.Intent=CombatIntent.Regroup;return;}
             n.SecurityTravel=n.Incident!=null&&(!n.Incident.Contact||distance>VisualSightRange||(n.Incident.Suspect==null?PlayerRelativistic:n.Incident.Suspect.Relativistic));
             if(n.SecurityTravel){n.Intent=CombatIntent.Pursue;n.CombatHeading=Vector3.zero;return;}

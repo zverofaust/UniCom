@@ -213,3 +213,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-05 (#59): Starmap and Sensor selection are separate; station links outside the current system select the system, superseding selecting the remote station. See [UserInterface](UserInterface.md).
 - 2026-12-05 (#59), owner revision: the Starmap column drops Current Location and Known Stations sections and the bottom autopilot button; probes show on the Sensor at any range; gate and wormhole travel clears every selection. See [UserInterface](UserInterface.md).
 - 2026-12-05 (owner): a launched probe keeps flying while the ship is docked or in transit, superseding it pausing while its lifetime ran. See [Exploration](Exploration.md).
+- 2026-12-05 (#66): the UniCom Herakles stops behaving as a ComSec combat ship (pursuit, scans, fighting back) and acts as a government cargo hauler that flees. See [NPCs](NPCs.md).
