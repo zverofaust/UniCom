@@ -204,7 +204,7 @@ namespace UniCom.Prototype
             }
         }
         private bool teleportEnabled;
-        // Teleport onto a double-clicked ship, wreck or probe, stopping just beside it.
+        // Teleport onto a double-clicked ship or wreck, stopping just beside it.
         private bool TeleportBeside(int clicks,Vector3 target,float size)
         {
             if(!teleportEnabled||IsDocked||clicks<2)return false;

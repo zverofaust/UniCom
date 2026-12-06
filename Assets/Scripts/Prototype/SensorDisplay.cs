@@ -673,7 +673,7 @@ namespace UniCom.Prototype
                 if(!rightSelectionHeld&&(rightSelectionWorld?SelectionWorldPointer(gui):SelectionMapPointer(gui))){
                     if(!rightSelectionWorld&&PointerOnStarmap(gui))ClearStarmapSelection();
                     else{
-                        selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectedProbe=false;
+                        selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;
                         selectionFromSensors=false;
                     }
                     lastWorldClickTime=-10f;
@@ -698,8 +698,7 @@ namespace UniCom.Prototype
                     if(npc==selectedNpc)continue;
                     DrawOffscreenChevron(viewport,point,npc.Definition.visualLength*.5f,HostileBracketColor,npc);
                 }
-            if(ProbeSelected)DrawOffscreenChevron(viewport,probePosition,0f,Color.white);
-            else if(selectedRecoverable!=null)DrawOffscreenChevron(viewport,selectedRecoverable.position,0f,Color.white);
+            if(selectedRecoverable!=null)DrawOffscreenChevron(viewport,selectedRecoverable.position,0f,Color.white);
             else if(ShipContactAvailable(selectedNpc)&&worldTraffic!=null)
                 // One arrow, coloured like the corner brackets: bright red when hostile.
                 DrawOffscreenChevron(viewport,NpcPosition(selectedNpc),selectedNpc.Definition.visualLength*.5f,SensorHostile(selectedNpc)?SelectedHostileBracketColor:Color.white,selectedNpc);
@@ -813,7 +812,6 @@ namespace UniCom.Prototype
             var previousRecoverable=selectedRecoverable;
             if(SelectWorldRecoverable(position))
             {
-                selectedProbe=false;
                 // Devtool Teleport needs the first click remembered to see the second.
                 if(!teleportEnabled||doubleClick)lastWorldClickTime=-10f;
                 if(doubleClick)TeleportBeside(2,selectedRecoverable.position,selectedRecoverable.visualSize);
@@ -840,7 +838,7 @@ namespace UniCom.Prototype
                 }
                 if (closest != null)
                 {
-                    selectedRecoverable=null;selectedProbe=false;selectionFromSensors=false;
+                    selectedRecoverable=null;selectionFromSensors=false;
                     SelectNpc(closest);
                     if(!teleportEnabled||doubleClick)lastWorldClickTime=-10f;
                     if(doubleClick)TeleportBeside(2,NpcPosition(closest),closest.Definition.visualLength);
@@ -850,7 +848,7 @@ namespace UniCom.Prototype
             GalaxyChunkPrototype.Body clickedBody = WorldBodyAt(position);
             if (clickedBody != null)
             {
-                selectedRecoverable=null;selectedProbe=false;selectionFromSensors=false;
+                selectedRecoverable=null;selectionFromSensors=false;
                 if(teleportEnabled&&doubleClick&&!IsDocked)
                 {
                     selectedNpc=null;

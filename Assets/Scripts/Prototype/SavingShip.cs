@@ -53,7 +53,7 @@ namespace UniCom.Prototype
                 ModuleState state=pair.Value;
                 float cooldown=Mathf.Max(0f,state.readyAt-Time.time);
                 // A deployed probe is lost on quitting, so it starts the cooldown it would have on expiry.
-                if(pair.Key=="probe"&&state.active)cooldown=600f;
+                if(pair.Key=="probe"&&state.active)cooldown=ProbeCooldown;
                 saved.Add(new SavedModule{id=pair.Key,power=state.power,charges=state.charges,cooldownSeconds=cooldown});
             }
             return saved.ToArray();

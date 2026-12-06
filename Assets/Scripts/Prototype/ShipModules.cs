@@ -99,7 +99,7 @@ namespace UniCom.Prototype
                 case "market_receiver":return "Works while powered. Receives timed market snapshots from visited systems across the galaxy. One receiver per ship.";
                 case "market_receiver_regional":return "Works while powered. Receives timed market snapshots from visited systems within 500,000 SU. One receiver per ship.";
                 case "cartography":return "Activate and aim the survey cone on the Starmap. Click to scan a 25-degree sector up to 600,000 SU away.";
-                case "probe":return "Launch a reconnaissance probe to a selected Starmap destination. Redirect it during its ten-minute lifetime.";
+                case "probe":return "Launch a reconnaissance probe to a selected Starmap destination. It flies for up to ten minutes; one probe at a time, and it can be abandoned.";
                 case "radiation":return "Disable conventional shields and activate to protect the hull against neutron-star radiation.";
                 case "repair":return "Divert all other subsystem power away and activate to repair hull damage at 10 HP per second.";
                 case "jammer":return "Activate to interfere with customs cargo inspections and reduce the chance of contraband detection.";

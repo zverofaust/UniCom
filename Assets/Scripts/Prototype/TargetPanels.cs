@@ -36,9 +36,9 @@ namespace UniCom.Prototype
             return "NO GATE ROUTE";
         }
 
-        private bool HasSelectedObject => ProbeSelected || selectedRecoverable != null || selectedNpc != null || selectedNavigationBody != null;
+        private bool HasSelectedObject => selectedRecoverable != null || selectedNpc != null || selectedNavigationBody != null;
         private bool selectedObjectMinimized;
-        private string SelectedObjectName => ProbeSelected?"Reconnaissance Probe":selectedNpc != null ? selectedNpc.Definition.displayName + "-class" :
+        private string SelectedObjectName => selectedNpc != null ? selectedNpc.Definition.displayName + "-class" :
             selectedNavigationBody != null ? ChartedObjectName(selectedNavigationBody) : "No object selected";
         private Rect SelectedObjectPanelRect()
         {
@@ -52,13 +52,12 @@ namespace UniCom.Prototype
 
         private void DrawFloatingSelectedObject()
         {
-            if(hailNpc!=selectedNpc||hailStation!=selectedNavigationBody||(hailNpc!=null&&!CanHailNpc(hailNpc))||(hailStation!=null&&(!CanHailStation(hailStation)||(hailStation.StationType==GalaxyChunkPrototype.StationArchetype.PirateHaven&&!StationDockPermitted(hailStation))))||ProbeSelected||selectedRecoverable!=null)CloseHail();
+            if(hailNpc!=selectedNpc||hailStation!=selectedNavigationBody||(hailNpc!=null&&!CanHailNpc(hailNpc))||(hailStation!=null&&(!CanHailStation(hailStation)||(hailStation.StationType==GalaxyChunkPrototype.StationArchetype.PirateHaven&&!StationDockPermitted(hailStation))))||selectedRecoverable!=null)CloseHail();
             if (!HasSelectedObject && !UnifiedFlight) return;
             Rect panel = DragPanel(SelectedObjectPanelRect(), 3, ref selectedObjectPosition, 40f);
             DrawNavigationBackground(panel);
             GUI.Box(panel, GUIContent.none);
             if(!HasSelectedObject){DrawEmptySelection(panel);return;}
-            if(ProbeSelected){DrawProbeInfo(panel,false);return;}
             if(selectedRecoverable!=null){DrawCompactRecoverable(panel);return;}
             if(UnifiedFlight&&selectedNpc!=null){DrawCompactNpc(panel);return;}
             if(UnifiedFlight&&selectedNavigationBody!=null){DrawCompactBody(panel);return;}
@@ -488,13 +487,13 @@ namespace UniCom.Prototype
             knownSystems.Add(station.SystemIndex);
             if(station.SystemIndex==CurrentMapSystem())
             {
-                selectedNpc=null;selectedRecoverable=null;selectedProbe=false;
+                selectedNpc=null;selectedRecoverable=null;
                 selectedNavigationBody=station;selectionFromSensors=true;
                 return;
             }
             var star=galaxy.Stars[station.SystemIndex];
             if(openStarmap)OpenStarmapOnSystem(star);
-            starmapSelection=star;starmapProbeSelected=false;
+            starmapSelection=star;
         }
 
         private bool DestinationSelected(GalaxyChunkPrototype.Body station)=>
@@ -515,14 +514,12 @@ namespace UniCom.Prototype
         // The Starmap's Selected Object panel: systems and wormholes, with interstellar commands only.
         private float StarmapSelectionHeight(List<GalaxyChunkPrototype.Body> stations)
         {
-            if(StarmapProbeSelected)return 220f;
             if(starmapSelection==null)return 24f;
             return SelectedInfoHeight(starmapSelection,false)+44f+stations.Count*StationRowHeight;
         }
 
         private void DrawStarmapSelectionPanel(float y,float width,List<GalaxyChunkPrototype.Body> stations)
         {
-            if(StarmapProbeSelected){DrawProbeInfo(new Rect(6,y,width,220),true);return;}
             var body=starmapSelection;
             if(body==null){GUI.Label(new Rect(6,y,width,24),"No object selected");return;}
             float height=SelectedInfoHeight(body,false)+stations.Count*StationRowHeight;
@@ -591,7 +588,6 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(6,y,w,22),"Wanted Level "+worldTraffic.PlayerAlertLevel+"  "+WantedCountdown(),warning);y+=24;
             }
             if(!sensors)DrawStarmapSelectionPanel(y,w,knownStations);
-            else if(ProbeSelected)DrawProbeInfo(new Rect(6,y,w,220),false);
             else if(selectedNpc!=null){Rect targetPanel=new Rect(6,y,w,npcPanelHeight);GUI.Box(targetPanel,GUIContent.none);DrawCompactNpc(targetPanel);}
             else if(selectedNavigationBody!=null)
             {

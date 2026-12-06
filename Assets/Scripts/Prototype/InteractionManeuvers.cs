@@ -70,7 +70,7 @@ namespace UniCom.Prototype
         // Going through a gate or wormhole leaves nothing selected, on either map.
         private void ClearAllSelections()
         {
-            selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectedProbe=false;
+            selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;
             selectionFromSensors=false;
             ClearStarmapSelection();
         }

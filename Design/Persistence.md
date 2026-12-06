@@ -21,7 +21,7 @@
 Resume rules chosen during implementation, **awaiting owner review**:
 - The ship resumes at the saved position and heading, at rest, with drive and autopilot off.
 - A bridge or wormhole transit in progress resumes as completed at the destination.
-- Modules resume switched off. Cooldowns pause while the game is closed. A deployed probe is lost and starts its 600-second cooldown.
+- Modules resume switched off. Cooldowns pause while the game is closed. A deployed probe is lost and starts its 10-second cooldown.
 - A tow is released.
 - A pilot in a lifepod resumes in the lifepod. A destroyed ship resumes at the recovery choice.
 

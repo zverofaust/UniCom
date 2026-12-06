@@ -490,22 +490,32 @@ namespace UniCom.Prototype
         }
         private string moduleMapMode;
         private Vector3 probePosition, probeDestination;
-        private float probeExpires;
         private const float ProbeSensorRange=6000f;
+        private const float ProbeCooldown=10f;
         
         private bool ResourceDetected(Recoverable o)=>(showAllStellarObjects&&o.procedural)||Vector3.Distance(ship.position,o.position)<=BaseSensorRange;
-        private bool selectedProbe;
-        private bool ProbeSelected=>selectedProbe&&ModuleActive("probe")&&selectedNpc==null&&selectedNavigationBody==null&&selectedRecoverable==null;
-        private void SelectProbe(){selectedProbe=true;selectedNpc=null;selectedNavigationBody=null;selectedRecoverable=null;selectionFromSensors=true;}
-        private void DrawProbeMarker(Vector2 p,bool selected){DrawMapDot(p.x,p.y,11f,new Color(.2f,.95f,.85f));if(selected)DrawSelectionCorners(p.x,p.y,7f);}
-        private void DrawProbeInfo(Rect p,bool redirect){
-            DrawTargetHeading(p,"Reconnaissance Probe","Probe","");
-            Rect art=TargetPortraitRect(p);DrawReadoutInset(art);DrawRadarDisc(art.center.x,art.center.y,Mathf.Min(art.width,art.height)*.2f,Color.cyan);
-            float x=art.xMax+5,w=p.xMax-x-4,y=art.y,r=TargetInfoRow(p);var style=new GUIStyle(GUI.skin.label){fontSize=10};
-            GUI.Label(new Rect(x,y,w,r),Vector3.Distance(probePosition,probeDestination)>1f?"Travelling":"Surveying",style);y+=r;
-            GUI.Label(new Rect(x,y,w,r),"Distance: "+Vector3.Distance(ship.position,probePosition).ToString("0")+" SU",style);y+=r;
-            GUI.Label(new Rect(x,y,w,r),"Lifetime: "+Mathf.CeilToInt(Mathf.Max(0,probeExpires-Time.time))+"s",style);
-            if(redirect){if(GUI.Button(new Rect(p.x+5,p.yMax-30,p.width-10,25),"Redirect")&&moduleStates.TryGetValue("probe",out var state))ActivateModule("probe",state);}else FillTargetActions(p,0);
+        // A probe is a display-only marker, drawn the same way on the Sensor and the Starmap.
+        // It darkens and lightens once a second and is labelled "Probe".
+        // A faint dotted line in the probe colour from the probe to where it is going.
+        private void DrawProbeCourse(Vector2 from,Vector2 to)
+        {
+            DrawDashedRoute(from,to,new Color(.2f,.95f,.85f,.35f));
+        }
+        private void DrawProbeMarker(Vector2 p)
+        {
+            float light=.5f+.5f*Mathf.Cos(Time.unscaledTime*Mathf.PI*2f);
+            float shade=Mathf.Lerp(.3f,1f,light);
+            Color color=new Color(.2f*shade,.95f*shade,.85f*shade);
+            DrawMapDot(p.x,p.y,5.5f,color);
+            var label=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleLeft};
+            label.normal.textColor=color;
+            GUI.Label(new Rect(p.x+5f,p.y-8f,48f,16f),"Probe",label);
+        }
+        // Abandoning, arrival and power loss all end a deployment and start the cooldown.
+        private void EndProbe(ModuleState s)
+        {
+            s.active=false;
+            s.readyAt=Time.time+ProbeCooldown;
         }
         private static bool ModulePowerActivated(string id)=>id=="iff"||id=="jammer"||IsMarketReceiver(id);
         private bool ModuleActive(string id)=>moduleStates.TryGetValue(id,out var s)&&(ModulePowerActivated(id)||s.active)&&ModuleConditions(id,s);
@@ -520,6 +530,12 @@ namespace UniCom.Prototype
                 if(s.active){s.active=false;extractionTarget=null;Log(ShipLog.Category.Systems,ModuleName(id)+" deactivated.");return;}
                 if(selectedRecoverable==null||(id=="salvage")!=(selectedRecoverable.kind=="wreck")||Vector3.Distance(ship.position,selectedRecoverable.position)>50)return;
                 extractionTarget=selectedRecoverable;extractionKind=id;extractionAttempts=0;extractionCycle=Time.time+5;s.active=true;Log(ShipLog.Category.Systems,ModuleName(id)+" activated on "+extractionTarget.name+".");return;
+            }
+            if(id=="probe"&&s.active)
+            {
+                EndProbe(s);
+                Log(ShipLog.Category.Intelligence,"Reconnaissance probe abandoned.");
+                return;
             }
             if(id=="cartography"||id=="transwarp"||id=="probe"){
                 moduleMapMode=id;starmapExpanded=true;sensorExpanded=false;starmapPanned=false;return;
@@ -549,8 +565,12 @@ namespace UniCom.Prototype
                 surveyOrigin=ship.position;surveyDirection=direction.normalized;surveyUntil=Time.time+SurveyDuration;surveyPings.Clear();
                 s.readyAt=Time.time+1200f;Log(ShipLog.Category.Intelligence,"Stellar Cartography survey initiated.");
             }else if(id=="probe"){
-                if(!s.active){if(s.charges<=0)return true;s.charges--;s.active=true;probePosition=ship.position;probeExpires=Time.time+600f;}
-                probeDestination=point;Log(ShipLog.Category.Intelligence,"Reconnaissance probe destination assigned.");
+                if(s.active||s.charges<=0||Time.time<s.readyAt)return true;
+                s.charges--;
+                s.active=true;
+                probePosition=ship.position;
+                probeDestination=point;
+                Log(ShipLog.Category.Intelligence,"Reconnaissance probe launched.");
             }
             moduleMapMode=null;if(id!="cartography")starmapExpanded=false;return true;
         }
@@ -684,9 +704,11 @@ namespace UniCom.Prototype
                     GUI.color=old;
                 }
             }
-            if(ModuleActive("probe")){Vector2 p=Point(probePosition);
-                if(StarmapProbeSelected){Vector2 prev=Point(probePosition+Vector3.right*ProbeSensorRange);for(int i=1;i<=64;i++){float angle=i*Mathf.PI*2/64;Vector2 next=Point(probePosition+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*ProbeSensorRange);DrawStarmapConnection(prev,next,new Color(.25f,.85f,1f,.65f));prev=next;}}
-                DrawProbeMarker(p,StarmapProbeSelected); }
+            if(ModuleActive("probe"))
+            {
+                DrawProbeCourse(Point(probePosition),Point(probeDestination));
+                DrawProbeMarker(Point(probePosition));
+            }
             if(!string.IsNullOrEmpty(moduleMapMode))GUI.Label(new Rect(8,8,map.width-16,24),moduleMapMode=="transwarp"?"CLICK TO ENGAGE TRANSWARP JUMP":"CLICK ANYWHERE ON STARMAP");
         }
         private void UpdateModuleWorld()
@@ -700,15 +722,16 @@ namespace UniCom.Prototype
         {
             SyncModuleStates();
             if(moduleStates.TryGetValue("probe",out var p)&&p.active){
-                if(Time.time>=probeExpires){p.active=false;p.readyAt=Time.time+600f;}
-                else{
-                    probePosition=Vector3.MoveTowards(probePosition,probeDestination,1500f*Time.deltaTime);
+                probePosition=Vector3.MoveTowards(probePosition,probeDestination,1500f*Time.deltaTime);
+                {
                     foreach(var star in galaxy.Stars){
                         float distance=Vector3.Distance(star.Position,probePosition);
                         if(distance<=ProbeSensorRange)RecordStellarScan(star.SystemIndex);
                         if(distance<=galaxy.SystemRadius(star.SystemIndex))RecordModuleVisit(star.SystemIndex);
                     }
                 }
+                // The probe is spent on reaching the destination it was sent to.
+                if(probePosition==probeDestination)EndProbe(p);
             }
         }
         private void RecordModuleVisit(int system){
@@ -759,7 +782,7 @@ namespace UniCom.Prototype
             {
                 var s=pair.Value;
                 if(!s.active)continue;
-                if(!ModuleConditions(pair.Key,s)){Log(ShipLog.Category.Warning,ModuleName(pair.Key)+" deactivated: power requirements not met.");s.active=false;if(pair.Key=="probe")s.readyAt=Time.time+600f;continue;}
+                if(!ModuleConditions(pair.Key,s)){Log(ShipLog.Category.Warning,ModuleName(pair.Key)+" deactivated: power requirements not met.");s.active=false;if(pair.Key=="probe")EndProbe(s);continue;}
                 if(pair.Key=="repair")
                 {
                     var d=ship==null?null:ship.GetComponent<ShipDurability>();
@@ -889,7 +912,7 @@ namespace UniCom.Prototype
                     continue;
                 }
                 bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleTargetInRange(id)&&(id!="tractor"||!TractorShielded)&&ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
-                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"REDIRECT":"LAUNCH"):s.active?"STOP":id=="cargo_scanner"?"SCAN":"USE"))ActivateModule(id,s);
+                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"ABANDON":"LAUNCH"):s.active?"STOP":id=="cargo_scanner"?"SCAN":"USE"))ActivateModule(id,s);
                 GUI.enabled=old;
             }
         }

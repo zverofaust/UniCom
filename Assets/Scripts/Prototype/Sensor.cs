@@ -299,7 +299,7 @@ namespace UniCom.Prototype
             if(worldTraffic!=null&&worldTraffic.PlayerWantedLevel==0&&worldTraffic.PlayerCrimeSuppressionSeconds(ship.position)>0)
                 DrawSensorDottedCircle(localCx+playerX,localCy+playerY,WorldTraffic.CivilianCommsJamRange*scale,new Color(.65f,.65f,.65f,.38f));
             DrawRecoverableContacts(center,scale,localCx,localCy);
-            if(ModuleActive("probe")){Vector3 pd=SensorDelta(probePosition-center);Vector2 pp=new Vector2(localCx+pd.x*scale,localCy-pd.z*scale);if(ProbeSelected)DrawRadarCircle(pp.x,pp.y,ProbeSensorRange*scale,new Color(.25f,.85f,1f,.65f));DrawProbeMarker(pp,ProbeSelected);}
+            if(ModuleActive("probe")){Vector3 pd=SensorDelta(probePosition-center);Vector2 pp=new Vector2(localCx+pd.x*scale,localCy-pd.z*scale);DrawProbeMarker(pp);}
             int npcContacts = DrawWorldTrafficContacts(scale, localCx+playerX, localCy+playerY, radar.width, radar.height);
             if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(center, scale, localCx, localCy);
             foreach (var body in galaxy.Bodies)
@@ -420,8 +420,7 @@ namespace UniCom.Prototype
                 
                 false) return;
             Vector2 local = e.mousePosition - radar.position;
-            if(ModuleActive("probe")){Vector3 pd=SensorDelta(probePosition-center);if(Vector2.Distance(local,new Vector2(radar.width*.5f+pd.x*scale,radar.height*.5f-pd.z*scale))<=7f){SelectProbe();TeleportBeside(sensorExpanded?sensorClickCount:e.clickCount,probePosition,0f);e.Use();return;}}
-            GalaxyChunkPrototype.Body nearest = null;
+                        GalaxyChunkPrototype.Body nearest = null;
             float best = float.MaxValue;
             foreach (var body in galaxy.Bodies)
             {
@@ -439,7 +438,7 @@ namespace UniCom.Prototype
             }
             var previousRecoverable=selectedRecoverable;
             if((nearest==null||nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station)&&SelectRecoverableAt(local,center,scale,radar)){
-                selectedProbe=false;selectionFromSensors=true;
+                selectionFromSensors=true;
                 TeleportBeside(sensorExpanded?sensorClickCount:e.clickCount,selectedRecoverable.position,selectedRecoverable.visualSize);
                 e.Use();return;
             }
@@ -447,7 +446,7 @@ namespace UniCom.Prototype
             var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f+(ship.position.x-center.x)*scale, radar.height * 0.5f-(ship.position.z-center.z)*scale, BaseSensorRange, radarFiltersOnly: true);
             if (npc != null && (nearest==null||nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station))
             {
-                selectedRecoverable=null;selectedProbe=false;
+                selectedRecoverable=null;
                 SelectNpc(npc);
                 selectionFromSensors = true;
                 TeleportBeside(sensorExpanded?sensorClickCount:e.clickCount,NpcPosition(npc),npc.Definition.visualLength);
@@ -467,7 +466,7 @@ namespace UniCom.Prototype
                 e.Use();
                 return;
             }
-            selectedNpc=null;selectedRecoverable=null;selectedProbe=false;selectionFromSensors=true;
+            selectedNpc=null;selectedRecoverable=null;selectionFromSensors=true;
             if (teleportEnabled && (sensorExpanded ? sensorClickCount : e.clickCount) >= 2 && !IsDocked)
             {
                 selectedNavigationBody = nearest;

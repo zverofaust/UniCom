@@ -10,7 +10,7 @@ namespace UniCom.Prototype
         private struct DirectionArrow
         {
             public Vector2 center;
-            // Null for arrows pointing at the probe, a wreck or resource, or a body.
+            // Null for arrows pointing at a wreck or resource, or a body.
             public WorldTraffic.Npc npc;
         }
         private const float DirectionArrowClickRadius=14f;
@@ -48,7 +48,6 @@ namespace UniCom.Prototype
             if(ShipContactAvailable(npc))
             {
                 selectedRecoverable=null;
-                selectedProbe=false;
                 selectionFromSensors=false;
                 SelectNpc(npc);
             }
