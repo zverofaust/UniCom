@@ -554,7 +554,7 @@ namespace UniCom.Prototype
             if (relativisticDriveEngaged) autoSpeedDeparturePending = false;
             if (relativisticDriveEngaged && galaxy.IsInGravityWell(ship.position))
             {
-                DisengageRelativisticDrive(true);
+                DisengageRelativisticDrive(true,galaxy.IsInterdicted(ship.position));
                 if(autopilotActive)autoSpeedDeparturePending=DestinationOutsideInnerRing();
             }
             if (relativisticDriveEngaged)
@@ -572,7 +572,7 @@ namespace UniCom.Prototype
                 bool wellEntry=galaxy.IsInGravityWell(next) || FlightRoute.WellClearance(galaxy,ship.position,next)<Vector3.Distance(ship.position,next)-.01f;
                 if (wellEntry || (next - ship.position).sqrMagnitude < Mathf.Pow(relativisticSpeed * dt * 0.5f, 2f))
                 {
-                    DisengageRelativisticDrive(wellEntry);
+                    DisengageRelativisticDrive(wellEntry,galaxy.IsInterdicted(next));
                     if(autopilotActive)autoSpeedDeparturePending=DestinationOutsideInnerRing();
                 }
                 else
@@ -673,14 +673,22 @@ namespace UniCom.Prototype
             BeginSpoolMessage();
         }
 
-        private void DisengageRelativisticDrive(bool gravityWell=false)
+        private void DisengageRelativisticDrive(bool gravityWell=false,bool interdicted=false)
         {
             bool wasEngaged = relativisticDriveEngaged;
             if(wasEngaged||relativisticDriveCharging)autoDriveRetryAfter=Time.time+3f;
             autoDriveSpool=false;
             manualDeparturePending=false;
-            if(wasEngaged)Log(ShipLog.Category.Systems,gravityWell?"R-Drive cancelled prematurely due to nearby gravity well. Approaching destination at sublight speed.":"Relativistic Drive disengaged.");
-            else if(relativisticDriveCharging){EndSpoolMessage();Log(ShipLog.Category.Systems,"RDrive spool cancelled.");}
+            if(wasEngaged)
+            {
+                if(interdicted)WarnGravityWell();
+                Log(ShipLog.Category.Systems,gravityWell?"R-Drive cancelled prematurely due to nearby gravity well.":"Relativistic Drive disengaged.");
+            }
+            else if(relativisticDriveCharging)
+            {
+                EndSpoolMessage();Log(ShipLog.Category.Systems,"R-Drive spool cancelled.");
+                if(InterdictorInterfering())WarnGravityWell();
+            }
             relativisticDriveCharging = false;
             relativisticDriveEngaged = false;
             relativisticSpeed = 0f;

@@ -121,7 +121,10 @@ namespace UniCom.Prototype
             autoDriveRetryAfter=0f;
             if(autoSpeedDeparturePending)ExemptHeldThrust();
             if(autoSpeedDeparturePending&&galaxy.IsInGravityWell(ship.position))
-                Log(ShipLog.Category.Systems,"Moving to escape vector.");
+            {
+                if(InterdictorInterfering())WarnGravityWell();
+                Log(ShipLog.Category.Systems,"Approaching escape vector.");
+            }
             navigationRoute.Clear();
             routeWaypointIndex = 0;
             routeRefreshTimer = 0f;

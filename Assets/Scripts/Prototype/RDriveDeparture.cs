@@ -55,14 +55,22 @@ namespace UniCom.Prototype
             Log(ShipLog.Category.Navigation,"Autopilot disengaged: manual control.");
         }
 
+        // Natural wells are routine on departure and arrival; only an interdictor field earns the extra warning.
+        private bool InterdictorInterfering()=>galaxy!=null&&ship!=null&&galaxy.IsInterdicted(ship.position);
+
+        private void WarnGravityWell()=>Log(ShipLog.Category.Warning,"A gravity well is interfering with R-Drive functions.");
+
         private void AbortDeparture(string reason)
         {
-            Log(ShipLog.Category.Navigation,"R-Drive departure aborted: "+reason+".");
+            bool well=InterdictorInterfering();
+            // A spool broken by a well reports that itself: "spool cancelled", then the warning.
+            if(!(well&&relativisticDriveCharging))Log(ShipLog.Category.Navigation,"R-Drive departure aborted: "+reason+".");
             departureAligning=false;
             manualDeparturePending=false;
             heldThrustExempt=false;
             EndAutomaticFlight();
             if(relativisticDriveCharging)DisengageRelativisticDrive();
+            else if(well)WarnGravityWell();
         }
 
         private void ToggleManualDrive()
@@ -84,9 +92,8 @@ namespace UniCom.Prototype
                 relativisticDecelerating?"still decelerating":null;
             if(refusal!=null)
             {
-                Log(ShipLog.Category.Warning,refusal=="inside a gravity well"
-                    ?"A gravity well is interfering with R-Drive functions."
-                    :"R-Drive unavailable: "+refusal+".");
+                if(refusal=="inside a gravity well")WarnGravityWell();
+                else Log(ShipLog.Category.Warning,"R-Drive unavailable: "+refusal+".");
                 return;
             }
             EndAutomaticFlight();
