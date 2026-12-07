@@ -26,6 +26,8 @@ namespace UniCom.Prototype
             // Fades into the R-Drive streaks and gives way to protostar and neutron effects.
             float strength=
                 (1f-Mathf.Clamp01(warpBackgroundBlend/.55f))*(1f-Mathf.Max(protostarHaze,neutronHaze));
+            // Beyond the normal zoom limit (150) so many clouds show at once that they read as a pattern.
+            strength*=1f-Mathf.InverseLerp(150f,300f,zoom);
             double x=(double)position.x*backgroundScrollSpeed/DetailCellSize;
             double z=(double)position.z*backgroundScrollSpeed/DetailCellSize;
             double cellX=System.Math.Floor(x),cellZ=System.Math.Floor(z);
