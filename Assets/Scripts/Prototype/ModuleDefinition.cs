@@ -15,7 +15,8 @@ namespace UniCom.Prototype
         public string profileLabel;
         private static ModuleDefinition[] catalogue;
         public static ModuleDefinition[] Catalogue => catalogue ?? (catalogue=Resources.LoadAll<TextAsset>("ModuleDefs/Modules").Select(a=>JsonUtility.FromJson<ModuleDefinition>(a.text)).OrderBy(m=>m.slots).ThenBy(m=>m.name).ToArray());
-        public bool Compatible(ShipDefinition d)=>
-            !builtInOnly&&d.auxiliarySlots>=slots&&(!special||d.CanUseSpecial(id));
+        // Whether this kind of hull may carry the module at all, however many slots it has.
+        public bool HullAllows(ShipDefinition d)=>!builtInOnly&&(!special||d.CanUseSpecial(id));
+        public bool Compatible(ShipDefinition d)=>HullAllows(d)&&d.auxiliarySlots>=slots;
     }
 }

@@ -34,11 +34,10 @@ namespace UniCom.Prototype
         private string ModuleUnavailableReason(ModuleDefinition m,ShipDefinition d)
         {
             if(d.installedModules.Contains(m.id))return "INSTALLED";
-            // A hull with too few slots in total is reported as such, not as the wrong hull.
-            if(m.slots>d.auxiliarySlots)return "TOO FEW SLOTS";
-            if(!m.Compatible(d))return "WRONG HULL";
+            // In order of precedence: the hull, then slots, then credits.
+            if(!m.HullAllows(d))return "INCOMPATIBLE";
             if(IsMarketReceiver(m.id)&&d.installedModules.Any(IsMarketReceiver))return "ONE RECEIVER ONLY";
-            if(ModuleSlotContents(d).Count(a=>a!=null)+m.slots>d.auxiliarySlots)return "SLOTS FULL";
+            if(ModuleSlotContents(d).Count(a=>a!=null)+m.slots>d.auxiliarySlots)return "NOT ENOUGH SLOTS";
             if(AvailablePurchaseCredits<(freeStuff?0:m.price))return "NOT ENOUGH CREDITS";
             return null;
         }
