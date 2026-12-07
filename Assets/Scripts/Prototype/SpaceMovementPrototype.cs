@@ -383,6 +383,8 @@ namespace UniCom.Prototype
                 receiverMapOpen = false;
             }
             UpdateStarmapSelection();
+            // Runs even while docked or wrecked, so no field is left behind where a ship used to be.
+            if(galaxyStarted)UpdateInterdictionFields();
             if(galaxyStarted&&!playerWrecked)UpdateProbeFlight();
             if(freecamActive){UpdateFreecam();if(galaxyStarted&&!playerWrecked&&!IsDocked&&!jumpTransitActive&&!stationManeuverActive)UpdateModuleEffects();return;}
             if (!galaxyStarted || playerWrecked) return;

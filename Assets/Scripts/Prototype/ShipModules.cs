@@ -163,7 +163,7 @@ namespace UniCom.Prototype
                 case "jammer":return "Activate to interfere with customs cargo inspections and reduce the chance of contraband detection.";
                 case "cloak":return "Activate to hide the ship from sensors and sight. Any ship coming within 50 SU sees through it and shuts it off. Deactivating, or being found, starts a 60-second cooldown.";
                 case "emp":return "Disable shields and activate to briefly stun hostile ships within 100 SU.";
-                case "interdictor":return "Activate to create a temporary artificial gravity well that disrupts relativistic travel within 150 SU.";
+                case "interdictor":return "Activate to project a gravity well 400 SU around the ship. No ship inside it, yours included, can use its R-Drive. A 5-minute cooldown follows.";
                 case "transwarp":return "Disable R-Drive power, activate and select a Starmap destination within 150,000 SU for an instant jump.";
                 default:return m.description+" (Operational effect pending.)";
             }

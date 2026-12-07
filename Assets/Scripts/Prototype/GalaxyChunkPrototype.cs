@@ -1169,9 +1169,15 @@ namespace UniCom.Prototype
             if(body.Kind==BodyKind.Station||body.Kind==BodyKind.JumpBridge||body.Kind==BodyKind.Wormhole)return 0f;
             return body.Radius*5f;
         }
-        public const float ModuleGravityWellRadius=150f;
-        public Vector3 ModuleWellCenter;
-        public float ModuleWellUntil;
+        // Interdictor fields, rewritten each frame with the position of the ships projecting them (#78).
+        public const float ModuleGravityWellRadius=400f;
+        public readonly List<Vector3> InterdictionFields=new List<Vector3>();
+        public bool IsInterdicted(Vector3 position)
+        {
+            foreach(var centre in InterdictionFields)
+                if((position-centre).sqrMagnitude<=ModuleGravityWellRadius*ModuleGravityWellRadius)return true;
+            return false;
+        }
         public Body ContainingProtostar(Vector3 position)
         {
             Body best=null;float nearest=float.PositiveInfinity;
@@ -1193,7 +1199,7 @@ namespace UniCom.Prototype
         public bool IsInGravityWell(Vector3 position)=>ContainingProtostar(position)!=null||IsInPhysicalGravityWell(position);
         public bool IsInPhysicalGravityWell(Vector3 position)
         {
-            if(Time.time<ModuleWellUntil&&(position-ModuleWellCenter).sqrMagnitude<=ModuleGravityWellRadius*ModuleGravityWellRadius)return true;
+            if(IsInterdicted(position))return true;
             foreach (var body in Bodies)
             {
                 float radius=GravityWellRadius(body);

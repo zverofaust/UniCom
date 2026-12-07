@@ -129,13 +129,10 @@ namespace UniCom.Prototype
         }
         private Recoverable towedWreck;
         private WorldTraffic.Npc towedNpc;
-        private float towFailureAt, interdictUntil, towIntegrity=100f;
+        private float towFailureAt, towIntegrity=100f;
         private float TractorStrength=>moduleStates.TryGetValue("tractor",out var t)?1f+.25f*Mathf.Clamp(t.power-3,0,3):1f;
         private bool TractorShielded=>selectedNpc!=null&&(selectedNpc.CombatShields<0?selectedNpc.Definition.shields:selectedNpc.CombatShields)>0f;
         private float TractorResistance=>towedNpc==null||towedNpc.HailPoweredDown||towedNpc.HailAbandoned||Time.time<towedNpc.ModuleStunnedUntil?0f:Mathf.Max(0,towedNpc.Definition.forwardThrust)/Mathf.Max(1f,activeShipDefinition.forwardThrust*TractorStrength);
-        private Vector3 interdictCenter;
-        private GameObject interdictVisual;
-        private Material interdictMaterial;
         private readonly List<LineRenderer> tractorRays=new List<LineRenderer>();
         private readonly Dictionary<WorldTraffic.Npc,LineRenderer> inspectionRays=new Dictionary<WorldTraffic.Npc,LineRenderer>();
         private bool TowActive=>ModuleActive("tractor")&&(towedWreck!=null||towedNpc!=null);
@@ -182,25 +179,6 @@ namespace UniCom.Prototype
                 var ray=tractorRays[i];float phase=Time.time*7+i*1.7f;ray.enabled=true;ray.positionCount=2;ray.startWidth=.12f;ray.endWidth=.22f;
                 ray.startColor=ray.endColor=new Color(.25f,.85f,1,.2f+.55f*Mathf.Abs(Mathf.Sin(phase)));
                 ray.SetPosition(0,ship.position+Vector3.up);ray.SetPosition(1,target+side*((i/8f-.5f)*width*.7f+Mathf.Sin(phase)*width*.08f)+Vector3.up);
-            }
-        }
-        private void StartInterdict(ModuleState s){
-            if(Time.time<interdictUntil)return;
-            interdictCenter=ship.position;interdictUntil=Time.time+120;s.readyAt=interdictUntil+600;Log(ShipLog.Category.Systems,"Interdictor Generator activated.");
-            galaxy.ModuleWellCenter=interdictCenter;galaxy.ModuleWellUntil=interdictUntil;
-            interdictVisual=GameObject.CreatePrimitive(PrimitiveType.Sphere);interdictVisual.name="Interdiction field";interdictVisual.transform.position=interdictCenter;interdictVisual.transform.localScale=Vector3.one*300;
-            Destroy(interdictVisual.GetComponent<Collider>());
-            interdictMaterial=new Material(Shader.Find("Sprites/Default"));interdictMaterial.color=new Color(1,.08f,.12f,.12f);
-            interdictVisual.GetComponent<Renderer>().sharedMaterial=interdictMaterial;
-        }
-        private void UpdateInterdict(){
-            if(interdictVisual==null)return;
-            if(Time.time>=interdictUntil){Destroy(interdictVisual);Destroy(interdictMaterial);Log(ShipLog.Category.Systems,"Interdictor field expired.");return;}
-            interdictMaterial.color=new Color(1,.08f,.12f,.10f+.035f*Mathf.Sin(Time.time*4));
-            if(worldTraffic!=null)foreach(var n in worldTraffic.Ships){
-                if(n.Retired||!n.Relativistic||Vector3.Distance(n.Position,interdictCenter)>150)continue;
-                n.Relativistic=false;n.Spool=0;n.ModuleStunnedUntil=Time.time+2;n.ModuleHostile=true;
-                worldTraffic.NoticeNpcThreat(n,null,false);
             }
         }
         private void ResolveInspection(WorldTraffic.Npc n){
@@ -553,7 +531,8 @@ namespace UniCom.Prototype
             if(ModulePowerActivated(id))return;
             if(id=="cargo_scanner"){if(s.active){FinishCargoScan("cancelled");return;}if(ModuleConditions(id,s)&&ModuleTargetInRange(id)){cargoScanTarget=selectedNpc;cargoScanEnds=Time.time+3f;s.active=true;Log(ShipLog.Category.Intelligence,"Cargo scan initiated.");}return;}
             if(id=="tractor"){StartTow(s);return;}
-            if(id=="interdictor"){StartInterdict(s);return;}
+            if(id=="interdictor"&&s.active){EndPlayerInterdiction(s,"Interdictor Generator deactivated.");return;}
+            if(id=="interdictor"&&Time.time<s.readyAt)return;
             if(id=="salvage"||id=="mining"){
                 if(s.active){s.active=false;extractionTarget=null;Log(ShipLog.Category.Systems,ModuleName(id)+" deactivated.");return;}
                 if(selectedRecoverable==null||(id=="salvage")!=(selectedRecoverable.kind=="wreck")||Vector3.Distance(ship.position,selectedRecoverable.position)>50)return;
@@ -808,13 +787,12 @@ namespace UniCom.Prototype
             UpdateIdentificationScan();
             DrawTractorRays();
             DrawSalvageRay();
-            UpdateInterdict();
             UpdateInspectionVisuals();
             foreach(var pair in moduleStates)
             {
                 var s=pair.Value;
                 if(!s.active)continue;
-                if(!ModuleConditions(pair.Key,s)){Log(ShipLog.Category.Warning,ModuleName(pair.Key)+" deactivated: power requirements not met.");s.active=false;if(pair.Key=="probe")EndProbe(s);if(pair.Key=="cloak")s.readyAt=Time.time+CloakCooldown;continue;}
+                if(!ModuleConditions(pair.Key,s)){Log(ShipLog.Category.Warning,ModuleName(pair.Key)+" deactivated: power requirements not met.");s.active=false;if(pair.Key=="probe")EndProbe(s);if(pair.Key=="cloak")s.readyAt=Time.time+CloakCooldown;if(pair.Key=="interdictor")s.readyAt=Time.time+InterdictorCooldown;continue;}
                 if(pair.Key=="cloak"&&ShipWithinDecloakRange()){EndCloak(s,"Cloak disrupted: another ship came within "+WorldTraffic.CloakDecloakRadius.ToString("0")+" SU.");continue;}
                 if(pair.Key=="repair")
                 {
@@ -952,7 +930,7 @@ namespace UniCom.Prototype
                     continue;
                 }
                 bool old=GUI.enabled;GUI.enabled=old&&implemented&&(s.active||ModuleTargetInRange(id)&&(id!="tractor"||!TractorShielded)&&ModuleConditions(id,s)&&Time.time>=s.readyAt&&(id!="probe"||s.charges>0));
-                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"ABANDON":"LAUNCH"):s.active?(id=="cloak"?"DEACTIVATE":"STOP"):id=="cargo_scanner"?"SCAN":id=="cloak"?"ACTIVATE":"USE"))ActivateModule(id,s);
+                if(GUI.Button(new Rect(p.x+4,p.yMax-32,p.width-8,26),id=="probe"?(s.active?"ABANDON":"LAUNCH"):s.active?(id=="cloak"||id=="interdictor"?"DEACTIVATE":"STOP"):id=="cargo_scanner"?"SCAN":id=="cloak"||id=="interdictor"?"ACTIVATE":"USE"))ActivateModule(id,s);
                 GUI.enabled=old;
             }
         }

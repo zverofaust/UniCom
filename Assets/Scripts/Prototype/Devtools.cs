@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,514f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,542f));
         private void DrawGlobalDevtools()
         {
             int previousDepth=GUI.depth;
@@ -83,8 +83,16 @@ namespace UniCom.Prototype
                     worldTraffic.TriggerDistressCall(ship.position,kind,out string call);
                     Log(ShipLog.Category.Systems,call);
                 }
+                // A test ship for the NPC side of the Interdictor Generator (#78).
+                if(GUI.Button(Left(415),"Spawn Interdictor"))
+                {
+                    var spawned=worldTraffic.SpawnTestEnemy(Resources.Load<Sprite>("Ships/ship_interdictor_unicom"),ship.position,true,
+                        WorldTraffic.Npc.Allegiance.UniCom,WorldTraffic.Organization.Navy);
+                    Log(ShipLog.Category.Systems,spawned!=null?"Devtools: hostile UniCom Interdictor spawned.":"Devtools: no clear space to spawn an Interdictor.");
+                }
+                if(GUI.Button(Right(415),"Remove Spawned"))worldTraffic.RemoveTestEnemies();
                 GUI.enabled=enabled;
-                if(GUI.Button(Row(415),"Earnings Report"))earningsVisible=!earningsVisible;
+                if(GUI.Button(Row(443),"Earnings Report"))earningsVisible=!earningsVisible;
                 if(playerShipDropdown)DrawDeveloperShipSelection(panel);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }

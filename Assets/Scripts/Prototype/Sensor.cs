@@ -143,8 +143,8 @@ namespace UniCom.Prototype
                 float radius=GalaxyChunkPrototype.GravityWellRadius(body);
                 if(radius>0f)DrawWell(body.Position,radius);
             }
-            if(Time.time<galaxy.ModuleWellUntil)
-                DrawWell(galaxy.ModuleWellCenter,GalaxyChunkPrototype.ModuleGravityWellRadius);
+            foreach(var centre in galaxy.InterdictionFields)
+                DrawWell(centre,GalaxyChunkPrototype.ModuleGravityWellRadius);
         }
         private bool ProtostarSensorBlocked=>galaxy!=null&&ship!=null&&galaxy.ContainingProtostar(ship.position)!=null;
         private Texture2D protostarSensorNoise;

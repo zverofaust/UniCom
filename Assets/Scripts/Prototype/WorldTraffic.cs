@@ -715,7 +715,7 @@ namespace UniCom.Prototype
                     npc.Velocity=v;
                 }
                 if(!fleet.Driving&&npc.Relativistic)npc.Cooldown=Mathf.Max(npc.Cooldown,npc.Definition.rdCooldown);
-                npc.Relativistic=fleet.Driving;
+                npc.Relativistic=fleet.Driving&&!galaxy.IsInterdicted(npc.Position);
                 npc.A=npc.Position;npc.B=npc.Position+fleet.Heading;
                 npc.State=fleet.Jumping?State.Jumping:State.Transit;
             }
@@ -1072,12 +1072,13 @@ namespace UniCom.Prototype
                 n.Visual=null;nearby.Remove(n);ships.RemoveAt(i);
             }
         }
-        public Npc SpawnTestEnemy(Sprite sprite, Vector3 observer, bool hostile)
+        public Npc SpawnTestEnemy(Sprite sprite, Vector3 observer, bool hostile,
+            Npc.Allegiance faction=Npc.Allegiance.Pirate, Organization organization=Organization.None)
         {
             if(sprite==null||galaxy.Stars.Count==0)return null;
             var def=ShipDefinition.Resolve(sprite.name.Substring(5));
             var npc=new Npc{Definition=def,Sprite=sprite,TestEnemy=true,TestAggressive=hostile,NeverRetreat=true,
-                Affiliation=Npc.Allegiance.Pirate,Duty=Assignment.Guard,State=State.Holding};
+                Affiliation=faction,Authority=organization,Duty=Assignment.Guard,State=State.Holding};
             float angle=(float)random.NextDouble()*360f;
             bool found=false;
             for(int i=0;i<48;i++)
