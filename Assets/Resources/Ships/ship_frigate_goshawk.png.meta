@@ -4,7 +4,7 @@ TextureImporter:
   internalIDToNameTable:
   - first:
       213: -3332962039648486024
-    second: ship_frigate_bulwark_0
+    second: ship_frigate_goshawk_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,7 +100,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_frigate_bulwark_0
+      name: ship_frigate_goshawk_0
       rect:
         serializedVersion: 2
         x: 0

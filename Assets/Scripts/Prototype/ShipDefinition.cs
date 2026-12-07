@@ -93,6 +93,8 @@ namespace UniCom.Prototype
             // The Vanguard was a Battlecruiser before #26; older saves still name it that way.
             if(id=="battlecruiser_vanguard")id="battleship_vanguard";
             if(id=="transport_Herakles")id="transport_herakles";
+            // The Bulwark was renamed Goshawk (#82); older saves still use the old name.
+            if(id=="frigate_bulwark")id="frigate_goshawk";
             if(id=="lifepod")return new ShipDefinition{id="lifepod",displayName="Lifepod",shipType="lifepod",sprite="ship_lifepod",mass=10,hull=1,shields=0,cargoCapacity=0,auxiliarySlots=0,fireControlCapacity=0,visualLength=1.8f};
             var def = new ShipDefinition();
             var global = Resources.Load<TextAsset>("ShipDefs/defaults");
