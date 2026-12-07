@@ -238,4 +238,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-06 (#77): module prices revised, Mining Rig to 1 slot, Boarding Pods removed (saves quietly drop them).
 - 2026-12-07 (#79): identification scan keeps a single log line.
 - 2026-12-07 (#80): modules universal except Cloak (six hulls), TransWarp (unchanged) and Interdictor Generator (built-in only). Supersedes the #63 Probe Launcher list and other class lists.
+- 2026-12-07 (#81): Hangar Module page rebuilt; slots fill in order and are selected only to uninstall.
 - 2026-12-07 (#82): Bulwark renamed Goshawk.
