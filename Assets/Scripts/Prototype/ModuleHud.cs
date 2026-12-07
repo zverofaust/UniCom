@@ -41,10 +41,13 @@ namespace UniCom.Prototype
         private void StartIdentificationScan(WorldTraffic.Npc target){
             if(identificationTarget!=null||target==null||target.Retired||IsDocked||playerWrecked||relativisticDriveEngaged||Vector3.Distance(ship.position,target.Position)>IdentificationScanRange)return;
             identificationTarget=target;identificationScanEnds=Time.time+IdentificationScanDuration;
-            Log(ShipLog.Category.Intelligence,"Identification scan initiated.");
+            identificationEntry=shipLog.Add(marketTime,ShipLog.Category.Intelligence,"Identification scan initiated.");
         }
+        // The result takes the place of the "initiated" line rather than adding a second one (#79).
+        private ShipLog.Entry identificationEntry;
         private void FinishIdentificationScan(bool success){
             if(identificationRay!=null)identificationRay.enabled=false;
+            if(identificationEntry!=null){shipLog.Remove(identificationEntry);identificationEntry=null;}
             if(success){identifiedShips.Add(identificationTarget);Log(ShipLog.Category.Intelligence,"Identification scan complete: "+identificationTarget.Definition.displayName+"-class.");}
             else Log(ShipLog.Category.Intelligence,"Identification scan interrupted.");
             identificationTarget=null;
