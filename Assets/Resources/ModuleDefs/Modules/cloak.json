@@ -5,13 +5,7 @@
   "price": 300000,
   "minColony": 4,
   "stationType": "Shipyard",
-  "compatibleClasses": [
-    "corvette_osiris",
-    "frigate_goshawk",
-    "frigate_myrmidon",
-    "frigate_orthos",
-    "cruiser_calliope",
-    "battlecruiser_hammerhead"
-  ],
+  "special": true,
+  "profileLabel": "Cloaking Device",
   "description": "Detection concealment"
 }

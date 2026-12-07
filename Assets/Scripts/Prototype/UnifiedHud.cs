@@ -207,6 +207,8 @@ namespace UniCom.Prototype
         ComparedStat(x,ref y,half,"Cargo Capacity",d.cargoCapacity,reference.cargoCapacity);
         ComparedStat(x,ref y,half,"Module Slots",d.auxiliarySlots,reference.auxiliarySlots);
         InfoStat(x,ref y,half,"Reactor Capacity",ReactorCapacity.ToString());
+        foreach(var m in ModuleDefinition.Catalogue)
+            if(m.special)InfoStat(x,ref y,half,"Can Use "+m.profileLabel,d.CanUseSpecial(m.id)?"Yes":"No");
         GUI.EndScrollView();
     }
     private Texture2D moduleHexTexture;

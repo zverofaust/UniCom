@@ -5,6 +5,5 @@
   "price": 40000,
   "minColony": 3,
   "stationType": "ResearchOutpost",
-  "compatibleClasses": [],
   "description": "Reconnaissance probes"
 }

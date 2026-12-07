@@ -14,5 +14,6 @@
   "brakingThrust": 1750,
   "rdInSystemSpeed": 350,
   "rdInterstellarMultiplier": 25,
-  "fireControlCapacity": 48
+  "fireControlCapacity": 48,
+  "auxiliarySlots": 0
 }

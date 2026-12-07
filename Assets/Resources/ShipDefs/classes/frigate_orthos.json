@@ -8,5 +8,8 @@
   "rdInSystemSpeed": 438,
   "rdInterstellarMultiplier": 22.680968,
   "rdSpoolTime": 2.625,
-  "fireControlCapacity": 90
+  "fireControlCapacity": 90,
+  "auxiliarySlots": 3,
+  "specialModules": ["cloak", "transwarp"],
+  "builtInModules": ["cloak"]
 }

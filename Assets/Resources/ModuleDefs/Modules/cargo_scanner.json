@@ -5,6 +5,5 @@
   "price": 5000,
   "minColony": 1,
   "stationType": "CommercialHub",
-  "compatibleClasses": [],
   "description": "Scan a selected ship and report its cargo manifest in the Ship Log."
 }

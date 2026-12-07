@@ -242,3 +242,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-07 (#81): Hangar Module page rebuilt; slots fill in order and are selected only to uninstall.
 - 2026-12-07 (#82): Bulwark renamed Goshawk.
 - 2026-12-07 (#78 follow-up, owner): gravity well warning added to autopilot, cancelled spool and forced drop-out log lines for interdictor fields; the premature-cancel message is cut to its first sentence; field visual reworked.
+- 2026-12-07 (#80, owner): module eligibility centralised in ship files (opt-in `specialModules`, only for Cloak and TransWarp); slot counts moved there and hull_slots.json removed; freighter and other hull rules removed, Startrotter has no TransWarp. Cloak opened to all corvettes, frigates and cruisers (Hammerhead kept); Orthos gets one built in. Supersedes the six-hull Cloak list.

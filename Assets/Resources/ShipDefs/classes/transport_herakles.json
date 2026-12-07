@@ -4,5 +4,6 @@
   "shields": 160,
   "cargoCapacity": 260,
   "maxSpeed": 46,
-  "fireControlCapacity": 60
+  "fireControlCapacity": 60,
+  "auxiliarySlots": 1
 }

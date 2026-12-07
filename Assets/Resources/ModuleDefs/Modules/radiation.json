@@ -5,6 +5,5 @@
   "price": 68000,
   "minColony": 2,
   "stationType": "ResearchOutpost",
-  "compatibleClasses": [],
   "description": "Radiation protection"
 }

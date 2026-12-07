@@ -5,6 +5,5 @@
   "price": 75000,
   "minColony": 3,
   "stationType": "HighTechManufacturingFacility",
-  "compatibleClasses": [],
   "description": "Automatically masks Standing as 0.00 to UniCom with 2 reactor power. Security scans can compromise the mask; no effect on crime reports or Wanted pursuit."
 }

@@ -40,6 +40,9 @@ namespace UniCom.Prototype
         // Modules the hull is built with (#74). They always sit in the first slots and cannot be uninstalled;
         // a fresh Resolve starts with them, so they never carry over to another ship.
         public string[] builtInModules = new string[0];
+        // Special modules this hull may use, such as the Cloaking Device. Set in the ship's own file.
+        public string[] specialModules = new string[0];
+        public bool CanUseSpecial(string moduleId)=>IsBuiltInModule(moduleId)||specialModules!=null&&Array.IndexOf(specialModules,moduleId)>=0;
         public long moduleInvestment;
         public bool IsBuiltInModule(string moduleId)=>builtInModules!=null&&Array.IndexOf(builtInModules,moduleId)>=0;
         // Used after loading a save: puts the built-in modules back and drops modules that no longer exist
@@ -123,7 +126,6 @@ namespace UniCom.Prototype
             var classAsset = Resources.Load<TextAsset>("ShipDefs/classes/" + baseId);
             if (classAsset != null) JsonUtility.FromJsonOverwrite(classAsset.text, def);
             def.id = id;
-            def.auxiliarySlots = ModuleDefinition.SlotsFor(baseId);
             def.installedModules = (string[])def.builtInModules.Clone();
             // A legacy "dreadnought" ID prefix still means the Battleship role.
             def.shipType = type == "dreadnought" ? "battleship" : type;

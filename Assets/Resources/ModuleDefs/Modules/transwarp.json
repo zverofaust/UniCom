@@ -5,11 +5,7 @@
   "price": 300000,
   "minColony": 4,
   "stationType": "Shipyard",
-  "compatibleClasses": [
-    "freighter_startrotter",
-    "cruiser_calliope",
-    "battlecruiser_spartan",
-    "battleship_valiant"
-  ],
+  "special": true,
+  "profileLabel": "TransWarp",
   "description": "Strategic travel"
 }

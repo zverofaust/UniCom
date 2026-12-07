@@ -15,5 +15,6 @@
   "rdInSystemSpeed": 280,
   "rdInterstellarMultiplier": 28,
   "fireControlCapacity": 500,
-  "builtInModules": ["interdictor"]
+  "builtInModules": ["interdictor"],
+  "auxiliarySlots": 3
 }

@@ -14,5 +14,6 @@
   "angularBraking": 400,
   "rdInSystemSpeed": 385,
   "rdInterstellarMultiplier": 24.75,
-  "fireControlCapacity": 32
+  "fireControlCapacity": 32,
+  "auxiliarySlots": 1
 }

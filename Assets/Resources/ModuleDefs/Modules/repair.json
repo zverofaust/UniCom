@@ -5,6 +5,5 @@
   "price": 85000,
   "minColony": 3,
   "stationType": "Shipyard",
-  "compatibleClasses": [],
   "description": "Remote hull repair"
 }

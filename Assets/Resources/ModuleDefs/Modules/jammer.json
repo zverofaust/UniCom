@@ -5,6 +5,5 @@
   "price": 66000,
   "minColony": 3,
   "stationType": "HighTechManufacturingFacility",
-  "compatibleClasses": [],
   "description": "Automatically operates with 3 reactor power. Counters PACE and ComSec scans of illegal cargo and IFF Standing masking."
 }

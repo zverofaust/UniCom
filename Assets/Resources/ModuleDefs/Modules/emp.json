@@ -5,6 +5,5 @@
   "price": 120000,
   "minColony": 4,
   "stationType": "Shipyard",
-  "compatibleClasses": [],
   "description": "Systems disruption"
 }

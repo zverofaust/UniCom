@@ -7,28 +7,15 @@ namespace UniCom.Prototype
     {
         public string id,name,stationType,description;
         public int slots,price,minColony;
-        public string[] compatibleClasses;
         // Never sold or installed: it only exists built into a hull (#80).
         public bool builtInOnly;
-        [Serializable] private sealed class HullEntry { public string id; public int slots; }
-        [Serializable] private sealed class HullList { public HullEntry[] entries; }
-        private static HullList hulls;
+        // Special modules fit only the hulls that list them in their ship file; all others fit any hull
+        // with enough slots. profileLabel names the "Can Use ..." line on the ship info screens.
+        public bool special;
+        public string profileLabel;
         private static ModuleDefinition[] catalogue;
         public static ModuleDefinition[] Catalogue => catalogue ?? (catalogue=Resources.LoadAll<TextAsset>("ModuleDefs/Modules").Select(a=>JsonUtility.FromJson<ModuleDefinition>(a.text)).OrderBy(m=>m.slots).ThenBy(m=>m.name).ToArray());
-        public static int SlotsFor(string id)
-        {
-            if(hulls==null){var a=Resources.Load<TextAsset>("ModuleDefs/hull_slots");if(a!=null)hulls=JsonUtility.FromJson<HullList>(a.text);}
-            return hulls?.entries?.FirstOrDefault(e=>e.id==id)?.slots ?? 0;
-        }
-        public bool Compatible(ShipDefinition d)
-        {
-            string key=d.id.EndsWith("_unicom",StringComparison.Ordinal)?d.id.Substring(0,d.id.Length-7):d.id;
-            // An empty compatibleClasses list means any hull with enough slots (#80).
-            if(builtInOnly)return false;
-            if(id=="transwarp"&&d.shipType=="freighter")return key=="freighter_hanuman"&&d.auxiliarySlots>=slots;
-            if(id=="transwarp"&&(d.shipType=="shuttle"||d.shipType=="corvette"||d.shipType=="transport"))return false;
-            if(key=="frigate_orthos"&&id=="transwarp")return d.auxiliarySlots>=slots;
-            return d.auxiliarySlots>=slots&&(compatibleClasses==null||compatibleClasses.Length==0||Array.IndexOf(compatibleClasses,key)>=0);
-        }
+        public bool Compatible(ShipDefinition d)=>
+            !builtInOnly&&d.auxiliarySlots>=slots&&(!special||d.CanUseSpecial(id));
     }
 }

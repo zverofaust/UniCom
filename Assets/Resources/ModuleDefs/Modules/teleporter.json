@@ -5,6 +5,5 @@
   "price": 225000,
   "minColony": 3,
   "stationType": "ResearchOutpost",
-  "compatibleClasses": [],
   "description": "Remote transfer"
 }
