@@ -5,12 +5,6 @@
   "price": 120000,
   "minColony": 4,
   "stationType": "Shipyard",
-  "compatibleClasses": [
-    "frigate_havoc",
-    "cruiser_nebula",
-    "cruiser_imperium",
-    "battlecruiser_hammerhead",
-    "battleship_dreadnought"
-  ],
+  "compatibleClasses": [],
   "description": "Systems disruption"
 }

@@ -7,10 +7,11 @@
   "stationType": "Shipyard",
   "compatibleClasses": [
     "corvette_osiris",
-    "frigate_viceroy",
-    "frigate_falcon",
+    "frigate_goshawk",
+    "frigate_myrmidon",
+    "frigate_orthos",
     "cruiser_calliope",
-    "cruiser_nebula"
+    "battlecruiser_hammerhead"
   ],
   "description": "Detection concealment"
 }

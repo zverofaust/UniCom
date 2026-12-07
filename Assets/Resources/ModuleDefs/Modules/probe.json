@@ -5,15 +5,6 @@
   "price": 40000,
   "minColony": 3,
   "stationType": "ResearchOutpost",
-  "compatibleClasses": [
-    "corvette_osiris",
-    "cruiser_odyssey",
-    "frigate_falcon",
-    "cruiser_calliope",
-    "cruiser_nebula",
-    "frigate_pilum",
-    "frigate_myrmidon",
-    "corvette_swift"
-  ],
+  "compatibleClasses": [],
   "description": "Reconnaissance probes"
 }

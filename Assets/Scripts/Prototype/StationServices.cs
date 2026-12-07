@@ -47,7 +47,7 @@ namespace UniCom.Prototype
         }
         private static bool StationOffersModule(Body b,ModuleDefinition m)
         {
-            if(!HasHangar(b))return false;
+            if(m.builtInOnly||!HasHangar(b))return false;
             if(IsUniversalServiceStation(b)||b.StationType==GalaxyChunkPrototype.StationArchetype.PirateHaven)return true;
             return Colony(b)>=m.minColony&&(b.StationType.ToString()==m.stationType||b.StationType.ToString()=="Shipyard"&&m.minColony<=3);
         }

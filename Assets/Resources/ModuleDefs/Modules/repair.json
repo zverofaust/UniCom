@@ -5,12 +5,6 @@
   "price": 85000,
   "minColony": 3,
   "stationType": "Shipyard",
-  "compatibleClasses": [
-    "cruiser_odyssey",
-    "transport_pellion",
-    "cruiser_carrack",
-    "battleship_vanguard",
-    "battleship_dreadnought"
-  ],
+  "compatibleClasses": [],
   "description": "Remote hull repair"
 }

@@ -5,10 +5,6 @@
   "price": 22000,
   "minColony": 2,
   "stationType": "MiningStation",
-  "compatibleClasses": [
-    "cruiser_odyssey",
-    "transport_pellion",
-    "freighter_startrotter"
-  ],
+  "compatibleClasses": [],
   "description": "Resource extraction"
 }

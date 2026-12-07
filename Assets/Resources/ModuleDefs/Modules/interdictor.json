@@ -5,9 +5,7 @@
   "price": 450000,
   "minColony": 4,
   "stationType": "Shipyard",
-  "compatibleClasses": [
-    "cruiser_imperium",
-    "interdictor"
-  ],
+  "compatibleClasses": [],
+  "builtInOnly": true,
   "description": "Relativistic interdiction"
 }

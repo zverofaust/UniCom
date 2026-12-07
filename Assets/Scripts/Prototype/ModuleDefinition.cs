@@ -8,6 +8,8 @@ namespace UniCom.Prototype
         public string id,name,stationType,description;
         public int slots,price,minColony;
         public string[] compatibleClasses;
+        // Never sold or installed: it only exists built into a hull (#80).
+        public bool builtInOnly;
         [Serializable] private sealed class HullEntry { public string id; public int slots; }
         [Serializable] private sealed class HullList { public HullEntry[] entries; }
         private static HullList hulls;
@@ -21,10 +23,11 @@ namespace UniCom.Prototype
         public bool Compatible(ShipDefinition d)
         {
             string key=d.id.EndsWith("_unicom",StringComparison.Ordinal)?d.id.Substring(0,d.id.Length-7):d.id;
-            if(id=="tractor"&&(d.shipType=="shuttle"||d.shipType=="freighter"||key=="corvette_meerkat"||key=="corvette_osiris"||key=="corvette_antilles"))return false;
+            // An empty compatibleClasses list means any hull with enough slots (#80).
+            if(builtInOnly)return false;
             if(id=="transwarp"&&d.shipType=="freighter")return key=="freighter_hanuman"&&d.auxiliarySlots>=slots;
             if(id=="transwarp"&&(d.shipType=="shuttle"||d.shipType=="corvette"||d.shipType=="transport"))return false;
-            if(key=="frigate_orthos"&&(id=="cloak"||id=="emp"||id=="transwarp"))return d.auxiliarySlots>=slots;
+            if(key=="frigate_orthos"&&id=="transwarp")return d.auxiliarySlots>=slots;
             return d.auxiliarySlots>=slots&&(compatibleClasses==null||compatibleClasses.Length==0||Array.IndexOf(compatibleClasses,key)>=0);
         }
     }

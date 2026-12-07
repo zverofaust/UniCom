@@ -237,4 +237,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-06 (#76): Cloaking Device reworked: 1 slot, 6 power, ACTIVATE/DEACTIVATE, 50 SU decloak radius (owner revised from 20; was 25), 60 s cooldown after any shutdown. Price 300,000. Owner chose the Shimmer look, subdued and darker (the pixelation and glitch previews were removed). Activation is refused while any ship or space object is within 50 SU. Owner then asked for a nose-to-tail sweep transition that follows the hull detail (implemented in the shader). Weapons are fully disabled while cloaked (red X on the weapon panel).
 - 2026-12-06 (#77): module prices revised, Mining Rig to 1 slot, Boarding Pods removed (saves quietly drop them).
 - 2026-12-07 (#79): identification scan keeps a single log line.
+- 2026-12-07 (#80): modules universal except Cloak (six hulls), TransWarp (unchanged) and Interdictor Generator (built-in only). Supersedes the #63 Probe Launcher list and other class lists.
 - 2026-12-07 (#82): Bulwark renamed Goshawk.
