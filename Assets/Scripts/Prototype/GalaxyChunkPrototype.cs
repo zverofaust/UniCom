@@ -675,7 +675,8 @@ namespace UniCom.Prototype
             var usedNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var body in Bodies)usedNames.Add(body.Name);
             availableNames.RemoveAll(name=>usedNames.Contains(name));
-            bool rimOnly=RequestedStarCount<500;
+            // Havens sit in the outer half: more than half the galaxy's radius from the centre.
+            float innerLimit=SectorOuterRadius*.5f;
             var hosts=new Dictionary<int,List<Body>>();
             foreach(var body in Bodies)
             {
@@ -685,8 +686,7 @@ namespace UniCom.Prototype
                     Stars[system].StationCount!=0 || IsNaturallyIsolated(Stars[system].StarType) ||
                     body.ColonyLevel!=0 || !IsSettlementBiome(body.PlanetClass) ||
                     (body.Kind!=BodyKind.RockyPlanet && body.Kind!=BodyKind.Moon))continue;
-                var region=RawRegion(Stars[system].Position);
-                if(region!=GalacticRegion.Rim && (rimOnly || region!=GalacticRegion.Mids))continue;
+                if(new Vector2(Stars[system].Position.x,Stars[system].Position.z).magnitude<=innerLimit)continue;
                 if(!hosts.TryGetValue(system,out var list))
                     hosts.Add(system,list=new List<Body>());
                 list.Add(body);
@@ -702,27 +702,17 @@ namespace UniCom.Prototype
                 int swap=candidates[i];candidates[i]=candidates[j];candidates[j]=swap;
             }
             var placed=new List<int>();
-            bool midsUsed=false;
             while(placed.Count<target && candidates.Count>0)
             {
-                bool preferMids=!rimOnly && !midsUsed && random.NextDouble()<.20;
                 int best=-1;
                 float bestDistance=-1f;
-                for(int pass=0;pass<2 && best<0;pass++)
+                foreach(int system in candidates)
                 {
-                    bool wantMids=pass==0?preferMids:!preferMids;
-                    if(wantMids && (rimOnly || midsUsed))continue;
-                    foreach(int system in candidates)
-                    {
-                        bool isMids=RawRegion(Stars[system].Position)==GalacticRegion.Mids;
-                        if(isMids!=wantMids)continue;
-                        float distance=float.PositiveInfinity;
-                        foreach(int other in placed)
-                            distance=Mathf.Min(distance,(Stars[system].Position-Stars[other].Position).sqrMagnitude);
-                        if(best<0 || distance>bestDistance){best=system;bestDistance=distance;}
-                    }
+                    float distance=float.PositiveInfinity;
+                    foreach(int other in placed)
+                        distance=Mathf.Min(distance,(Stars[system].Position-Stars[other].Position).sqrMagnitude);
+                    if(best<0 || distance>bestDistance){best=system;bestDistance=distance;}
                 }
-                if(best<0)break;
                 candidates.Remove(best);
                 var options=hosts[best];
                 int nameIndex=nameRandom.Next(availableNames.Count);
@@ -741,7 +731,6 @@ namespace UniCom.Prototype
                 if(!success)continue;
                 availableNames.RemoveAt(nameIndex);
                 placed.Add(best);
-                if(RawRegion(Stars[best].Position)==GalacticRegion.Mids)midsUsed=true;
                 // Count in the normal map/filter summary without adding authority
                 // or development to the host system.
                 Stars[best].StationCount++;
