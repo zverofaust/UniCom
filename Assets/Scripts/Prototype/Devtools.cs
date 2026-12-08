@@ -98,8 +98,7 @@ namespace UniCom.Prototype
                     earningsVisible=!earningsVisible;
                     economyReportVisible=false;
                 }
-                livingEconomyEnabled=GUI.Toggle(Left(471),livingEconomyEnabled,"Living Economy","Button");
-                if(GUI.Button(Right(471),"Economy Report"))
+                if(GUI.Button(Row(471),"Economy Report"))
                 {
                     economyReportVisible=!economyReportVisible;
                     earningsVisible=false;

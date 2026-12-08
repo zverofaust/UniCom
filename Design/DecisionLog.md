@@ -262,3 +262,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-08 (owner, APPROVED / IMPLEMENTED; owner tested and passed): New Game galaxy sizes are 100, 250 and 500 with 250 the default, superseding 100, 500 and 1000. The living economy supports these three. See [Galaxy](Galaxy.md).
 - 2026-12-08 (IMPLEMENTED; owner tested and passed): living economy stage 0, a developer switch and empty Economy Report. See [Economy plan](EconomyPlan.md).
 - 2026-12-08 (owner, APPROVED / IMPLEMENTED; owner tested and passed): Pirate Havens are placed in the outer half of the galaxy (more than half the radius from the centre), superseding the Rim-only and Rim/Mids rules. See [Galaxy](Galaxy.md).
+- 2026-12-08 (owner, APPROVED / IMPLEMENTED; owner tested and passed): no switch for the living economy, which is the default once built; the stage 0 switch is removed. See [Economy plan](EconomyPlan.md).

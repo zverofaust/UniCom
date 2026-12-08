@@ -16,7 +16,7 @@
 
 ## Rules for every stage
 - One stage at a time; the owner playtests it before the next starts.
-- A developer switch keeps the current market available until the new one replaces it.
+- No developer switch: once built, the living economy is the default (owner, 2026-12-08, superseding a switch back to the current market). Stages 1 to 3 run unseen beside the current market; from stage 4 the new market is the one in use. `main` keeps the current market.
 - The economy rules go in new files with no screen code, so they can be checked by automated tests ([CodeMap](CodeMap.md)).
 - Tuning numbers live in code or data files, not in these notes.
 
@@ -24,21 +24,21 @@
 [TravelPlan](TravelPlan.md) stage 1 (one drive speed) should come first: trip times set how fast goods move, and so every production figure. Its stages 2 and 3 can follow at any point. Its stage 4 (colonies and generic stations in cut-off systems) is needed before stage 1 below.
 
 ## Stages
-Stage 0 as built: Devtools has a **Living Economy** switch (off by default, not saved, changes nothing yet) and an **Economy Report** window showing the switch and galaxy size. Code in EconomyPanel.cs.
+Stage 0 as built: Devtools has an **Economy Report** window showing the galaxy size. Code in EconomyPanel.cs. The switch first built with it was removed at the owner's request.
 
 | Stage | What gets built | What the owner checks in Unity | Decide first |
 |---|---|---|---|
-| 0. Groundwork | Developer switch, empty Economy Report window | Game plays as before | Galaxy sizes to support (decided: 100, 250 and 500; default 250) |
+| 0. Groundwork | Empty Economy Report window | Game plays as before | Galaxy sizes to support (decided: 100, 250 and 500; default 250) |
 | 1. Production and use | Each colony produces, stores and needs goods, running unseen beside the current market. A developer fast-forward | Report matches colony types and levels; shortages appear, since nothing is carried yet | Needs of every colony by level; what each type, generic stations and Unity make and use; whether Black Market Goods are included |
 | 2. Carriers | NPC freighters, transports and merchants as records, not flying ships; Hubs; shipyards replacing losses | Fast-forward many hours: mild shortfall, no galaxy-wide collapse. Frame rate at 100, 250 and 500 systems | Carrier channels and sizes; emergency shipbuilding |
 | 3. Saving | The whole economy is saved and resumed | Quit and Continue: the report is unchanged. Save time and file size | Whether the economy pauses while the game is closed (cooldowns and deadlines do) |
-| 4. Player market | With the switch on, station orders and prices come from real stock; buying, selling and theft change it | Trade a station dry and watch it recover; receivers, Market Leads, procurement and theft still work | How price follows stock; how much a station sells or buys at once |
+| 4. Player market | Station orders and prices come from real stock; buying, selling and theft change it | Trade a station dry and watch it recover; receivers, Market Leads, procurement and theft still work | How price follows stock; how much a station sells or buys at once |
 | 5. Work from real shortages | Job Board delivery and procurement jobs come from actual needs; then Charters | Jobs point at real shortages; delivering relieves them | Contract pay; Charter deposits and requirements |
 | 6. Ships in space | Ships met near the player stand for real shipments; losing one loses its goods | Destroy haulers and see the destination go short | Response by UniCom; how much piracy can matter |
 | 7. Balance | Earnings and money sinks tuned with the [earnings tracker](Economy.md) | Hours of play per ship tier against the 50 to 100 hour goal | Targets per stage of progression |
 | Later | Unity military shortages affecting authority, possibly collapse | | All of it |
 
-The current market is removed only after stage 7 passes, and the branch is then ready to merge.
+The branch is ready to merge after stage 7 passes.
 
 ## Main risks
 - **Speed.** The viewer was run at 100 and 250 systems and outside Unity. 500, the largest size offered, is untested. Stage 2 is where to find out, before anything depends on it.
