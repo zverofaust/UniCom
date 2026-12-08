@@ -36,6 +36,29 @@ Pirate Havens have a fixed Level 3 economy, not derived from a colony: Outlaws h
 - Recording starts when this was added; earlier earnings are not known. Time the game is left idle counts as time played.
 - Code: EarningsLedger.cs (figures) and EarningsPanel.cs (timing, saving, window). Every new way of gaining or paying credits must record it.
 
+## Living economy direction (not built)
+Staged build plan (PROPOSED): [EconomyPlan](EconomyPlan.md).
+
+**APPROVED (owner, 2026-12-07).** Everything above describes the current scripted market, which this direction will replace once designed and built.
+- Goal: real supply chains, in which goods are produced, consumed and carried.
+- The NPC economy is deliberately imperfect. There is always some shortfall, never enough to starve a colony, so there is always room for a merchant player to make money. Shortages and even crashes are also openings for piracy and smuggling.
+- Prices are real; NPCs have no accounting.
+- Existing numbers and settings, cargo holds and class differences included, may be changed as far as the model needs.
+- Once built, this supersedes the rule that NPC trade never consumes the player economy ([NPCs](NPCs.md)).
+- Two kinds of work are distinct: open-market goods the merchant must find a buyer for, and delivery or procurement contracts between producers and consumers, where the player is the middleman.
+- Freighters give access to Charters, with larger payouts and deposits but slim, not exponential, margins. They suit players who enjoy slow, set-route hauling, and are not the natural end point of chasing profit.
+
+**PROPOSED, under discussion:** every colony needs all goods by level, with local coverage set by specialization; direct, Commercial Hub and spot-market channels; NPC freighters, transports and small craft, with mixed loads for Hub deliveries; the player progressing from spot trader to freight runner.
+
+**APPROVED (owner, 2026-12-07), not built in the game: Unity.** Unity belongs in the living economy as a level 5 colony whose station is a Commercial Hub, a Shipyard and a Military Station. The military consumes goods without producing any. PROPOSED, under discussion: military shortages lowering UniCom authority, possibly as far as a total collapse into galaxy-wide lawlessness. The economy viewer (Tools/EconomyViewer) models Unity with trial quantities and no authority effect.
+
+**APPROVED (owner, 2026-12-07), not built: what NPC merchants know.** No noticeboards. NPC merchants know the current market information of the system they are in, like the player, and remember what they saw in the last 3 systems they visited (owner, 2026-12-07; chosen over a time limit). Sector-limited Hub boards were considered and not preferred.
+
+**PROPOSED (2026-12-08), not built in the game: emergency shipbuilding at Unity.** So that heavy ship losses cannot leave the economy unable to recover, Unity builds replacement civilian ships without needing deliveries, only while a fleet is below an emergency level and only up to it. Meant to replace an invisible safety net with something that exists in the world.
+- Viewer trial values, not agreed: emergency level 80% of full strength, 2% of full strength per hour, and ordinary shipyards four times more productive than in the earlier model.
+- Viewer results (stress tests on three galaxies, rough model): every test recovered, in about 1 to 4 days after the pressure stopped. Without it, galaxy-wide piracy by 50 players had not recovered after two weeks. The emergency level mattered more than the rate: rebuilding only to 30% did not recover in two weeks, and 50% mostly did not. With no player pressure it ran between 0% and 9% of the time.
+- Not modelled, still open: replacement ships flying out from Unity (they appear at once), and any material or money cost.
+
 ## Pacing goal and money sinks
 - Owner goal (2026-12-04): 50-100 hours of progression before the end game (battleships, interdictor cruisers and other special ships).
 - PROPOSED, not decided: freight as the income benchmark; stage-by-stage earnings targets; further money sinks (fuel, tolls or jump bridge fees, hull-specific running costs, ammunition).

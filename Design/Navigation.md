@@ -3,6 +3,8 @@
 
 Relativistic Drive (R-Drive): nominal 3.75-second spool (#16), gravity-well restrictions, automatic speed transitions between in-system and interstellar travel; actual speed, cooldown and spool depend on ship definition and reactor allocation. Do not assume historical fixed 3x/10x or 5x/25x values are universal. Gate and wormhole traversal have approach and activation effects. Players may travel freely between systems; UCN fleets gate-only.
 
+**APPROVED (owner, 2026-12-07), not built; supersedes the faster interstellar speed:** the R-Drive travels at the same speed inside and outside solar systems, around 350 SU/s. See [Travel plan](TravelPlan.md).
+
 **IMPLEMENTED (owner playtested), supersedes the shield-power prerequisite:** R-Drive departure cuts thrust while the player ship aligns and spools; normal velocity damping still applies, so it drifts and slows. Autopilot and Follow turn to the departure heading first, then spool once aligned and eligible; inside a gravity well the autopilot flies out under power first. Follow keeps its countdown synchronized with the leader. The R key (rebound from J, #31) starts a manual R-Drive on the current heading, and drops out of an active drive. Any flight key, Space or mouse steering aborts alignment or spool-up and returns manual control. Shield power is left to the player. Ignition and W handling are amended by #18 below. Source: RDriveDeparture.cs.
 
 **IMPLEMENTED:** ship-relative sensor pan offset; Center on Ship control intended; selected navigation and galactic route systems. Verify UI and runtime. Sources: SensorDisplay.cs, NavigationWindow.cs, ShipDefinition.cs, UnifiedHud.cs.

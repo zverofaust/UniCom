@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UniCom Economy Viewer (rough model)</title>
+<style>
+  body{margin:0;padding:12px;background:#05070c;color:#afccc4;font:13px Consolas,monospace;display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  #frame{position:relative;border:1px solid #24343a;background:#000;line-height:0}
+  #grip{position:absolute;right:0;bottom:0;width:28px;height:28px;cursor:nwse-resize;touch-action:none;
+    background:linear-gradient(135deg,transparent 50%,#afccc4 50%,#afccc4 60%,transparent 60%,transparent 70%,#afccc4 70%,#afccc4 80%,transparent 80%)}
+  #side{width:360px}
+  button,select{background:#0d151c;color:#afccc4;border:1px solid #37505a;font:inherit;padding:4px 8px;margin:2px;cursor:pointer}
+  button:hover{color:#fff}
+  h3{margin:12px 0 4px;font-size:13px;color:#fff}
+  #chart{width:360px;height:90px;background:#000;border:1px solid #24343a}
+  #info,#events,#stats{white-space:pre-wrap;margin:0}
+  #info{min-height:150px}
+  #events{min-height:100px}
+  input[type=range]{width:200px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div id="frame"><canvas id="map"></canvas><div id="grip" title="Drag to resize the map"></div></div>
+<div id="side">
+  <div>
+    <button id="play">Pause</button><button id="step">Step 10 min</button><button id="reset">New galaxy</button><br>
+    Speed <select id="speed">
+      <option value="1">1 game minute per second</option>
+      <option value="3" selected>3 game minutes per second</option>
+      <option value="10">10 game minutes per second</option>
+      <option value="60">1 game hour per second</option>
+      <option value="300">5 game hours per second</option>
+    </select>
+  </div>
+  <h3>Galaxy size</h3>
+  <select id="stars">
+    <option value="100" selected>100 star systems</option>
+    <option value="250">250 star systems (slower to start)</option>
+  </select><br><span style="color:#6f8a86">Merchants and troubles below are per 100 systems. Drag the map's corner to enlarge it.</span>
+  <h3>Ship sizes (small : medium : large hold)</h3>
+  <select id="sizes">
+    <option value="one">One size, 150</option>
+    <option value="game">1 : 3 : 6 (about today's holds)</option>
+    <option value="r100" selected>1 : 10 : 100</option>
+    <option value="r1000">1 : 10 : 1000</option>
+    <option value="real">1 : 160 : 16000 (truck, train, ship)</option>
+  </select><br>
+  Economy size <select id="econ">
+    <option value="1">x1 (as before)</option>
+    <option value="10" selected>x10</option>
+    <option value="100">x100</option>
+  </select>
+  <h3>Freighters</h3>
+  <select id="charter">
+    <option value="on" selected>On charter routes</option>
+    <option value="off">Sent anywhere (as before)</option>
+  </select>
+  <label><input type="checkbox" id="lanes"> Show charter links</label>
+  <h3>Geography</h3>
+  Open-space speed: <span id="vv">350</span> <span style="color:#6f8a86">(game now: 1125)</span><br>
+  <input type="range" id="vfar" min="225" max="1125" step="25" value="350"><br>
+  <label><input type="checkbox" id="bridges" checked> Show Jump Bridges</label>
+  <pre id="geo" style="white-space:pre-wrap;margin:4px 0"></pre>
+  <h3>Independent merchants</h3>
+  <select id="merchants">
+    <option value="0">None</option>
+    <option value="50">50</option>
+    <option value="100" selected>100</option>
+    <option value="200">200</option>
+    <option value="400">400</option>
+  </select>
+  Show <select id="show">
+    <option value="all">everything</option>
+    <option value="merchants">merchants only</option>
+    <option value="carriers">carriers only</option>
+  </select>
+  <br>They know <select id="know">
+    <option value="here">only the system they are in</option>
+    <option value="sys3" selected>also the last 3 systems visited</option>
+    <option value="t30">also the last 30 minutes</option>
+    <option value="t60">also the last hour</option>
+    <option value="all">every price (for comparison)</option>
+  </select>
+  <pre id="mstats" style="white-space:pre-wrap;margin:4px 0"></pre>
+  <button id="follow">Follow a merchant</button><button id="unfollow">Stop</button>
+  <pre id="followed" style="white-space:pre-wrap;margin:4px 0"></pre>
+  <h3>Shortage style</h3>
+  <select id="mode">
+    <option value="patchy">Patchy: local troubles</option>
+    <option value="governor">Old governor (aims at 90%)</option>
+    <option value="calm">Calm: nothing goes wrong</option>
+  </select><br>
+  Troubles at once: <span id="tv">6</span><br><input type="range" id="trouble" min="0" max="15" value="6"><br>
+  NPC ships built for: <span id="fv">100</span>% of healthy<br>
+  <input type="range" id="fleet" min="20" max="100" step="5" value="100"><br>
+  <label><input type="checkbox" id="net" checked> Emergency shipbuilding at Unity</label><br>
+  when a fleet falls below <select id="eat">
+    <option value="30">30%</option><option value="50">50%</option><option value="70">70%</option><option value="80" selected>80%</option><option value="90">90%</option>
+  </select>, building <select id="erate">
+    <option value="0.5">0.5%</option><option value="1">1%</option><option value="2" selected>2%</option><option value="4">4%</option><option value="8">8%</option>
+  </select> an hour
+  <pre id="emerg" style="white-space:pre-wrap;margin:4px 0"></pre>
+  <h3>Unity (Hub, Shipyard, Military)</h3>
+  Military demand: <span id="milv">10</span>% on top of everyone else <span style="color:#6f8a86">(supply is built for 10)</span><br>
+  <input type="range" id="mil" min="0" max="50" step="5" value="10">
+  <pre id="unity" style="white-space:pre-wrap;margin:4px 0"></pre>
+  <h3>Cause something</h3>
+  <button data-ev="raid">Raiders</button><button data-ev="breakdown">Breakdown</button>
+  <button data-ev="surge">Demand surge</button><button data-ev="closed">Close a Hub</button>
+  <button id="wreck">Destroy 60% of ships</button>
+  <h3>Player pressure (stress test)</h3>
+  <select id="stress">
+    <option value="corner">Buy up all Fuel</option>
+    <option value="region">Strip producers in one region</option>
+    <option value="flood">Dump everything on one colony</option>
+    <option value="unity">Buy out Unity</option>
+    <option value="pirate">Piracy in one region</option>
+    <option value="hunt">Piracy everywhere</option>
+  </select>
+  <select id="players">
+    <option value="1">1 player</option>
+    <option value="10" selected>10 players</option>
+    <option value="50">50 players</option>
+    <option value="200">200 players</option>
+  </select><br>
+  <button id="stressGo">Start</button><button id="stressStop">Stop</button>
+  <pre id="stressText" style="white-space:pre-wrap;margin:4px 0">No pressure applied.</pre>
+  <h3>Current troubles</h3>
+  <pre id="events"></pre>
+  <h3>Galaxy</h3>
+  <pre id="stats"></pre>
+  <h3>Colony needs met (last 200 hours)</h3>
+  <canvas id="chart" width="360" height="90"></canvas>
+  <h3>Best open-market trades now</h3>
+  Your hold <select id="hold">
+    <option value="15">15 (small)</option>
+    <option value="50">50 (cruiser)</option>
+    <option value="150" selected>150 (transport)</option>
+    <option value="1500">1500 (large)</option>
+  </select>
+  <pre id="trades" style="white-space:pre-wrap;margin:4px 0"></pre>
+  <h3>Under the mouse</h3>
+  <pre id="info">Point at a station.</pre>
+  <h3>Key</h3>
+  <div id="key"></div>
+  <p style="color:#6f8a86">Rough model with made-up quantities. Travel times follow the game's autopilot figures, taking the quicker of direct flight or Jump Bridges; no drive cooldown, obstacles, NPC money or players. Generic colonies (small plain squares) import only; cut-off systems hold nothing else. Small needs travel as mixed Hub loads.</p>
+</div>
+<script>
+"use strict";
+const GOODS=["Raw Materials","Volatiles","Provisions","Fuel","Manufactured","Pharmaceuticals","Adv. Components"];
+const TAG=["Ra","Vo","Pr","Fu","Ma","Ph","Ad"];
+const COL=["#d8945a","#7fd8e8","#9be04f","#ff8c2e","#b7a2ff","#ff79c6","#ffffff"];
+const [RAW,VOL,PROV,FUEL,MFG,PHARM,ADV]=[0,1,2,3,4,5,6];
+const RECIPE={Mine:[RAW,{3:.10,2:.10}],Gas:[VOL,{3:.10,2:.10}],Farm:[PROV,{4:.05,3:.10}],
+  Ref:[FUEL,{1:1.2,4:.05,6:.02}],Fac:[MFG,{0:1.5,1:.30}],Tech:[ADV,{4:.80,0:.50,1:.30}],
+  Lab:[PHARM,{0:.30,1:.30,2:.50,6:.10}],Yard:[null,{0:1,4:1,6:.20,1:.30}]};
+const NAMES={Mine:"Mining",Gas:"Volatile Extraction",Farm:"Agricultural",Ref:"Fuel Refinery",Fac:"Manufacturing",
+  Tech:"High-Tech",Lab:"Research",Yard:"Shipyard",Hub:"Commercial Hub",Set:"Generic",Unity:"Unity Station"};
+// Generic (unspecialized) colonies: what they must import per size point per minute, all seven goods.
+// Provisions are already reduced by the share they grow themselves.
+const SET_NEED=[.05,.05,.35,.15,.20,.06,.02];
+const MIX={Mine:10,Gas:8,Farm:7,Ref:7,Fac:5,Tech:2,Lab:3,Yard:2,Hub:5};
+const SCALE=[0,1,2,3.5,6,10], USE={2:.50,4:.20,5:.08};
+// Work needed for a medium ship. Four times cheaper than before, so that ordinary yards can
+// keep up with everyday raider losses on their own.
+let SHIP_COST=100;
+const FUEL_PER_MIN=.15, COVER=120, SPARE=1.25, FLOOR=.25;
+// Holds in cargo units, and build cost relative to the smallest. The medium hold stays 150.
+// Costs for 1:160:16000 are the owner's figures; the others are assumed to follow a similar curve.
+const SIZES={one:{cap:[150],cost:[1]},game:{cap:[55,150,300],cost:[1,2.6,4.2]},
+  r100:{cap:[15,150,1500],cost:[1,9.3,40]},r1000:{cap:[15,150,15000],cost:[1,9.3,250]},
+  real:{cap:[.94,150,15000],cost:[1,140,2200]}};
+const STATION_TAG={Mine:"Mi",Gas:"Vo",Farm:"Ag",Ref:"Fu",Fac:"Ma",Tech:"Hi",Lab:"Re",Yard:"Sh",Hub:"Co",Unity:"Un"};
+// The military consumes these and produces nothing. Its share of each is set by the slider;
+// production is built to cover MIL_BASE. UNITY_YARD is the size of Unity's own shipyard.
+const MIL_GOODS=[2,3,4,5,6], MIL_BASE=.10, UNITY_YARD=4;
+const EVENT_TAG={raid:"RAIDERS",breakdown:"BREAKDOWN",surge:"SURGE",closed:"CLOSED"};
+const $=id=>document.getElementById(id);
+let traders=[],deals=[],tally,mRnd,charters=[],charterOn=false,tradeText="",tradeAt=-1,kind,econ=10,mid,have,out,healthy,sizing=false,stats;
+const fleetCache={};
+let militaryShips=0,readiness,big=1,emergency=false;
+let seed=1,rnd,evRnd,stars,colonies,st,ships,events,tick,active,yardWork,gGot,gWant,met,history,mouse=null,lost;
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const pick=(a,r=rnd)=>a[Math.floor(r()*a.length)];
+const weighted=list=>{let r=rnd()*list.reduce((a,b)=>a+b[1],0);for(const [v,w] of list){if(r<w)return v;r-=w;}return list[0][0];};
+const fullOf=c=>healthy[c]*$("fleet").value/100;
+const freeShip=c=>!(charterOn&&c===2)&&out[c]+1<=have[c]*active;
+const total=a=>a.reduce((x,y)=>x+y,0);
+
+// ---- geography: the game's spacing, bridge network and autopilot travel figures ----
+// One map unit is 80,000 game units.
+const UNIT=80000, SYS_R=23000, V_LOCAL=350, SPOOL=8, BRIDGE_S=2.5, DOCK_S=20, GATE_R=21500;
+let links,gates,T,paths,geoRnd,geoText="";
+const geoCache={};
+const fleetKey=()=>seed+$("sizes").value+econ+$("charter").value+$("vfar").value+"m"+$("mil").value+"s"+$("stars").value;
+
+function makeStars(){
+  geoRnd=mulberry(seed+9000);
+  stars=[];
+  const R=499000*Math.sqrt(big)/UNIT;
+  for(let tries=0;stars.length<100*big&&tries<50000;tries++){
+    const r=stars.length?R*Math.sqrt(geoRnd()):0,a=geoRnd()*Math.PI*2,p={x:r*Math.cos(a),y:r*Math.sin(a),i:stars.length};
+    if(stars.every(s=>dist(s,p)>69000/UNIT||tries>10000))stars.push(p);
+  }
+}
+
+// Cut-off systems hold no specialized economy (that would have earned a bridge): they are
+// empty or have generic colonies only, mostly level 1-2 with an under-developed level 3 or so.
+const CUT_OFF=10, CUT_WEIGHT=[2,3,2];
+let lonely;
+function makeNetwork(){
+  // Jump network: a spanning tree, some extra short links, and links across long detours.
+  const n=stars.length,dev=stars.map(()=>0),special=new Set([0]);
+  for(const s of st){dev[s.si]=Math.max(dev[s.si],s.level);if(s.t!=="Set")special.add(s.si);}
+  lonely=new Set();
+  const want=Math.round(CUT_OFF*big);
+  while(lonely.size<want){
+    const list=stars.map(p=>p.i).filter(i=>!lonely.has(i)&&!special.has(i));
+    if(!list.length)break;
+    let r=geoRnd()*list.reduce((a,i)=>a+CUT_WEIGHT[dev[i]],0);
+    for(const i of list){r-=CUT_WEIGHT[dev[i]];if(r<0){lonely.add(i);break;}}
+  }
+  const settled=st.filter(s=>lonely.has(s.si));
+  for(let k=Math.round((1+Math.floor(geoRnd()*2))*big);k>0&&settled.length;k--){
+    const s=settled.splice(Math.floor(geoRnd()*settled.length),1)[0];
+    s.level=3;s.k=SCALE[3]*econ;
+  }
+  const on=stars.map(s=>s.i).filter(i=>!lonely.has(i)),d=(a,b)=>dist(stars[a],stars[b]);
+  const near=stars.map(()=>new Set()),link=(a,b)=>{near[a].add(b);near[b].add(a);};
+  const best=new Map(on.slice(1).map(b=>[b,[d(on[0],b),on[0]]]));
+  while(best.size){
+    let b=-1,bd=1e9;
+    for(const [k,v] of best)if(v[0]<bd){bd=v[0];b=k;}
+    link(b,best.get(b)[1]);best.delete(b);
+    for(const [k,v] of best)if(d(b,k)<v[0])best.set(k,[d(b,k),b]);
+  }
+  for(const a of on){
+    if(geoRnd()>=.364)continue;
+    const free=on.filter(b=>b!==a&&!near[a].has(b)).sort((x,y)=>d(a,x)-d(a,y));
+    if(free.length)link(a,free[0]);
+  }
+  const cand=[];
+  for(let i=0;i<on.length;i++)for(let j=i+1;j<on.length;j++)cand.push([on[i],on[j],geoRnd()]);
+  cand.sort((a,b)=>a[2]-b[2]);
+  for(const [a,b] of cand){
+    if(near[a].has(b)||d(a,b)>150000/UNIT)continue;
+    const m={x:(stars[a].x+stars[b].x)/2,y:(stars[a].y+stars[b].y)/2};
+    if(on.some(o=>o!==a&&o!==b&&dist(stars[o],m)<d(a,b)/2))continue;
+    const seen=new Set([a]);let front=[a];
+    for(let jump=0;jump<5;jump++){
+      const next=[];
+      for(const x of front)for(const y of near[x])if(!seen.has(y)){seen.add(y);next.push(y);}
+      front=next;
+    }
+    if(!seen.has(b)&&geoRnd()<.6)link(a,b);
+  }
+  links=[];gates=[];
+  const index=new Map();
+  near.forEach((set,i)=>{for(const j of set){
+    const L=d(i,j);
+    index.set(i+"-"+j,gates.length);
+    gates.push({si:i,to:j,x:stars[i].x+(stars[j].x-stars[i].x)/L*GATE_R/UNIT,y:stars[i].y+(stars[j].y-stars[i].y)/L*GATE_R/UNIT});
+    if(i<j)links.push([i,j]);
+  }});
+  for(const g of gates)g.partner=index.get(g.to+"-"+g.si);
+}
+
+// Each station sits on a planet orbit inside its system.
+function placeStations(){
+  const r=mulberry(seed+9500);
+  for(const s of st){
+    const orbit=(5500+3750*Math.floor(r()*3))/UNIT,a=r()*Math.PI*2;
+    s.si=s.star.i;s.p={x:s.star.x+orbit*Math.cos(a),y:s.star.y+orbit*Math.sin(a)};
+  }
+}
+
+// Seconds for a straight R-Drive flight: slow inside any system's boundary, fast between.
+function flight(a,b,vfar){
+  const L=Math.hypot(b.x-a.x,b.y-a.y)*UNIT;
+  if(L<500)return L/45;
+  const ux=(b.x-a.x)*UNIT/L,uy=(b.y-a.y)*UNIT/L;
+  let local=0;
+  for(const s of stars){
+    const sx=(s.x-a.x)*UNIT,sy=(s.y-a.y)*UNIT,t=sx*ux+sy*uy,c2=(sx-ux*t)**2+(sy-uy*t)**2;
+    if(c2>=SYS_R*SYS_R)continue;
+    const h=Math.sqrt(SYS_R*SYS_R-c2);
+    local+=Math.max(0,Math.min(L,Math.max(0,t+h))-Math.min(L,Math.max(0,t-h)));
+  }
+  local=Math.min(local,L);
+  return local/V_LOCAL+(L-local)/vfar+SPOOL;
+}
+const inSystem=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*UNIT/V_LOCAL+SPOOL;
+
+// Minutes and route between every pair of stations: direct, or by bridges if quicker.
+function computeTravel(){
+  const vfar=+$("vfar").value,key=seed+"-"+vfar+"-"+big;
+  if(!geoCache[key]){
+    const n=st.length,m=gates.length;
+    const times=st.map(()=>new Float64Array(n)),via=st.map(()=>new Array(n).fill(null));
+    const bySi=stars.map(()=>[]);
+    gates.forEach((g,i)=>bySi[g.si].push(i));
+    let saved=0,direct_=0,used=0,pairs=0;
+    st.forEach((o,i)=>{
+      const cost=new Float64Array(m).fill(Infinity),prev=new Int32Array(m).fill(-1),done=new Uint8Array(m);
+      for(const g of bySi[o.si])cost[g]=inSystem(o.p,gates[g]);
+      for(;;){
+        let c=-1;
+        for(let g=0;g<m;g++)if(!done[g]&&cost[g]<Infinity&&(c<0||cost[g]<cost[c]))c=g;
+        if(c<0)break;
+        done[c]=1;
+        const step=(g,v)=>{if(v<cost[g]){cost[g]=v;prev[g]=c;}};
+        step(gates[c].partner,cost[c]+BRIDGE_S);
+        for(const g of bySi[gates[c].si])if(g!==c)step(g,cost[c]+inSystem(gates[c],gates[g]));
+      }
+      st.forEach((d,j)=>{
+        if(i===j)return;
+        const direct=o.si===d.si?inSystem(o.p,d.p):flight(o.p,d.p,vfar);
+        let best=direct,last=-1;
+        if(o.si!==d.si)for(const g of bySi[d.si]){const v=cost[g]+inSystem(gates[g],d.p);if(v<best){best=v;last=g;}}
+        times[i][j]=(best+DOCK_S)/60;
+        if(last>=0){const route=[];for(let g=last;g>=0;g=prev[g])route.unshift(g);via[i][j]=route;}
+        if(o.si!==d.si){pairs++;direct_+=direct+DOCK_S;saved+=direct-best;if(last>=0)used++;}
+      });
+    });
+    geoCache[key]={times,via,text:"Average trip "+((direct_-saved)/pairs/60).toFixed(1)+" min (direct only "+(direct_/pairs/60).toFixed(1)+")\n"+
+      "Bridges save "+Math.round(100*saved/direct_)+"% and are used on "+Math.round(100*used/pairs)+"% of trips"};
+  }
+  T=geoCache[key].times;paths=geoCache[key];geoText=paths.text;
+}
+const mins=(a,b)=>a===b?0:T[a.id-1][b.id-1];
+
+// The line a ship follows on screen, with how far through the trip each point is reached.
+const lineCache=new Map();
+function line(a,b){
+  const key=a.id*1000+b.id;
+  let l=a.lines&&a.lines.get(key);
+  if(l)return l;
+  const route=paths.via[a.id-1][b.id-1],pts=[{x:a.vx,y:a.vy,t:0}],systems=[a.si];
+  let t=0,last=a.p;
+  if(route)for(let i=0;i<route.length;i++){
+    const g=gates[route[i]],jump=i>0&&gates[route[i-1]].partner===route[i];
+    t+=jump?BRIDGE_S:inSystem(last,g);last=g;
+    pts.push({x:g.x,y:g.y,t});
+    if(jump)systems.push(g.si);
+  }
+  const end=route?inSystem(last,b.p):Math.max(1,mins(a,b)*60);
+  pts.push({x:b.vx,y:b.vy,t:t+end});
+  if(systems[systems.length-1]!==b.si)systems.push(b.si);
+  l={pts,total:t+end,systems};
+  (a.lines||(a.lines=new Map())).set(key,l);
+  return l;
+}
+function along(a,b,f){
+  const l=line(a,b),want=Math.max(0,Math.min(1,f))*l.total;
+  for(let i=1;i<l.pts.length;i++){
+    const p=l.pts[i-1],q=l.pts[i];
+    if(want<=q.t){const u=q.t>p.t?(want-p.t)/(q.t-p.t):1;return{x:p.x+(q.x-p.x)*u,y:p.y+(q.y-p.y)*u};}
+  }
+  return l.pts[l.pts.length-1];
+}
+
+function build(){
+  kind=SIZES[$("sizes").value];econ=+$("econ").value;mid=kind.cap.length>1?1:0;
+  big=+$("stars").value/100;
+  rnd=mulberry(seed);evRnd=mulberry(seed+1000);
+  makeStars();
+  const hosts=stars.slice(1).sort(()=>rnd()-.5);
+  const mix={};
+  for(const t in MIX)mix[t]=Math.round(MIX[t]*big);
+  const hubStars=[hosts[0]];
+  while(hubStars.length<mix.Hub){
+    let best=null,bd=-1;
+    for(const s of stars.slice(1)){const d=Math.min(...hubStars.concat(stars[0]).map(h=>dist(h,s)));if(d>bd&&Math.hypot(s.x,s.y)<5*Math.sqrt(big)){bd=d;best=s;}}
+    hubStars.push(best);
+  }
+  const types=[];
+  for(const t in MIX)if(t!=="Hub")for(let i=0;i<mix[t];i++)types.push(t);
+  types.sort(()=>rnd()-.5);
+  st=[];
+  const taken=new Map();
+  const add=(t,star)=>{
+    const l=weighted([[1,17],[2,27],[3,36],[4,16],[5,4]]),n=taken.get(star)||0;taken.set(star,n+1);
+    st.push({t,level:l,k:SCALE[l]*econ,star,x:star.x+n*.27,y:star.y+n*.17,vx:star.x+n*.45,vy:star.y+n*.17,id:st.length+1,closed:0,broken:0,surge:0});
+  };
+  hubStars.forEach(s=>add("Hub",s));
+  types.forEach(t=>add(t,pick(hosts.slice(0,Math.round(45*big)))));
+  const core=st.slice();
+  // The other colonies: no specialization, levels 1 and 2 only, demand that drifts.
+  while(st.length<Math.round(92*big)){
+    const h=pick(hosts),n=taken.get(h)||0,l=weighted([[1,26],[2,12]]);taken.set(h,n+1);
+    st.push({t:"Set",level:l,k:SCALE[l]*econ,star:h,x:h.x+n*.27,y:h.y+n*.17,vx:h.x+n*.45,vy:h.y+n*.17,id:st.length+1,
+      drift:SET_NEED.map(()=>({period:(8+rnd()*22)*60,phase:rnd()*6.28}))});
+  }
+  st.push({t:"Unity",level:5,k:SCALE[5]*econ,star:stars[0],x:0,y:0,vx:0,vy:0,id:st.length+1});
+  for(const s of st)s.hub=s.t==="Hub"||s.t==="Unity";
+  const unity=st[st.length-1],yardk=SCALE[UNITY_YARD]*econ;
+  placeStations();
+  makeNetwork();
+  const k={},rate={};let allk=0,setk=0;
+  for(const t in RECIPE){k[t]=st.filter(s=>s.t===t).reduce((a,s)=>a+s.k,0);rate[t]=1;}
+  k.Yard+=yardk;
+  st.forEach(s=>{if(s.t==="Set")setk+=s.k;else allk+=s.k;});
+  for(let n=0;n<200;n++){
+    const d=[0,0,0,0,0,0,0];
+    for(const g in USE)d[g]+=USE[g]*allk;
+    SET_NEED.forEach((u,g)=>d[g]+=u*setk);
+    for(const t in RECIPE)for(const g in RECIPE[t][1])d[g]+=RECIPE[t][1][g]*rate[t]*k[t];
+    d[FUEL]*=1.15;
+    for(const g of MIL_GOODS)d[g]*=1+MIL_BASE;
+    for(const t in RECIPE)if(t!=="Yard")rate[t]=d[RECIPE[t][0]]/k[t];
+  }
+  for(const t in RECIPE)if(t!=="Yard")rate[t]*=SPARE;
+  const useTotal=[0,0,0,0,0,0,0];
+  for(const s of st){
+    const r=RECIPE[s.t]||[null,{}];
+    s.out=r[0];s.inputs=r[1];s.cap=(rate[s.t]||0)*s.k;
+    s.use=[0,0,0,0,0,0,0];
+    if(s===unity){s.inputs=RECIPE.Yard[1];s.cap=rate.Yard*yardk;}
+    for(const g in s.inputs)s.use[g]+=s.inputs[g]*s.cap;
+    if(s.t==="Set")s.use=SET_NEED.map(u=>u*s.k);
+    else for(const g in USE)s.use[g]+=USE[g]*s.k;
+    s.use.forEach((u,g)=>useTotal[g]+=u);
+  }
+  // The military's appetite is a share of what the whole galaxy uses.
+  unity.mil=useTotal.map((u,g)=>MIL_GOODS.includes(g)?u*$("mil").value/100:0);
+  unity.mil.forEach((u,g)=>unity.use[g]+=u);
+  militaryShips=0;
+  for(const s of st)if(s.cap&&s.out===null)militaryShips+=s.cap;
+  militaryShips*=$("mil").value/100;
+  readiness={goods:1,ships:1};
+  for(const s of st){
+    s.target=s.use.map(u=>u*COVER);
+    if(s.t==="Hub")s.target=useTotal.map(u=>u/mix.Hub*COVER*.5);
+    // Unity keeps a Hub's warehouse plus its own needs, and holds back a reserve for itself.
+    s.keep=[0,0,0,0,0,0,0];
+    s.flow=s.target.map(v=>v/COVER*(s.t==="Hub"?HUB_FLOW:1));
+    if(s===unity){
+      s.target=useTotal.map((u,g)=>u/mix.Hub*COVER*.5+s.use[g]*COVER);
+      s.flow=useTotal.map((u,g)=>u/mix.Hub*.5*HUB_FLOW+s.use[g]);
+      s.keep=s.use.map(u=>u*COVER*.5);
+    }
+    s.max=s.target.map(v=>v*2);
+    if(s.out!==null)s.max[s.out]=Math.max(s.max[s.out],s.cap*COVER*2);
+    s.stock=s.target.slice();
+    if(s.out!==null)s.stock[s.out]=Math.max(s.stock[s.out],s.cap*COVER*.5);
+    s.incoming=[0,0,0,0,0,0,0];
+  }
+  bySystem=stars.map(()=>[]);st.forEach(o=>bySystem[o.si].push(o));
+  computeTravel();
+  for(const s of st)s.near=st.filter(o=>o!==s).sort((a,b)=>mins(s,a)-mins(s,b));
+  makeCharters();
+  makeMerchants();
+  healthy=sizing?kind.cap.map(()=>1e9):fleetCache[fleetKey()]||sizeFleet();
+  makeCharters();
+  makeMerchants();
+  tradeAt=-1;
+  have=kind.cap.map((_,c)=>sizing?1e9:fullOf(c));
+  out=kind.cap.map(()=>0);
+  stats={trips:kind.cap.map(()=>0),cargo:kind.cap.map(()=>0),fill:0};
+  ships=[];events=[];tick=0;yardWork=0;gGot=0;gWant=0;met=1;history=[];lost=0;active=1;stress=null;
+}
+
+// Reference prices are the game's. Scarcity raises a price, a full warehouse lowers it.
+const REF=[10,15,20,30,50,75,100];
+function price(s,g,stock=s.stock[g]){
+  // Full producers sell a little cheap; a well stocked buyer pays about the reference price.
+  if(s.out===g)return REF[g]*Math.max(.85,Math.min(1.3,Math.sqrt(s.max[g]*.5/Math.max(1,stock))));
+  return REF[g]*Math.max(.85,Math.min(2.5,Math.sqrt(s.target[g]/Math.max(1,stock))));
+}
+
+// A Hub only passes goods on, so it needs far less than its warehouse suggests.
+// TOPUP: how low a chartered good falls before other ships help.
+const HUB_FLOW=.25;
+let TOPUP=.4;
+// A charter ties freighters to one supplier and one major customer for one good.
+// Charters cover most of a big customer's need; other ships top up the rest.
+function makeCharters(){
+  charters=[];
+  charterOn=$("charter").value==="on"&&kind.cap.length>1;
+  for(const s of st)s.chartered={};
+  if(!charterOn)return;
+  const hold=kind.cap[2],free=new Map(st.map(s=>[s,s.cap])),wants=[];
+  for(const s of st){
+    if(s.t==="Set")continue;
+    for(let g=0;g<7;g++){
+      if(s.out===g||!(s.target[g]>0))continue;
+      const rate=s.flow[g];
+      if(rate*COVER>=hold*.5)wants.push({s,g,rate:rate*.8});
+    }
+  }
+  wants.sort((a,b)=>b.rate-a.rate);
+  for(const w of wants){
+    let left=w.rate;
+    for(const o of w.s.near){
+      if(left<=w.rate*.1)break;
+      if(o.out!==w.g)continue;
+      const a=Math.min(left,free.get(o));
+      if(a<w.rate*.1)continue;
+      free.set(o,free.get(o)-a);left-=a;
+      const trip=2*Math.max(1,Math.round(mins(o,w.s)))+2;
+      const n=Math.max(1,Math.ceil(a*trip/hold));
+      charters.push({from:o,home:o,to:w.s,g:w.g,n,have:n,out:0});
+      w.s.chartered[w.g]=true;
+    }
+  }
+}
+
+function runCharters(){
+  const hold=kind.cap[2],pct=$("fleet").value/100;
+  for(const c of charters){
+    const g=c.g,s=c.to;
+    // Every six hours a charter may move to another supplier if its own is in trouble.
+    if(tick%360===0){
+      const bad=o=>eventOn(o,"breakdown")||raided(o);
+      c.from=!bad(c.home)?c.home:s.near.find(o=>o.out===g&&!bad(o))||c.home;
+    }
+    const o=c.from;
+    if(c.out+1>Math.min(c.have,Math.max(1,Math.round(c.n*pct))))continue;
+    if(raided(o)||raided(s)||eventOn(o,"closed")||eventOn(s,"closed"))continue;
+    // Sail only with a nearly full hold and somewhere to put it.
+    if(o.stock[g]<hold*.8)continue;
+    if(s.stock[g]+s.incoming[g]>=s.target[g]||s.max[g]-s.stock[g]-s.incoming[g]<hold*.8)continue;
+    send(o,s,[[g,Math.min(hold,o.stock[g],s.max[g]-s.stock[g]-s.incoming[g])]],2,c);
+  }
+}
+
+// The best buy-here, sell-there deals for one hold, ranked by profit per minute of flying.
+function findTrades(hold){
+  const found=[];
+  for(let g=0;g<7;g++){
+    const sellers=[],buyers=[];
+    for(const s of st){
+      if(eventOn(s,"closed"))continue;
+      const spare=s.out===g?s.stock[g]:s.stock[g]-s.target[g]*1.5;
+      if(spare>=1)sellers.push([s,spare]);
+      const room=s.out===g?0:s.target[g]-s.stock[g]-s.incoming[g];
+      if(room>=1)buyers.push([s,room]);
+    }
+    for(const [b,room] of buyers)for(const [o,spare] of sellers){
+      // Buying and selling move the price, so use the price halfway through the deal.
+      const units=Math.min(hold,room,spare);
+      const buy=price(o,g,o.stock[g]-units/2)*1.05,sell=price(b,g,b.stock[g]+units/2)*.95;
+      const profit=(sell-buy)*units;
+      if(profit<=0)continue;
+      const time=Math.max(1,mins(o,b));
+      found.push({g,from:o,to:b,units,profit,time,rate:profit/time,margin:sell/buy-1});
+    }
+  }
+  found.sort((a,b)=>b.rate-a.rate);
+  // One deal per buyer and good, so the list shows different openings.
+  const seen=new Set();
+  return found.filter(f=>{const k=f.to.id+"-"+f.g;if(seen.has(k))return false;seen.add(k);return true;});
+}
+
+// ---- independent merchants ----
+// By default each knows only the markets and contracts of the system it is in, plus what any
+// starmap shows: where stations are and what kind they are. There are no noticeboards.
+// As an option they may also remember the last few systems they stopped in, or recent ones.
+// reach: minutes they will fly empty to a pickup. trade/job: how much they like each kind of work.
+// curiosity: how often they go looking instead of working. hubPull: liking for Hubs when looking.
+const CLASSES=[
+  {name:"Small",hold:15,reach:9,trade:1,job:.2,share:.6,pt:9,curiosity:.08,hubPull:1},
+  {name:"Cruiser",hold:50,reach:14,trade:1,job:1,share:.3,pt:11,curiosity:.05,hubPull:2},
+  {name:"Transport",hold:150,reach:22,trade:.6,job:1.2,share:.1,pt:14,curiosity:.03,hubPull:4}];
+const JOB_FEE=.12, JOB_PER_UNIT_TRIP=1, MIN_MARGIN=.1;
+// Trust in an old note falls with this many minutes; notes older than FORGET are thrown away.
+const TRUST=240;
+let FORGET=24*60;
+let everything,followed=-1;
+
+const known=c=>{const n=traders.filter(m=>m.c===c).map(m=>m.notes.size).sort((a,b)=>a-b);return n[Math.floor(n.length/2)]||0;};
+const newTally=()=>CLASSES.map(()=>({trade:0,job:0,earned:0,units:0,looking:0,minutes:0,lost:0,loss:0}));
+function makeMerchants(){
+  mRnd=mulberry(seed+5000);
+  traders=[];deals=[];everything=new Map();
+  tally=newTally();
+  for(const s of st)s.noted=null;
+  if(sizing)return;
+  const n=+$("merchants").value*big;
+  CLASSES.forEach((k,c)=>{
+    for(let i=0;i<Math.round(n*k.share);i++)
+      traders.push({c,at:pick(st,mRnd),bold:mRnd()<.2,notes:new Map(),recent:[],trail:[],doing:"just arrived",task:null,wait:Math.floor(mRnd()*10)});
+  });
+}
+
+// What can be seen at a station right now.
+function snap(s){
+  if(s.noted&&s.noted.t===tick)return s.noted;
+  const want=[],spare=[];
+  for(let g=0;g<7;g++){
+    want.push(s.out===g||!(s.target[g]>0)?0:Math.max(0,s.target[g]-s.stock[g]-s.incoming[g]));
+    spare.push(Math.max(0,s.out===g?s.stock[g]:s.stock[g]-s.target[g]*1.5));
+  }
+  return s.noted={s,t:tick,stock:s.stock.slice(),want,spare};
+}
+const MEMORY={here:{systems:1},sys3:{systems:4},t30:{systems:99,minutes:30},t60:{systems:99,minutes:60},all:{systems:99}};
+// Note the system the merchant has stopped in, and forget what is beyond its memory.
+function lookIn(m,si){
+  for(const s of bySystem[si])if(!eventOn(s,"closed"))m.notes.set(s.id,snap(s));
+  const limit=MEMORY[$("know").value];
+  m.recent=m.recent.filter(x=>x!==si);m.recent.push(si);
+  while(m.recent.length>limit.systems)m.recent.shift();
+  for(const [id,n] of m.notes)
+    if(!m.recent.includes(n.s.si)||(limit.minutes&&tick-n.t>limit.minutes))m.notes.delete(id);
+}
+let bySystem;
+
+// Delivery contracts posted by stations that are short: one per need, from the nearest supplier.
+function findDeals(){
+  deals=[];
+  const all=$("know").value==="all";
+  if(all){everything=new Map(st.filter(s=>!eventOn(s,"closed")).map(s=>[s.id,snap(s)]));}
+  for(let g=0;g<7;g++){
+    const sellers=new Set(st.filter(s=>!eventOn(s,"closed")&&(s.out===g?s.stock[g]:s.stock[g]-s.target[g]*1.5)>=5));
+    for(const b of st){
+      if(b.out===g||!(b.target[g]>0)||eventOn(b,"closed"))continue;
+      const room=b.target[g]-b.stock[g]-b.incoming[g];
+      if(room<5)continue;
+      const o=b.near.find(o=>sellers.has(o));
+      if(o)deals.push({g,from:o,to:b,units:room});
+    }
+  }
+}
+
+const trust=n=>Math.exp(-(tick-n.t)/TRUST);
+
+// Knowing only this system, a merchant buys what looks cheap and takes it somewhere that
+// ought to want it. GUESS is the selling price it hopes for, against the reference price.
+const GUESS=1.25;
+// A likely customer for a good: any station that uses it, bigger and nearer ones more often.
+function customer(from,g,reach,bold,not){
+  const list=[];
+  for(const b of from.near){
+    if(mins(from,b)>reach)break;
+    if(b===not||b.out===g||!(b.use[g]>0)||eventOn(b,"closed")||(!bold&&raided(b)))continue;
+    list.push([b,b.use[g]/(mins(from,b)+2)]);
+  }
+  let r=mRnd()*list.reduce((a,b)=>a+b[1],0);
+  for(const [b,w] of list){r-=w;if(r<0)return b;}
+  return null;
+}
+function speculate(m,offer){
+  const k=CLASSES[m.c],here=m.at;
+  for(const o of bySystem[here.si]){
+    if(eventOn(o,"closed"))continue;
+    const seen=snap(o);
+    for(let g=0;g<7;g++){
+      const units=Math.min(k.hold,seen.spare[g]);
+      if(units<k.hold*.2)continue;
+      const buy=price(o,g,o.stock[g]-units/2)*1.05,hope=REF[g]*GUESS*.95;
+      if(hope<=buy*(1+MIN_MARGIN))continue;
+      const to=customer(o,g,k.reach*2,m.bold);
+      if(!to)continue;
+      offer((hope-buy)*units*k.trade/(mins(here,o)+mins(o,to)+2),{g,from:o,to,units,own:true,expect:hope,age:0,tries:0});
+    }
+  }
+}
+
+function choose(m){
+  const k=CLASSES[m.c],here=m.at,least=k.hold*.2;
+  const local=$("know").value==="here";
+  const notes=local?new Map():$("know").value==="all"?everything:m.notes;
+  const sellers=[[],[],[],[],[],[],[]],buyers=[[],[],[],[],[],[],[]];
+  for(const [id,n] of notes){
+    if(MEMORY[$("know").value].minutes&&tick-n.t>MEMORY[$("know").value].minutes){notes.delete(id);continue;}
+    if(!m.bold&&raided(n.s))continue;
+    const close=mins(here,n.s)<=k.reach;
+    for(let g=0;g<7;g++){
+      if(close&&n.spare[g]>=least)sellers[g].push(n);
+      if(n.want[g]>=least&&mins(here,n.s)<=k.reach*3.5)buyers[g].push(n);
+    }
+  }
+  let best=null,score=0;
+  const offer=(v,d)=>{v*=.8+mRnd()*.4;if(v>score){score=v;best=d;}};
+  // Own account: buy where it was last seen cheap, sell where it was last seen dear.
+  for(let g=0;g<7;g++)for(const o of sellers[g])for(const b of buyers[g]){
+    if(o.s===b.s)continue;
+    const leg=mins(o.s,b.s);
+    if(leg>k.reach*2)continue;
+    const units=Math.min(k.hold,o.spare[g],b.want[g]);
+    const buy=price(o.s,g,o.stock[g]-units/2)*1.05,sell=price(b.s,g,b.stock[g]+units/2)*.95;
+    if(sell<=buy*(1+MIN_MARGIN))continue;
+    const time=mins(here,o.s)+leg+2;
+    offer((sell-buy)*units*k.trade*trust(o)*trust(b)/time,{g,from:o.s,to:b.s,units,own:true,expect:sell,age:tick-b.t});
+  }
+  if($("know").value!=="all")speculate(m,offer);
+  // Contracts are read only in the supplier's own system.
+  const board=$("know").value==="all";
+  for(const d of deals){
+    if(d.taken||(!board&&d.from.si!==here.si))continue;
+    if(mins(here,d.from)>k.reach||mins(d.from,d.to)>k.reach*2)continue;
+    if(!m.bold&&(raided(d.from)||raided(d.to)))continue;
+    const units=Math.min(k.hold,d.units,d.to.target[d.g]-d.to.stock[d.g]-d.to.incoming[d.g]);
+    if(units<least)continue;
+    const fee=(REF[d.g]*JOB_FEE+JOB_PER_UNIT_TRIP*mins(d.from,d.to))*units;
+    offer(fee*k.job/(mins(here,d.from)+mins(d.from,d.to)+2),{g:d.g,from:d.from,to:d.to,units,own:false,posting:d});
+  }
+  return best;
+}
+
+// Nothing worth doing, or curiosity: visit somewhere not seen for a while.
+function whereToLook(m){
+  const k=CLASSES[m.c],list=[];
+  if($("know").value==="here"){
+    // Nothing to do here: try a nearby producer or Hub, nearer ones more often.
+    for(const s of m.at.near){
+      if(s.si===m.at.si||(s.out===null&&!s.hub))continue;
+      list.push([s,1/mins(m.at,s)**2]);
+      if(list.length===8)break;
+    }
+    let r=mRnd()*list.reduce((a,b)=>a+b[1],0);
+    for(const [s,w] of list){r-=w;if(r<0)return s;}
+    return list[0][0];
+  }
+  for(const s of m.at.near){
+    if(s.si===m.at.si)continue;
+    const n=m.notes.get(s.id),age=n?Math.min(FORGET,tick-n.t):FORGET;
+    list.push([s,(age+30)*(s.hub?k.hubPull:1)/mins(m.at,s)]);
+    if(list.length===14)break;
+  }
+  let r=mRnd()*list.reduce((a,b)=>a+b[1],0);
+  for(const [s,w] of list){if(r<w)return s;r-=w;}
+  return list[0][0];
+}
+
+function go(m,to,job){
+  m.task={...job,origin:m.at,dest:to,start:tick,arrive:tick+Math.max(1,Math.round(mins(m.at,to)))+1};
+}
+const label=s=>NAMES[s.t]+" #"+s.id;
+
+function runMerchants(){
+  if(!traders.length)return;
+  if(tick%5===0)findDeals();
+  for(const m of traders){
+    const t=tally[m.c];
+    t.minutes++;
+    const job=m.task;
+    if(!job){
+      if(m.wait>0){m.wait--;continue;}
+      lookIn(m,m.at.si);
+      let d=choose(m);
+      if(mRnd()<CLASSES[m.c].curiosity)d=null;
+      if(!d){
+        const there=whereToLook(m);
+        go(m,there,{what:"look"});
+        m.doing="looking around: off to "+label(there);
+      }else{
+        if(d.posting){d.posting.taken=true;d.to.incoming[d.g]+=d.units;}
+        go(m,d.from,{...d,what:"fetch"});
+        m.doing=(d.own?"own trade: ":"contract: ")+GOODS[d.g]+" from "+label(d.from)+" to "+label(d.to)+
+          (d.own&&d.age>0?" (price seen "+Math.round(d.age/60*10)/10+" h ago)":"");
+      }
+      continue;
+    }
+    if(job.what==="look")t.looking++;
+    if(tick<job.arrive)continue;
+    // Arrived: note every system passed on the way.
+    lookIn(m,job.dest.si);
+    m.at=job.dest;m.trail.push(job.dest);if(m.trail.length>8)m.trail.shift();
+    m.task=null;m.wait=1;
+    if(job.what==="look")continue;
+    const g=job.g;
+    if(job.what==="fetch"){
+      // Take what is still there, if it is still worth it.
+      const o=job.from,there=snap(o).spare[g];
+      let units=Math.min(job.units,there);
+      if(eventOn(o,"closed"))units=0;
+      if(job.own&&price(o,g,o.stock[g]-units/2)*1.05*(1+MIN_MARGIN)>job.expect)units=0;
+      if(!job.own)job.to.incoming[g]-=job.units-units;
+      if(units<1){if(!job.own)job.to.incoming[g]-=units;m.doing="found nothing worth loading at "+label(o);continue;}
+      const cost=price(o,g,o.stock[g]-units/2)*1.05*units;
+      o.stock[g]-=units;
+      const booked=!job.own||job.tries===undefined;
+      if(job.own&&booked)job.to.incoming[g]+=units;
+      m.wait=0;
+      go(m,job.to,{...job,what:"carry",units,cost,booked});
+      continue;
+    }
+    const b=job.dest;
+    if(job.booked)b.incoming[g]-=job.units;
+    if((raided(b)||raided(job.from))&&mRnd()<.1){
+      // Raiders took ship and cargo; the owner starts again later.
+      t.lost++;m.wait=240;m.doing="lost the ship to raiders near "+label(b);continue;
+    }
+    const here=()=>price(b,g,b.stock[g]+job.units/2)*.95;
+    // Knowing only this system: if the price here is poor, carry on to another likely customer.
+    if(job.own&&job.tries<2&&here()*job.units<job.cost*1.05){
+      const next=customer(b,g,CLASSES[m.c].reach*2,m.bold,b);
+      if(next){
+        go(m,next,{...job,what:"carry",to:next,tries:job.tries+1});
+        m.wait=0;m.doing="price poor at "+label(b)+": trying "+label(next);continue;
+      }
+    }
+    // Remembering traders: try one better buyer from the notebook before selling.
+    if(job.own&&job.tries===undefined&&!job.retried&&here()*job.units<job.cost){
+      let next=null,bv=here()*1.15;
+      for(const [,n] of ($("know").value==="all"?everything:m.notes)){
+        if(n.s===b||n.want[g]<job.units*.5||mins(b,n.s)>CLASSES[m.c].reach)continue;
+        const v=price(n.s,g,n.stock[g]+job.units/2)*.95*trust(n);
+        if(v>bv){bv=v;next=n.s;}
+      }
+      if(next){
+        next.incoming[g]+=job.units;
+        go(m,next,{...job,what:"carry",to:next,retried:true});
+        m.wait=0;m.doing="price poor at "+label(b)+": trying "+label(next);continue;
+      }
+    }
+    const earned=job.own?here()*job.units-job.cost
+      :(REF[g]*JOB_FEE+JOB_PER_UNIT_TRIP*mins(job.from,b))*job.units;
+    b.stock[g]+=job.units;
+    t[job.own?"trade":"job"]++;t.earned+=earned;t.units+=job.units;
+    if(earned<0)t.loss++;
+    m.doing="delivered "+GOODS[g]+" to "+label(b)+", "+(earned<0?"lost ":"earned ")+Math.abs(Math.round(earned)).toLocaleString()+" cr";
+  }
+}
+
+// A healthy fleet: run with unlimited ships and see how many of each size are busy.
+function sizeFleet(){
+  const key=fleetKey(),mode=$("mode").value;
+  $("mode").value="calm";sizing=true;build();
+  const seen=kind.cap.map(()=>[]);
+  for(let i=0;i<60*60;i++){minute();if(i>20*60&&i%5===1)out.forEach((n,c)=>seen[c].push(n));}
+  sizing=false;$("mode").value=mode;
+  fleetCache[key]=seen.map(v=>{v.sort((a,b)=>a-b);const n=v[Math.floor(v.length*.95)];return n?Math.ceil(n*1.5)+1:1;});
+  // Building again restores the same galaxy with the fleet just measured.
+  build();
+  return fleetCache[key];
+}
+
+// ---- troubles ----
+function startEvent(type){
+  // Only one raider zone at a time; asking for another moves it.
+  if(type==="raid")events=events.filter(e=>e.type!=="raid");
+  const free=st.filter(s=>!events.some(e=>e.s===s));
+  const pool=free.filter(s=>type==="closed"?s.t==="Hub":type==="breakdown"?s.out!==null:type==="surge"?!s.hub:s.t!=="Unity");
+  if(!pool.length)return;
+  const s=pick(pool,evRnd),hours={raid:[6,14],breakdown:[5,14],surge:[4,10],closed:[6,12]}[type];
+  const e={type,s,start:tick,until:tick+Math.round((hours[0]+evRnd()*(hours[1]-hours[0]))*60),r:1.2};
+  if(type==="surge")e.good=pick([PROV,MFG,PHARM],evRnd);
+  events.push(e);
+}
+function updateEvents(){
+  events=events.filter(e=>e.until>tick);
+  if($("mode").value==="patchy"&&tick%30===0&&events.length<Math.round($("trouble").value*big)&&evRnd()<Math.min(1,.6*big)){
+    let r=evRnd();
+    // While raiders are active, pick one of the other troubles.
+    if(r<.4&&events.some(e=>e.type==="raid"))r=.4+evRnd()*.6;
+    startEvent(r<.4?"raid":r<.65?"breakdown":r<.9?"surge":"closed");
+  }
+}
+// Raiders never reach the capital.
+const raided=s=>s.t!=="Unity"&&events.some(e=>e.type==="raid"&&dist(e.s,s)<=e.r);
+const eventOn=(s,type)=>events.find(e=>e.type===type&&e.s===s);
+
+// ---- player pressure ----
+// Each "player" works flat out: moving a 150 hold every 15 minutes, or destroying an NPC ship
+// every 30. Money is ignored, so this is the worst they could do, not what would pay.
+const PLAYER_UNITS=150/15, PLAYER_KILLS=1/30, STRESS_REACH=2;
+let stress=null;
+function startStress(type,n){
+  const r=mulberry(seed+7000);
+  const pool=st.filter(s=>s.t!=="Unity"&&!lonely.has(s.si));
+  const at=pick(type==="flood"?pool.filter(s=>s.t!=="Hub"):pool,r);
+  stress={type,n,at,r,since:tick,took:0,killed:0,owed:0};
+}
+const inZone=s=>dist(s,stress.at)<=STRESS_REACH;
+// Take up to the given units of stock from the fullest sources first.
+function strip(list,units,give){
+  list.sort((a,b)=>b[0].stock[b[1]]-a[0].stock[a[1]]);
+  for(const [o,g] of list){
+    if(units<=0)break;
+    const q=Math.min(units,o.stock[g],PLAYER_UNITS*15);
+    o.stock[g]-=q;units-=q;stress.took+=q;
+    if(give)give(g,q);
+  }
+}
+function applyStress(){
+  if(!stress)return;
+  const {type,n,r,at}=stress,units=PLAYER_UNITS*n;
+  const makes=st.filter(s=>s.out!==null);
+  if(type==="corner")strip(makes.filter(s=>s.out===FUEL).concat(st.filter(s=>s.hub)).map(s=>[s,FUEL]),units);
+  if(type==="region")strip(makes.filter(inZone).map(s=>[s,s.out]),units);
+  if(type==="flood")strip(makes.map(s=>[s,s.out]),units,(g,q)=>at.stock[g]+=q);
+  if(type==="unity"){
+    const u=st.find(s=>s.t==="Unity");
+    strip([0,1,2,3,4,5,6].map(g=>[u,g]),units);
+  }
+  if(type!=="pirate"&&type!=="hunt")return;
+  stress.owed+=PLAYER_KILLS*n;
+  while(stress.owed>=1){
+    stress.owed--;
+    const near=s=>type==="hunt"||inZone(s);
+    const prey=ships.filter(v=>!v.done&&!v.doomed&&(near(v.from)||near(v.to)));
+    const small=traders.filter(m=>m.task&&m.task.what==="carry"&&(near(m.task.origin)||near(m.task.dest)));
+    const i=Math.floor(r()*(prey.length+small.length));
+    if(i<prey.length){prey[i].doomed=true;stress.killed++;}
+    else if(small.length){
+      const m=small[i-prey.length],j=m.task;
+      if(j.booked)j.dest.incoming[j.g]-=j.units;
+      m.task=null;m.wait=240;stress.killed++;
+    }
+  }
+}
+
+// Unity's emergency yards need no deliveries, but only work while a fleet is badly short,
+// and only up to that level. Ordinary yards have to do the rest.
+function emergencyYards(){
+  emergency=false;
+  if(!$("net").checked)return;
+  const at=$("eat").value/100,rate=$("erate").value/100/60;
+  const top=(have_,full)=>{
+    if(have_>=full*at)return have_;
+    emergency=true;
+    return Math.min(full*at,have_+full*rate);
+  };
+  kind.cap.forEach((_,c)=>{if(!(charterOn&&c===2))have[c]=top(have[c],fullOf(c));});
+  for(const c of charters)c.have=top(c.have,c.n);
+}
+
+function minute(){
+  updateEvents();
+  applyStress();
+  for(let i=ships.length-1;i>=0;i--){
+    const v=ships[i];
+    if(!v.done&&tick>=v.arrive){
+      for(const [g,q] of v.load)v.to.incoming[g]-=q;
+      v.done=true;
+      if(v.doomed){lost++;if(v.ch){v.ch.have=Math.max(0,v.ch.have-1);v.ch.out--;}else{have[v.c]=Math.max(0,have[v.c]-1);out[v.c]--;}ships.splice(i,1);continue;}
+      for(const [g,q] of v.load)v.to.stock[g]+=q;
+    }
+    if(tick>=v.back){ships.splice(i,1);if(v.ch)v.ch.out--;else out[v.c]--;}
+  }
+  let got=0,wanted=0;
+  for(const s of st){
+    const surge=eventOn(s,"surge");
+    const eat=(g,base)=>{
+      const w=base*(surge&&surge.good===g?6:1);
+      got+=Math.min(s.stock[g],w);wanted+=w;s.stock[g]=Math.max(0,s.stock[g]-w);
+    };
+    if(s.t==="Set"){
+      // Demand rises and falls by up to half over many hours.
+      s.drift.forEach((d,g)=>eat(g,s.use[g]*(1+.5*Math.sin(tick/d.period*6.28+d.phase))));
+      continue;
+    }
+    for(const g in USE)eat(+g,USE[g]*s.k);
+    if(s.mil){
+      let had=0,asked=0;
+      for(const g of MIL_GOODS){const n=s.mil[g],t=Math.min(s.stock[g],n);s.stock[g]-=t;had+=t;asked+=n;}
+      // Readiness reflects about half a day of supply, not one bad delivery.
+      readiness.goods+=((asked?had/asked:1)-readiness.goods)/720;
+    }
+    if(s.cap<=0)continue;
+    let avail=1;
+    for(const g in s.inputs){const n=s.inputs[g]*s.cap;if(s.stock[g]<n)avail=Math.min(avail,s.stock[g]/n);}
+    let frac=Math.max(FLOOR,avail);
+    if(eventOn(s,"breakdown"))frac=0;
+    if(s.out!==null){const room=s.max[s.out]-s.stock[s.out];if(s.cap*frac>room)frac=Math.max(0,room/s.cap);}
+    for(const g in s.inputs)s.stock[g]=Math.max(0,s.stock[g]-s.inputs[g]*s.cap*frac);
+    if(s.out!==null)s.stock[s.out]+=s.cap*frac;else yardWork+=s.cap*frac;
+  }
+  met=got/wanted;gGot+=got;gWant+=wanted;
+  if(!sizing){
+    // The navy takes its ships first.
+    const navy=Math.min(yardWork,militaryShips);
+    yardWork-=navy;
+    readiness.ships+=((militaryShips?navy/militaryShips:1)-readiness.ships)/720;
+    // Lost charter freighters have first call on half the yards' work, so that other building
+    // cannot leave them unreplaced.
+    if(charters.length){
+      const cost=SHIP_COST*econ*kind.cost[kind.cost.length-1]/kind.cost[mid];
+      const short=charters.reduce((a,c)=>a+c.n-c.have,0);
+      const built=Math.min(yardWork*.5/cost,short);
+      if(built>0){
+        for(const c of charters)c.have+=built*(c.n-c.have)/short;
+        yardWork-=built*cost;
+      }
+    }
+
+    // Shipyards rebuild whichever size is furthest below strength; big ships cost more work.
+    const need=kind.cap.map((_,c)=>c).filter(c=>have[c]<fullOf(c))
+      .sort((a,b)=>have[a]/fullOf(a)-have[b]/fullOf(b));
+    for(const c of need){
+      const price=SHIP_COST*econ*kind.cost[c]/kind.cost[mid];
+      const built=Math.min(yardWork/price,fullOf(c)-have[c]);
+      have[c]+=built;yardWork-=built*price;
+    }
+    yardWork=Math.min(yardWork,SHIP_COST*econ*Math.max(...kind.cost)/kind.cost[mid]);
+    kind.cap.forEach((_,c)=>{
+      if(have[c]>fullOf(c))have[c]=fullOf(c);
+    });
+    emergencyYards();
+  }
+  const gov=$("mode").value==="governor";
+  if(tick%60===59){
+    if(gov)active=Math.min(1,Math.max(.25,active*(1+.5*(.9-gGot/gWant))));
+    history.push(gGot/gWant);if(history.length>200)history.shift();
+    gGot=0;gWant=0;
+  }
+  if(!gov)active=1;
+  runMerchants();
+  if(tick%5===0){runCharters();dispatch();}
+  tick++;
+}
+
+// A need counts as bulk when it can fill most of a medium ship; everything smaller is combined.
+const BULK=100;
+function dispatch(){
+  const jobs=[];
+  const low=(s,g)=>(s.stock[g]+s.incoming[g])/s.target[g];
+  // Slow news: for three hours carriers still bring only the usual amount to a surge.
+  const shortOf=(s,g)=>{
+    const v=s.target[g]-s.stock[g]-s.incoming[g],e=eventOn(s,"surge");
+    return e&&e.good===g&&tick-e.start<180?Math.min(v,s.use[g]*5):v;
+  };
+  for(const s of st){
+    if(eventOn(s,"closed"))continue;
+    const small=[];
+    for(let g=0;g<7;g++){
+      if(!(s.target[g]>0)||s.out===g)continue;
+      if(s.hub||(s.t!=="Set"&&s.target[g]*.5>=BULK)){
+        const limit=s.chartered[g]?TOPUP:.9;
+        if(low(s,g)<limit&&(shortOf(s,g)>=BULK||low(s,g)<.7))jobs.push({fill:low(s,g),r:rnd(),s,g});
+      }else small.push(g);
+    }
+    if(small.length){
+      const fill=Math.min(...small.map(g=>low(s,g)));
+      if(fill<.5)jobs.push({fill,r:rnd(),s,small});
+    }
+  }
+  jobs.sort((a,b)=>a.fill-b.fill||a.r-b.r);
+  for(const j of jobs){
+    const s=j.s;
+    // Most NPC carriers will not run into raiders.
+    if(raided(s)&&rnd()<.92)continue;
+    if(j.small)smallRun(j,low,shortOf);else bulkRun(s,j.g,shortOf(s,j.g));
+  }
+}
+
+// The smallest free ship that takes it all, otherwise the largest free ship that it can fill.
+function shipFor(want){
+  const all=kind.cap.map((_,c)=>c).filter(freeShip);
+  const whole=all.find(c=>kind.cap[c]>=want&&want>=kind.cap[c]*.1);
+  if(whole!==undefined)return whole;
+  const part=all.filter(c=>kind.cap[c]<want&&kind.cap[c]>=Math.min(want,150)*.25);
+  return part.length?part[part.length-1]:undefined;
+}
+
+// One mixed load from the nearest Hub that can make the trip worthwhile.
+function smallRun({s,small,fill},low,shortOf){
+  const order=small.slice().sort((a,b)=>low(s,a)-low(s,b));
+  const want=small.reduce((a,g)=>a+Math.max(0,shortOf(s,g)),0);
+  const c=shipFor(want);
+  if(c===undefined)return;
+  const hold=kind.cap[c];
+  for(const o of s.near){
+    if(!o.hub||o===s||eventOn(o,"closed"))continue;
+    if(raided(o)&&rnd()<.92)continue;
+    const load=[];let room=hold;
+    for(const g of order){
+      const q=Math.min(room,shortOf(s,g),o.stock[g]-o.keep[g]);
+      if(q>.1){load.push([g,q]);room-=q;}
+    }
+    const sum=hold-room;
+    if(sum>=Math.min(hold*.4,want*.5)&&sum>=hold*.1){send(o,s,load,c);return;}
+  }
+  // No Hub can help and it is getting urgent: fetch the worst item from its producer.
+  if(fill<.2){
+    const g=order[0],o=s.near.find(o=>o.out===g&&o.stock[g]>=hold*.1&&!eventOn(o,"closed"));
+    if(o)send(o,s,[[g,Math.min(hold,shortOf(s,g),o.stock[g])]],c);
+  }
+}
+
+function bulkRun(s,g,short){
+  for(const o of s.near){
+    if(short<=1)break;
+    if(eventOn(o,"closed"))continue;
+    const spare=o.out===g?o.stock[g]:o.hub&&!s.hub?o.stock[g]-o.keep[g]:o.stock[g]-o.target[g]*1.5;
+    if(spare<=0)continue;
+    let avoid=null;
+    while(short>1){
+      // Of the free sizes, take the one that moves the most while still being worth the trip.
+      let best=-1,q=0;
+      kind.cap.forEach((hold,c)=>{
+        if(!freeShip(c))return;
+        // A large ship may fill the warehouse beyond the usual level.
+        const large=c>mid,left=spare-(o.taken||0);
+        const room=large?s.max[g]-s.stock[g]-s.incoming[g]:short;
+        const n=Math.min(hold,room,left);
+        const worth=large?n>=hold*.4:n>=Math.min(hold*.4,short);
+        if(worth&&n>=Math.min(short,150)*.25&&n>q){best=c;q=n;}
+      });
+      if(best<0)break;
+      if(avoid===null)avoid=raided(o)&&rnd()<.92;
+      if(avoid)break;
+      send(o,s,[[g,q]],best);short-=q;o.taken=(o.taken||0)+q;
+    }
+    o.taken=0;
+  }
+}
+
+function send(o,s,load,c,ch){
+  const t=Math.max(1,Math.round(mins(o,s)));
+  let sum=0;
+  for(const [g,q] of load){o.stock[g]-=q;s.incoming[g]+=q;sum+=q;}
+  o.stock[FUEL]=Math.max(0,o.stock[FUEL]-FUEL_PER_MIN*t*Math.pow(kind.cap[c]/150,.7));
+  const doomed=(raided(o)||raided(s))&&rnd()<.1;
+  ships.push({from:o,to:s,load,c,ch,depart:tick,arrive:tick+t,back:tick+2*t,done:false,doomed});
+  if(ch)ch.out++;else out[c]++;
+  stats.trips[c]++;stats.cargo[c]+=sum;stats.fill+=sum/kind.cap[c];
+}
+
+function state(s){
+  let low=1;
+  for(let g=0;g<7;g++)if(s.target[g]>0&&s.out!==g)low=Math.min(low,s.stock[g]/s.target[g]);
+  return low<.1?2:low<.5?1:0;
+}
+const lacking=s=>[0,1,2,3,4,5,6].filter(g=>s.target[g]>0&&s.out!==g&&s.stock[g]/s.target[g]<.1);
+const STATE=["#3fdc78","#e8b63a","#ff4a4a"];
+
+// ---- drawing, in a 1000 x 1000 space scaled to the chosen size ----
+const map=$("map"),ctx=map.getContext("2d");
+const chart=$("chart"),cc=chart.getContext("2d");
+let size=Math.round(Math.max(800,Math.min(1200,window.innerWidth-420))),frac=0;
+const zoom=()=>Math.sqrt(big);
+const px=v=>500*zoom()+v*76;
+function resize(n){
+  size=Math.round(Math.max(500,Math.min(2400,n)));
+  const d=window.devicePixelRatio||1;
+  map.width=size*d;map.height=size*d;map.style.width=map.style.height=size+"px";
+  ctx.setTransform(size*d/1000/zoom(),0,0,size*d/1000/zoom(),0,0);
+}
+function text(t,x,y,color,pt,bold){
+  ctx.fillStyle=color;ctx.font=(bold?"bold ":"")+pt+"px Consolas,monospace";ctx.fillText(t,x,y);
+}
+function draw(){
+  ctx.fillStyle="#000";ctx.fillRect(0,0,1000*zoom(),1000*zoom());
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  for(const e of events)if(e.type==="raid"){
+    ctx.fillStyle="rgba(255,60,60,.13)";ctx.strokeStyle="rgba(255,90,90,.5)";ctx.lineWidth=1;
+    ctx.beginPath();ctx.arc(px(e.s.vx),px(e.s.vy),e.r*76,0,7);ctx.fill();ctx.stroke();
+  }
+  if($("lanes").checked){
+    ctx.strokeStyle="rgba(120,150,200,.22)";ctx.lineWidth=1;
+    ctx.beginPath();
+    for(const c of charters){ctx.moveTo(px(c.from.vx),px(c.from.vy));ctx.lineTo(px(c.to.vx),px(c.to.vy));}
+    ctx.stroke();
+  }
+  if($("bridges").checked){
+    ctx.strokeStyle="rgba(63,208,255,.28)";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.beginPath();
+    for(const [a,b] of links){ctx.moveTo(px(stars[a].x),px(stars[a].y));ctx.lineTo(px(stars[b].x),px(stars[b].y));}
+    ctx.stroke();ctx.setLineDash([]);
+  }
+  ctx.fillStyle="#3b4658";
+  for(const s of stars){ctx.beginPath();ctx.arc(px(s.x),px(s.y),2,0,7);ctx.fill();}
+  for(const s of st){
+    const x=px(s.vx),y=px(s.vy),closed=eventOn(s,"closed"),h=s.t==="Set"?4:s.t==="Unity"?17:11;
+    ctx.fillStyle=closed?"#666":STATE[state(s)];ctx.fillRect(x-h,y-h,h*2,h*2);
+    // Unspecialized colonies are small plain squares.
+    if(s.t!=="Set")text(STATION_TAG[s.t],x,y+1,"#000",13,true);
+    if(s.t==="Hub"){ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.strokeRect(x-14,y-14,28,28);}
+    if(s.t==="Unity"){ctx.strokeStyle="#ffd24a";ctx.lineWidth=3;ctx.strokeRect(x-21,y-21,42,42);}
+    text(s.level,x+(s.t==="Unity"?30:s.t==="Hub"?21:s.t==="Set"?10:18),y,"#fff",s.t==="Set"?11:13,true);
+  }
+  const now=tick+frac;
+  for(const v of $("show").value==="merchants"?[]:ships){
+    const t=v.arrive-v.depart;
+    let a=(now-v.depart)/t;
+    const back=a>1;
+    if(back)a=2-a;
+    a=Math.max(0,Math.min(1,a));
+    const at=along(v.from,v.to,a),x=px(at.x),y=px(at.y);
+    if(back){ctx.fillStyle="#59616b";ctx.fillRect(x-1.5,y-1.5,3,3);}
+    else{
+      // Letter size shows ship size.
+      const pt=kind.cap.length>1?[9,13,19][v.c]:12;
+      if(v.load.length>1)text("Mx",x,y,"#ffee55",pt,true);
+      else text(TAG[v.load[0][0]],x,y,COL[v.load[0][0]],pt,true);
+    }
+  }
+  if($("show").value!=="carriers")for(const m of traders){
+    const j=m.task;
+    if(!j)continue;
+    const at=along(j.origin,j.dest,(now-j.start)/Math.max(1,j.arrive-j.start)),x=px(at.x),y=px(at.y);
+    const k=CLASSES[m.c];
+    if(j.what==="carry"){
+      ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,k.pt*.85,0,7);ctx.stroke();
+      text(TAG[j.g],x,y,COL[j.g],k.pt,true);
+    }else{
+      ctx.fillStyle="#3fd0ff";ctx.beginPath();ctx.arc(x,y,2+m.c,0,7);ctx.fill();
+    }
+  }
+  drawFollowed(now);
+  if(stress&&["region","pirate","flood"].includes(stress.type)){
+    ctx.strokeStyle="#ff3df0";ctx.lineWidth=2;ctx.beginPath();
+    ctx.arc(px(stress.at.vx),px(stress.at.vy),stress.type==="flood"?22:STRESS_REACH*76,0,7);ctx.stroke();
+  }
+  for(const e of events){
+    const x=px(e.s.vx),y=px(e.s.vy)-22;
+    text(EVENT_TAG[e.type]+(e.type==="surge"?" "+TAG[e.good]:""),x,y,e.type==="raid"?"#ff8080":"#ffd27a",11,true);
+  }
+  panels();
+}
+
+// One merchant's recent stops, current route and notebook.
+function drawFollowed(now){
+  const m=traders[followed];
+  if(!m){$("followed").textContent="";return;}
+  const path=(a,b)=>line(a,b).pts.forEach((p,i)=>i?ctx.lineTo(px(p.x),px(p.y)):ctx.moveTo(px(p.x),px(p.y)));
+  ctx.lineWidth=2;ctx.strokeStyle="rgba(255,255,255,.35)";
+  for(let i=1;i<m.trail.length;i++){ctx.beginPath();path(m.trail[i-1],m.trail[i]);ctx.stroke();}
+  let at={x:m.at.vx,y:m.at.vy};
+  const j=m.task;
+  if(j){
+    ctx.strokeStyle="#ff3df0";ctx.beginPath();path(j.origin,j.dest);ctx.stroke();
+    at=along(j.origin,j.dest,(now-j.start)/Math.max(1,j.arrive-j.start));
+  }
+  ctx.strokeStyle="#ff3df0";ctx.lineWidth=3;ctx.beginPath();ctx.arc(px(at.x),px(at.y),16,0,7);ctx.stroke();
+  if($("know").value==="here"){
+    $("followed").textContent=CLASSES[m.c].name+" merchant\n"+m.doing+"\nKnows only the system it is in.";
+    return;
+  }
+  const ages=[...m.notes.values()].map(n=>(tick-n.t)/60).sort((a,b)=>a-b);
+  $("followed").textContent=CLASSES[m.c].name+" merchant\n"+m.doing+"\nNotebook: "+ages.length+" of "+st.length+" stations"+
+    (ages.length?", typically "+ages[Math.floor(ages.length/2)].toFixed(1)+" h old":"");
+}
+
+function describe(e){
+  const where=NAMES[e.s.t]+" #"+e.s.id,left=" ("+Math.ceil((e.until-tick)/60)+" h left)";
+  return (e.type==="raid"?"Raiders near "+where:e.type==="breakdown"?"Breakdown at "+where:
+    e.type==="surge"?GOODS[e.good]+" demand surge at "+where:where+" closed")+left;
+}
+function panels(){
+  const reds=st.filter(s=>state(s)===2).length,greens=st.filter(s=>state(s)===0).length;
+  // Trades are worked out again every half hour of game time.
+  if(tradeAt<0||tick-tradeAt>=30){
+    tradeAt=tick;
+    const all=findTrades(+$("hold").value);
+    tradeText=all.slice(0,5).map(f=>GOODS[f.g]+": "+NAMES[f.from.t]+" #"+f.from.id+" to "+NAMES[f.to.t]+" #"+f.to.id+
+      "\n  "+Math.round(f.units)+" units, +"+Math.round(f.profit).toLocaleString()+" cr ("+Math.round(f.margin*100)+"%), "+Math.round(f.time)+" min").join("\n")||"Nothing profitable.";
+  }
+  $("trades").textContent=tradeText;
+  $("mstats").textContent=traders.length?CLASSES.map((k,c)=>{
+    const s=tally[c],n=traders.filter(m=>m.c===c).length,hours=s.minutes/60;
+    return k.name+" ("+n+", hold "+k.hold+"): "+(hours?Math.round(s.earned/hours).toLocaleString():0)+" cr/h each\n  "+
+      s.trade+" trades ("+Math.round(100*s.loss/Math.max(1,s.trade))+"% at a loss), "+s.job+" contracts, "+
+      Math.round(100*s.looking/Math.max(1,s.minutes))+"% of time looking"+($("know").value!=="here"&&$("know").value!=="all"?", remembers "+known(c)+" stations":"");
+  }).join("\n"):"No independent merchants.";
+  const cut=st.filter(s=>lonely.has(s.si));
+  const u=st.find(s=>s.t==="Unity"),pc=v=>Math.round(v*100)+"%";
+  $("unity").textContent="Military supply, recent hours: goods "+pc(readiness.goods)+", ships "+pc(readiness.ships)+"\nIn store: "+
+    MIL_GOODS.map(g=>TAG[g]+" "+pc(u.stock[g]/u.target[g])).join("  ");
+  $("stressText").textContent=stress?"Running for "+((tick-stress.since)/60).toFixed(0)+" h: "+Math.round(stress.took).toLocaleString()+
+    " units taken, "+stress.killed+" ships destroyed.":"No pressure applied.";
+  const cargo=kind.cap.map((_,c)=>c).filter(c=>!(charterOn&&c===2));
+  const pct=(a,b)=>Math.round(100*a/Math.max(1e-9,b))+"%";
+  $("emerg").textContent="Carriers "+pct(total(cargo.map(c=>have[c])),total(cargo.map(fullOf)))+" of strength"+
+    (charters.length?", charter freighters "+pct(total(charters.map(c=>c.have)),total(charters.map(c=>c.n))):"")+
+    (emergency?"\nEMERGENCY YARDS WORKING":"");
+  $("geo").textContent=geoText+"\n"+lonely.size+" cut-off systems with "+cut.length+" colonies:\n  "+
+    [1,2,3,4,5].map(l=>"L"+l+": "+cut.filter(s=>s.level===l).length).join("  ");
+  $("events").textContent=events.length?events.map(describe).join("\n"):"None.";
+  $("stats").textContent=
+    "Game time           "+Math.floor(tick/60)+" h "+(tick%60)+" min\n"+
+    "Colony needs met    "+Math.round(met*100)+"%\n"+
+    "Comfortably supplied "+greens+" of "+st.length+" stations\n"+
+    "Nearly out of something "+reds+" of "+st.length+"\n"+
+    kind.cap.map((hold,c)=>(kind.cap.length>1?["Small ","Medium","Large "][c]:"Ships ")+
+      " (hold "+Math.round(hold)+")  "+Math.round(have[c])+" ships, "+out[c]+" in flight\n").join("")+
+    (charterOn?"Chartered freighters "+Math.round(total(charters.map(c=>c.have)))+" on "+charters.length+" routes, "+total(charters.map(c=>c.out))+" in flight\n":"")+
+    "Lost to raiders     "+lost;
+  cc.fillStyle="#000";cc.fillRect(0,0,360,90);
+  const cy=v=>88-Math.max(0,(v-.4)/.6)*86;
+  [1,.9,.7,.5].forEach(v=>{cc.fillStyle="#24343a";cc.fillRect(0,cy(v),360,1);cc.fillText(v*100+"%",332,cy(v)+9);});
+  cc.fillStyle="#3fdc78";history.forEach((v,i)=>cc.fillRect(i*1.64,cy(v),2,2));
+  hover();
+}
+function hover(){
+  if(!mouse)return;
+  let best=null,bd=.22;
+  for(const s of st){const d=dist({x:s.vx,y:s.vy},mouse);if(d<bd){bd=d;best=s;}}
+  if(!best){$("info").textContent="Point at a station.";return;}
+  const causes=events.filter(e=>e.s===best||(e.type==="raid"&&dist(e.s,best)<=e.r)).map(describe);
+  const out=lacking(best);
+  $("info").textContent=NAMES[best.t]+" #"+best.id+"  (level "+best.level+")"+(lonely.has(best.si)?"  no Jump Bridge":"")+"\n"+
+    GOODS.map((n,g)=>best.target[g]<=0&&best.out!==g?null:
+      n.padEnd(16)+(best.out===g?"makes it, stock "+Math.round(best.stock[g]):
+        String(Math.round(100*best.stock[g]/best.target[g])).padStart(3)+"% of wanted")+"  @ "+Math.round(price(best,g))+" cr").filter(x=>x).join("\n")+
+    (causes.length?"\nHere: "+causes.join("; "):out.length?"\nNo trouble here: look upstream.":"");
+}
+
+map.addEventListener("mousemove",e=>{
+  const r=map.getBoundingClientRect();
+  const w=1000*zoom();
+  mouse={x:((e.clientX-r.left)*w/r.width-w/2)/76,y:((e.clientY-r.top)*w/r.height-w/2)/76};hover();
+});
+// Square resize handle.
+let drag=null;
+$("grip").addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,size};$("grip").setPointerCapture(e.pointerId);e.preventDefault();});
+$("grip").addEventListener("pointermove",e=>{
+  if(!drag)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  resize(drag.size+(Math.abs(dx)>Math.abs(dy)?dx:dy));draw();
+});
+$("grip").addEventListener("pointerup",()=>drag=null);
+
+let running=true;
+const advanceMinutes=n=>{for(let i=0;i<n;i++)minute();};
+function frame(){
+  if(!running)return;
+  frac+=$("speed").value/10;
+  const whole=Math.floor(frac);frac-=whole;
+  advanceMinutes(whole);draw();
+}
+function fresh(){build();resize(size);advanceMinutes(40*60);frac=0;draw();}
+$("play").onclick=()=>{running=!running;$("play").textContent=running?"Pause":"Play";};
+$("step").onclick=()=>{advanceMinutes(10);draw();};
+$("reset").onclick=()=>{seed++;fresh();};
+$("mode").onchange=()=>{if($("mode").value!=="patchy")events=[];draw();};
+$("trouble").oninput=()=>$("tv").textContent=$("trouble").value;
+$("fleet").oninput=()=>$("fv").textContent=$("fleet").value;
+$("merchants").onchange=$("know").onchange=$("vfar").onchange=()=>{followed=-1;fresh();};
+$("vfar").oninput=()=>$("vv").textContent=$("vfar").value;
+$("bridges").onchange=$("lanes").onchange=()=>draw();
+$("stars").onchange=()=>{followed=-1;mouse=null;fresh();};
+$("mil").oninput=()=>$("milv").textContent=$("mil").value;
+$("mil").onchange=()=>{followed=-1;fresh();};
+$("follow").onclick=()=>{if(traders.length)followed=Math.floor(Math.random()*traders.length);draw();};
+$("unfollow").onclick=()=>{followed=-1;draw();};
+$("show").onchange=()=>draw();
+$("stressGo").onclick=()=>{startStress($("stress").value,+$("players").value);draw();};
+$("stressStop").onclick=()=>{stress=null;draw();};
+$("wreck").onclick=()=>{have=have.map(n=>n*.4);charters.forEach(c=>c.have*=.4);tradeAt=-1;draw();};
+$("sizes").onchange=$("econ").onchange=$("charter").onchange=fresh;
+$("hold").onchange=()=>{tradeAt=-1;draw();};
+$("lanes").onchange=()=>draw();
+document.querySelectorAll("[data-ev]").forEach(b=>b.onclick=()=>{startEvent(b.dataset.ev);draw();});
+$("key").innerHTML="Square: station (green supplied, amber low, red nearly out; white frame = Hub; large gold frame = Unity, a Hub, Shipyard and Military station at the centre). "+
+  "Letters in a square: station type ("+Object.keys(STATION_TAG).map(k=>STATION_TAG[k]+" "+NAMES[k]).join(", ")+"). Numbers: colony level. Grey specks: empty ships returning. Mx: mixed load. Ringed letters: independent merchants carrying cargo; blue dots: merchants flying empty. Bigger letters mean bigger ships. Cargo letters: "+
+  GOODS.map((n,i)=>'<span style="color:'+COL[i]+'"><b>'+TAG[i]+"</b> "+n+"</span>").join(", ");
+fresh();
+setInterval(frame,100);
+</script>
+</body>
+</html>

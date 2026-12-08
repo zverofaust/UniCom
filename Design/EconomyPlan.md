@@ -1,0 +1,49 @@
+# Plan: building the living economy
+
+**Status: PROPOSED plan (2026-12-08). Nothing here is built.** It does not approve any PROPOSED rule. Direction and decisions are in [Economy](Economy.md); the rough model is `Tools/EconomyViewer/economy_viewer.html`, whose numbers are trial values.
+
+## Where the game is today
+- Station markets are scripted (`MarketSimulation.cs`): orders appear and expire on a five-minute schedule from the galaxy seed. Nothing is produced, consumed or carried.
+- Only markets the player has traded in are saved. A living economy must save every station, colony and shipment.
+- NPC cargo is separate from station orders ([NPCs](NPCs.md)). NPC ships are not a galaxy-wide fleet.
+- Market screens, receivers, Market Leads, procurement jobs and station theft all read or change these orders.
+
+## Working on a separate branch
+- Owner decision (2026-12-08): this work, travel changes included, is developed and tested on its own GitHub branch, `living-economy` (suggested name), and kept off main until it passes. The owner creates, switches, pushes and merges branches in GitHub Desktop.
+- Carry any uncommitted design notes and the viewer over to the branch.
+- Incompatible save files are expected and acceptable (owner, 2026-12-08). No separate save file or conversion is needed.
+- Bring fixes from main into the branch regularly, so the final merge stays small.
+
+## Rules for every stage
+- One stage at a time; the owner playtests it before the next starts.
+- A developer switch keeps the current market available until the new one replaces it.
+- The economy rules go in new files with no screen code, so they can be checked by automated tests ([CodeMap](CodeMap.md)).
+- Tuning numbers live in code or data files, not in these notes.
+
+## Before the economy: travel
+[TravelPlan](TravelPlan.md) stage 1 (one drive speed) should come first: trip times set how fast goods move, and so every production figure. Its stages 2 and 3 can follow at any point. Its stage 4 (colonies and generic stations in cut-off systems) is needed before stage 1 below.
+
+## Stages
+| Stage | What gets built | What the owner checks in Unity | Decide first |
+|---|---|---|---|
+| 0. Groundwork | Developer switch, empty Economy Report window | Game plays as before | Galaxy sizes to support |
+| 1. Production and use | Each colony produces, stores and needs goods, running unseen beside the current market. A developer fast-forward | Report matches colony types and levels; shortages appear, since nothing is carried yet | Needs of every colony by level; what each type, generic stations and Unity make and use; whether Black Market Goods are included |
+| 2. Carriers | NPC freighters, transports and merchants as records, not flying ships; Hubs; shipyards replacing losses | Fast-forward many hours: mild shortfall, no galaxy-wide collapse. Frame rate at 100, 500 and 1000 systems | Carrier channels and sizes; emergency shipbuilding |
+| 3. Saving | The whole economy is saved and resumed | Quit and Continue: the report is unchanged. Save time and file size | Whether the economy pauses while the game is closed (cooldowns and deadlines do) |
+| 4. Player market | With the switch on, station orders and prices come from real stock; buying, selling and theft change it | Trade a station dry and watch it recover; receivers, Market Leads, procurement and theft still work | How price follows stock; how much a station sells or buys at once |
+| 5. Work from real shortages | Job Board delivery and procurement jobs come from actual needs; then Charters | Jobs point at real shortages; delivering relieves them | Contract pay; Charter deposits and requirements |
+| 6. Ships in space | Ships met near the player stand for real shipments; losing one loses its goods | Destroy haulers and see the destination go short | Response by UniCom; how much piracy can matter |
+| 7. Balance | Earnings and money sinks tuned with the [earnings tracker](Economy.md) | Hours of play per ship tier against the 50 to 100 hour goal | Targets per stage of progression |
+| Later | Unity military shortages affecting authority, possibly collapse | | All of it |
+
+The current market is removed only after stage 7 passes, and the branch is then ready to merge.
+
+## Main risks
+- **Speed.** The viewer was run at 100 and 250 systems and outside Unity. 500 (the default) and 1000 are untested. Stage 2 is where to find out, before anything depends on it.
+- **Stability.** The viewer is a simplification; its results must be repeated by the game's own code in stage 2.
+- **Reach.** Stage 4 touches every feature that reads markets.
+- **Existing saves** will not carry a living economy; the owner has left save compatibility until near release.
+
+## Open questions
+- How many cut-off systems are settled, and what generic stations trade ([TravelPlan](TravelPlan.md)).
+- Whether emergency replacement ships fly out from Unity and what they cost.

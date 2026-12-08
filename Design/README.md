@@ -15,6 +15,8 @@ Status: **IMPLEMENTED** = present in source; **APPROVED** = accepted design, not
 - [ShipSystems](./ShipSystems.md)
 - [Combat](./Combat.md)
 - [Economy](./Economy.md)
+- [EconomyPlan](./EconomyPlan.md)
+- [TravelPlan](./TravelPlan.md)
 - [CrimeAndLaw](./CrimeAndLaw.md)
 - [NPCs](./NPCs.md)
 - [Encounters](./Encounters.md)
