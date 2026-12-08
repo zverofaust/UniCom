@@ -62,6 +62,11 @@ Saves are written as version 6, which marks those made while a Connections slide
 ## Earnings figures
 **IMPLEMENTED (2026-12-04); owner playtested.** The earnings tracker's totals are saved with the pilot (`SavedEarnings` in `PilotSave.cs`). The save format version is unchanged: older saves load with empty figures, and an earlier build ignores them and drops them on its next save. See [Economy](Economy.md).
 
+## Reporting save failures
+**IMPLEMENTED (source); owner playtested and passed 2026-12-08.** The new failure cases were forced in a test copy, not by hand.
+- Any fault while gathering or writing a save, not only a file error, adds "Autosave failed" to the ship log. It appears once until a save succeeds again, with the full details once in the Unity Console. Autosave keeps retrying.
+- If restoring a saved pilot stops part way, the ship log says so and that autosave is off for the session.
+
 ## Protecting unreadable saves
 **IMPLEMENTED in source (2026-12-03), awaiting Unity playtest.** The screen wording is awaiting owner review.
 - A save that is damaged or from a newer format is reported on the saved pilot screen. If an earlier copy can be read, it can be continued.

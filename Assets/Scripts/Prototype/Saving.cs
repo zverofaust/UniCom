@@ -99,6 +99,20 @@ namespace UniCom.Prototype
             pilotName=save.pilotName;
             playerPortraitIndex=save.portraitIndex;
             savingBlocked=true;
+            bool resumed=false;
+            try
+            {
+                ResumeSavedPilot(save);
+                resumed=true;
+            }
+            finally
+            {
+                if(!resumed&&galaxyStarted)ReportResumeFailure();
+            }
+        }
+
+        private void ResumeSavedPilot(PilotSave save)
+        {
             StartGalaxy();
             if(!galaxyStarted)return;
             galaxyFingerprint=FingerprintGalaxy();
@@ -125,6 +139,11 @@ namespace UniCom.Prototype
             if(galaxyChanged)ReportChangedGalaxy(safeToSave);
         }
 
+        private void ReportResumeFailure()
+        {
+            Log(ShipLog.Category.Warning,"Your saved pilot could not be fully restored. Autosave is off for this session so the save file is kept as it was.");
+        }
+
         private void ReportChangedGalaxy(bool copyKept)
         {
             string outcome=copyKept
@@ -148,7 +167,7 @@ namespace UniCom.Prototype
             {
                 PilotStore.ArchiveCurrent();
             }
-            catch(System.Exception error) when(error is IOException||error is System.UnauthorizedAccessException)
+            catch(System.Exception error)
             {
                 // Never overwrite the old pilot unless a copy was kept. Try again later.
                 ReportSaveFailure(error);
@@ -192,7 +211,8 @@ namespace UniCom.Prototype
                 PilotStore.Save(CapturePilot());
                 saveFailureReported=false;
             }
-            catch(System.Exception error) when(error is IOException||error is System.UnauthorizedAccessException)
+            // Any fault, not only a file error: a save that stops must never stop quietly.
+            catch(System.Exception error)
             {
                 ReportSaveFailure(error);
             }
@@ -201,7 +221,12 @@ namespace UniCom.Prototype
         private void ReportSaveFailure(System.Exception error)
         {
             Debug.LogWarning("UniCom autosave failed: "+error.Message);
-            if(!saveFailureReported)Log(ShipLog.Category.Warning,"Autosave failed. Recent progress may be lost.");
+            if(!saveFailureReported)
+            {
+                // The full details once, so the cause can be traced without filling the Console.
+                Debug.LogException(error);
+                Log(ShipLog.Category.Warning,"Autosave failed. Recent progress may be lost.");
+            }
             saveFailureReported=true;
         }
 
