@@ -39,7 +39,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Galaxy generation | GalaxyChunkPrototype.cs, StationAllocation.cs (station types and Hub spread), JumpNetworkPrototype.cs, BodySizing.cs (gas giant moon classes, planet and moon sizes) |
 | Planet artwork | PlanetSurface.cs (materials), Assets/Shaders/PlanetSurface.cginc (spin and defocus), DiffuseSpriteShadow.cs (contact shadows and where ship shadows may fall) |
 | Ships and equipment | ShipCatalogue.cs (which ships exist, from Assets/Resources/ShipDefs/classes), ShipDefinition.cs, ShipArmament.cs, ShipSpriteFx.cs, ShipFileText.cs (saving one block of a ship file), ShipUpgrades.cs, ShipModules.cs, ModuleDefinition.cs; weapon and effects editor in Assets/Editor/ShipWeaponEditor.cs |
-| Automated tests (Unity: Window, General, Test Runner, EditMode) | Assets/Editor/Tests/CargoTests.cs (cargo hold and stolen goods), ShipDefinitionTests.cs (ship files: images, spelling, armament, saving); TestAccess.cs lets tests use internal code |
+| Automated tests (Unity: Window, General, Test Runner, EditMode) | Assets/Editor/Tests/CargoTests.cs (cargo hold and stolen goods), ShipDefinitionTests.cs (ship files: images, spelling, armament, saving), JobPayTests.cs (freight and procurement pay, delivery rules), EarningsTests.cs (earnings tracker sums), SaveTests.cs (save file protection, saved pilot, job and earnings records; not a whole-game Continue); TestAccess.cs lets tests use internal code |
 
 ## Rules for new code
 - Put new features in a file named for the feature; do not grow WorldTraffic.cs or SensorDisplay.cs.
