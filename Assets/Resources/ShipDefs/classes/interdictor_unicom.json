@@ -16,7 +16,6 @@
   "assistedBrakingThrust": 330,
   "brakingThrust": 1100,
   "rdInSystemSpeed": 280,
-  "rdInterstellarMultiplier": 28,
   "fireControlCapacity": 500,
   "builtInModules": ["interdictor"],
   "auxiliarySlots": 3,

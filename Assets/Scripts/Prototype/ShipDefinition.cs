@@ -23,7 +23,6 @@ namespace UniCom.Prototype
         public float shieldRegenDelay = 5f;
         public float sensorRange = 10000f;
         public float rdInSystemSpeed = 350f;
-        public float rdInterstellarMultiplier = 25f;
         public float rdSpoolTime = 3.75f;
         public float rdCooldown = 10f;
         public float forwardThrust = 1100f;

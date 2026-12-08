@@ -854,7 +854,7 @@ namespace UniCom.Prototype
                 foreach (var npc in fleet.Members) { cruise = Mathf.Min(cruise,npc.Definition.maxSpeed*npc.PropulsionFactor); spool = Mathf.Max(spool,(npc.Definition.rdSpoolTime*ReactorRules.Spool(npc.DrivePower))); }
                 bool clear = !galaxy.IsInGravityWell(fleet.Position);
                 float drive = FleetDriveSpeed(fleet);
-                // Naval fleets never use interstellar RD speed; gates connect systems.
+                // Naval fleets never fly between systems on RD; gates connect systems.
                 bool eligible=clear&&headingError<3f&&FlightRoute.WellClearance(galaxy,fleet.Position,goal)>500f+drive*dt+drive*drive/1400f;
                 for(int i=0;i<fleet.Members.Count&&eligible;i++){
                     var member=fleet.Members[i];if(member.Retired)continue;

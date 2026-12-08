@@ -204,9 +204,7 @@ namespace UniCom.Prototype
                 n.EscapeDriving=true;n.Spool=0;
                 CombatMove(n,dir2*cruise,dt);return;
             }
-            float drive=n.EventDeparting&&!galaxy.IsInsideSolarSystem(n.Position)
-                ? n.Definition.maxSpeed*n.Definition.rdInterstellarMultiplier*n.DriveFactor
-                : n.Definition.rdInSystemSpeed*n.DriveFactor;
+            float drive=n.Definition.rdInSystemSpeed*n.DriveFactor;
             float spoolDuration=Mathf.Max(.2f,n.Definition.rdSpoolTime*ReactorRules.Spool(n.DrivePower));
             float actualSpoolTravel=n.Relativistic?0f:cruise*Mathf.Max(0f,spoolDuration-n.Spool);
             bool actualClear=deepSpaceDeparture?clearance>500f+drive*dt:clearance>500f+drive*dt+drive*drive/1400f+actualSpoolTravel;

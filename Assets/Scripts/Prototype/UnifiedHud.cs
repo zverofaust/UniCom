@@ -190,8 +190,7 @@ namespace UniCom.Prototype
         ComparedStat(x,ref y,half,"Acceleration",d.forwardThrust/Mathf.Max(.1f,d.mass),reference.forwardThrust/Mathf.Max(.1f,reference.mass)," SU/s");
         ComparedStat(x,ref y,half,"Turn Rate",d.maxTurnRate,reference.maxTurnRate,"°/s");
         InfoHeading(x,ref y,half,"R-DRIVE");
-        ComparedStat(x,ref y,half,"In-System Speed",d.rdInSystemSpeed,reference.rdInSystemSpeed," SU/s");
-        ComparedStat(x,ref y,half,"Interstellar Speed",d.maxSpeed*d.rdInterstellarMultiplier,reference.maxSpeed*reference.rdInterstellarMultiplier," SU/s");
+        ComparedStat(x,ref y,half,"Drive Speed",d.rdInSystemSpeed,reference.rdInSystemSpeed," SU/s");
         ComparedStat(x,ref y,half,"Spool-Up Time",d.rdSpoolTime,reference.rdSpoolTime," s",true);
         ComparedStat(x,ref y,half,"Cooldown",d.rdCooldown,reference.rdCooldown," s",true);
         x=half+10;y=statsY;

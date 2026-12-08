@@ -15,7 +15,6 @@
   "assistedBrakingThrust": 478,
   "brakingThrust": 1672,
   "rdInSystemSpeed": 350,
-  "rdInterstellarMultiplier": 26.16,
   "fireControlCapacity": 45,
   "auxiliarySlots": 2,
   "specialModules": ["cloak"],

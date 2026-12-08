@@ -1,8 +1,8 @@
 # Plan: one R-Drive speed, and colonies in cut-off systems
 
-**Status: PROPOSED plan (2026-12-07). Nothing here is built.**
+**Status: PROPOSED plan (2026-12-07). Stage 1 is implemented in source on the `living-economy` branch (2026-12-08); owner tested and passed. Stages 2 to 4 are not built.**
 
-The code audit hold of 2026-12-07 was lifted on 2026-12-08. Stage 1 has not been started; check the file names below again before starting it. Its place in the economy work is in [EconomyPlan](EconomyPlan.md).
+The code audit hold of 2026-12-07 was lifted on 2026-12-08. The plan's place in the economy work is in [EconomyPlan](EconomyPlan.md).
 
 ## Owner decisions this plan serves
 - **APPROVED (owner, 2026-12-07):** the R-Drive travels at the same speed inside and outside solar systems (around 350 SU/s). Bridge travel becomes the norm; flying between systems stays possible as an infrequent route.
@@ -20,12 +20,7 @@ Rough model of star spacing, bridges and autopilot figures; not flown in Unity.
 | Destinations a freight job can reach (30 min limit) | 97% | 72% | 41% | 21% |
 
 ## Stage 1: one drive speed
-Each ship uses its current in-system speed everywhere (298 to 480 SU/s).
-- Player drive and autopilot: `SpaceMovementPrototype.cs`, `NavigationAutopilot.cs`.
-- NPC departures from deep space: `NpcCombat.cs`. Other NPC travel already uses in-system speed.
-- Trip estimates: `FlightEta` in `GalacticAutopilot.cs`, `JobRoutes.cs`, and the Commercial Hub placement figures in `StationAllocation.cs` (station types can shift).
-- Remove the separate interstellar figure: `ShipDefinition.cs`, ship definition files, `ShipUpgrades.cs`, ship statistics screens, `ShipWeaponEditor.cs`.
-- Update [Navigation](Navigation.md), [Ships](Ships.md) (#22) and [Missions](Missions.md).
+**IMPLEMENTED; owner tested and passed 2026-12-08.** Each ship uses its former in-system speed everywhere. The figure is `rdInSystemSpeed` in the ship files (the name is unchanged); the separate interstellar figure is removed. Trip estimates and Commercial Hub placement assume the standard 350 SU/s. See [Navigation](Navigation.md) and [Missions](Missions.md).
 
 **Test:** drive speed does not change when leaving a system; estimated and actual trip times roughly agree; an upgraded drive is still faster; NPCs still leave events normally.
 

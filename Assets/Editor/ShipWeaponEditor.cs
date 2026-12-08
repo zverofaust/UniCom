@@ -109,8 +109,7 @@ namespace UniCom.EditorTools
             EditorGUILayout.BeginHorizontal();
             EditorGUILayout.BeginVertical(GUILayout.Width(245));
             Stat("Sublight speed",d.maxSpeed," SU/s");
-            Stat("R-Drive (in-system)",d.rdInSystemSpeed," SU/s");
-            Stat("R-Drive (interstellar)",d.rdInterstellarMultiplier,"x");
+            Stat("R-Drive speed",d.rdInSystemSpeed," SU/s");
             Stat("Cargo hold",d.cargoCapacity);
             Stat("Module slots",d.auxiliarySlots);
             EditorGUILayout.EndVertical();

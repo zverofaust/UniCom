@@ -28,10 +28,10 @@ namespace UniCom.Prototype
 
         // Travel estimate, following the figures the autopilot's ETA uses. Systems are taken
         // at the standard radius because their boundaries are finalised later.
-        private const float InSystemSpeed=350f, InterstellarSpeed=1125f, DriveSeconds=8f;
+        private const float DriveSpeed=350f, DriveSeconds=8f;
         private const float TypicalSystemRadius=23000f, BridgeSeconds=2.5f;
         // The flight to a system's next bridge before each jump.
-        private const float BridgeLegSeconds=1.2f*TypicalSystemRadius/InSystemSpeed+DriveSeconds;
+        private const float BridgeLegSeconds=1.2f*TypicalSystemRadius/DriveSpeed+DriveSeconds;
 
         public struct Site
         {
@@ -271,7 +271,7 @@ namespace UniCom.Prototype
             {
                 if(from==to)return 0;
                 int a=sites[from].System,b=sites[to].System;
-                if(a==b)return Vector3.Distance(sites[from].Position,sites[to].Position)/InSystemSpeed+DriveSeconds;
+                if(a==b)return Vector3.Distance(sites[from].Position,sites[to].Position)/DriveSpeed+DriveSeconds;
                 if(!fromSystem.TryGetValue(a,out float[] times))fromSystem[a]=times=Times(a);
                 return times[b];
             }
@@ -281,9 +281,7 @@ namespace UniCom.Prototype
                 var times=new float[stars.Count];
                 for(int i=0;i<times.Length;i++)
                 {
-                    float distance=Vector3.Distance(stars[origin],stars[i]);
-                    float inSystem=Mathf.Min(distance,TypicalSystemRadius*2f);
-                    times[i]=inSystem/InSystemSpeed+(distance-inSystem)/InterstellarSpeed+DriveSeconds;
+                    times[i]=Vector3.Distance(stars[origin],stars[i])/DriveSpeed+DriveSeconds;
                 }
                 times[origin]=0;
                 var waiting=new Queue<int>();

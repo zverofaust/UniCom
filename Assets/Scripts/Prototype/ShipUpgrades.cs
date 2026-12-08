@@ -87,8 +87,6 @@ namespace UniCom.Prototype
             d.assistedBrakingThrust=f.assistedBrakingThrust*sub;d.brakingThrust=f.brakingThrust*sub;
             d.angularAcceleration=f.angularAcceleration*sub;d.angularBraking=f.angularBraking*sub;d.maxTurnRate=f.maxTurnRate*sub;
             d.rdInSystemSpeed=f.rdInSystemSpeed*rd;
-            // Keep independent drives independent: interstellar absolute speed is factory speed times RD factor.
-            d.rdInterstellarMultiplier=f.maxSpeed*f.rdInterstellarMultiplier*rd/d.maxSpeed;
             d.rdSpoolTime=f.rdSpoolTime/rd;d.rdCooldown=f.rdCooldown/rd;
             d.shields=f.shields*sh;d.shieldRegenRate=f.shieldRegenRate*sh;
             d.sensorRange=f.sensorRange*UpgradeFactor(f,3,d.upgradeSteps[3]);
@@ -101,7 +99,7 @@ namespace UniCom.Prototype
             switch(i)
             {
                 case 0:return (f.maxSpeed*k).ToString("0.0")+" SU/s | turn "+(f.maxTurnRate*k).ToString("0")+" deg/s";
-                case 1:return (f.rdInSystemSpeed*k).ToString("0")+" / "+(f.maxSpeed*f.rdInterstellarMultiplier*k).ToString("0")+" SU/s | "+(f.rdSpoolTime/k).ToString("0.0")+"s spool";
+                case 1:return (f.rdInSystemSpeed*k).ToString("0")+" SU/s | "+(f.rdSpoolTime/k).ToString("0.0")+"s spool";
                 case 2:return (f.shields*k).ToString("0.0")+" HP | "+(f.shieldRegenRate*k).ToString("0.0")+" HP/s";
                 case 3:return (f.sensorRange*k).ToString("N0")+" SU";
                 default:return (f.cargoCapacity+steps).ToString("0")+" units";

@@ -11,13 +11,13 @@ Sources: ShipDefinition.cs, UnifiedHud.cs, ShipMarket.cs.
 
 **APPROVED:** class-specific module compatibility and fixed 0–3 Module Slots; modules ship-bound, not transferable. Slot counts (`auxiliarySlots`) and special module eligibility (`specialModules`) are set in each ship's file under ShipDefs/classes. Integrated capabilities remain future work.
 
-**APPROVED / IMPLEMENTED (source), #15:** the Odyssey is the dedicated explorer and has the fastest factory R-Drive in both modes across the roster, including UniCom variants (Orthos and Odyssey R-Drive speeds swapped). It can mount the Probe Launcher alongside the Stellar Cartography Bay; by owner decision it is also listed for the Mining Rig and Self-Repair, not TransWarp. Sensor range unchanged. Its spool time follows the fleet-wide #16 reduction, which supersedes the 5 s suggestion on #15. Values live in Assets/Resources/ShipDefs and ModuleDefs.
+**APPROVED / IMPLEMENTED (source), #15:** the Odyssey is the dedicated explorer and has the fastest factory R-Drive across the roster, including UniCom variants (Orthos and Odyssey R-Drive speeds swapped). It can mount the Probe Launcher alongside the Stellar Cartography Bay; by owner decision it is also listed for the Mining Rig and Self-Repair, not TransWarp. Sensor range unchanged. Its spool time follows the fleet-wide #16 reduction, which supersedes the 5 s suggestion on #15. Values live in Assets/Resources/ShipDefs and ModuleDefs.
 
 **APPROVED / IMPLEMENTED (source), #63:** the Probe Launcher also mounts on the Pilum, Myrmidon and Swift (and their UniCom variants), and takes a single slot (owner revision: the Hammerhead, Dreadnought and Valiant were removed, the Swift added). Compatibility list: Assets/Resources/ModuleDefs/Modules/probe.json.
 
 **APPROVED / IMPLEMENTED (source):** module compatibility IDs corrected by owner decision: Osiris (corvette_osiris) can mount Cloak and Probe Launcher but not TransWarp; Viceroy (frigate_viceroy) can mount Cloak (Boarding Pods were removed in #77).
 
-**APPROVED / IMPLEMENTED (source), #22:** the Hanuman matches the Providence R-Drive: freighter-baseline spool, same in-system and effective interstellar speed. Values in Assets/Resources/ShipDefs.
+**APPROVED / IMPLEMENTED (source), #22:** the Hanuman matches the Providence R-Drive: freighter-baseline spool, same R-Drive speed. Values in Assets/Resources/ShipDefs.
 
 **APPROVED / IMPLEMENTED (source), #26:** the Vanguard is a Battleship with the owner-authored heavy Railgun armament, built to complement the Dreadnought: much faster in a straight line, slightly slower turning, lower durability. 3 auxiliary slots (owner decision); it keeps the former Battlecruiser Vanguard's module compatibility and upgrade profile. Hull and shields are owner-set; other figures are initial tuning. The UniCom variant uses a copy of the armament and effects plus the standard variant buffs. The Battlecruiser Vanguard is removed; saves naming it load the Battleship.
 

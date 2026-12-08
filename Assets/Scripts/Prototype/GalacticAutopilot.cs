@@ -13,13 +13,17 @@ namespace UniCom.Prototype
         private float galacticEtaSeconds;
         private float galacticEtaRefresh;
 
+        // R-Drive speed assumed by trip estimates, whichever ship is flying.
+        private const float EstimateDriveSpeed = 350f;
+
         private float FlightEta(Vector3 a, Vector3 b)
         {
             float distance = Vector3.Distance(a, b);
-            // Approximate the in-system departure/arrival portions separately.
-            float local = 0f, dustDistance=0f;
+            // Protostar dust is estimated separately, at sublight speed.
+            float dustDistance=0f;
             for (int i = 0; i < galaxy.Stars.Count; i++)
             {
+                if(galaxy.Stars[i].StarType!=GalaxyChunkPrototype.StellarType.Protostar)continue;
                 Vector3 center = galaxy.Stars[i].Position;
                 float radius = galaxy.SystemRadius(i);
                 Vector3 direction = b - a;
@@ -32,13 +36,10 @@ namespace UniCom.Prototype
                 float half = Mathf.Sqrt(radius * radius - closest2);
                 float entry = Mathf.Clamp(projection - half, 0f, length);
                 float exit = Mathf.Clamp(projection + half, 0f, length);
-                float inside=Mathf.Max(0f,exit-entry);
-                local+=inside;
-                if(galaxy.Stars[i].StarType==GalaxyChunkPrototype.StellarType.Protostar)dustDistance+=inside;
+                dustDistance+=Mathf.Max(0f,exit-entry);
             }
-            local = Mathf.Min(local, distance);
-            dustDistance=Mathf.Min(dustDistance,local);
-            return dustDistance/Mathf.Max(1f,maxSpeed)+(local-dustDistance)/350f+(distance-local)/1125f+8f;
+            dustDistance=Mathf.Min(dustDistance,distance);
+            return dustDistance/Mathf.Max(1f,maxSpeed)+(distance-dustDistance)/EstimateDriveSpeed+8f;
         }
 
         private bool ReachedGalacticDestinationSystem()

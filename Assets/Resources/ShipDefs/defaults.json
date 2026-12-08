@@ -7,7 +7,6 @@
   "shieldRegenDelay": 4,
   "sensorRange": 10000,
   "rdInSystemSpeed": 350,
-  "rdInterstellarMultiplier": 25,
   "rdSpoolTime": 3.75,
   "rdCooldown": 10,
   "forwardThrust": 1100,

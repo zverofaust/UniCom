@@ -32,7 +32,7 @@ namespace UniCom.Prototype
                 for(int i=0;i<gates.Count;i++)
                 {
                     // Skip bridges that could not beat the best route even in a straight line.
-                    if(cost[i]+Vector3.Distance(gates[i].Position,destination.Position)/1125f>=best)continue;
+                    if(cost[i]+Vector3.Distance(gates[i].Position,destination.Position)/EstimateDriveSpeed>=best)continue;
                     best=Mathf.Min(best,cost[i]+JobLeg(gates[i].Position,destination.Position,wellExits));
                 }
                 routes[destination]=best+JobDockingSeconds;

@@ -500,10 +500,7 @@ namespace UniCom.Prototype
                 appliedConventionalThrust = false;
                 if (autopilotActive) UpdateAutopilotInputs(dt);
                 if (!relativisticDriveEngaged) return;
-                float multiplier = galaxy.IsInsideSolarSystem(ship.position)
-                    ? ((activeShipDefinition != null ? activeShipDefinition.rdInSystemSpeed : 350f) / maxSpeed)
-                    : (activeShipDefinition != null ? activeShipDefinition.rdInterstellarMultiplier : 25f);
-                relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, followDrive&&continuousFollow&&ShipContactAvailable(trackingNpc)&&trackingNpc.Relativistic?Mathf.Max(0,trackingNpc.Velocity.magnitude+Mathf.Clamp(Vector3.Dot(trackingNpc.Position-ship.position,ship.forward)-followDistance,-100f,100f)):(galaxy.IsInsideSolarSystem(ship.position)?(activeShipDefinition!=null?activeShipDefinition.rdInSystemSpeed:350f):(activeShipDefinition!=null?activeShipDefinition.maxSpeed:45f)*multiplier)*PowerFactor(3)*TowSpeedFactor, 220f * dt);
+                relativisticSpeed = Mathf.MoveTowards(relativisticSpeed, followDrive&&continuousFollow&&ShipContactAvailable(trackingNpc)&&trackingNpc.Relativistic?Mathf.Max(0,trackingNpc.Velocity.magnitude+Mathf.Clamp(Vector3.Dot(trackingNpc.Position-ship.position,ship.forward)-followDistance,-100f,100f)):(activeShipDefinition!=null?activeShipDefinition.rdInSystemSpeed:350f)*PowerFactor(3)*TowSpeedFactor, 220f * dt);
                 Vector3 driveVelocity = ship.forward * relativisticSpeed;
                 Vector3 next = galaxy.ResolveMovement(ship.position,
                     ship.position + driveVelocity * dt, 1.8f, ref driveVelocity);

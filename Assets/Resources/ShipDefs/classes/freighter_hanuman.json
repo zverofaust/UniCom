@@ -7,7 +7,6 @@
   "cargoCapacity": 310,
   "maxSpeed": 44,
   "rdInSystemSpeed": 322,
-  "rdInterstellarMultiplier": 23.519091,
   "fireControlCapacity": 65,
   "auxiliarySlots": 3,
   "specialModules": ["transwarp"],

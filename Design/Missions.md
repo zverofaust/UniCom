@@ -95,7 +95,8 @@ Implementation choices, awaiting owner review: procurement is listed above freig
 Code: `JobRoutes.cs`, built on `FlightEta` (the galactic autopilot's figure).
 - Uses direct flight or the Jump Bridges the player's autopilot would use at the time the offers are made, including bridge transit.
 - Adds sublight time out of and into gravity wells at 45 SU/s, short hops entirely at sublight, and 20 seconds for undocking and approach.
-- R-Drive speed and spool are the standard figures inside `FlightEta`, not the current ship's.
+- R-Drive speed (350 SU/s everywhere) and spool are the standard figures inside `FlightEta`, not the current ship's.
+- Since the single drive speed ([Travel plan](TravelPlan.md) stage 1) long trips estimate longer, so fewer distant destinations fit the unchanged 30-minute cap. Raising it is stage 2.
 - It does not model detours around obstacles, drive cooldown or reactor allocation; the allowance covers those.
 
 ## Screens
