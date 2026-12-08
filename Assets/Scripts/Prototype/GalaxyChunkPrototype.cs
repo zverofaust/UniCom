@@ -469,6 +469,8 @@ namespace UniCom.Prototype
         private void GenerateSystemAuthority(JumpNetworkPrototype network)
         {
             var development=new int[Stars.Count];
+            // A generic station is part of its colony and adds nothing to authority.
+            var genericStations=new int[Stars.Count];
             foreach(var star in Stars)
                 star.PlanetCount=star.ColonyCount=star.StationCount=star.OrdinaryStationCount=star.PirateHavenCount=0;
             foreach(var body in Bodies)
@@ -479,6 +481,7 @@ namespace UniCom.Prototype
                 if(body.Kind==BodyKind.Station)
                 {
                     star.StationCount++;
+                    if(IsGenericStation(body.StationType))genericStations[body.SystemIndex]++;
                     if(body.StationType==StationArchetype.PirateHaven)star.PirateHavenCount++;
                     else if(!IsOutlawStation(body.StationType))star.OrdinaryStationCount++;
                 }
@@ -495,7 +498,7 @@ namespace UniCom.Prototype
                 int low=region==GalacticRegion.Rim?1:region==GalacticRegion.Mids?4:8;
                 int high=region==GalacticRegion.Rim?4:region==GalacticRegion.Mids?8:10;
                 float infrastructure=Mathf.Clamp01((Mathf.Max(0,network.Degree[i]-1)*1.5f+
-                    star.ColonyCount+development[i]*.5f+star.StationCount*1.5f)/14f);
+                    star.ColonyCount+development[i]*.5f+(star.StationCount-genericStations[i])*1.5f)/14f);
                 star.UniComAuthority=Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(low,high,infrastructure)),low,high);
             }
         }
@@ -560,6 +563,8 @@ namespace UniCom.Prototype
                 PlaceColonyStation(colony);
 
             StationAllocation.Result stationChoice=AssignStationArchetypes(network);
+            // Added after types are assigned, so the specialized stations are unaffected.
+            AddGenericStations(colonies);
             GenerateSystemAuthority(network);
             GeneratePirateHavens(network);
             SettleCutOffSystems(network);
@@ -606,7 +611,8 @@ namespace UniCom.Prototype
                     stationTypes[(int)body.StationType]++;
             var stationReport = new System.Text.StringBuilder("UniCom station archetypes:");
             for (int i = 0; i < stationTypes.Length; i++)
-                stationReport.Append(" | ").Append(StationArchetypeNames[i])
+                stationReport.Append(" | ").Append(IsGenericStation((StationArchetype)i) ?
+                        "Colony / Frontier Station" : StationArchetypeNames[i])
                     .Append(": ").Append(stationTypes[i]);
             Debug.Log(stationReport.ToString());
             Debug.Log(string.Format(
@@ -638,13 +644,37 @@ namespace UniCom.Prototype
             ApplyBodySizes();
         }
 
-        // A colony's own chance of a station. Without a type, it is given one later.
-        private void PlaceColonyStation(Body colony, StationArchetype? archetype = null)
+        // A colony's own chance of a specialized station. Its type is given later.
+        private void PlaceColonyStation(Body colony)
         {
             int chance = colony.ColonyLevel >= 3 ? 100 :
                 colony.ColonyLevel == 2 ? 50 : 25;
             int roll = (int)((uint)StableArtHash(colony.SystemIndex, colony.Name, 73) % 100u);
             if (roll >= chance) return;
+            AddColonyStation(colony);
+        }
+
+        // Every colony without a specialized station has a generic one.
+        private void AddGenericStations(List<Body> colonies)
+        {
+            var served = new HashSet<Body>();
+            foreach (var body in Bodies)
+                if (body.Kind == BodyKind.Station) served.Add(body.Parent);
+            foreach (var colony in colonies)
+                if (!served.Contains(colony))
+                    AddColonyStation(colony, StationArchetype.FrontierStation);
+        }
+
+        // FrontierStation is the generic type; it goes by "Colony Station" in connected systems.
+        public static bool IsGenericStation(StationArchetype type)
+            => type == StationArchetype.FrontierStation;
+
+        public string StationTypeName(Body station)
+            => IsGenericStation(station.StationType) && !settledCutOffSystems.Contains(station.SystemIndex)
+                ? "Colony Station" : StationArchetypeNames[(int)station.StationType];
+
+        private void AddColonyStation(Body colony, StationArchetype? archetype = null)
+        {
             // Sample different orbital bearings to avoid nearby moons/planets.
             float initialAngle = (uint)StableArtHash(colony.SystemIndex, colony.Name, 79) % 360u;
             bool placed = false;

@@ -481,7 +481,9 @@ namespace UniCom.Prototype
                 if (body.Kind==GalaxyChunkPrototype.BodyKind.Station && GalaxyChunkPrototype.IsOutlawStation(body.StationType)) continue;
                 if (!authoritySites.TryGetValue(body.SystemIndex, out var sites))
                     authoritySites.Add(body.SystemIndex, sites = new List<GalaxyChunkPrototype.Body>());
-                sites.Add(body);
+                // A generic station is part of its colony, which is already a security site.
+                if (body.Kind!=GalaxyChunkPrototype.BodyKind.Station || !GalaxyChunkPrototype.IsGenericStation(body.StationType))
+                    sites.Add(body);
                 if (!ports.ContainsKey(body.SystemIndex)) ports.Add(body.SystemIndex, new List<GalaxyChunkPrototype.Body>());
             }
             foreach (var entry in ports)
@@ -929,15 +931,20 @@ namespace UniCom.Prototype
             if(sites.Count==0)sites.AddRange(local);
             if(sites.Count==0)sites.Add(galaxy.Stars[system]);
             foreach(var site in sites)if(!local.Contains(site))local.Add(site);
+            // Generic stations can be posts, but do not add to the size of the forces.
+            int strength=0;
+            foreach(var post in local)
+                if(post.Kind!=GalaxyChunkPrototype.BodyKind.Station || !GalaxyChunkPrototype.IsGenericStation(post.StationType))
+                    strength++;
             // A small mobile contingent; most government hulls hold fixed posts.
             int pace=Mathf.Max(1,Mathf.CeilToInt(authority/4f));
             for(int i=0;i<pace;i++)
                 SpawnAuthorityShip(system,Organization.PACE,local[i%local.Count],local,tier,i,true);
             int security=authority<4?(random.NextDouble()<authority*.15?1:0):
-                Mathf.Max(1,Mathf.CeilToInt(local.Count*authority*.12f));
+                Mathf.Max(1,Mathf.CeilToInt(strength*authority*.12f));
             for(int i=0;i<security;i++)
                 SpawnAuthorityShip(system,Organization.ComSec,local[i%local.Count],local,tier,i,i==0 && authority>=4);
-            int navalGuards=authority>=4?Mathf.CeilToInt(local.Count*(authority-3)*.12f):0;
+            int navalGuards=authority>=4?Mathf.CeilToInt(strength*(authority-3)*.12f):0;
             for(int i=0;i<navalGuards;i++)
                 SpawnAuthorityShip(system,Organization.Navy,local[i%local.Count],local,tier,i,false);
             int pacePlaced = 0, securityPlaced = 0;

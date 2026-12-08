@@ -49,7 +49,11 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 - Settled systems get real names. A random start never uses a Frontier Station.
 - Market: sells small amounts of Raw Materials and Provisions; buys Provisions, Fuel, Manufactured Goods and Pharmaceuticals (not a good it is selling).
 
-Implementation choices, awaiting owner review: authority, police, naval guards, services and Job Boards follow the existing rules for any station; Frontier Stations offer no upgrades or modules; they show UniCom's logo and owner name; the system panel still says "Uncharted" for a system with no Jump Bridge.
+**APPROVED (owner, 2026-12-08) / IMPLEMENTED; owner tested and passed: a generic station for every colony.** Colonies still roll for a station by level as before, and those stations are the specialized ones. Every colony left without one has a generic station: **Colony Station** in a connected system, **Frontier Station** in a cut-off one, otherwise identical (one `FrontierStation` type in code).
+- A generic station is an extension of its colony, and the two are interchangeable: it adds nothing to authority, or to the size of police and naval forces. This supersedes cut-off stations counting toward authority.
+- Agreed behavior for the living economy, not built: minor, no specialized industry or production, rudimentary fluctuating needs met mainly by market buy and sell orders, with only occasional small procurement missions as demand for a commodity grows.
+
+Implementation choices, awaiting owner review: services and Job Boards follow the existing rules for any station; generic stations count as stations for civilian traffic; they offer no upgrades or modules; they show UniCom's logo and owner name; the system panel still says "Uncharted" for a system with no Jump Bridge.
 
 **APPROVED (owner, 2026-12-05), not built:** Bandit Outposts are not to behave like stations or Pirate Havens. They will be temporary, non-persistent spawns lasting hours or days, and do not appear on the Starmap.
 

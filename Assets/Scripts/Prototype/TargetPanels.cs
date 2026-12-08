@@ -237,7 +237,7 @@ namespace UniCom.Prototype
                 if(kind==GalaxyChunkPrototype.BodyKind.Moon)label=label.Replace("Planet","Moon");
                 return label;
             }
-            if(kind==GalaxyChunkPrototype.BodyKind.Station)return GalaxyChunkPrototype.StationArchetypeNames[(int)body.StationType];
+            if(kind==GalaxyChunkPrototype.BodyKind.Station)return galaxy.StationTypeName(body);
             if(kind==GalaxyChunkPrototype.BodyKind.Wormhole)return "Type: Stable";
             return "Jump Bridge";
         }
@@ -387,8 +387,7 @@ namespace UniCom.Prototype
                 GalaxyChunkPrototype.StellarTypeName(body.StarType) : planet ?
                 GalaxyChunkPrototype.PlanetClassName(body.PlanetClass) : "SPACE STATION";
             if (body.Kind == GalaxyChunkPrototype.BodyKind.Station)
-                classification = GalaxyChunkPrototype.StationArchetypeNames[
-                    (int)body.StationType].ToUpperInvariant();
+                classification = galaxy.StationTypeName(body).ToUpperInvariant();
             var style = new GUIStyle(GUI.skin.label);
             style.fontSize = 10;
             style.wordWrap = false;

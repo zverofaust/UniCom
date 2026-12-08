@@ -35,11 +35,8 @@ namespace UniCom.Prototype
                 colonies.Add(body);
             }
             NameSettledSystems();
-            foreach(var colony in colonies)
-            {
-                CreateColonyOverlays(colony);
-                PlaceColonyStation(colony,StationArchetype.FrontierStation);
-            }
+            foreach(var colony in colonies)CreateColonyOverlays(colony);
+            AddGenericStations(colonies);
             Debug.Log("UniCom frontier | Settled cut-off systems: "+settledCutOffSystems.Count+
                 " | Colonies: "+colonies.Count);
         }

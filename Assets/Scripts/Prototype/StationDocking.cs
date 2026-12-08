@@ -264,7 +264,7 @@ namespace UniCom.Prototype
                 GUI.Label(new Rect(x, y, w, 26f), "Station Overview", heading);
                 var host = dockedStation.Parent;
                 string stationType = dockedStation.Name == "Unity Stardock" ? "Terminus Station" :
-                    GalaxyChunkPrototype.StationArchetypeNames[(int)dockedStation.StationType];
+                    galaxy.StationTypeName(dockedStation);
                 string economy = dockedStation.StationType==GalaxyChunkPrototype.StationArchetype.PirateHaven ? "Level 3" : host == null ? "Unknown" : host.ColonyLevel == 0 ?
                     "Uncolonized" : "Level " + host.ColonyLevel;
                 GUI.Label(new Rect(x, y + 38f, w, 22f), "NAME: " + dockedStation.Name);

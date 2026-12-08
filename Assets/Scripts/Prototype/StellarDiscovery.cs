@@ -142,7 +142,8 @@ namespace UniCom.Prototype
             for(int type=0;type<GalaxyChunkPrototype.StationArchetypeNames.Length;type++)
             {
                 if(GalaxyChunkPrototype.IsOutlawStation((GalaxyChunkPrototype.StationArchetype)type))continue;
-                string name=GalaxyChunkPrototype.StationArchetypeNames[type];
+                string name=GalaxyChunkPrototype.IsGenericStation((GalaxyChunkPrototype.StationArchetype)type)?
+                    "Colony / Frontier Station":GalaxyChunkPrototype.StationArchetypeNames[type];
                 var typeRect=new Rect(rect.x+24f,y,rect.width-28f,typeRow);
                 // The name is drawn separately, to leave room for the type's icon.
                 bool ticked=GUI.Toggle(typeRect,!hiddenStarmapStationTypes.Contains(type),GUIContent.none,typeStyle);
