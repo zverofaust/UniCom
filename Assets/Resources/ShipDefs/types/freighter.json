@@ -1,4 +1,5 @@
 {
+  "mapIcon": "freighter",
   "mass": 400,
   "visualLength": 12,
   "cargoCapacity": 500

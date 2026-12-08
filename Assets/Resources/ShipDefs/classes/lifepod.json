@@ -1,4 +1,5 @@
 {
+  "mapIcon": "lifepod",
   "shipType": "lifepod",
   "sprite": "ship_lifepod",
   "spriteFx": {

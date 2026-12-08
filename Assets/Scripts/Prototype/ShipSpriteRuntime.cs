@@ -30,7 +30,7 @@ namespace UniCom.Prototype
         public void SetShipVisible(bool visible){if(spriteRenderer!=null)spriteRenderer.enabled=visible;}
         public void SelectLifepod(){
             definition=ShipDefinition.Resolve("shuttle_cherub");
-            definition.id="lifepod";definition.displayName="Lifepod";definition.shipType="lifepod";
+            definition.id="lifepod";definition.displayName="Lifepod";definition.shipType="lifepod";definition.mapIcon="lifepod";
             definition.visualLength=1.8f;definition.mass=10;definition.hull=1;definition.shields=0;definition.cargoCapacity=0;definition.auxiliarySlots=0;definition.fireControlCapacity=0;
             definition.sprite=ShipCatalogue.ImageNameOf("lifepod");
             spriteRenderer.sprite=Resources.Load<Sprite>("Ships/"+definition.sprite);

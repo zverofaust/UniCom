@@ -448,26 +448,30 @@ namespace UniCom.Prototype
             if(towedWreck==target)ReleaseTow("target extracted");
             recoverables.Remove(target);Destroy(target.visual.gameObject);
         }
-        private void DrawRecoverableContacts(Vector3 center,float scale,float cx,float cy)
+        // A recoverable's kind ("wreck", "asteroid", "comet") is also its map icon.
+        private void AddRecoverableContacts(MapIconLayer layer,Vector3 center,float scale,float cx,float cy)
         {
             foreach(var o in recoverables){
                 if(!ResourceDetected(o)||!RadarOn(o.kind=="wreck"?RadarFilter.Wrecks:RadarFilter.Small))continue;
                 Vector3 d=SensorDelta(o.position-center);float x=cx+d.x*scale,y=cy-d.z*scale;
-                DrawRadarDisc(x,y,3,o.kind=="wreck"?Color.gray:new Color(.75f,.65f,.45f));
-                if(o==selectedRecoverable){DrawSelectionCorners(x,y,7);GUI.Label(new Rect(x+8,y-10,150,20),o.name);}
+                layer.Add(o.kind,()=>MapIconLibrary.Draw(o.kind,x,y),o==selectedRecoverable);
+                if(o==selectedRecoverable)layer.Overlay(()=>{DrawSelectionCorners(x,y,7);GUI.Label(new Rect(x+8,y-10,150,20),o.name);});
             }
         }
-        private bool SelectRecoverableAt(Vector2 local,Vector3 center,float scale,Rect radar)
+        // The recoverable under a Sensor click: highest icon priority first, then the nearest.
+        private Recoverable RecoverableAt(Vector2 local,Vector3 center,float scale,Rect radar)
         {
-            selectedRecoverable=null;float best=8;
+            Recoverable found=null;float best=8;int bestPriority=int.MinValue;
             foreach(var o in recoverables){
                 if(!ResourceDetected(o)||!RadarOn(o.kind=="wreck"?RadarFilter.Wrecks:RadarFilter.Small))continue;
                 Vector3 d=SensorDelta(o.position-center);
                 float dist=Vector2.Distance(local,new Vector2(radar.width*.5f+d.x*scale,radar.height*.5f-d.z*scale));
-                if(dist<best){best=dist;selectedRecoverable=o;}
+                if(dist>=8)continue;
+                int priority=MapIconLibrary.Get(o.kind).priority;
+                if(priority<bestPriority||priority==bestPriority&&dist>=best)continue;
+                best=dist;bestPriority=priority;found=o;
             }
-            if(selectedRecoverable==null)return false;
-            selectedNpc=null;selectedNavigationBody=null;return true;
+            return found;
         }
         private string moduleMapMode;
         private Vector3 probePosition, probeDestination;
@@ -486,11 +490,14 @@ namespace UniCom.Prototype
         {
             float light=.5f+.5f*Mathf.Cos(Time.unscaledTime*Mathf.PI*2f);
             float shade=Mathf.Lerp(.3f,1f,light);
-            Color color=new Color(.2f*shade,.95f*shade,.85f*shade);
-            DrawMapDot(p.x,p.y,5.5f,color);
+            Color color=MapIconLibrary.Colour("probe")*shade;
+            color.a=1f;
+            // Points the way it is travelling; both maps are north-up.
+            Vector3 course=probeDestination-probePosition;
+            MapIconLibrary.Draw("probe",p.x,p.y,color,Mathf.Atan2(course.x,course.z)*Mathf.Rad2Deg);
             var label=new GUIStyle(GUI.skin.label){fontSize=10,alignment=TextAnchor.MiddleLeft};
             label.normal.textColor=color;
-            GUI.Label(new Rect(p.x+5f,p.y-8f,48f,16f),"Probe",label);
+            GUI.Label(new Rect(p.x+8f,p.y-8f,48f,16f),"Probe",label);
         }
         // Abandoning, arrival and power loss all end a deployment and start the cooldown.
         // Any way of ending the cloak (button, power loss, being found) starts the same cooldown (#76).

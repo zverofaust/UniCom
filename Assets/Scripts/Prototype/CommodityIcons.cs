@@ -50,7 +50,7 @@ namespace UniCom.Prototype
                 default:
                     // Outlaw stations keep their orange.
                     var old=GUI.color;
-                    GUI.color=OutlawMapColor;
+                    GUI.color=new Color32(255,153,60,255);
                     DrawTypeIcon(rect,"station_pirate");
                     GUI.color=old;
                     break;

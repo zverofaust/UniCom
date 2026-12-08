@@ -1,4 +1,5 @@
 {
+  "mapIcon": "shuttle",
   "mass": 50,
   "visualLength": 5,
   "cargoCapacity": 25

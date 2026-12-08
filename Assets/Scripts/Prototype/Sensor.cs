@@ -268,9 +268,11 @@ namespace UniCom.Prototype
                     orbitY + orbitRadius < 0f || orbitY - orbitRadius > radar.height) continue;
                 DrawRadarCircle(orbitX, orbitY, orbitRadius, new Color(0.43f, 0.53f, 0.58f, 0.22f));
             }
+            // Icons are collected here and drawn together, in the priority order of the icon settings.
+            var layer = new MapIconLayer();
             foreach (var body in galaxy.Bodies)
             {
-                if (body.Kind==GalaxyChunkPrototype.BodyKind.Station||!RadarBodyVisible(body)) continue;
+                if (!RadarBodyVisible(body)) continue;
                 // Major celestial objects remain charted even outside active sensor range.
                 bool major = body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
                     body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ||
@@ -285,11 +287,11 @@ namespace UniCom.Prototype
                 float radius = MapBodySize(body,scale)*.5f;
                 if (px + radius < 0f || px - radius > radar.width ||
                     py + radius < 0f || py - radius > radar.height) continue;
-                DrawMapBody(body,px,py,radius*2f);
+                layer.Add(BodyIconId(body), () => DrawMapBody(body,px,py,radius*2f), body == selectedNavigationBody);
                 if (RadarOn(RadarFilter.Labels) && sensorExpanded && (body == selectedNavigationBody || new Rect(px-radius-5f, py-radius-5f, radius*2f+10f, radius*2f+10f).Contains(Event.current.mousePosition)))
-                    GUI.Label(new Rect(px + radius + 4f, py - 10f, 180f, 20f), ChartedObjectName(body));
+                    layer.Overlay(() => GUI.Label(new Rect(px + radius + 4f, py - 10f, 180f, 20f), ChartedObjectName(body)));
                 if (body == selectedNavigationBody)
-                    DrawSelectionCorners(px, py, Mathf.Max(7f, radius + 4f));
+                    layer.Overlay(() => DrawSelectionCorners(px, py, Mathf.Max(7f, radius + 4f)));
             }
             // Draw the true physical range at this zoom. The GUI group clips
             // the circle naturally; close zooms may show no boundary at all.
@@ -298,35 +300,12 @@ namespace UniCom.Prototype
                 new Color(0.32f, 0.95f, 0.72f, 0.72f));
             if(worldTraffic!=null&&worldTraffic.PlayerWantedLevel==0&&worldTraffic.PlayerCrimeSuppressionSeconds(ship.position)>0)
                 DrawSensorDottedCircle(localCx+playerX,localCy+playerY,WorldTraffic.CivilianCommsJamRange*scale,new Color(.65f,.65f,.65f,.38f));
-            DrawRecoverableContacts(center,scale,localCx,localCy);
-            if(ModuleActive("probe")){Vector3 pd=SensorDelta(probePosition-center);Vector2 pp=new Vector2(localCx+pd.x*scale,localCy-pd.z*scale);DrawProbeMarker(pp);}
-            int npcContacts = DrawWorldTrafficContacts(scale, localCx+playerX, localCy+playerY, radar.width, radar.height);
+            AddRecoverableContacts(layer,center,scale,localCx,localCy);
+            if(ModuleActive("probe")){Vector3 pd=SensorDelta(probePosition-center);Vector2 pp=new Vector2(localCx+pd.x*scale,localCy-pd.z*scale);layer.Add("probe",()=>DrawProbeMarker(pp));}
+            int npcContacts = AddWorldTrafficContacts(layer, scale, localCx+playerX, localCy+playerY, radar.width, radar.height);
             if (RadarOn(RadarFilter.Route)) DrawNavigationRoute(center, scale, localCx, localCy);
-            foreach (var body in galaxy.Bodies)
-            {
-                if (body.Kind!=GalaxyChunkPrototype.BodyKind.Station||!RadarBodyVisible(body)) continue;
-                // Major celestial objects remain charted even outside active sensor range.
-                bool major = body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
-                    body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ||
-                    body.Kind == GalaxyChunkPrototype.BodyKind.Star ||
-                    body.Kind == GalaxyChunkPrototype.BodyKind.RockyPlanet ||
-                    body.Kind == GalaxyChunkPrototype.BodyKind.GasGiant ||
-                    body.Kind == GalaxyChunkPrototype.BodyKind.Moon;
-                if (!major && !nearbyContacts.Contains(body)) continue;
-                Vector3 delta = SensorDelta(body.Position - center);
-                float px = localCx + delta.x * scale;
-                float py = localCy - delta.z * scale;
-                float radius = MapBodySize(body,scale)*.5f;
-                if (px + radius < 0f || px - radius > radar.width ||
-                    py + radius < 0f || py - radius > radar.height) continue;
-                DrawMapBody(body,px,py,radius*2f);
-                if (RadarOn(RadarFilter.Labels) && sensorExpanded && (body == selectedNavigationBody || new Rect(px-radius-5f, py-radius-5f, radius*2f+10f, radius*2f+10f).Contains(Event.current.mousePosition)))
-                    GUI.Label(new Rect(px + radius + 4f, py - 10f, 180f, 20f), ChartedObjectName(body));
-                if (body == selectedNavigationBody)
-                    DrawSelectionCorners(px, py, Mathf.Max(7f, radius + 4f));
-            }
             // The player marker must be the last object drawn in either Sensor view.
-            DrawMapGlyph(MapGlyph.Player,localCx+playerX,localCy+playerY,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg-SensorHeading);
+            layer.Draw(()=>DrawPlayerMapIcon(localCx+playerX,localCy+playerY,Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg-SensorHeading));
             GUI.EndGroup();
             if (!sensorExpanded)
             {
@@ -422,29 +401,38 @@ namespace UniCom.Prototype
             Vector2 local = e.mousePosition - radar.position;
                         GalaxyChunkPrototype.Body nearest = null;
             float best = float.MaxValue;
+            int bestPriority = int.MinValue;
             foreach (var body in galaxy.Bodies)
             {
                 if (!RadarBodyVisible(body)) continue;
-                bool major = body.Kind != GalaxyChunkPrototype.BodyKind.Wormhole;
+                bool major = body.Kind !=GalaxyChunkPrototype.BodyKind.Wormhole;
                 if (!major && !nearbyContacts.Contains(body)) continue;
                 Vector3 delta = SensorDelta(body.Position - center);
                 Vector2 p = new Vector2(radar.width * 0.5f + delta.x * scale,
                     radar.height * 0.5f - delta.z * scale);
                 float dist = Vector2.Distance(p, local);
                 float hitRadius = Mathf.Max(5f, MapBodySize(body,scale)*.5f);
-                if (dist > hitRadius || (nearest!=null&&nearest.Kind==GalaxyChunkPrototype.BodyKind.Station&&body.Kind!=GalaxyChunkPrototype.BodyKind.Station) || (dist>=best&&!(body.Kind==GalaxyChunkPrototype.BodyKind.Station&&nearest!=null&&nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station))) continue;
+                if (dist > hitRadius) continue;
+                int priority = MapIconLibrary.Get(BodyIconId(body)).priority;
+                if (priority < bestPriority || (priority == bestPriority && dist >= best)) continue;
                 nearest = body;
                 best = dist;
+                bestPriority = priority;
             }
-            var previousRecoverable=selectedRecoverable;
-            if((nearest==null||nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station)&&SelectRecoverableAt(local,center,scale,radar)){
+            // Where icons overlap, the one drawn on top (the higher priority) takes the click.
+            var recoverable = RecoverableAt(local,center,scale,radar);
+            var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f+(ship.position.x-center.x)*scale, radar.height * 0.5f-(ship.position.z-center.z)*scale, BaseSensorRange, radarFiltersOnly: true);
+            int recoverablePriority = recoverable != null ? MapIconLibrary.Get(recoverable.kind).priority : int.MinValue;
+            int npcPriority = npc != null ? MapIconLibrary.Get(npc.Definition.mapIcon).priority : int.MinValue;
+            if (recoverable != null && recoverablePriority >= npcPriority && (nearest == null || recoverablePriority >= bestPriority))
+            {
+                selectedRecoverable=recoverable;
+                selectedNpc=null;selectedNavigationBody=null;
                 selectionFromSensors=true;
                 TeleportBeside(sensorExpanded?sensorClickCount:e.clickCount,selectedRecoverable.position,selectedRecoverable.visualSize);
                 e.Use();return;
             }
-            selectedRecoverable=previousRecoverable;
-            var npc = NpcAtMap(local, ship.position, scale, radar.width * 0.5f+(ship.position.x-center.x)*scale, radar.height * 0.5f-(ship.position.z-center.z)*scale, BaseSensorRange, radarFiltersOnly: true);
-            if (npc != null && (nearest==null||nearest.Kind!=GalaxyChunkPrototype.BodyKind.Station))
+            if (npc != null && (nearest==null||npcPriority>=bestPriority))
             {
                 selectedRecoverable=null;
                 SelectNpc(npc);

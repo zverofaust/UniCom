@@ -204,7 +204,7 @@ namespace UniCom.Prototype
                 float x = (fleet.x-bounds.xMin)/bounds.width*map.width;
                 float y = (bounds.yMax-fleet.z)/bounds.height*map.height;
                 if (x<0 || y<0 || x>map.width || y>map.height) continue;
-                DrawMapGlyph(MapGlyph.Large,x,y,11f,UniComMapColor);
+                MapIconLibrary.Draw("starmap_fleet",x,y);
             }
         }
         private bool teleportEnabled;

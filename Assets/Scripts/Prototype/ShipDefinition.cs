@@ -13,6 +13,9 @@ namespace UniCom.Prototype
         public string shipType = "shuttle";
         public string displayName = "Cherub";
         public string sprite = "ship_shuttle_cherub";
+        // Map icon id in MapIcons/icons.json (#83). Set in the ship type file, or in a ship's own file
+        // to differ from its type. Empty uses the default icon.
+        public string mapIcon = "";
         public float mass = 50f;
         public float hull = 100f;
         public float shields = 50f;
@@ -97,7 +100,7 @@ namespace UniCom.Prototype
             if(id=="transport_Herakles")id="transport_herakles";
             // The Bulwark was renamed Goshawk (#82); older saves still use the old name.
             if(id=="frigate_bulwark")id="frigate_goshawk";
-            if(id=="lifepod")return new ShipDefinition{id="lifepod",displayName="Lifepod",shipType="lifepod",sprite=ShipCatalogue.ImageNameOf("lifepod"),mass=10,hull=1,shields=0,cargoCapacity=0,auxiliarySlots=0,fireControlCapacity=0,visualLength=1.8f};
+            if(id=="lifepod")return new ShipDefinition{id="lifepod",displayName="Lifepod",shipType="lifepod",mapIcon="lifepod",sprite=ShipCatalogue.ImageNameOf("lifepod"),mass=10,hull=1,shields=0,cargoCapacity=0,auxiliarySlots=0,fireControlCapacity=0,visualLength=1.8f};
             var def = new ShipDefinition();
             var global = Resources.Load<TextAsset>("ShipDefs/defaults");
             if (global != null) JsonUtility.FromJsonOverwrite(global.text, def);

@@ -137,8 +137,8 @@ namespace UniCom.Prototype
                     }
                 }
                 if(a.x<0||a.y<0||a.x>map.width||a.y>map.height)continue;
-                DrawWormholeIcon(a.x,a.y,12f);
-                if(end==starmapSelection)DrawSelectionCorners(a.x,a.y,9f);
+                // The selected one is drawn last, by DrawStarmapSelectionOnTop.
+                if(end!=starmapSelection)MapIconLibrary.Draw("starmap_wormhole",a.x,a.y);
             }
         }
     }

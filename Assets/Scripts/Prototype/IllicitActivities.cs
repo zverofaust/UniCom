@@ -283,6 +283,7 @@ namespace UniCom.Prototype
                 DrawRadarCircle(cx + p.x * scale, cy - p.z * scale,
                     obj.OrbitRadius * scale, grid);
             }
+            var layer = new MapIconLayer();
             foreach (var obj in galaxy.Bodies)
             {
                 if (obj.SystemIndex != system) continue;
@@ -290,7 +291,7 @@ namespace UniCom.Prototype
                 float x = cx + p.x * scale, y = cy - p.z * scale;
                 float size = MapBodySize(obj,scale)*.5f;
                 if(x+size<0f || y+size<0f || x-size>map.width || y-size>map.height)continue;
-                DrawMapBody(obj,x,y,size*2f);
+                layer.Add(BodyIconId(obj),()=>DrawMapBody(obj,x,y,size*2f));
                 float hit = Vector2.Distance(mouse, new Vector2(x, y));
                 if (!overLegend && hit <= Mathf.Max(6f, size + 2f) && hit < hoverDistance)
                 { hoverDistance = hit; hoverName = obj.Name; }
@@ -299,7 +300,7 @@ namespace UniCom.Prototype
                 {
 
                     if (obj == dockedStation)
-                        DrawRadarCircle(x, y, 8f, new Color(0.25f, 1f, 0.9f));
+                        layer.Overlay(()=>DrawRadarCircle(x, y, 8f, new Color(0.25f, 1f, 0.9f)));
 
                 }
             }
@@ -318,9 +319,11 @@ namespace UniCom.Prototype
                     active++;
                     if (npc.Relativistic) relativistic++;
                     if(x<0f || y<0f || x>map.width || y>map.height)continue;
-                    Color tint=npc.Affiliation==WorldTraffic.Npc.Allegiance.UniCom ? UniComMapColor : NeutralMapColor;
-                    MapGlyph glyph=ShipMapGlyph(npc.Definition.shipType);
-                    DrawMapGlyph(glyph,x,y,glyph==MapGlyph.Light ? 9f : glyph==MapGlyph.Large || glyph==MapGlyph.Freighter ? 14f : 12f,tint,NpcMapAngle(npc));
+                    // The station readout shows allegiance only, not threat.
+                    Color tint=MapIconLibrary.Colour(npc.Affiliation==WorldTraffic.Npc.Allegiance.UniCom ? "unicom" : "neutral");
+                    string icon=npc.Definition.mapIcon;
+                    float angle=NpcMapAngle(npc);
+                    layer.Add(icon,()=>MapIconLibrary.Draw(icon,x,y,tint,angle));
                     float hit = Vector2.Distance(mouse, new Vector2(x, y));
                     if (!overLegend && hit <= 6f && hit < hoverDistance)
                     { hoverDistance = hit; hoverName = npc.Definition.displayName + "-class"; }
@@ -328,7 +331,7 @@ namespace UniCom.Prototype
             }
             Vector3 player = ship.position - center;
             Vector2 playerPoint = new Vector2(cx + player.x * scale, cy - player.z * scale);
-            DrawMapGlyph(MapGlyph.Player,playerPoint.x,playerPoint.y,12f,new Color(.35f,.92f,1f),Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg);
+            layer.Draw(()=>DrawPlayerMapIcon(playerPoint.x,playerPoint.y,Mathf.Atan2(ship.forward.x,ship.forward.z)*Mathf.Rad2Deg));
             float playerHit = Vector2.Distance(mouse, playerPoint);
             if (!overLegend && playerHit <= 6f && playerHit < hoverDistance)
                 hoverName = "Your ship";

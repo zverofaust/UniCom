@@ -3,15 +3,16 @@ using UnityEngine;
 
 namespace UniCom.Prototype
 {
-    // Marks around ships in the flight viewport: red corner brackets for hostiles (#33),
+    // Marks around ships in the flight viewport: red or yellow corner brackets for hostiles (#33),
     // and the player's missile and torpedo lock with its dotted yellow ring (#32).
     public sealed partial class SpaceMovementPrototype
     {
         private static readonly Color HostileBracketColor=new Color(.58f,.07f,.07f,.95f);
         private static readonly Color SelectedHostileBracketColor=new Color(1f,.2f,.2f,1f);
-        // Hostile but not yet aggressive to the player (#73): orange until it fires on you or you fire on it.
-        private static readonly Color WaryBracketColor=new Color(.85f,.42f,.04f,.95f);
-        private static readonly Color SelectedWaryBracketColor=new Color(1f,.62f,.1f,1f);
+        // Hostile but not attacking the player (#73, #83): yellow until it fires on you or you fire on it,
+        // and again while an attacker is fleeing.
+        private static readonly Color WaryBracketColor=new Color(.8f,.68f,.06f,.95f);
+        private static readonly Color SelectedWaryBracketColor=new Color(1f,.9f,.2f,1f);
         private static readonly Color LockRingColor=new Color(1f,.86f,.15f,.9f);
         private readonly List<MeshFilter> targetRings=new List<MeshFilter>();
         private readonly Dictionary<WorldTraffic.Npc,float> lockRingProgress=new Dictionary<WorldTraffic.Npc,float>();
@@ -36,7 +37,7 @@ namespace UniCom.Prototype
         }
 
         // The colour shows the threat the ship poses now, not its stance (see NpcStance.cs):
-        // red while Aggressive and still coming at the player, orange otherwise, including an
+        // red while Aggressive and still coming at the player, yellow otherwise, including an
         // Aggressive ship that is fleeing. It goes back to red if it turns on the player again.
         private bool SensorAggressive(WorldTraffic.Npc n)=>
             StanceOf(n)==NpcStance.Aggressive&&n.Intent!=WorldTraffic.CombatIntent.Escape;

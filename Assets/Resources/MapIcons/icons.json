@@ -1,0 +1,70 @@
+{
+  "colors": [
+    { "name": "plain", "hex": "#FFFFFF" },
+    { "name": "neutral", "hex": "#F8FDFF" },
+    { "name": "unicom", "hex": "#6FC0FF" },
+    { "name": "pirate", "hex": "#FFB848" },
+    { "name": "hostile", "hex": "#FFE63C" },
+    { "name": "attacking", "hex": "#FF4848" },
+    { "name": "dockRefused", "hex": "#FF7478" },
+    { "name": "player", "hex": "#70FFFF" },
+    { "name": "wreck", "hex": "#B4B4B4" },
+    { "name": "asteroid", "hex": "#E8C490" },
+    { "name": "comet", "hex": "#E4F2FF" },
+    { "name": "probe", "hex": "#40FFE4" },
+    { "name": "planetAirless", "hex": "#B4B4B4" },
+    { "name": "planetDesert", "hex": "#FFE4B1" },
+    { "name": "planetBarren", "hex": "#D76539" },
+    { "name": "planetIce", "hex": "#D2F4FF" },
+    { "name": "planetTemperate", "hex": "#66D872" },
+    { "name": "planetOceanic", "hex": "#408CFF" },
+    { "name": "planetGasGiant", "hex": "#FFA533" },
+    { "name": "planetExtreme", "hex": "#8E2C28" }
+  ],
+  "icons": [
+    { "id": "default",       "image": "default",       "size": 15, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
+
+    { "id": "shuttle",       "image": "shuttle",       "size": 13, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
+    { "id": "corvette",      "image": "corvette",      "size": 16, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
+    { "id": "frigate",       "image": "frigate",       "size": 18, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
+    { "id": "cruiser",       "image": "cruiser",       "size": 15, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
+    { "id": "battlecruiser", "image": "battlecruiser", "size": 15, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
+    { "id": "battleship",    "image": "battleship",    "size": 16, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
+    { "id": "interdictor",   "image": "interdictor",   "size": 16, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
+    { "id": "transport",     "image": "transport",     "size": 17, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
+    { "id": "freighter",     "image": "freighter",     "size": 16, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
+    { "id": "lifepod",       "image": "default",       "size": 12, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
+
+    { "id": "station",       "image": "Station",       "size": 14, "priority": 80, "color": "neutral", "outline": true },
+    { "id": "gate",          "image": "gate",          "size": 14, "priority": 25, "color": "neutral", "outline": true },
+    { "id": "wormhole",      "image": "Wormhole",      "size": 14, "priority": 20, "color": "plain" },
+
+    { "id": "wreck",         "image": "wreck",         "size": 11, "priority": 35, "color": "wreck",    "outline": true },
+    { "id": "asteroid",      "image": "smallobject",   "size": 10, "priority": 30, "color": "asteroid", "outline": true },
+    { "id": "comet",         "image": "smallobject",   "size": 10, "priority": 30, "color": "comet",    "outline": true },
+    { "id": "probe",         "image": "probe",         "size": 29, "priority": 40, "color": "probe",    "rotates": true, "outline": true },
+
+    { "id": "star_bluegiant",   "image": "star_bluegiant",   "size": 23, "priority": 0, "color": "plain", "scalesWithBody": true },
+    { "id": "star_redgiant",    "image": "star_redgiant",    "size": 20, "priority": 0, "color": "plain", "scalesWithBody": true },
+    { "id": "star_yellowdwarf", "image": "star_yellowdwarf", "size": 16, "priority": 0, "color": "plain", "scalesWithBody": true },
+    { "id": "star_orangedwarf", "image": "star_orangedwarf", "size": 14, "priority": 0, "color": "plain", "scalesWithBody": true },
+    { "id": "star_reddwarf",    "image": "star_reddwarf",    "size": 11, "priority": 0, "color": "plain", "scalesWithBody": true },
+    { "id": "star_protostar",   "image": "star_protostar",   "size": 11, "priority": 0, "color": "plain", "scalesWithBody": true },
+    { "id": "star_whitedwarf",  "image": "star_whitedwarf",  "size": 7, "priority": 0, "color": "plain", "scalesWithBody": true },
+    { "id": "star_neutron",     "image": "star_neutron",     "size": 7, "priority": 0, "color": "plain", "scalesWithBody": true },
+
+    { "id": "planet_d", "image": "default", "size": 13, "moonSize": 9, "fill": 0.55, "priority": 10, "color": "planetAirless", "scalesWithBody": true },
+    { "id": "planet_h", "image": "default", "size": 13, "moonSize": 9, "fill": 0.55, "priority": 10, "color": "planetDesert", "scalesWithBody": true },
+    { "id": "planet_k", "image": "default", "size": 13, "moonSize": 9, "fill": 0.55, "priority": 10, "color": "planetBarren", "scalesWithBody": true },
+    { "id": "planet_l", "image": "default", "size": 13, "moonSize": 9, "fill": 0.55, "priority": 10, "color": "planetIce", "scalesWithBody": true },
+    { "id": "planet_m", "image": "default", "size": 13, "moonSize": 9, "fill": 0.55, "priority": 10, "color": "planetTemperate", "scalesWithBody": true },
+    { "id": "planet_o", "image": "default", "size": 13, "moonSize": 9, "fill": 0.55, "priority": 10, "color": "planetOceanic", "scalesWithBody": true },
+    { "id": "planet_j", "image": "default", "size": 13, "moonSize": 9, "fill": 0.55, "priority": 10, "color": "planetGasGiant", "scalesWithBody": true },
+    { "id": "planet_y", "image": "default", "size": 13, "moonSize": 9, "fill": 0.55, "priority": 10, "color": "planetExtreme", "scalesWithBody": true },
+    { "id": "planet_p", "image": "default", "size": 13, "moonSize": 9, "fill": 0.55, "priority": 10, "color": "plain", "scalesWithBody": true },
+
+    { "id": "starmap_system",   "image": "starmap_dot", "size": 8,  "priority": 0,  "color": "neutral" },
+    { "id": "starmap_wormhole", "image": "Wormhole",    "size": 12, "priority": 20, "color": "plain" },
+    { "id": "starmap_fleet",    "image": "battleship",  "size": 14, "priority": 50, "color": "unicom", "outline": true }
+  ]
+}

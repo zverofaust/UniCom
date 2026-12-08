@@ -1311,6 +1311,7 @@ namespace UniCom.Prototype
             if (worldTraffic == null) return null;
             WorldTraffic.Npc best = null;
             float nearest = 7f;
+            int bestPriority = int.MinValue;
             foreach (var npc in worldTraffic.Ships)
             {
                 if ((npc.State == WorldTraffic.State.Docked || npc.State == WorldTraffic.State.Jumping)) continue;
@@ -1319,8 +1320,10 @@ namespace UniCom.Prototype
                 if (p.sqrMagnitude > range * range && (system < 0 || npc.Home.SystemIndex != system)) continue;
                 if(radarFiltersOnly)p=SensorDelta(p);
                 float d = Vector2.Distance(local, new Vector2(cx + p.x * scale, cy - p.z * scale));
-                if (d >= nearest) continue;
-                nearest = d; best = npc;
+                if (d >= 7f) continue;
+                int priority = MapIconLibrary.Get(npc.Definition.mapIcon).priority;
+                if (priority < bestPriority || (priority == bestPriority && d >= nearest)) continue;
+                nearest = d; best = npc; bestPriority = priority;
             }
             return best;
         }
@@ -1381,7 +1384,7 @@ namespace UniCom.Prototype
             return Mathf.Atan2(npc.MapHeading.x,npc.MapHeading.z)*Mathf.Rad2Deg;
         }
 
-        private int DrawWorldTrafficContacts(float scale, float cx, float cy, float width, float height)
+        private int AddWorldTrafficContacts(MapIconLayer layer, float scale, float cx, float cy, float width, float height)
         {
             if (worldTraffic == null) return 0;
             int count = 0;
@@ -1402,14 +1405,13 @@ namespace UniCom.Prototype
                         DrawSensorDottedCircle(x,y,radius,new Color(.65f,.14f,.14f,.56f));
                 }
                 if (x < 0f || y < 0f || x > width || y > height) continue;
-                Color tint = SensorHostile(npc)?new Color(1f,.22f,.22f):npc.Affiliation == WorldTraffic.Npc.Allegiance.UniCom ? UniComMapColor :
-                    !npc.TestEnemy&&npc.Affiliation==WorldTraffic.Npc.Allegiance.Pirate?OutlawMapColor:NeutralMapColor;
-                MapGlyph glyph = ShipMapGlyph(npc.Definition.shipType);
+                Color tint = SensorShipColor(npc);
                 float angle = NpcMapAngle(npc)-SensorHeading;
-                DrawMapGlyph(glyph,x,y,glyph==MapGlyph.Light ? 9f : glyph==MapGlyph.Large || glyph==MapGlyph.Freighter ? 14f : 12f,tint,angle);
-                if (npc == selectedNpc) DrawSelectionCorners(x, y, 7f);
+                string icon = npc.Definition.mapIcon;
+                layer.Add(icon, () => MapIconLibrary.Draw(icon, x, y, tint, angle), npc == selectedNpc);
+                if (npc == selectedNpc) layer.Overlay(() => DrawSelectionCorners(x, y, 9f));
                 if (RadarOn(RadarFilter.Labels) && sensorExpanded && (npc == selectedNpc || Vector2.Distance(Event.current.mousePosition, new Vector2(x,y)) <= 7f))
-                    GUI.Label(new Rect(x + 8f, y - 10f, 180f, 20f), npc.Definition.displayName + "-class");
+                    layer.Overlay(() => GUI.Label(new Rect(x + 8f, y - 10f, 180f, 20f), npc.Definition.displayName + "-class"));
 
             }
             return count;

@@ -29,7 +29,8 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Cargo hold jettison, Cargo Shipment rows, two-click confirm button | CargoJettison.cs; the hold panel itself is in SensorDisplay.cs |
 | Job board rolls (how many jobs, expiry) | MissionRolls.cs; board handling in MissionHost.cs |
 | NPC stance toward the player (Neutral, Hostile, Aggressive) | NpcStance.cs |
-| Hostile brackets (red or orange), player missile lock and its ring | TargetRings.cs |
+| Hostile brackets (red or yellow), player missile lock and its ring | TargetRings.cs |
+| Map icons | MapIconLibrary.cs (loads and draws them), MapIcons.cs (which icon each thing uses, and its tint); settings and art in Assets/Resources/MapIcons (icons.json); import settings in Assets/Editor/MapIconImportSettings.cs |
 | Shared IMGUI style helpers (text that ignores the mouse) | UiStyles.cs |
 | Clicking off-screen direction arrows | DirectionArrows.cs; drawing is in SensorDisplay.cs |
 | Commodity and station type icons | CommodityIcons.cs, Assets/Resources/CommodityIcons |

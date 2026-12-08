@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace UniCom.Prototype
@@ -247,10 +248,6 @@ namespace UniCom.Prototype
                 if (x < 0f || x > map.width || y < 0f || y > map.height) continue;
                 DrawChartedStar(star.SystemIndex,x,y);
                 if(showWantedMap&&worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0&&worldTraffic.PlayerAlertLevel<=3&&worldTraffic.PlayerAlertSystem==star.SystemIndex)DrawRadarCircle(x-.75f,y-.75f,5.5f,new Color(1f,.18f,.15f,.95f));
-                if (star == starmapSelection)
-                {
-                    DrawSelectionCorners(x, y, 7f);
-                }
             }
             DrawModuleMapOverlay(map,bounds);
             DrawChartedWormholes(map, bounds);
@@ -272,9 +269,30 @@ namespace UniCom.Prototype
                     previous = waypoint;
                 }
             }
+            DrawStarmapSelectionOnTop(map,bounds);
+            // The player marker draws last, over the selection too.
             float playerX = (ship.position.x - bounds.xMin) / bounds.width * map.width;
             float playerY = (bounds.yMax - ship.position.z) / bounds.height * map.height;
             DrawRadarLine(new Rect(playerX - 2f, playerY - 2f, 4f, 4f), new Color(0.25f, 1f, 0.92f));
+        }
+
+        // The selected star system or wormhole draws above everything except the player marker.
+        private void DrawStarmapSelectionOnTop(Rect map,Rect bounds)
+        {
+            if(starmapSelection==null)return;
+            Vector2 point=WormholeMapPoint(starmapSelection,map,bounds);
+            if(point.x<0f||point.x>map.width||point.y<0f||point.y>map.height)return;
+            if(wormholePairs.ContainsKey(starmapSelection))
+            {
+                if(!VisibleStarmapWormholes().Contains(starmapSelection))return;
+                MapIconLibrary.Draw("starmap_wormhole",point.x,point.y);
+                DrawSelectionCorners(point.x,point.y,9f);
+                return;
+            }
+            int system=starmapSelection.SystemIndex;
+            if(galaxy.Stars[system]!=starmapSelection||!KnownStar(system)||!StarmapSystemVisible(starmapSelection))return;
+            DrawChartedStar(system,point.x,point.y);
+            DrawSelectionCorners(point.x,point.y,7f);
         }
 
         // A faint grey dotted line from the ship to whatever is selected on the Starmap.

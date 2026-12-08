@@ -1,4 +1,5 @@
 {
+  "mapIcon": "transport",
   "mass": 240,
   "visualLength": 10,
   "cargoCapacity": 250
