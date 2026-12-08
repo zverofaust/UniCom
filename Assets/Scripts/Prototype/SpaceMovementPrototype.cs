@@ -73,7 +73,7 @@ namespace UniCom.Prototype
         private readonly System.Collections.Generic.List<GalaxyChunkPrototype.Body> nearbyContacts = new System.Collections.Generic.List<GalaxyChunkPrototype.Body>();
         private GalaxyChunkPrototype galaxy;
         private JumpNetworkPrototype jumpNetwork;
-        private const int JumpConnectionDensity = 90;
+        private const int JumpConnectionDensity = 70;
         private bool galaxyStarted;
         private bool randomSystemSpawn;
         private string galaxySeedText;

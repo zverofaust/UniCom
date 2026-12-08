@@ -266,3 +266,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-08 (owner, APPROVED / IMPLEMENTED; owner tested and passed): [Travel plan](TravelPlan.md) stage 4. Some cut-off systems are settled, with Frontier Stations using the ordinary station map icon; settlement chance, levels and market as proposed that day. See [Galaxy](Galaxy.md).
 - 2026-12-08 (owner, not decided): the 100-system galaxy size will likely be removed. It stays for now.
 - 2026-12-08 (owner, APPROVED / IMPLEMENTED; owner tested and passed): every colony without a specialized station has a generic one (Colony Station, or Frontier Station when cut off), which never counts toward authority. See [Galaxy](Galaxy.md).
+- 2026-12-08 (owner, APPROVED / IMPLEMENTED; owner tested and passed): blue giants are uninhabitable, and the three uninhabitable star types come in set numbers by galaxy size. See [Galaxy](Galaxy.md).
+- 2026-12-08 (owner, IMPLEMENTED): jump connectivity is fixed at 70% for now, superseding 90% (#48). The slider used to choose it is removed. See [Galaxy](Galaxy.md).

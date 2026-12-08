@@ -37,7 +37,11 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 
 **APPROVED / IMPLEMENTED (source), #47; owner playtested:** an eligible host that passes the 50% settlement check takes a seeded 1,000-point development roll, weighted by ring in `RollColonyLevel` (GalaxyChunkPrototype.cs); a result can still be "no colony". First Sector uses the Core weights and Unity Prime stays L5. The Rim's L5 weight is meant to give about two L5 colonies in a 500-star galaxy.
 
-**APPROVED (owner, 2026-12-05), #48:** jump connectivity stays fixed at 90% with no setup slider. A restored slider was tried and removed: the problem was dead zones, not the connection rate.
+**APPROVED (owner, 2026-12-05), #48, superseded 2026-12-08:** jump connectivity stays fixed at 90% with no setup slider. A restored slider was tried and removed: the problem was dead zones, not the connection rate.
+
+**APPROVED (owner, 2026-12-08) / IMPLEMENTED, `living-economy` branch; supersedes the fixed 90% above:** jump connectivity is fixed at 70% with no setup slider. Too few inhabited cut-off systems came out at 90%; the owner chose 70, for now, using a temporary slider that has since been removed.
+
+**APPROVED (owner, 2026-12-08) / IMPLEMENTED; owner tested and passed: uninhabitable stars.** Blue giants join neutron stars and protostars: never bridged, no colonies, stations, authority or Pirate Havens. Supersedes naming only the latter two as always isolated. Each of the three types comes in a set number: 1 with 100 stars, 1–2 with 250, 2–4 with 500 (`ChooseStellarTypes`). Most blue giants have no planets; one in four has 1 or 2 gas giants, which may have moons, on the inner orbits, and no rocky planets.
 
 **APPROVED / IMPLEMENTED (source), #48; owner playtested: dead zones.** Dead zones in the jump network are wanted, but very few in the Core, some in the Mids and most in the Rim, with some bleed into the Mids. After the main network is built, `BridgeDeadZones` (JumpNetworkPrototype.cs) adds links between neighbouring systems that are more than five jumps apart, with a chance that falls from the centre outwards. It only adds links. The chances are provisional.
 
@@ -45,7 +49,7 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 
 **APPROVED (owner, 2026-12-07 and 2026-12-08) / IMPLEMENTED; owner playtested and passed, `living-economy` branch; supersedes "isolated systems should lack regular UniCom presence" for settled ones, and the "unconnected systems cannot hold colonies" note above:** cut-off systems with colonies keep UniCom authority, remain part of the United Commonwealth and have local ComSec forces. Their stations are **Frontier Stations**: generic rather than specialized, never a Commercial Hub or Shipyard, with `Resources/Stations/Station_Generic_1.png` (intentionally 256x256) at half the size of other stations, and the ordinary station map icon.
 - Suitable worlds have a lower, flat settlement chance and mostly level 1 or 2, rarely 3. Figures in `FrontierSettlement.cs`. The bridge network is unchanged.
-- Pirate Havens are placed first and their systems stay empty. Neutron and protostar systems stay empty.
+- Pirate Havens are placed first and their systems stay empty. Blue giant, neutron and protostar systems stay empty.
 - Settled systems get real names. A random start never uses a Frontier Station.
 - Market: sells small amounts of Raw Materials and Provisions; buys Provisions, Fuel, Manufactured Goods and Pharmaceuticals (not a good it is selling).
 

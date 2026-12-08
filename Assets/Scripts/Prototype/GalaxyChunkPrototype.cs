@@ -50,7 +50,7 @@ namespace UniCom.Prototype
         public enum StellarType { YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar, BlueGiant }
         public const char ProtoplanetClass = 'P';
         public static bool IsNaturallyIsolated(StellarType type) =>
-            type == StellarType.Neutron || type == StellarType.Protostar;
+            type == StellarType.Neutron || type == StellarType.Protostar || type == StellarType.BlueGiant;
         private static Material protoplanetMaterial;
         public static string StellarTypeName(StellarType type)
         {
@@ -342,12 +342,10 @@ namespace UniCom.Prototype
 
             // Generate the requested number of systems, including the authored capital.
             // Keep the minimum spacing while expanding the galactic bounds.
-            // Independent seeded stellar rolls preserve the existing layout RNG.
-            // 90% main sequence: M 55%, K 25%, G 10%.
-            // Four rare classifications each have a 2.5% probability.
-            // The fixed home star is deliberately G-type; generated systems
-            // follow these probabilities independently rather than fixed quotas.
+            // Star types use their own seeded stream, apart from the layout RNG.
+            // The fixed home star is deliberately G-type.
             var stellarRng = new System.Random(unchecked(GalaxySeed ^ 0x51A7E11));
+            StellarType[] stellarTypes = ChooseStellarTypes(stellarRng);
             for (int i = 1; i < RequestedStarCount; i++)
             {
                 Vector3 center = Vector3.zero;
@@ -377,20 +375,15 @@ namespace UniCom.Prototype
                     Debug.LogError("Unable to place all generated star systems without overlap.");
                     break;
                 }
-                double stellarRoll = stellarRng.NextDouble();
-                StellarType type = stellarRoll < 0.55 ? StellarType.RedM
-                    : stellarRoll < 0.80 ? StellarType.OrangeK
-                    : stellarRoll < 0.90 ? StellarType.YellowG
-                    : stellarRoll < 0.925 ? StellarType.RedGiant
-                    : stellarRoll < 0.95 ? StellarType.WhiteDwarf
-                    : stellarRoll < 0.975 ? StellarType.Neutron
-                    : stellarRoll < 0.995 ? StellarType.Protostar
-                    : StellarType.BlueGiant;
+                StellarType type = stellarTypes[i];
                 var star = AddStar(center, i, GenerateStarName(), type);
                 int planetCount = rng.Next(2, 6);
+                // Most blue giants have no planets; one in four has gas giants only, on inner orbits.
+                bool blueGiant = type == StellarType.BlueGiant;
+                if (blueGiant) planetCount = stellarRng.Next(4) == 0 ? stellarRng.Next(1, 3) : 0;
                 for (int p = 0; p < planetCount; p++)
                 {
-                    bool giant = type != StellarType.Protostar && p >= Mathf.Max(1, planetCount - 2);
+                    bool giant = blueGiant || (type != StellarType.Protostar && p >= Mathf.Max(1, planetCount - 2));
                     float orbit = (1100f + p * 750f) * 5f;
                     float theta = RandomRange(0f, Mathf.PI * 2f);
                     var pos = center + new Vector3(Mathf.Cos(theta) * orbit, 0f, Mathf.Sin(theta) * orbit);
@@ -414,6 +407,34 @@ namespace UniCom.Prototype
                 }
             }
 
+        }
+
+        // Blue giants, neutron stars and protostars come in set numbers for the galaxy's size.
+        // Every other system is main sequence (M, K, G), a red giant or a white dwarf.
+        private StellarType[] ChooseStellarTypes(System.Random random)
+        {
+            var types = new StellarType[RequestedStarCount];
+            var open = new List<int>();
+            for (int i = 1; i < types.Length; i++)
+            {
+                double roll = random.NextDouble() * 0.95;
+                types[i] = roll < 0.55 ? StellarType.RedM
+                    : roll < 0.80 ? StellarType.OrangeK
+                    : roll < 0.90 ? StellarType.YellowG
+                    : roll < 0.925 ? StellarType.RedGiant
+                    : StellarType.WhiteDwarf;
+                open.Add(i);
+            }
+            int fewest = RequestedStarCount > 250 ? 2 : 1;
+            int most = RequestedStarCount > 250 ? 4 : RequestedStarCount > 100 ? 2 : 1;
+            foreach (var rare in new[] { StellarType.BlueGiant, StellarType.Neutron, StellarType.Protostar })
+                for (int count = random.Next(fewest, most + 1); count > 0 && open.Count > 0; count--)
+                {
+                    int pick = random.Next(open.Count);
+                    types[open[pick]] = rare;
+                    open.RemoveAt(pick);
+                }
+            return types;
         }
 
         private JumpNetworkPrototype colonyNetwork;
