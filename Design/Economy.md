@@ -15,7 +15,7 @@ Sources: CommodityMarket.cs, ShipMarket.cs, StationContacts.cs, WorldTraffic.cs.
 **IMPLEMENTED 2026-12-02 (source):** Station robbery awards shipboard credits scaled by Standing, parent colony level and Authority; theft removes actual sell-order stock and transfers it within free cargo capacity. Stolen units have zero acquisition cost and a five-minute source-system flag, subject to local customs and sale restrictions. Separate per-station five-minute cooldowns and detected/undetected outcomes. Whispers exposes genuine black-market order and valuable civilian cargo leads. See CrimeAndLaw.md for tuning and limitations.
 
 ## Pharmaceuticals (#49)
-**APPROVED / IMPLEMENTED; owner playtested:** the primary export of Research Outposts, reference price 75 ₵/m³ with the usual variation. Other stations get buy orders through the normal market rules. It is added after the existing commodity ids; saves identify commodities by name. NPC haulers leaving a Research Outpost carry it. Markets already saved gain it at their next refresh. It has no artwork yet and uses the Research Outpost icon.
+**APPROVED / IMPLEMENTED; owner playtested:** the primary export of Research Outposts, reference price 200 ₵/m³ (75 before 2026-12-08; all prices in [EconomyNumbers](EconomyNumbers.md)) with the usual variation. Other stations get buy orders through the normal market rules. It is added after the existing commodity ids; saves identify commodities by name. NPC haulers leaving a Research Outpost carry it. Markets already saved gain it at their next refresh. It has no artwork yet and uses the Research Outpost icon.
 
 ## Payment source (#43)
 **APPROVED / IMPLEMENTED (source), owner playtested:** deposits and withdrawals stay at Commercial Hubs, and all earnings are paid into the ship. The player chooses a **Payment Source**, **CGB Balance** or **Wallet** (shipboard credits), with a selector on the Market page (Commodities, Consumables and Ships tabs) and in the Hangar (Maintenance, Upgrades and Modules). They are one setting, saved with the pilot, and apply to every station purchase. The chosen source pays first and the other automatically covers any shortfall (owner). Available Credits shows what can be spent, both together at lawful stations, and purchase screens show how much comes from each. Pirate Havens use the Wallet only. Owner revision after playtest (2026-12-05), superseding a fixed order of shipboard funds first. Contact bribes always use the Wallet (owner). Implementation choice, awaiting owner review: new games, and saves made before this, start on Wallet.
@@ -37,7 +37,7 @@ Pirate Havens have a fixed Level 3 economy, not derived from a colony: Outlaws h
 - Code: EarningsLedger.cs (figures) and EarningsPanel.cs (timing, saving, window). Every new way of gaining or paying credits must record it.
 
 ## Living economy direction (not built)
-Staged build plan (PROPOSED): [EconomyPlan](EconomyPlan.md).
+Staged build plan (PROPOSED): [EconomyPlan](EconomyPlan.md). Production and use, with the owner's station inputs and outputs and proposed numbers: [EconomyNumbers](EconomyNumbers.md).
 
 **APPROVED (owner, 2026-12-07).** Everything above describes the current scripted market, which this direction will replace once designed and built.
 - Goal: real supply chains, in which goods are produced, consumed and carried.

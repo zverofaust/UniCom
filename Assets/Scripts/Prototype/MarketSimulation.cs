@@ -14,7 +14,8 @@ namespace UniCom.Prototype
     public sealed partial class CommodityMarket
     {
         public static readonly string[] Names={"Raw Materials","Volatiles","Manufactured Goods","Provisions","Fuel","Advanced Components","Black Market Goods","Pharmaceuticals"};
-        private static readonly int[] Values={10,15,50,20,30,100,200,75};
+        // Reference prices per m³, in Names order. See Design/EconomyNumbers.md.
+        private static readonly int[] Values={5,20,60,20,15,300,200,200};
         public static int ReferencePrice(Commodity commodity)=>Values[(int)commodity];
         // A new order's price is its reference price, times the side's factor, times a roll
         // between the least and the least plus the spread.

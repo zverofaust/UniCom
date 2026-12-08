@@ -1,17 +1,78 @@
+using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
+using Archetype = UniCom.Prototype.GalaxyChunkPrototype.StationArchetype;
 
 namespace UniCom.Prototype
 {
-    // The game's side of the living economy: the developer report window.
-    // Economy rules belong in separate files with no screen code. See Design/EconomyPlan.md.
+    // The game's side of the living economy: building it from the galaxy, and the developer
+    // report window. Economy rules belong in EconomySimulation.cs. See Design/EconomyPlan.md.
     public sealed partial class SpaceMovementPrototype
     {
         private bool economyReportVisible;
+        private EconomySimulation economy;
+        private GalaxyChunkPrototype economyGalaxy;
+        // Time added by the report's fast-forward buttons. It affects only the economy.
+        private double economyFastForward;
+        private Vector2 economyScroll;
+        private string economyText="";
+        private long economyTextCycle=-1;
+
+        // Brought up to date only when read, so it costs nothing while the report is closed.
+        private EconomySimulation CurrentEconomy()
+        {
+            if(galaxy==null)return null;
+            if(economy==null||economyGalaxy!=galaxy)
+            {
+                economyGalaxy=galaxy;
+                economyFastForward=0;
+                economyTextCycle=-1;
+                economy=new EconomySimulation(galaxy.GalaxySeed,EconomyColonies());
+            }
+            economy.AdvanceTo(marketTime+economyFastForward);
+            return economy;
+        }
+
+        private List<EconomyColony> EconomyColonies()
+        {
+            var industries=new Dictionary<GalaxyChunkPrototype.Body,EconomyIndustry>();
+            foreach(var body in galaxy.Bodies)
+                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station&&body.Parent!=null&&IndustryOf(body.StationType)!=EconomyIndustry.None)
+                    industries[body.Parent]=IndustryOf(body.StationType);
+            var colonies=new List<EconomyColony>();
+            foreach(var body in galaxy.Bodies)
+            {
+                bool world=body.Kind==GalaxyChunkPrototype.BodyKind.RockyPlanet||body.Kind==GalaxyChunkPrototype.BodyKind.Moon;
+                if(!world||body.ColonyLevel<=0)continue;
+                industries.TryGetValue(body,out EconomyIndustry industry);
+                colonies.Add(new EconomyColony{Name=body.Name,Level=body.ColonyLevel,PlanetClass=body.PlanetClass,Industry=industry});
+            }
+            return colonies;
+        }
+
+        // Hubs and generic stations have only their colony's own needs. Unity Stardock, the one
+        // Terminus Station, also supplies UniCom.
+        private static EconomyIndustry IndustryOf(Archetype type)
+        {
+            switch(type)
+            {
+                case Archetype.MiningStation:return EconomyIndustry.Mining;
+                case Archetype.VolatileExtractionPlant:return EconomyIndustry.VolatileExtraction;
+                case Archetype.ManufacturingFacility:return EconomyIndustry.Manufacturing;
+                case Archetype.HighTechManufacturingFacility:return EconomyIndustry.HighTech;
+                case Archetype.FuelRefinery:return EconomyIndustry.FuelRefinery;
+                case Archetype.AgriculturalStation:return EconomyIndustry.Agriculture;
+                case Archetype.ResearchOutpost:return EconomyIndustry.Research;
+                case Archetype.Shipyard:return EconomyIndustry.Shipyard;
+                case Archetype.TerminusStation:return EconomyIndustry.UniCom;
+                default:return EconomyIndustry.None;
+            }
+        }
 
         private Rect EconomyReportRect()
         {
-            const float width=460f;
-            const float height=200f;
+            float width=Mathf.Min(640f,Screen.width-8f);
+            float height=Mathf.Min(560f,Screen.height-8f);
             return new Rect(Mathf.Max(4f,(Screen.width-width)*.5f),Mathf.Max(4f,(Screen.height-height)*.5f),width,height);
         }
 
@@ -23,10 +84,131 @@ namespace UniCom.Prototype
             GUI.Box(panel,"ECONOMY REPORT");
             float x=panel.x+10f;
             float width=panel.width-20f;
-            GUI.Label(new Rect(x,panel.y+32f,width,20f),galaxy==null?"Galaxy: none yet":"Galaxy: "+galaxy.Stars.Count+" systems");
-            GUI.Label(new Rect(x,panel.y+68f,width,20f),"Nothing is simulated yet. The current market is in use.");
+            EconomySimulation current=CurrentEconomy();
+            if(current==null)
+                GUI.Label(new Rect(x,panel.y+32f,width,20f),"Galaxy: none yet");
+            else
+            {
+                if(economyTextCycle!=current.Cycles)
+                {
+                    economyTextCycle=current.Cycles;
+                    economyText=EconomyReportText(current);
+                }
+                var style=new GUIStyle(GUI.skin.label){fontSize=12,wordWrap=true};
+                var view=new Rect(x,panel.y+28f,width,panel.height-150f);
+                if(GUI.Button(new Rect(x,panel.yMax-116f,width,26f),"Save report to file"))SaveEconomyReport();
+                GUI.Label(new Rect(x,panel.yMax-90f,width,22f),economySavedNote,new GUIStyle(GUI.skin.label){fontSize=10});
+                float textWidth=width-20f;
+                float textHeight=style.CalcHeight(new GUIContent(economyText),textWidth);
+                economyScroll=GUI.BeginScrollView(view,economyScroll,new Rect(0,0,textWidth,textHeight));
+                GUI.Label(new Rect(0,0,textWidth,textHeight),economyText,style);
+                GUI.EndScrollView();
+                float half=(width-6f)*.5f;
+                if(GUI.Button(new Rect(x,panel.yMax-66f,half,26f),"Fast-forward 1 hour"))economyFastForward+=3600;
+                if(GUI.Button(new Rect(x+half+6f,panel.yMax-66f,half,26f),"Fast-forward 10 hours"))economyFastForward+=36000;
+            }
             if(GUI.Button(new Rect(x,panel.yMax-34f,width,26f),"Close"))economyReportVisible=false;
-            if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
+            if((Event.current.isMouse||Event.current.type==EventType.ScrollWheel)&&panel.Contains(Event.current.mousePosition))Event.current.Use();
+        }
+
+        private string EconomyReportText(EconomySimulation current)
+        {
+            var text=new StringBuilder();
+            var levels=new int[6];
+            foreach(var colony in current.Colonies)levels[Mathf.Clamp(colony.Level,0,5)]++;
+            text.Append("Galaxy: ").Append(galaxy.Stars.Count).Append(" systems. Economy time: ")
+                .Append((current.Cycles*EconomySimulation.CycleSeconds/3600d).ToString("0.0")).Append(" hours (")
+                .Append(current.Cycles).Append(" cycles).\n");
+            text.Append("Colonies: ").Append(current.Colonies.Count);
+            for(int level=1;level<=5;level++)text.Append(" | L").Append(level).Append(": ").Append(levels[level]);
+            text.Append("\nRuns unseen: the current market is still the one in use, and nothing is carried yet.\n");
+
+            text.Append("\nINDUSTRIES (count | running now | stopped | output stored)\n");
+            for(int type=1;type<=(int)EconomyIndustry.UniCom;type++)
+            {
+                var industry=(EconomyIndustry)type;
+                int count=0,stopped=0;
+                double running=0,stored=0,work=0;
+                foreach(var colony in current.Colonies)
+                {
+                    if(colony.Industry!=industry)continue;
+                    count++;
+                    running+=colony.Operating;
+                    if(colony.Operating<.01)stopped++;
+                    stored+=colony.OutputStock;
+                    work+=colony.ShipWork;
+                }
+                text.Append(industry).Append(": ").Append(count);
+                if(count>0)
+                {
+                    text.Append(" | ").Append((100*running/count).ToString("0")).Append("% | ").Append(stopped);
+                    if(EconomySimulation.Produces(industry))text.Append(" | ").Append(stored.ToString("N0")).Append(" m³");
+                    else text.Append(" | ship work ").Append(work.ToString("N0"));
+                }
+                text.Append('\n');
+            }
+
+            text.Append("\nCOLONY GOODS (use per cycle | short | surplus | critical)\n");
+            for(int g=0;g<EconomySimulation.Goods;g++)
+            {
+                var good=(EconomyGood)g;
+                int shortCount=0,surplus=0,critical=0;
+                double use=0;
+                foreach(var colony in current.Colonies)
+                {
+                    use+=colony.BaseUse(good);
+                    if(colony.Short(good))shortCount++;
+                    if(colony.Surplus(good))surplus++;
+                    if(colony.Critical(good))critical++;
+                }
+                float total=Mathf.Max(1,current.Colonies.Count);
+                text.Append(EconomyGoodName(good)).Append(": ").Append(use.ToString("N0")).Append(" m³ | ")
+                    .Append((100*shortCount/total).ToString("0")).Append("% | ")
+                    .Append((100*surplus/total).ToString("0")).Append("% | ")
+                    .Append(critical).Append(" colonies\n");
+            }
+
+            text.Append("\nFOOD BY WORLD (colonies | grows | to import (+) or sell (-) per cycle)\n");
+            foreach(char planetClass in "OMLKHD")
+            {
+                int count=0;
+                double gap=0;
+                foreach(var colony in current.Colonies)
+                {
+                    if(colony.PlanetClass!=planetClass)continue;
+                    count++;
+                    gap+=(1-EconomySimulation.FoodCover(planetClass))*colony.BaseUse(EconomyGood.Provisions);
+                }
+                text.Append("Class ").Append(planetClass).Append(": ").Append(count).Append(" | ")
+                    .Append((100*EconomySimulation.FoodCover(planetClass)).ToString("0")).Append("% | ")
+                    .Append(gap.ToString("N0")).Append(" m³\n");
+            }
+
+            text.Append("\nSOME CRITICAL SHORTAGES\n");
+            int listed=0;
+            foreach(var colony in current.Colonies)
+            {
+                for(int g=0;g<EconomySimulation.Goods&&listed<12;g++)
+                {
+                    var good=(EconomyGood)g;
+                    if(!colony.Critical(good))continue;
+                    listed++;
+                    text.Append(colony.Name).Append(" (L").Append(colony.Level).Append(", class ").Append(colony.PlanetClass)
+                        .Append("): ").Append(EconomyGoodName(good)).Append('\n');
+                }
+            }
+            if(listed==0)text.Append("None.\n");
+            return text.ToString();
+        }
+
+        private static string EconomyGoodName(EconomyGood good)
+        {
+            // The economy leaves out Black Market Goods, so its order differs from the market's.
+            switch(good)
+            {
+                case EconomyGood.Pharmaceuticals:return CommodityMarket.Names[(int)WorldTraffic.Commodity.Pharmaceuticals];
+                default:return CommodityMarket.Names[(int)good];
+            }
         }
     }
 }
