@@ -26,9 +26,9 @@
 ## Stages
 | Stage | What gets built | What the owner checks in Unity | Decide first |
 |---|---|---|---|
-| 0. Groundwork | Developer switch, empty Economy Report window | Game plays as before | Galaxy sizes to support |
+| 0. Groundwork | Developer switch, empty Economy Report window | Game plays as before | Galaxy sizes to support (decided: 100, 250 and 500; default 250) |
 | 1. Production and use | Each colony produces, stores and needs goods, running unseen beside the current market. A developer fast-forward | Report matches colony types and levels; shortages appear, since nothing is carried yet | Needs of every colony by level; what each type, generic stations and Unity make and use; whether Black Market Goods are included |
-| 2. Carriers | NPC freighters, transports and merchants as records, not flying ships; Hubs; shipyards replacing losses | Fast-forward many hours: mild shortfall, no galaxy-wide collapse. Frame rate at 100, 500 and 1000 systems | Carrier channels and sizes; emergency shipbuilding |
+| 2. Carriers | NPC freighters, transports and merchants as records, not flying ships; Hubs; shipyards replacing losses | Fast-forward many hours: mild shortfall, no galaxy-wide collapse. Frame rate at 100, 250 and 500 systems | Carrier channels and sizes; emergency shipbuilding |
 | 3. Saving | The whole economy is saved and resumed | Quit and Continue: the report is unchanged. Save time and file size | Whether the economy pauses while the game is closed (cooldowns and deadlines do) |
 | 4. Player market | With the switch on, station orders and prices come from real stock; buying, selling and theft change it | Trade a station dry and watch it recover; receivers, Market Leads, procurement and theft still work | How price follows stock; how much a station sells or buys at once |
 | 5. Work from real shortages | Job Board delivery and procurement jobs come from actual needs; then Charters | Jobs point at real shortages; delivering relieves them | Contract pay; Charter deposits and requirements |
@@ -39,7 +39,7 @@
 The current market is removed only after stage 7 passes, and the branch is then ready to merge.
 
 ## Main risks
-- **Speed.** The viewer was run at 100 and 250 systems and outside Unity. 500 (the default) and 1000 are untested. Stage 2 is where to find out, before anything depends on it.
+- **Speed.** The viewer was run at 100 and 250 systems and outside Unity. 500, the largest size offered, is untested. Stage 2 is where to find out, before anything depends on it.
 - **Stability.** The viewer is a simplification; its results must be repeated by the game's own code in stage 2.
 - **Reach.** Stage 4 touches every feature that reads markets.
 - **Existing saves** will not carry a living economy; the owner has left save compatibility until near release.

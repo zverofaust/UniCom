@@ -136,8 +136,8 @@ namespace UniCom.Prototype
             }
             return clean.ToString();
         }
-        private int galaxyStarCount = 500;
-        private static readonly int[] GalaxyStarPresets = { 100, 500, 1000 };
+        private int galaxyStarCount = 250;
+        private static readonly int[] GalaxyStarPresets = { 100, 250, 500 };
         private string galaxySeedError = "";
         private void RandomizeGalaxySeed()
         {
