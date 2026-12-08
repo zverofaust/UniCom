@@ -260,14 +260,5 @@ namespace UniCom.Prototype
             // Replan from the actual receiving system, including newly discovered links.
             PlanGalacticRoute(galacticDestination);
         }
-
-        private static string FormatGalacticEta(float seconds)
-        {
-            if (float.IsInfinity(seconds)) return "NO ROUTE";
-            int total = Mathf.CeilToInt(seconds);
-            return (total / 3600).ToString("00") + ":" +
-                ((total / 60) % 60).ToString("00") + ":" +
-                (total % 60).ToString("00");
-        }
     }
 }

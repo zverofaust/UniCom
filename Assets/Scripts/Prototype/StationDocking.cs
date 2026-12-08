@@ -21,7 +21,6 @@ namespace UniCom.Prototype
         // Expose these for future combat and standing systems. Docking itself
         // does not implement invulnerability or a reputation simulation.
         public bool IsDocked => dockedStation != null;
-        public bool IsProtectedByStation => IsDocked;
         public GalaxyChunkPrototype.Body DockedStation => dockedStation;
         // Standing is stored in integer hundredths (-1000 to +1000). Legacy field names retained.
         private int federationStandingTenths;

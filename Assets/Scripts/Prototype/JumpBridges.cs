@@ -16,7 +16,6 @@ namespace UniCom.Prototype
         private float jumpTransitTimer;
         private GalaxyChunkPrototype.Body jumpTransitDestination;
         private Vector3 jumpTransitHeading;
-        private Transform jumpTransitEffect;
 
         private void CreateJumpBridges()
         {

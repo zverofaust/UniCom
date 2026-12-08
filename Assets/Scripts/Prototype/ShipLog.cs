@@ -36,11 +36,10 @@ namespace UniCom.Prototype
         private readonly ShipLog shipLog=new ShipLog();
         private Vector2? shipLogPosition;
         private Vector2 shipLogSize=new Vector2(480,220),shipLogScroll;
-        private bool shipLogMinimized,shipLogResizing,shipLogFollow=true;
+        private bool shipLogResizing,shipLogFollow=true;
         private int shipLogRevision=-1;
         private readonly bool[] shipLogFilters={true,true,true,true,true,true};
         private static readonly string[] shipLogFilterNames={"Navigation","Systems","Commerce","Intelligence","Warnings","Communications"};
-        private Vector2 shipLogResizeStart,shipLogResizeSize;
         private void Log(ShipLog.Category category,string message)=>shipLog.Add(marketTime,category,message);
         private void ResetShipLog()
         {
@@ -53,7 +52,6 @@ namespace UniCom.Prototype
             float w=Mathf.Min(shipLogSize.x,Screen.width),h=Mathf.Min(shipLogSize.y,Screen.height);
             return FloatingRect(shipLogPosition,new Rect(14,Mathf.Max(0,Screen.height-286-h),w,h));
         }
-        private bool OverShipLog(Vector2 point)=>galaxyStarted&&(WindowVisible(6)||UnifiedFlight)&&(shipLogResizing||draggingPanel==6||ShipLogRect().Contains(point));
         private static Color LogColor(ShipLog.Category kind)
         {
             switch(kind)
@@ -166,11 +164,6 @@ namespace UniCom.Prototype
                 else DrawHudTooltip(anchor,shipLogFilterNames[hoveredFilter]);
             }
             if(e.type==EventType.ScrollWheel&&panel.Contains(e.mousePosition))e.Use();
-        }
-        private void ScanSelectedCargo()
-        {
-            if(!moduleStates.TryGetValue("cargo_scanner",out var scanner)||!ModuleConditions("cargo_scanner",scanner)||!ModuleTargetInRange("cargo_scanner"))return;
-            ReportCargoScan(selectedNpc);
         }
         private void ReportCargoScan(WorldTraffic.Npc npc)
         {

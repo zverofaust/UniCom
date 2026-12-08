@@ -208,11 +208,8 @@ namespace UniCom.Prototype
         // Red at 0, through yellow, to green at 1. Shared by the bars and the prices.
         private static Color FeedGradient(float t)
         {
-            var low=new Color(.95f,.25f,.2f);
-            var middle=new Color(1f,.85f,.15f);
-            var high=new Color(.2f,.95f,.3f);
             t=Mathf.Clamp01(t);
-            return t<.5f?Color.Lerp(low,middle,t*2f):Color.Lerp(middle,high,t*2f-1f);
+            return t<.5f?Color.Lerp(FeedLowColour,FeedMiddleColour,t*2f):Color.Lerp(FeedMiddleColour,FeedHighColour,t*2f-1f);
         }
 
         // A grey bar that fills from the bottom with the colour for its volume.

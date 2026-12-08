@@ -46,7 +46,6 @@ namespace UniCom.Prototype
         private SecurityIncident playerIncident;
         public int PlayerWantedLevel=>playerIncident!=null&&InJurisdiction(playerIncident,trafficObserver)?playerIncident.Level:0;
         public int PlayerAlertLevel=>playerIncident==null?0:playerIncident.Level;
-        public int PlayerCriminalSeverityPoints=>playerIncident==null?0:playerIncident.CriminalSeverityPoints;
         public int PlayerAlertSystem=>playerIncident==null?-1:playerIncident.System;
         public int PlayerAlertSector=>playerIncident==null?-1:playerIncident.Sector;
         public string PlayerAlertQuadrant=>playerIncident==null?"":playerIncident.Quadrant;

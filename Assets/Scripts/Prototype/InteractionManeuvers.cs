@@ -47,7 +47,6 @@ namespace UniCom.Prototype
             velocity=(next-ship.position)/Mathf.Max(.0001f,dt);
             ship.position=next;
             appliedForwardThrust=t<.5f ? 1f : -1f;
-            appliedLateralThrust=0f;
             appliedConventionalThrust=t<1f;
             if(t<1f)return false;
             velocity=Vector3.zero;

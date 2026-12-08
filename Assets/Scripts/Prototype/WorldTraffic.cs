@@ -182,8 +182,6 @@ namespace UniCom.Prototype
             internal float InspectionUntil,InspectionReady;
             internal bool TestEnemy, TestAggressive;
             internal bool NeverRetreat;
-            internal float TestManeuverUntil;
-            internal int TestManeuver, TestOrbitSign=1;
             public GalaxyChunkPrototype.Body Home, Destination;
             public enum Allegiance { Civilian, UniCom, Pirate, Bandit }
             public Allegiance Affiliation = Allegiance.Civilian;
@@ -402,7 +400,6 @@ namespace UniCom.Prototype
         private const float SystemGraceSeconds = 120f;
         private readonly Dictionary<int, float> activeUntil = new Dictionary<int, float>();
         private readonly List<int> expiredSystems = new List<int>();
-        public int ActiveSystemCount => activeUntil.Count;
         public bool IsSystemActive(int system) => activeUntil.ContainsKey(system);
         private readonly IReadOnlyDictionary<GalaxyChunkPrototype.Body, GalaxyChunkPrototype.Body> bridgePairs;
         public bool IsPersistent(Npc npc)
@@ -418,10 +415,6 @@ namespace UniCom.Prototype
             if (npc == null || npc.Retired || seconds <= 0f || npc.Authority == Organization.PACE || npc.Authority == Organization.ComSec) return;
             int index = (int)reason;
             npc.PersistenceUntil[index] = Mathf.Max(npc.PersistenceUntil[index], simulationTime + seconds);
-        }
-        public void Release(Npc npc, PersistenceReason reason)
-        {
-            if (npc != null) npc.PersistenceUntil[(int)reason] = 0f;
         }
         private readonly List<Sprite> catalog = new List<Sprite>();
         private readonly List<Sprite> authorityCatalog = new List<Sprite>();
@@ -781,12 +774,6 @@ namespace UniCom.Prototype
             float speed = float.PositiveInfinity;
             foreach (var npc in fleet.Members) speed = Mathf.Min(speed,npc.Definition.rdInSystemSpeed*npc.DriveFactor);
             return Mathf.Max(1f,speed);
-        }
-        private float FleetMultiplier(NavalFleet fleet)
-        {
-            float multiplier = float.PositiveInfinity;
-            foreach (var npc in fleet.Members) multiplier = Mathf.Min(multiplier,npc.Definition.rdInterstellarMultiplier);
-            return Mathf.Max(1f,multiplier);
         }
         private void ContinueFleetCourse(Npc n,float dt)
         {

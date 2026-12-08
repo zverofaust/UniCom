@@ -14,14 +14,6 @@ namespace UniCom.Prototype
             activeShipDefinition = definition;
             ApplyShipDefinition(definition);
         }
-        public void SetCargoMass(float mass)
-        {
-            if (activeShipDefinition == null) return;
-            activeShipDefinition.cargoMass = Mathf.Max(0f, mass);
-            ApplyShipDefinition(activeShipDefinition);
-        }
-        public float ShipSpeed => velocity.magnitude;
-        public float ShipMass => currentShipMass;
         private void ApplyShipDefinition(ShipDefinition definition)
         {
             if (definition == null) return;
@@ -234,7 +226,6 @@ namespace UniCom.Prototype
         private float rotationInput;
         private bool brakeInput;
         private float appliedForwardThrust;
-        private float appliedLateralThrust;
         private bool appliedConventionalThrust;
         private bool relativisticDriveEngaged;
         private bool relativisticDriveCharging;
@@ -288,59 +279,6 @@ namespace UniCom.Prototype
                 }
             }
         }
-
-        private void CreateStarfield()
-        {
-            // A fixed, deterministic scattering of small ground-plane dots provides
-            // visual parallax as the camera follows the ship. One mesh, one material.
-            const int dotCount = 12000;
-            float fieldHalfExtent = galaxy.Bounds.width * 0.485f;
-            var random = new System.Random(20261114);
-            var vertices = new Vector3[dotCount * 4];
-            var triangles = new int[dotCount * 6];
-            var colors = new Color[dotCount * 4];
-
-            for (int i = 0; i < dotCount; i++)
-            {
-                float x = (float)(random.NextDouble() * 2.0 - 1.0) * fieldHalfExtent;
-                float z = (float)(random.NextDouble() * 2.0 - 1.0) * fieldHalfExtent;
-                float halfSize = Mathf.Lerp(0.12f, 0.38f, (float)random.NextDouble());
-                float brightness = Mathf.Lerp(0.20f, 0.48f, (float)random.NextDouble());
-                var color = new Color(brightness * 0.78f, brightness * 0.90f, brightness, 1f);
-                int v = i * 4;
-                int t = i * 6;
-                vertices[v] = new Vector3(x - halfSize, 0.005f, z - halfSize);
-                vertices[v + 1] = new Vector3(x - halfSize, 0.005f, z + halfSize);
-                vertices[v + 2] = new Vector3(x + halfSize, 0.005f, z + halfSize);
-                vertices[v + 3] = new Vector3(x + halfSize, 0.005f, z - halfSize);
-                triangles[t] = v;
-                triangles[t + 1] = v + 1;
-                triangles[t + 2] = v + 2;
-                triangles[t + 3] = v;
-                triangles[t + 4] = v + 2;
-                triangles[t + 5] = v + 3;
-                for (int j = 0; j < 4; j++) colors[v + j] = color;
-            }
-
-            var mesh = new Mesh { name = "Sparse starfield dots" };
-            mesh.vertices = vertices;
-            mesh.triangles = triangles;
-            mesh.colors = colors;
-            mesh.RecalculateBounds();
-
-            var starfield = new GameObject("Sparse starfield");
-            starfield.transform.SetParent(transform);
-            starfield.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = starfield.AddComponent<MeshRenderer>();
-            var shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
-            var material = new Material(shader);
-            material.SetColor("_BaseColor", Color.white);
-            material.EnableKeyword("_VERTEX_COLOR");
-            renderer.sharedMaterial = material;
-        }
-
-
 
         private bool freecamActive;
         private Vector3 freecamPosition;
@@ -590,7 +528,6 @@ namespace UniCom.Prototype
             // Snapshot the actual physics-step commands before Update reads the
             // keyboard again. Visuals must reflect autopilot thrust, not input polling.
             appliedForwardThrust = forwardInput;
-            appliedLateralThrust = lateralInput;
             appliedConventionalThrust = !brakeInput;
             // Translation and assisted braking always use the hull axes, even
             // while RMB turns the ship toward the mouse.
@@ -696,12 +633,6 @@ namespace UniCom.Prototype
             // off its existing velocity to a controlled sublight deceleration.
             relativisticDecelerating = (wasEngaged||relativisticDecelerating) && velocity.magnitude > maxSpeed;
             // Cancelling a spool retains the current conventional-flight velocity.
-        }
-
-        private bool HasManualTranslationInput()
-        {
-            return Mathf.Abs(forwardInput) > 0.01f || Mathf.Abs(lateralInput) > 0.01f ||
-                brakeInput;
         }
 
         private bool HasManualMovementInput()

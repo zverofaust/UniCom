@@ -194,17 +194,6 @@ namespace UniCom.Prototype
             float side = Mathf.Max(40f, Mathf.Min(right - left, panel.height - 101f));
             return new Rect(right - side, panel.y + 39f + (panel.height - 101f - side) * 0.5f, side, side);
         }
-        private Rect ExpandedMapViewport(Rect panel, float footerHeight)
-        {
-            // Reserve the rightmost quarter of the panel for future object details.
-            float leftWidth = panel.width * 0.75f;
-            float availableWidth = Mathf.Max(60f, leftWidth - 54f);
-            float availableHeight = Mathf.Max(60f, panel.height - footerHeight - 46f);
-            float side = Mathf.Min(availableWidth, availableHeight);
-            return new Rect(panel.x + 20f + (availableWidth - side) * 0.5f,
-                panel.y + 39f + (availableHeight - side) * 0.5f, side, side);
-        }
-
         private string WantedCountdown(){
             int seconds=worldTraffic==null?0:worldTraffic.PlayerAlertSeconds;
             return (seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
@@ -259,7 +248,6 @@ namespace UniCom.Prototype
             return (ship.position-galaxy.Stars[i].Position).sqrMagnitude<=Mathf.Pow(galaxy.SystemRadius(i),2)?i:-1;
         }
         private Vector2? cargoInventoryPosition;
-        private bool cargoInventoryMinimized;
         private bool CargoInventoryVisible => galaxyStarted && transactionOrder==null && shipPurchase==null;
         private Rect CargoInventoryRect()
         {

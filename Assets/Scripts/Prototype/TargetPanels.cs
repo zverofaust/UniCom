@@ -37,9 +37,6 @@ namespace UniCom.Prototype
         }
 
         private bool HasSelectedObject => selectedRecoverable != null || selectedNpc != null || selectedNavigationBody != null;
-        private bool selectedObjectMinimized;
-        private string SelectedObjectName => selectedNpc != null ? selectedNpc.Definition.displayName + "-class" :
-            selectedNavigationBody != null ? ChartedObjectName(selectedNavigationBody) : "No object selected";
         private Rect SelectedObjectPanelRect()
         {
             if(UnifiedFlight)return CompactSelectedRect();

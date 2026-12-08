@@ -117,22 +117,6 @@ namespace UniCom.Prototype
             }
         }
 
-        private float ClearDriveDistance(Npc npc, float remaining)
-        {
-            float length = Vector3.Distance(npc.A, npc.B);
-            float progress = npc.Returning ? remaining : length - remaining;
-            float clear = remaining;
-            foreach (var interval in npc.GravityIntervals)
-            {
-                if (progress >= interval.x && progress <= interval.y) return 0f;
-                if (!npc.Returning && interval.x > progress)
-                    clear = Mathf.Min(clear, interval.x - progress);
-                else if (npc.Returning && interval.y < progress)
-                    clear = Mathf.Min(clear, progress - interval.y);
-            }
-            return clear;
-        }
-
         private ShipDefinition flightReference;
 
         private Vector3 AvoidTraffic(Npc n,Vector3 desired)

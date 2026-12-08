@@ -179,15 +179,6 @@ namespace UniCom.Prototype
             RetargetAutopilot();
         }
 
-        private bool AutopilotAligned()
-        {
-            if (!autopilotActive || navigationRoute.Count == 0) return true;
-            Vector3 delta = navigationRoute[Mathf.Min(routeWaypointIndex, navigationRoute.Count - 1)] - ship.position;
-            return delta.sqrMagnitude < 1f ||
-                (Mathf.Abs(Vector3.SignedAngle(ship.forward, delta, Vector3.up)) < 2f &&
-                 Mathf.Abs(angularVelocity) < 1f);
-        }
-
         private bool AutopilotAlignedForFtl()
         {
             if (navigationRoute.Count == 0 || ship == null) return false;

@@ -14,7 +14,6 @@ namespace UniCom.Prototype
         public string displayName = "Cherub";
         public string sprite = "ship_shuttle_cherub";
         public float mass = 50f;
-        public float cargoMass = 0f;
         public float hull = 100f;
         public float shields = 50f;
         public float shieldRegenRate = 5f;
@@ -87,7 +86,7 @@ namespace UniCom.Prototype
         public int[] upgradeSteps = new int[5];
         public long upgradeInvestment;
         public float sublightUpgradeFactor=1f;
-        public float CurrentMass => Mathf.Max(0.1f, mass + cargoMass);
+        public float CurrentMass => Mathf.Max(0.1f, mass);
 
         public static ShipDefinition Resolve(string id)
         {

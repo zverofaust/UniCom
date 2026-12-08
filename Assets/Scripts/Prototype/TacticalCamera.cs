@@ -18,8 +18,6 @@ namespace UniCom.Prototype
         private const float UnrestrictedMaximumZoom = 2000f;
         private const float UnrestrictedZoomFactor = 1.35f;
         private bool unrestrictedCamera;
-        private readonly MeshRenderer[] arcSectors = new MeshRenderer[4];
-        private Material[] arcMaterials;
         private Vector2 combatCameraPan;
         private int combatCameraFrame = -1;
         // Fractions of the unobstructed viewport half-extents. The ship remains
