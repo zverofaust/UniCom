@@ -25,10 +25,11 @@ namespace UniCom.EditorTools
         private void OnEnable()
         {
             minSize = new Vector2(850, 760);
-            sprites = Resources.LoadAll<Sprite>("Ships").Where(s => s.name.StartsWith("ship_")).OrderBy(s => s.name).ToArray();
+            ShipCatalogue.Refresh();
+            sprites = ShipCatalogue.Sprites().OrderBy(s => s.name).ToArray();
             if (sprites.Length > 0) LoadShip(0);
         }
-        private static string ShipId(Sprite sprite) => ShipDefinition.Resolve(sprite.name.Substring(5)).id;
+        private static string ShipId(Sprite sprite) => ShipCatalogue.IdOf(sprite);
         private void LoadShip(int index)
         {
             shipIndex = index;
@@ -40,7 +41,7 @@ namespace UniCom.EditorTools
         }
         private void OnGUI()
         {
-            if (sprites.Length == 0) { EditorGUILayout.HelpBox("No ship sprites found in Resources/Ships.", MessageType.Warning); return; }
+            if (sprites.Length == 0) { EditorGUILayout.HelpBox("No ships found. Each needs a definition file in Resources/ShipDefs/classes and its image in Resources/Ships.", MessageType.Warning); return; }
             int next = EditorGUILayout.Popup("Ship class", shipIndex, sprites.Select(ShipId).ToArray());
             if (next != shipIndex && ConfirmSwitch()) LoadShip(next);
             fxMode=GUILayout.Toolbar(fxMode?1:0,new[]{"Weapons","Sprite FX"})==1;
@@ -315,14 +316,23 @@ namespace UniCom.EditorTools
         }
         private void Save()
         {
-            if(dirty){
-            config.orientationVersion = 1;
-            string dir="Assets/Resources/ShipArmaments";
-            Directory.CreateDirectory(dir);
-            File.WriteAllText(Path.Combine(dir,config.shipId+".json"),JsonUtility.ToJson(config,true));
+            if (dirty)
+            {
+                config.orientationVersion = 1;
+                SaveBlock(config.shipId, "armament", JsonUtility.ToJson(config, true));
             }
-            if(fxDirty){string fxDir="Assets/Resources/ShipSpriteFx"; Directory.CreateDirectory(fxDir); File.WriteAllText(Path.Combine(fxDir,fx.shipId+".json"),JsonUtility.ToJson(fx,true));}
-            AssetDatabase.Refresh(); dirty=false; fxDirty=false;
+            if (fxDirty) SaveBlock(fx.shipId, "spriteFx", JsonUtility.ToJson(fx, true));
+            AssetDatabase.Refresh();
+            dirty = false;
+            fxDirty = false;
+        }
+        // Writes one block into the ship's definition file and leaves everything else in it as it was.
+        private static void SaveBlock(string shipId, string key, string json)
+        {
+            string path = "Assets/Resources/" + ShipCatalogue.DefinitionFolder + "/" + shipId + ".json";
+            // The file's name already says which ship this is.
+            json = System.Text.RegularExpressions.Regex.Replace(json, "\\s*\"shipId\": \"[^\"]*\",", "");
+            File.WriteAllText(path, ShipFileText.WithBlock(File.ReadAllText(path), key, json));
         }
     }
 }

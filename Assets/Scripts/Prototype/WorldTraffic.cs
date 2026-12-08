@@ -446,24 +446,25 @@ namespace UniCom.Prototype
             nextWorldEvent=eventRandom.Next(35,76);
             root = new GameObject("World Traffic").transform;
             root.SetParent(parent, false);
-            var allSprites=Resources.LoadAll<Sprite>("Ships");
-            // Ignore case: the civilian Herakles file is capitalised, its UniCom variant is not.
-            var reserved=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // Both lists keep the catalogue's order, which seeded picks depend on.
+            var allSprites=ShipCatalogue.Sprites();
+            // A hull with a UniCom variant is kept out of ordinary civilian traffic.
+            var reserved=new HashSet<string>(StringComparer.Ordinal);
             foreach(var sprite in allSprites)
-                if(sprite.name.EndsWith("_unicom",StringComparison.Ordinal))
-                {
-                    authorityCatalog.Add(sprite);
-                    reserved.Add(sprite.name.Substring(0,sprite.name.Length-7));
-                }
+            {
+                string id=ShipCatalogue.IdOf(sprite);
+                if(!ShipCatalogue.IsUniCom(id))continue;
+                authorityCatalog.Add(sprite);
+                reserved.Add(ShipCatalogue.WithoutUniCom(id));
+            }
             foreach(var sprite in allSprites)
-                if(sprite.name!="ship_shuttle_cherub" && !reserved.Contains(sprite.name) && !sprite.name.EndsWith("_unicom",StringComparison.Ordinal) &&
-                    (sprite.name.StartsWith("ship_shuttle_") || sprite.name.StartsWith("ship_merchant_") ||
-                    sprite.name.StartsWith("ship_transport_") || sprite.name.StartsWith("ship_freighter_") ||
-                    sprite.name.StartsWith("ship_cutter_") || sprite.name.StartsWith("ship_corvette_") ||
-                    sprite.name.StartsWith("ship_frigate_") || sprite.name.StartsWith("ship_cruiser_")))
+            {
+                string id=ShipCatalogue.IdOf(sprite);
+                if(id=="shuttle_cherub"||ShipCatalogue.IsUniCom(id)||reserved.Contains(id))continue;
+                if(IsCommercialHull(sprite)||ShipCatalogue.IsType(sprite,"cutter")||ShipCatalogue.IsType(sprite,"corvette")||
+                    ShipCatalogue.IsType(sprite,"frigate")||ShipCatalogue.IsType(sprite,"cruiser"))
                     catalog.Add(sprite);
-            authorityCatalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
-            catalog.Sort((a,b) => string.CompareOrdinal(a.name,b.name));
+            }
             if (catalog.Count == 0) { Debug.LogWarning("UniCom traffic: no civilian sprites."); return; }
             foreach (var body in galaxy.Bodies)
             {
@@ -511,9 +512,9 @@ namespace UniCom.Prototype
             Debug.Log("UniCom traffic: population targets initialized for " + targets.Count + " port systems; ships generated on activation.");
         }
 
-        private static bool IsCommercialHull(string name)=>
-            name.StartsWith("ship_shuttle_") || name.StartsWith("ship_merchant_") ||
-            name.StartsWith("ship_transport_") || name.StartsWith("ship_freighter_");
+        private static bool IsCommercialHull(Sprite sprite)=>
+            ShipCatalogue.IsType(sprite,"shuttle") || ShipCatalogue.IsType(sprite,"merchant") ||
+            ShipCatalogue.IsType(sprite,"transport") || ShipCatalogue.IsType(sprite,"freighter");
 
         private bool SpawnJourney(int system, bool initial)
         {
@@ -521,13 +522,13 @@ namespace UniCom.Prototype
             if (local.Count == 0 || catalog.Count == 0) return false;
             // Commercial hulls remain the majority of civilian traffic.
             bool commercial=random.NextDouble()<.75;
-            var choices=catalog.FindAll(x=>IsCommercialHull(x.name)==commercial);
+            var choices=catalog.FindAll(x=>IsCommercialHull(x)==commercial);
             if(choices.Count==0)choices=catalog;
             // UniCom's government transport flies journeys alongside commercial traffic.
-            var government=commercial?authorityCatalog.Find(x=>x.name=="ship_transport_herakles_unicom"):null;
+            var government=commercial?authorityCatalog.Find(x=>ShipCatalogue.IdOf(x)=="transport_herakles_unicom"):null;
             if(government!=null)choices.Add(government);
             Sprite sprite=choices[random.Next(choices.Count)];
-            var def = ShipDefinition.Resolve(sprite.name.Substring(5));
+            var def = ShipDefinition.Resolve(ShipCatalogue.IdOf(sprite));
             var npc = new Npc { Definition = def, Sprite = sprite,
                 Role = (def.id=="corvette_swift"||def.id=="frigate_pilum"||def.id=="cruiser_odyssey"||def.id=="frigate_myrmidon") ? Role.Merchant :
                     def.shipType == "transport" || def.shipType == "freighter" ? Role.Hauler : Role.Civilian };
@@ -590,11 +591,11 @@ namespace UniCom.Prototype
         private Npc CreateNavalShip(string type, GalaxyChunkPrototype.Body site, int fleetId)
         {
             string prefix = type;
-            var choices = authorityCatalog.FindAll(x => x.name.StartsWith("ship_" + prefix + "_", StringComparison.Ordinal));
+            var choices = authorityCatalog.FindAll(x => ShipCatalogue.IsType(x, prefix));
             if (choices.Count == 0) { Debug.LogWarning("UCN missing hull: " + type); return null; }
             var sprite = choices[random.Next(choices.Count)];
             var npc = new Npc { Id = ++nextId, FleetId = fleetId, Home = site, Sprite = sprite,
-                Definition = ShipDefinition.Resolve(sprite.name.Substring(5)), Authority = Organization.Navy,
+                Definition = ShipDefinition.Resolve(ShipCatalogue.IdOf(sprite)), Authority = Organization.Navy,
                 Affiliation = Npc.Allegiance.UniCom, State = State.Transit, Duty = Assignment.Orbit };
             ships.Add(npc);
             return npc;
@@ -963,14 +964,14 @@ namespace UniCom.Prototype
         {
             string type = org == Organization.Navy ? (tier>=2 && random.NextDouble()<.35 ? "cruiser" : "frigate") : org == Organization.PACE ? (tier >= 2 && random.NextDouble() < 0.25 ? "corvette" : "corvette") :
                 (tier >= 2 && random.NextDouble() < 0.08 ? "cruiser" : tier >= 1 && random.NextDouble() < 0.35 ? "frigate" : random.Next(2) == 0 ? "corvette" : "corvette");
-            var choices = authorityCatalog.FindAll(x => x.name.StartsWith("ship_" + type + "_", StringComparison.Ordinal));
+            var choices = authorityCatalog.FindAll(x => ShipCatalogue.IsType(x, type));
             if (choices.Count == 0)
             {
                 Debug.LogWarning("UniCom authority: missing sprite for " + org + " " + type + " in " + galaxy.Stars[system].Name);
                 return;
             }
             Sprite sprite = choices[random.Next(choices.Count)];
-            var npc = new Npc { Id = ++nextId, Home = site, Definition = ShipDefinition.Resolve(sprite.name.Substring(5)),
+            var npc = new Npc { Id = ++nextId, Home = site, Definition = ShipDefinition.Resolve(ShipCatalogue.IdOf(sprite)),
                 Sprite = sprite, Authority = org, Affiliation = Npc.Allegiance.UniCom, State = State.Transit };
             if (patrol && AssignRoute(npc, local))
             {
@@ -1063,7 +1064,7 @@ namespace UniCom.Prototype
             Npc.Allegiance faction=Npc.Allegiance.Pirate, Organization organization=Organization.None)
         {
             if(sprite==null||galaxy.Stars.Count==0)return null;
-            var def=ShipDefinition.Resolve(sprite.name.Substring(5));
+            var def=ShipDefinition.Resolve(ShipCatalogue.IdOf(sprite));
             var npc=new Npc{Definition=def,Sprite=sprite,TestEnemy=true,TestAggressive=hostile,NeverRetreat=true,
                 Affiliation=faction,Authority=organization,Duty=Assignment.Guard,State=State.Holding};
             float angle=(float)random.NextDouble()*360f;

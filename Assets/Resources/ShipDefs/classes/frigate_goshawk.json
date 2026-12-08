@@ -1,4 +1,6 @@
 {
+  "shipType": "frigate",
+  "sprite": "ship_frigate_goshawk",
   "displayName": "Goshawk",
   "hull": 410,
   "shields": 230,
@@ -16,5 +18,129 @@
   "rdInterstellarMultiplier": 26.16,
   "fireControlCapacity": 135,
   "auxiliarySlots": 1,
-  "specialModules": ["cloak"]
+  "specialModules": ["cloak"],
+  "armament": {
+      "orientationVersion": 1,
+      "magazineCapacity": 0.0,
+      "mounts": [
+          {
+              "id": 3,
+              "salvo": 5,
+              "group": 1,
+              "weapon": 7,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": -2.239147901535034,
+                      "y": 0.699999988079071,
+                      "z": -0.11581799387931824
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 20.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 4,
+              "salvo": 5,
+              "group": 1,
+              "weapon": 7,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 2.277754068374634,
+                      "y": 0.699999988079071,
+                      "z": -0.11581799387931824
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 20.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 5,
+              "salvo": 5,
+              "group": 1,
+              "weapon": 1,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": -0.13483643531799317
+              },
+              "flares": [
+                  {
+                      "x": 0.0,
+                      "y": 0.699999988079071,
+                      "z": 0.44945481419563296
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 360.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": true,
+              "alternating": false
+          }
+      ]
+  },
+  "spriteFx": {
+      "contrails": [
+          {
+              "x": -3.0162386894226076,
+              "y": 0.3499999940395355,
+              "z": -2.427704334259033
+          },
+          {
+              "x": 3.0530221462249758,
+              "y": 0.3499999940395355,
+              "z": -2.4644877910614015
+          }
+      ],
+      "exhausts": [
+          {
+              "position": {
+                  "x": -1.2874189615249634,
+                  "y": 0.44999998807907107,
+                  "z": -5.039325714111328
+              },
+              "width": 1.0,
+              "length": 2.299999952316284,
+              "color": {
+                  "r": 1.0,
+                  "g": 0.3400000035762787,
+                  "b": 0.03999999910593033,
+                  "a": 1.0
+              }
+          },
+          {
+              "position": {
+                  "x": 1.3977692127227784,
+                  "y": 0.44999998807907107,
+                  "z": -5.076109409332275
+              },
+              "width": 1.0,
+              "length": 2.299999952316284,
+              "color": {
+                  "r": 1.0,
+                  "g": 0.3400000035762787,
+                  "b": 0.03999999910593033,
+                  "a": 1.0
+              }
+          }
+      ]
+  }
 }

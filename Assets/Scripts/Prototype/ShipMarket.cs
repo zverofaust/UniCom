@@ -48,11 +48,12 @@ namespace UniCom.Prototype
         private void InitializeShipMarkets(int seed)
         {
             shipMarkets.Clear();marketHulls.Clear();reservedHulls.Clear();
-            var sprites=Resources.LoadAll<Sprite>("Ships");
-            foreach(var s in sprites)if(s.name.StartsWith("ship_",StringComparison.Ordinal)&&s.name.EndsWith("_unicom",StringComparison.Ordinal))
-                reservedHulls.Add(s.name.Substring(5,s.name.Length-12));
-            foreach(var s in sprites)if(s.name.StartsWith("ship_",StringComparison.Ordinal)&&!s.name.EndsWith("_unicom",StringComparison.Ordinal)&&s.name!="ship_shuttle_cherub"&&s.name!="ship_lifepod"&&s.name!="ship_transport_Herakles")
-                marketHulls.Add(ShipDefinition.Resolve(s.name.Substring(5)));
+            var ids=Array.ConvertAll(ShipCatalogue.Sprites(),ShipCatalogue.IdOf);
+            foreach(string id in ids)
+                if(ShipCatalogue.IsUniCom(id))reservedHulls.Add(ShipCatalogue.WithoutUniCom(id));
+            foreach(string id in ids)
+                if(!ShipCatalogue.IsUniCom(id)&&id!="shuttle_cherub"&&id!="lifepod"&&id!="transport_herakles")
+                    marketHulls.Add(ShipDefinition.Resolve(id));
             marketHulls.Sort((a,b)=>{int t=ShipTier(a).CompareTo(ShipTier(b));return t!=0?t:string.CompareOrdinal(a.id,b.id);});
             var rng=new System.Random(seed^0x53484950);
             foreach(var b in galaxy.Bodies)if(b.Kind==GalaxyChunkPrototype.BodyKind.Station)

@@ -1,4 +1,6 @@
 {
+  "shipType": "freighter",
+  "sprite": "ship_freighter_providence",
   "displayName": "Providence",
   "hull": 620,
   "shields": 130,
@@ -15,5 +17,153 @@
   "rdInSystemSpeed": 322,
   "rdInterstellarMultiplier": 25.24,
   "fireControlCapacity": 80,
-  "auxiliarySlots": 1
+  "auxiliarySlots": 1,
+  "armament": {
+      "orientationVersion": 1,
+      "magazineCapacity": 0.0,
+      "mounts": [
+          {
+              "id": 2,
+              "salvo": 5,
+              "group": 1,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": -5.087979316711426,
+                      "y": 0.699999988079071,
+                      "z": -4.042503833770752
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 360.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 3,
+              "salvo": 5,
+              "group": 1,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 5.2273759841918949,
+                      "y": 0.699999988079071,
+                      "z": -4.1122026443481449
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 360.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 4,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 6,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": -3.9728057384490969,
+                      "y": 0.699999988079071,
+                      "z": -6.203152656555176
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 360.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 5,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 6,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 3.9728057384490969,
+                      "y": 0.699999988079071,
+                      "z": -6.203152656555176
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 360.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          }
+      ]
+  },
+  "spriteFx": {
+      "contrails": [
+          {
+              "x": -6.50797176361084,
+              "y": 0.3499999940395355,
+              "z": -5.644669055938721
+          },
+          {
+              "x": 6.640787124633789,
+              "y": 0.3499999940395355,
+              "z": -5.7110772132873539
+          }
+      ],
+      "exhausts": [
+          {
+              "position": {
+                  "x": 3.851656675338745,
+                  "y": 0.44999998807907107,
+                  "z": -11.95341682434082
+              },
+              "width": 2.0999999046325685,
+              "length": 3.200000047683716,
+              "color": {
+                  "r": 1.0,
+                  "g": 0.3400000035762787,
+                  "b": 0.03999999910593033,
+                  "a": 1.0
+              }
+          },
+          {
+              "position": {
+                  "x": -3.6352486610412599,
+                  "y": 0.44999998807907107,
+                  "z": -12.019824981689454
+              },
+              "width": 2.0999999046325685,
+              "length": 3.200000047683716,
+              "color": {
+                  "r": 1.0,
+                  "g": 0.3400000035762787,
+                  "b": 0.03999999910593033,
+                  "a": 1.0
+              }
+          }
+      ]
+  }
 }

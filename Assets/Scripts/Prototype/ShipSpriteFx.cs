@@ -15,10 +15,8 @@ namespace UniCom.Prototype
         public EngineExhaust[] exhausts=Array.Empty<EngineExhaust>();
         public static ShipSpriteFx Load(string id)
         {
-            var asset=Resources.Load<TextAsset>("ShipSpriteFx/"+id);
-            if(asset==null && id.EndsWith("_unicom",StringComparison.Ordinal))
-                asset=Resources.Load<TextAsset>("ShipSpriteFx/"+id.Substring(0,id.Length-7));
-            var result=asset==null?new ShipSpriteFx():JsonUtility.FromJson<ShipSpriteFx>(asset.text);
+            string block=ShipCatalogue.Block(id,"spriteFx");
+            var result=block==null?new ShipSpriteFx():JsonUtility.FromJson<ShipSpriteFx>(block);
             if(result==null)result=new ShipSpriteFx();
             result.shipId=id;
             if(result.contrails==null)result.contrails=Array.Empty<Vector3>();

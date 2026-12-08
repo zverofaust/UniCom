@@ -90,23 +90,29 @@ namespace UniCom.Prototype
 
         public static ShipDefinition Resolve(string id)
         {
-            // Global -> type -> class. JsonUtility.FromJsonOverwrite leaves omitted fields untouched.
+            // Global -> type -> ship file -> UniCom variant file. JsonUtility.FromJsonOverwrite leaves omitted fields untouched.
             if(id=="cutter_osiris")id="corvette_osiris";
             // The Vanguard was a Battlecruiser before #26; older saves still name it that way.
             if(id=="battlecruiser_vanguard")id="battleship_vanguard";
             if(id=="transport_Herakles")id="transport_herakles";
             // The Bulwark was renamed Goshawk (#82); older saves still use the old name.
             if(id=="frigate_bulwark")id="frigate_goshawk";
-            if(id=="lifepod")return new ShipDefinition{id="lifepod",displayName="Lifepod",shipType="lifepod",sprite="ship_lifepod",mass=10,hull=1,shields=0,cargoCapacity=0,auxiliarySlots=0,fireControlCapacity=0,visualLength=1.8f};
+            if(id=="lifepod")return new ShipDefinition{id="lifepod",displayName="Lifepod",shipType="lifepod",sprite=ShipCatalogue.ImageNameOf("lifepod"),mass=10,hull=1,shields=0,cargoCapacity=0,auxiliarySlots=0,fireControlCapacity=0,visualLength=1.8f};
             var def = new ShipDefinition();
             var global = Resources.Load<TextAsset>("ShipDefs/defaults");
             if (global != null) JsonUtility.FromJsonOverwrite(global.text, def);
-            bool unicom=id.EndsWith("_unicom",StringComparison.Ordinal);
-            string baseId=unicom ? id.Substring(0,id.Length-7) : id;
+            bool unicom=ShipCatalogue.IsUniCom(id);
+            string ownText=ShipCatalogue.Text(id);
+            var own=ShipCatalogue.HeaderOf(ownText);
+            // A variant file names its base ship and holds only what differs from it.
+            bool variant=own!=null&&!string.IsNullOrEmpty(own.baseShip);
+            string baseId=variant ? own.baseShip : own!=null ? id : ShipCatalogue.WithoutUniCom(id);
+            string baseText=baseId==id ? ownText : ShipCatalogue.Text(baseId);
+            var baseHeader=ShipCatalogue.HeaderOf(baseText);
             string[] parts = baseId.Split('_');
             string type = parts.Length > 1 ? parts[0] : "shuttle";
-            // The Interdictor's art is named without a type prefix; it is a heavy (Battleship-role) hull (#75).
-            if(baseId=="interdictor")type="battleship";
+            if(!string.IsNullOrEmpty(baseHeader?.shipType))type=baseHeader.shipType;
+            if(!string.IsNullOrEmpty(own?.shipType))type=own.shipType;
             // Type-level baseline; authored type/class JSON can override these
             // values for specialist courier, interceptor or capital hulls.
             switch(type)
@@ -122,14 +128,14 @@ namespace UniCom.Prototype
             }
             var typeAsset = Resources.Load<TextAsset>("ShipDefs/types/" + type);
             if (typeAsset != null) JsonUtility.FromJsonOverwrite(typeAsset.text, def);
-            var classAsset = Resources.Load<TextAsset>("ShipDefs/classes/" + baseId);
-            if (classAsset != null) JsonUtility.FromJsonOverwrite(classAsset.text, def);
+            if (baseText != null) JsonUtility.FromJsonOverwrite(baseText, def);
+            if (variant) JsonUtility.FromJsonOverwrite(ownText, def);
             def.id = id;
             def.installedModules = (string[])def.builtInModules.Clone();
             // A legacy "dreadnought" ID prefix still means the Battleship role.
             def.shipType = type == "dreadnought" ? "battleship" : type;
-            if (classAsset == null) def.displayName = parts.Length > 1 ? ToTitle(baseId.Substring(type.Length + 1)) : ToTitle(id);
-            def.sprite = id=="transport_herakles"?"ship_transport_Herakles":"ship_" + id;
+            if (baseText == null) def.displayName = parts.Length > 1 ? ToTitle(baseId.Substring(type.Length + 1)) : ToTitle(id);
+            def.sprite = ShipCatalogue.ImageNameOf(id);
             def.unicomVariant=unicom;
             if(def.cargoCapacity<=0f)
             {
@@ -148,8 +154,6 @@ namespace UniCom.Prototype
                     default: def.cargoCapacity=25;break;
                 }
             }
-            if(baseId=="transport_zeppelin")def.specializedCargo="Volatiles";
-            if(baseId=="freighter_startrotter")def.specializedCargo="Passengers";
             // Pixel dimensions are the authored relative hull scale. Cherub anchors the world scale.
             var sprite=Resources.Load<Sprite>("Ships/"+def.sprite);
             var reference=Resources.Load<Sprite>("Ships/ship_shuttle_cherub");

@@ -1,4 +1,6 @@
 {
+  "shipType": "shuttle",
+  "sprite": "ship_shuttle_valkyrie",
   "displayName": "Valkyrie",
   "hull": 100,
   "shields": 55,
@@ -15,5 +17,105 @@
   "rdInSystemSpeed": 368,
   "rdInterstellarMultiplier": 20.37,
   "fireControlCapacity": 40,
-  "auxiliarySlots": 1
+  "auxiliarySlots": 1,
+  "armament": {
+      "orientationVersion": 1,
+      "magazineCapacity": 0.0,
+      "mounts": [
+          {
+              "id": 1,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": -1.9014480113983155,
+                      "y": 0.699999988079071,
+                      "z": -0.7891008853912354
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 20.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 2,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 1.882433533668518,
+                      "y": 0.699999988079071,
+                      "z": -0.7510719299316406
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 20.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          }
+      ]
+  },
+  "spriteFx": {
+      "contrails": [
+          {
+              "x": -1.7835255861282349,
+              "y": 0.3499999940395355,
+              "z": -2.637341022491455
+          },
+          {
+              "x": 1.8214730024337769,
+              "y": 0.3499999940395355,
+              "z": -2.6183674335479738
+          }
+      ],
+      "exhausts": [
+          {
+              "position": {
+                  "x": 0.5312629342079163,
+                  "y": 0.44999998807907107,
+                  "z": -3.111682891845703
+              },
+              "width": 0.5,
+              "length": 1.600000023841858,
+              "color": {
+                  "r": 0.6196078658103943,
+                  "g": 0.8483673930168152,
+                  "b": 0.9215686321258545,
+                  "a": 1.0
+              }
+          },
+          {
+              "position": {
+                  "x": -0.36228927969932558,
+                  "y": 0.44999998807907107,
+                  "z": -3.149630308151245
+              },
+              "width": 0.5,
+              "length": 1.600000023841858,
+              "color": {
+                  "r": 0.6196078658103943,
+                  "g": 0.8483673930168152,
+                  "b": 0.9215686321258545,
+                  "a": 1.0
+              }
+          }
+      ]
+  }
 }

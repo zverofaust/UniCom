@@ -31,7 +31,7 @@ namespace UniCom.Prototype
             protected Npc NewShip(Sprite sprite,Vector3 position)
             {
                 var n=new Npc{Id=++World.nextId,Home=NearestStar(position),Sprite=sprite,
-                    Definition=ShipDefinition.Resolve(sprite.name.Substring(5)),
+                    Definition=ShipDefinition.Resolve(ShipCatalogue.IdOf(sprite)),
                     EventParticipant=true,EventScriptedCombat=true,EventSystem=-1,EventAnchor=position};
                 n.Position=n.PreviousPosition=n.A=n.B=position;
                 return n;

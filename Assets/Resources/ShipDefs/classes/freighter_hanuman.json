@@ -1,4 +1,6 @@
 {
+  "shipType": "freighter",
+  "sprite": "ship_freighter_hanuman",
   "displayName": "Hanuman",
   "hull": 540,
   "shields": 180,
@@ -8,5 +10,177 @@
   "rdInterstellarMultiplier": 23.519091,
   "fireControlCapacity": 65,
   "auxiliarySlots": 3,
-  "specialModules": ["transwarp"]
+  "specialModules": ["transwarp"],
+  "armament": {
+      "orientationVersion": 1,
+      "magazineCapacity": 0.0,
+      "mounts": [
+          {
+              "id": 1,
+              "salvo": 5,
+              "group": 2,
+              "weapon": 1,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 0.11649581044912338,
+                      "y": 0.699999988079071,
+                      "z": -7.4557318687438969
+                  }
+              ],
+              "bearing": -180.0,
+              "arc": 180.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 2,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 1,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": -2.3881640434265138,
+                      "y": 0.699999988079071,
+                      "z": 6.9315009117126469
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 90.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 3,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 1,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 2.3881640434265138,
+                      "y": 0.699999988079071,
+                      "z": 7.047996520996094
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 90.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 4,
+              "salvo": 5,
+              "group": 1,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": -3.6696181297302248,
+                      "y": 0.699999988079071,
+                      "z": 0.05824790522456169
+                  }
+              ],
+              "bearing": -90.0,
+              "arc": 180.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 5,
+              "salvo": 5,
+              "group": 1,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 3.7278659343719484,
+                      "y": 0.699999988079071,
+                      "z": 0.11649581044912338
+                  }
+              ],
+              "bearing": 90.0,
+              "arc": 180.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          }
+      ]
+  },
+  "spriteFx": {
+      "contrails": [
+          {
+              "x": -5.660796165466309,
+              "y": 0.3499999940395355,
+              "z": -4.9948201179504398
+          },
+          {
+              "x": 5.882788181304932,
+              "y": 0.3499999940395355,
+              "z": -4.9948201179504398
+          }
+      ],
+      "exhausts": [
+          {
+              "position": {
+                  "x": 2.330915927886963,
+                  "y": 0.44999998807907107,
+                  "z": -9.212668418884278
+              },
+              "width": 1.7999999523162842,
+              "length": 3.200000047683716,
+              "color": {
+                  "r": 0.5607843399047852,
+                  "g": 0.8235294818878174,
+                  "b": 0.9803922176361084,
+                  "a": 1.0
+              }
+          },
+          {
+              "position": {
+                  "x": -1.9589239358901978,
+                  "y": 0.44999998807907107,
+                  "z": -9.212668418884278
+              },
+              "width": 1.7999999523162842,
+              "length": 3.200000047683716,
+              "color": {
+                  "r": 0.5607843399047852,
+                  "g": 0.8235294818878174,
+                  "b": 0.9803922176361084,
+                  "a": 1.0
+              }
+          }
+      ]
+  }
 }

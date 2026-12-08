@@ -62,12 +62,9 @@ namespace UniCom.Prototype
     {
         if(shipRadarMaxima.TryGetValue("all",out var maximum))return maximum;
         maximum=new float[]{1,1,1,1};
-        foreach(var sprite in Resources.LoadAll<Sprite>("Ships"))
+        foreach(var sprite in ShipCatalogue.Sprites())
         {
-            if(!sprite.name.StartsWith("ship_",System.StringComparison.Ordinal))continue;
-            string id=sprite.name.Substring(5);
-            string type=id.Split('_')[0];
-            if(type=="dreadnought")type="battleship";
+            string id=ShipCatalogue.IdOf(sprite);
             if(id=="lifepod")continue;
             var values=ShipRadarValues(ShipDefinition.Resolve(id));
             for(int i=0;i<4;i++)maximum[i]=Mathf.Max(maximum[i],values[i]);

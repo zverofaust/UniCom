@@ -489,8 +489,8 @@ namespace UniCom.Prototype
         private Sprite PickEventHull(List<Sprite> pool,string type)
         {
             var choices=pool.FindAll(s=>type==null?
-                s.name.StartsWith("ship_corvette_",StringComparison.Ordinal)||s.name.StartsWith("ship_frigate_",StringComparison.Ordinal):
-                s.name.StartsWith("ship_"+type+"_",StringComparison.Ordinal));
+                ShipCatalogue.IsType(s,"corvette")||ShipCatalogue.IsType(s,"frigate"):
+                ShipCatalogue.IsType(s,type));
             return choices.Count>0?choices[eventRandom.Next(choices.Count)]:null;
         }
 
@@ -506,7 +506,7 @@ namespace UniCom.Prototype
                 var sprite=PickEventHull(authority?authorityCatalog:catalog,i<heavyCount?heavyClass:null);
                 // Rare outlaw heavy hulls are not in the ordinary civilian catalogue.
                 if(sprite==null&&i<heavyCount&&!authority)
-                    sprite=PickEventHull(new List<Sprite>(Resources.LoadAll<Sprite>("Ships")).FindAll(s=>!s.name.EndsWith("_unicom",StringComparison.Ordinal)),heavyClass);
+                    sprite=PickEventHull(new List<Sprite>(ShipCatalogue.Sprites()).FindAll(s=>!ShipCatalogue.IsUniCom(ShipCatalogue.IdOf(s))),heavyClass);
                 if(sprite==null){current.Ships.RemoveRange(first,current.Ships.Count-first);return false;}
                 var organization=!authority?Organization.None:heavyClass=="battleship"?Organization.Navy:Organization.ComSec;
                 var n=CreateEventShip(current,sprite,faction,organization);
@@ -525,7 +525,7 @@ namespace UniCom.Prototype
         private Npc CreateEventShip(WorldEvent current,Sprite sprite,Npc.Allegiance faction,Organization organization)
         {
             var home=current.System>=0?galaxy.Stars[current.System]:galaxy.Stars[0];
-            var n=new Npc{Home=home,Sprite=sprite,Definition=ShipDefinition.Resolve(sprite.name.Substring(5)),
+            var n=new Npc{Home=home,Sprite=sprite,Definition=ShipDefinition.Resolve(ShipCatalogue.IdOf(sprite)),
                 Affiliation=faction,Authority=organization,RaidStation=current.Site,EventParticipant=true,
                 EventScriptedCombat=current.Kind==WorldEventKind.FleetBattle||current.Kind==WorldEventKind.TransportPiracy,
                 Outfit=faction==Npc.Allegiance.Pirate?current.Outfit:GalaxyChunkPrototype.PirateOutfit.None,

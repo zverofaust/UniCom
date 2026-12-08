@@ -26,11 +26,9 @@ namespace UniCom.Prototype
         public AuthoredWeaponMount[] mounts=Array.Empty<AuthoredWeaponMount>();
         public static ShipArmament Load(string id)
         {
-            var asset=Resources.Load<TextAsset>("ShipArmaments/"+id);
-            if(asset==null&&id.EndsWith("_unicom",StringComparison.Ordinal))
-                asset=Resources.Load<TextAsset>("ShipArmaments/"+id.Substring(0,id.Length-7));
-            if(asset==null)return null;
-            var profile=JsonUtility.FromJson<ShipArmament>(asset.text);
+            string block=ShipCatalogue.Block(id,"armament");
+            if(block==null)return null;
+            var profile=JsonUtility.FromJson<ShipArmament>(block);
             if(profile!=null){profile.shipId=id;if(profile.mounts==null)profile.mounts=Array.Empty<AuthoredWeaponMount>();}
             return profile;
         }

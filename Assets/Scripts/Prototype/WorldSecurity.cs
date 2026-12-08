@@ -423,13 +423,13 @@ namespace UniCom.Prototype
                 // Keep dedicated fast eyes-on ships in the mix at every response tier.
                 bool tracker=trackers==0||trackers<=combat||authority<=2;
                 string type=authority<=4?"frigate":authority<=6?"cruiser":authority<=8?"battlecruiser":"battleship";
-                var choices=authorityCatalog.FindAll(x=>tracker?(x.name.StartsWith("ship_corvette_",StringComparison.Ordinal)||x.name.StartsWith("ship_frigate_",StringComparison.Ordinal)):
-                    x.name.StartsWith("ship_"+type+"_",StringComparison.Ordinal)||(type=="battleship"&&x.name.StartsWith("ship_dreadnought_",StringComparison.Ordinal)));
-                if(choices.Count==0)choices=authorityCatalog.FindAll(x=>x.name.StartsWith("ship_frigate_",StringComparison.Ordinal)||x.name.StartsWith("ship_corvette_",StringComparison.Ordinal));
+                var choices=authorityCatalog.FindAll(x=>tracker?(ShipCatalogue.IsType(x,"corvette")||ShipCatalogue.IsType(x,"frigate")):
+                    ShipCatalogue.IsType(x,type)||(type=="battleship"&&ShipCatalogue.IsType(x,"dreadnought")));
+                if(choices.Count==0)choices=authorityCatalog.FindAll(x=>ShipCatalogue.IsType(x,"frigate")||ShipCatalogue.IsType(x,"corvette"));
                 if(choices.Count==0)continue;
-                if(tracker)choices.Sort((a,b)=>ShipDefinition.Resolve(b.name.Substring(5)).maxSpeed.CompareTo(ShipDefinition.Resolve(a.name.Substring(5)).maxSpeed));
+                if(tracker)choices.Sort((a,b)=>ShipDefinition.Resolve(ShipCatalogue.IdOf(b)).maxSpeed.CompareTo(ShipDefinition.Resolve(ShipCatalogue.IdOf(a)).maxSpeed));
                 var sprite=choices[random.Next(tracker?Mathf.Min(3,choices.Count):choices.Count)];
-                var n=new Npc{Id=++nextId,Home=galaxy.Stars[incident.System],Definition=ShipDefinition.Resolve(sprite.name.Substring(5)),Sprite=sprite,Authority=incident.Level>=4?Organization.Navy:Organization.ComSec,Affiliation=Npc.Allegiance.UniCom,State=State.Transit,Duty=Assignment.Guard,DedicatedResponder=true};
+                var n=new Npc{Id=++nextId,Home=galaxy.Stars[incident.System],Definition=ShipDefinition.Resolve(ShipCatalogue.IdOf(sprite)),Sprite=sprite,Authority=incident.Level>=4?Organization.Navy:Organization.ComSec,Affiliation=Npc.Allegiance.UniCom,State=State.Transit,Duty=Assignment.Guard,DedicatedResponder=true};
                 bool placed=false;
                 float initialAngle=(float)random.NextDouble()*360f;
                 // Use the last tracked position, not the hidden player's actual position.

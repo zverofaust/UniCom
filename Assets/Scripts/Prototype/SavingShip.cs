@@ -81,7 +81,7 @@ namespace UniCom.Prototype
         {
             if(save.version<PilotSave.ShipVersion||save.shipState.shipId=="lifepod")return true;
             string sprite=ShipDefinition.Resolve(save.shipState.shipId).sprite;
-            return Array.Exists(Resources.LoadAll<Sprite>("Ships"),candidate=>candidate.name==sprite);
+            return Array.Exists(ShipCatalogue.Sprites(),candidate=>candidate.name==sprite);
         }
 
         // Order matters: ship, upgrades and modules set the limits that the later values are held to.

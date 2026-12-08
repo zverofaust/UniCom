@@ -59,7 +59,7 @@ namespace UniCom.Prototype
 
             // Civilian transports only. The civilian catalogue has no Herakles.
             protected virtual List<Sprite> HaulerHulls()=>
-                World.catalog.FindAll(s=>s.name.StartsWith("ship_transport_",System.StringComparison.Ordinal));
+                World.catalog.FindAll(s=>ShipCatalogue.IsType(s,"transport"));
 
             internal override bool TryStart(Vector3 observer,bool allowFarther)
             {
@@ -292,7 +292,7 @@ namespace UniCom.Prototype
             protected override bool RespondersRecalled=>World.simulationTime>=respondersLeaveAt;
             // The bait is the civilian-painted Herakles, which ordinary traffic never flies.
             protected override List<Sprite> HaulerHulls()=>
-                new List<Sprite>(Resources.LoadAll<Sprite>("Ships")).FindAll(s=>s.name=="ship_transport_Herakles");
+                new List<Sprite>(ShipCatalogue.Sprites()).FindAll(s=>ShipCatalogue.IdOf(s)=="transport_herakles");
             protected override string ThankYou=>"It is good to see citizens of the Commonwealth hold to its edicts.";
 
             // The sting keeps the player's Fuel and pays instead.

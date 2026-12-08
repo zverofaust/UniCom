@@ -1,4 +1,6 @@
 {
+  "shipType": "shuttle",
+  "sprite": "ship_shuttle_cherub",
   "displayName": "Cherub",
   "hull": 115,
   "shields": 55,
@@ -15,5 +17,66 @@
   "rdInSystemSpeed": 350,
   "rdInterstellarMultiplier": 25,
   "fireControlCapacity": 25,
-  "auxiliarySlots": 0
+  "auxiliarySlots": 0,
+  "armament": {
+      "orientationVersion": 1,
+      "magazineCapacity": 0.0,
+      "mounts": [
+          {
+              "id": 1,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 0.0,
+                      "y": 0.699999988079071,
+                      "z": 2.3571271896362306
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 20.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          }
+      ]
+  },
+  "spriteFx": {
+      "contrails": [
+          {
+              "x": 1.8681658506393433,
+              "y": 0.3499999940395355,
+              "z": -1.4729769229888917
+          },
+          {
+              "x": -1.8322396278381348,
+              "y": 0.3499999940395355,
+              "z": -1.4729769229888917
+          }
+      ],
+      "exhausts": [
+          {
+              "position": {
+                  "x": 0.03592626750469208,
+                  "y": 0.44999998807907107,
+                  "z": -2.15557599067688
+              },
+              "width": 0.6100000143051148,
+              "length": 1.100000023841858,
+              "color": {
+                  "r": 0.5215686559677124,
+                  "g": 0.9568628072738648,
+                  "b": 1.0,
+                  "a": 1.0
+              }
+          }
+      ]
+  }
 }

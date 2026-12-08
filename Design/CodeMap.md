@@ -38,8 +38,8 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | HUD and windows | FloatingHud.cs (floating panels, launcher, Player Info), UnifiedHud.cs (reactor, integrity bars, ship profile; the name is historical), ModuleHud.cs, WindowManager.cs |
 | Galaxy generation | GalaxyChunkPrototype.cs, StationAllocation.cs (station types and Hub spread), JumpNetworkPrototype.cs, BodySizing.cs (gas giant moon classes, planet and moon sizes) |
 | Planet artwork | PlanetSurface.cs (materials), Assets/Shaders/PlanetSurface.cginc (spin and defocus), DiffuseSpriteShadow.cs (contact shadows and where ship shadows may fall) |
-| Ships and equipment | ShipDefinition.cs, ShipUpgrades.cs, ShipModules.cs, ModuleDefinition.cs |
-| Automated tests (Unity: Window, General, Test Runner, EditMode) | Assets/Editor/Tests/CargoTests.cs (cargo hold and stolen goods); TestAccess.cs lets tests use internal code |
+| Ships and equipment | ShipCatalogue.cs (which ships exist, from Assets/Resources/ShipDefs/classes), ShipDefinition.cs, ShipArmament.cs, ShipSpriteFx.cs, ShipFileText.cs (saving one block of a ship file), ShipUpgrades.cs, ShipModules.cs, ModuleDefinition.cs; weapon and effects editor in Assets/Editor/ShipWeaponEditor.cs |
+| Automated tests (Unity: Window, General, Test Runner, EditMode) | Assets/Editor/Tests/CargoTests.cs (cargo hold and stolen goods), ShipDefinitionTests.cs (ship files: images, spelling, armament, saving); TestAccess.cs lets tests use internal code |
 
 ## Rules for new code
 - Put new features in a file named for the feature; do not grow WorldTraffic.cs or SensorDisplay.cs.

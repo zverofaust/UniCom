@@ -1,4 +1,6 @@
 {
+  "shipType": "transport",
+  "sprite": "ship_transport_mule",
   "displayName": "Mule",
   "hull": 360,
   "shields": 120,
@@ -15,5 +17,129 @@
   "rdInSystemSpeed": 350,
   "rdInterstellarMultiplier": 25,
   "fireControlCapacity": 48,
-  "auxiliarySlots": 0
+  "auxiliarySlots": 0,
+  "armament": {
+      "orientationVersion": 1,
+      "magazineCapacity": 0.0,
+      "mounts": [
+          {
+              "id": 1,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": -1.7055988311767579,
+                      "y": 0.699999988079071,
+                      "z": 4.245458126068115
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 20.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 2,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 1.7797553539276124,
+                      "y": 0.699999988079071,
+                      "z": 4.282536029815674
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 20.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 3,
+              "salvo": 5,
+              "group": 1,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 0.0,
+                      "y": 0.699999988079071,
+                      "z": -5.765665531158447
+                  }
+              ],
+              "bearing": 180.0,
+              "arc": 90.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          }
+      ]
+  },
+  "spriteFx": {
+      "contrails": [
+          {
+              "x": -2.552908182144165,
+              "y": 0.3499999940395355,
+              "z": -4.476839065551758
+          },
+          {
+              "x": 2.4419121742248537,
+              "y": 0.3499999940395355,
+              "z": -4.402841567993164
+          }
+      ],
+      "exhausts": [
+          {
+              "position": {
+                  "x": -1.7389373779296876,
+                  "y": 0.44999998807907107,
+                  "z": -6.4007697105407719
+              },
+              "width": 1.2000000476837159,
+              "length": 1.600000023841858,
+              "color": {
+                  "r": 1.0,
+                  "g": 0.3400000035762787,
+                  "b": 0.03999999910593033,
+                  "a": 1.0
+              }
+          },
+          {
+              "position": {
+                  "x": 1.7019387483596802,
+                  "y": 0.44999998807907107,
+                  "z": -6.326772212982178
+              },
+              "width": 1.2000000476837159,
+              "length": 1.600000023841858,
+              "color": {
+                  "r": 1.0,
+                  "g": 0.3400000035762787,
+                  "b": 0.03999999910593033,
+                  "a": 1.0
+              }
+          }
+      ]
+  }
 }

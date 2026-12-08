@@ -86,7 +86,7 @@ namespace UniCom.Prototype
                 // A test ship for the NPC side of the Interdictor Generator (#78).
                 if(GUI.Button(Left(415),"Spawn Interdictor"))
                 {
-                    var spawned=worldTraffic.SpawnTestEnemy(Resources.Load<Sprite>("Ships/ship_interdictor_unicom"),ship.position,true,
+                    var spawned=worldTraffic.SpawnTestEnemy(ShipCatalogue.SpriteOf("interdictor_unicom"),ship.position,true,
                         WorldTraffic.Npc.Allegiance.UniCom,WorldTraffic.Organization.Navy);
                     Log(ShipLog.Category.Systems,spawned!=null?"Devtools: hostile UniCom Interdictor spawned.":"Devtools: no clear space to spawn an Interdictor.");
                 }
@@ -137,17 +137,13 @@ namespace UniCom.Prototype
         {
             if(developerShipSprites==null)
             {
-                var sprites=new System.Collections.Generic.List<Sprite>();
-                foreach(var sprite in Resources.LoadAll<Sprite>("Ships"))
-                    if(sprite.name.StartsWith("ship_",System.StringComparison.Ordinal))sprites.Add(sprite);
-                sprites.Sort((a,b)=>string.CompareOrdinal(a.name,b.name));
-                developerShipSprites=sprites.ToArray();
-                developerShipLabels=new string[sprites.Count];
-                for(int i=0;i<sprites.Count;i++)
+                developerShipSprites=ShipCatalogue.Sprites();
+                developerShipLabels=new string[developerShipSprites.Length];
+                for(int i=0;i<developerShipSprites.Length;i++)
                 {
-                    var definition=ShipDefinition.Resolve(sprites[i].name.Substring(5));
+                    var definition=ShipDefinition.Resolve(ShipCatalogue.IdOf(developerShipSprites[i]));
                     developerShipLabels[i]=definition.displayName+"-class ("+definition.shipType+")"+
-                        (sprites[i].name.EndsWith("_unicom",System.StringComparison.Ordinal)?" [UniCom]":"");
+                        (definition.unicomVariant?" [UniCom]":"");
                 }
             }
 
@@ -161,7 +157,7 @@ namespace UniCom.Prototype
             {
                 if(!GUI.Button(new Rect(0,i*24,contentWidth,23),developerShipLabels[i]))continue;
                 var runtime=ship.GetComponent<ShipSpriteRuntime>();
-                if(runtime.SelectShip(developerShipSprites[i].name.Substring(5)))
+                if(runtime.SelectShip(ShipCatalogue.IdOf(developerShipSprites[i])))
                 {
                     earnings.MarkDevtools();
                     lifepodActive=false;recoveryOffer=false;playerWrecked=false;
