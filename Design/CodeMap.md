@@ -26,6 +26,7 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Distress calls (stranded hauler, UniCom sting, bandit trap) | AssistanceEvents.cs (encounters, part of the WorldTraffic class) |
 | Missions and Job Board (framework, freight rules, trip estimates, game hook-up, screens, route preview) | Missions.cs, FreightContracts.cs, JobRoutes.cs, MissionHost.cs, MissionPanels.cs, JobRoutePreview.cs; see [Missions](Missions.md) |
 | Earnings tracker (money in and out against time played, developer report) | EarningsLedger.cs, EarningsPanel.cs; see [Economy](Economy.md) |
+| Living economy (developer switch, Economy Report window) | EconomyPanel.cs; see [EconomyPlan](EconomyPlan.md) |
 | Cargo hold jettison, Cargo Shipment rows, two-click confirm button | CargoJettison.cs; the hold panel itself is in SensorDisplay.cs |
 | Job board rolls (how many jobs, expiry) | MissionRolls.cs; board handling in MissionHost.cs |
 | NPC stance toward the player (Neutral, Hostile, Aggressive) | NpcStance.cs |

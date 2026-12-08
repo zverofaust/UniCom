@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,542f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,570f));
         private void DrawGlobalDevtools()
         {
             int previousDepth=GUI.depth;
@@ -92,7 +92,18 @@ namespace UniCom.Prototype
                 }
                 if(GUI.Button(Right(415),"Remove Spawned"))worldTraffic.RemoveTestEnemies();
                 GUI.enabled=enabled;
-                if(GUI.Button(Row(443),"Earnings Report"))earningsVisible=!earningsVisible;
+                // The two report windows share the centre of the screen, so only one is open.
+                if(GUI.Button(Row(443),"Earnings Report"))
+                {
+                    earningsVisible=!earningsVisible;
+                    economyReportVisible=false;
+                }
+                livingEconomyEnabled=GUI.Toggle(Left(471),livingEconomyEnabled,"Living Economy","Button");
+                if(GUI.Button(Right(471),"Economy Report"))
+                {
+                    economyReportVisible=!economyReportVisible;
+                    earningsVisible=false;
+                }
                 if(playerShipDropdown)DrawDeveloperShipSelection(panel);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }
@@ -102,6 +113,7 @@ namespace UniCom.Prototype
                 if(draggingPanel==5)draggingPanel=0;
             }
             DrawEarningsReport();
+            DrawEconomyReport();
             GUI.depth=previousDepth;
         }
 
@@ -194,7 +206,7 @@ namespace UniCom.Prototype
             if(Event.current.isMouse)Event.current.Use();
         }
         private bool OverGlobalDevtools(Vector2 point) =>
-            injectFundsOpen || draggingPanel==5 || (earningsVisible && EarningsRect().Contains(point)) || GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && (GlobalDevtoolsPanel.Contains(point)||(playerShipDropdown&&DeveloperShipDropdownRect(GlobalDevtoolsPanel).Contains(point))));
+            injectFundsOpen || draggingPanel==5 || (earningsVisible && EarningsRect().Contains(point)) || (economyReportVisible && EconomyReportRect().Contains(point)) ||GlobalDevtoolsButton.Contains(point) || (devtoolsVisible && (GlobalDevtoolsPanel.Contains(point)||(playerShipDropdown&&DeveloperShipDropdownRect(GlobalDevtoolsPanel).Contains(point))));
         private void DrawFleetDebugOverlay(Rect map, Rect bounds)
         {
             if (!showStandingFleets || !showAllStellarObjects || worldTraffic == null) return;

@@ -260,3 +260,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-08 (owner, IMPLEMENTED; owner playtested and passed): a selected ship, wreck, small object or wormhole is deselected when it passes out of sensor range. See [User interface](UserInterface.md).
 - 2026-12-08 (IMPLEMENTED; owner tested and passed): [Travel plan](TravelPlan.md) stage 1 built on `living-economy`: one R-Drive speed everywhere, each ship using its former in-system figure; the interstellar figure is removed.
 - 2026-12-08 (owner, APPROVED / IMPLEMENTED; owner tested and passed): New Game galaxy sizes are 100, 250 and 500 with 250 the default, superseding 100, 500 and 1000. The living economy supports these three. See [Galaxy](Galaxy.md).
+- 2026-12-08 (IMPLEMENTED; owner tested and passed): living economy stage 0, a developer switch and empty Economy Report. See [Economy plan](EconomyPlan.md).

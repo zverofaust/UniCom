@@ -1,6 +1,6 @@
 # Plan: building the living economy
 
-**Status: PROPOSED plan (2026-12-08). Nothing here is built.** It does not approve any PROPOSED rule. Direction and decisions are in [Economy](Economy.md); the rough model is `Tools/EconomyViewer/economy_viewer.html`, whose numbers are trial values.
+**Status: PROPOSED plan (2026-12-08). Only stage 0 is started: implemented on `living-economy`; owner tested and passed 2026-12-08.** It does not approve any PROPOSED rule. Direction and decisions are in [Economy](Economy.md); the rough model is `Tools/EconomyViewer/economy_viewer.html`, whose numbers are trial values.
 
 ## Where the game is today
 - Station markets are scripted (`MarketSimulation.cs`): orders appear and expire on a five-minute schedule from the galaxy seed. Nothing is produced, consumed or carried.
@@ -24,6 +24,8 @@
 [TravelPlan](TravelPlan.md) stage 1 (one drive speed) should come first: trip times set how fast goods move, and so every production figure. Its stages 2 and 3 can follow at any point. Its stage 4 (colonies and generic stations in cut-off systems) is needed before stage 1 below.
 
 ## Stages
+Stage 0 as built: Devtools has a **Living Economy** switch (off by default, not saved, changes nothing yet) and an **Economy Report** window showing the switch and galaxy size. Code in EconomyPanel.cs.
+
 | Stage | What gets built | What the owner checks in Unity | Decide first |
 |---|---|---|---|
 | 0. Groundwork | Developer switch, empty Economy Report window | Game plays as before | Galaxy sizes to support (decided: 100, 250 and 500; default 250) |
