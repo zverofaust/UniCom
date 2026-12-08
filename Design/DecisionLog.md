@@ -249,3 +249,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-08 (owner, #83, IMPLEMENTED; owner playtested and passed): map planets are the default circle tinted by class, superseding the per-class planet images; each star type has its own map art, sized by the star. See [User interface](UserInterface.md).
 - 2026-12-08 (owner, IMPLEMENTED; owner playtested and passed): selected objects draw above the player on maps. See [User interface](UserInterface.md).
 - 2026-12-08 (owner, IMPLEMENTED; owner playtested and passed): the player's icon stays above selected objects after all, superseding the entry above; class Y planets are darker; the probe icon is larger and directional.
+- 2026-12-08 (owner, IMPLEMENTED; owner playtested and passed): a selected ship, wreck, small object or wormhole is deselected when it passes out of sensor range. See [User interface](UserInterface.md).

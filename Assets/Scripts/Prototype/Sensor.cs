@@ -14,6 +14,19 @@ namespace UniCom.Prototype
         private int sensorClickCount;
         // Display zoom is independent of the ship's intrinsic sensor detection radius.
         private float BaseSensorRange => (activeShipDefinition!=null?activeShipDefinition.sensorRange:10000f);
+        // A selected ship, wreck, small object or wormhole is let go once it is beyond sensor range, as it
+        // leaves the map then. Stars, planets, moons, stations and gates stay charted, so they stay selected.
+        private void DropSelectionOutOfSensorRange()
+        {
+            if(ship==null)return;
+            if(selectedNpc!=null&&(NpcPosition(selectedNpc)-ship.position).sqrMagnitude>BaseSensorRange*BaseSensorRange)
+                selectedNpc=null;
+            if(selectedRecoverable!=null&&!ResourceDetected(selectedRecoverable))
+                selectedRecoverable=null;
+            if(selectedNavigationBody!=null&&selectedNavigationBody.Kind==GalaxyChunkPrototype.BodyKind.Wormhole&&
+                !WormholeInSensorRange(selectedNavigationBody))
+                selectedNavigationBody=null;
+        }
         // Farthest first, so the zoom buttons read top-to-bottom like the Starmap's.
         private static readonly float[] SensorRanges = { 20000f, 8000f, 3000f };
 

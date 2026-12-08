@@ -181,6 +181,7 @@ namespace UniCom.Prototype
         private void EndShipInteractions(bool all=false){
             if(all||!ShipContactAvailable(trackingNpc))StopShipTracking();
             if(all||!ShipContactAvailable(selectedNpc))selectedNpc=null;
+            if(!all)DropSelectionOutOfSensorRange();
             if(identificationTarget!=null&&(all||!ShipContactAvailable(identificationTarget)))FinishIdentificationScan(false);
             if(cargoScanTarget!=null&&(all||!ShipContactAvailable(cargoScanTarget)))FinishCargoScan("target unavailable");
             if(towedNpc!=null&&(all||!ShipContactAvailable(towedNpc)))ReleaseTow("target unavailable");
