@@ -47,6 +47,9 @@ namespace UniCom.Prototype
                     DrawTypeIcon(rect,"station_commerce");break;
                 case GalaxyChunkPrototype.StationArchetype.TerminusStation:
                     DrawTypeIcon(rect,"station_unicom");break;
+                case GalaxyChunkPrototype.StationArchetype.FrontierStation:
+                    // The same icon as stations on the maps.
+                    DrawIconTexture(rect,MapIconLibrary.Folder+MapIconLibrary.Get("station").image);break;
                 default:
                     // Outlaw stations keep their orange.
                     var old=GUI.color;
@@ -57,14 +60,16 @@ namespace UniCom.Prototype
             }
         }
 
-        private void DrawTypeIcon(Rect rect,string name)
+        private void DrawTypeIcon(Rect rect,string name)=>DrawIconTexture(rect,"CommodityIcons/"+name);
+
+        private void DrawIconTexture(Rect rect,string path)
         {
             if(Event.current.type!=EventType.Repaint)return;
-            if(!typeIcons.TryGetValue(name,out var texture))
+            if(!typeIcons.TryGetValue(path,out var texture))
             {
-                texture=Resources.Load<Texture2D>("CommodityIcons/"+name);
-                if(texture==null)Debug.LogWarning("UniCom: missing icon CommodityIcons/"+name);
-                typeIcons[name]=texture;
+                texture=Resources.Load<Texture2D>(path);
+                if(texture==null)Debug.LogWarning("UniCom: missing icon "+path);
+                typeIcons[path]=texture;
             }
             if(texture!=null)GUI.DrawTexture(rect,texture,ScaleMode.ScaleToFit);
         }

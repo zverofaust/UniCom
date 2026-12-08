@@ -47,5 +47,4 @@ The branch is ready to merge after stage 7 passes.
 - **Existing saves** will not carry a living economy; the owner has left save compatibility until near release.
 
 ## Open questions
-- How many cut-off systems are settled, and what generic stations trade ([TravelPlan](TravelPlan.md)).
 - Whether emergency replacement ships fly out from Unity and what they cost.

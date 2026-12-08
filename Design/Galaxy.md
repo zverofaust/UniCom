@@ -43,7 +43,13 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 
 **APPROVED direction (owner, 2026-12-07), not built in the game:** jump network generation should follow colony development. Level 3 and higher colonies would normally have a Jump Bridge connection. Cut-off systems would be under-developed, with the possibility of some under-developed level 3 colonies that lack an established connection. In the current source, unconnected systems cannot hold colonies at all (`AllowsColonies`) and the network is built before colonies are rolled, so both would have to change. Shares and counts are not decided; the economy viewer (Tools/EconomyViewer) uses trial values.
 
-**APPROVED (owner, 2026-12-07), not built; supersedes "isolated systems should lack regular UniCom presence" for settled ones:** cut-off systems with colonies keep UniCom authority, remain part of the United Commonwealth and have local ComSec forces. Their stations are generic rather than specialized. Generic stations use the owner-supplied `Resources/Stations/Station_Generic_1.png`; it is intentionally 256x256 and they show at half the size of other stations, being less important. See [Travel plan](TravelPlan.md).
+**APPROVED (owner, 2026-12-07 and 2026-12-08) / IMPLEMENTED; owner playtested and passed, `living-economy` branch; supersedes "isolated systems should lack regular UniCom presence" for settled ones, and the "unconnected systems cannot hold colonies" note above:** cut-off systems with colonies keep UniCom authority, remain part of the United Commonwealth and have local ComSec forces. Their stations are **Frontier Stations**: generic rather than specialized, never a Commercial Hub or Shipyard, with `Resources/Stations/Station_Generic_1.png` (intentionally 256x256) at half the size of other stations, and the ordinary station map icon.
+- Suitable worlds have a lower, flat settlement chance and mostly level 1 or 2, rarely 3. Figures in `FrontierSettlement.cs`. The bridge network is unchanged.
+- Pirate Havens are placed first and their systems stay empty. Neutron and protostar systems stay empty.
+- Settled systems get real names. A random start never uses a Frontier Station.
+- Market: sells small amounts of Raw Materials and Provisions; buys Provisions, Fuel, Manufactured Goods and Pharmaceuticals (not a good it is selling).
+
+Implementation choices, awaiting owner review: authority, police, naval guards, services and Job Boards follow the existing rules for any station; Frontier Stations offer no upgrades or modules; they show UniCom's logo and owner name; the system panel still says "Uncharted" for a system with no Jump Bridge.
 
 **APPROVED (owner, 2026-12-05), not built:** Bandit Outposts are not to behave like stations or Pirate Havens. They will be temporary, non-persistent spawns lasting hours or days, and do not appear on the Starmap.
 

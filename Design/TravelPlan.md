@@ -1,6 +1,6 @@
 # Plan: one R-Drive speed, and colonies in cut-off systems
 
-**Status: PROPOSED plan (2026-12-07). Stage 1 is implemented in source on the `living-economy` branch (2026-12-08); owner tested and passed. Stages 2 to 4 are not built.**
+**Status: PROPOSED plan (2026-12-07). Stage 1 is implemented in source on the `living-economy` branch (2026-12-08); owner tested and passed. Stage 4 is implemented; owner tested and passed. Stages 2 and 3 are not built.**
 
 The code audit hold of 2026-12-07 was lifted on 2026-12-08. The plan's place in the economy work is in [EconomyPlan](EconomyPlan.md).
 
@@ -35,18 +35,8 @@ The autopilot only uses a bridge in the system the ship is in, or reached throug
 **Test:** plot routes from and to cut-off systems; compare the estimate with a hand-flown alternative.
 
 ## Stage 4: colonies in cut-off systems
-Recommended method: leave the bridge network as it is, and let cut-off systems roll their own, poorer development table. This keeps connected colonies unchanged and the approved Rim/Mids/Core spread of cut-off systems.
-- Level 1 or 2 mostly, level 3 rarely, never 4 or 5. Settlement chance lower than elsewhere. Numbers to be set.
-- `AllowsColonies` and `RollColonyLevel` in `GalaxyChunkPrototype.cs`. Neutron and protostar systems stay empty.
-- Keep enough empty cut-off systems for Pirate Havens (they need a system with no colony).
-- Settled cut-off systems get UniCom authority and local ComSec; empty ones stay at authority 0. Roaming UCN fleets use bridges only, so they would not visit.
-- Their stations are a new generic type: no specialized exports, never a Commercial Hub or Shipyard. Artwork is supplied (`Station_Generic_1.png`, 256x256 by intent), shown at half the size of other stations. Still needs a name, map icon and market rules.
-- Settled systems need real names instead of "Uncharted-###".
+**IMPLEMENTED; owner tested and passed 2026-12-08.** The bridge network is unchanged; cut-off systems are settled afterwards by their own, poorer rules, and their stations are Frontier Stations. Rules in [Galaxy](Galaxy.md), figures in `FrontierSettlement.cs`.
 
 Existing saves will see a changed galaxy; the owner has left that until near release.
 
 **Test:** Unity console counts; some cut-off systems have colonies and stations, none above level 3; all three Pirate Havens still appear.
-
-## Open questions for the owner
-1. How many cut-off systems should be settled? Some must stay empty for Pirate Havens.
-2. What should the generic station buy and sell?

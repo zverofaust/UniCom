@@ -263,3 +263,5 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-08 (IMPLEMENTED; owner tested and passed): living economy stage 0, a developer switch and empty Economy Report. See [Economy plan](EconomyPlan.md).
 - 2026-12-08 (owner, APPROVED / IMPLEMENTED; owner tested and passed): Pirate Havens are placed in the outer half of the galaxy (more than half the radius from the centre), superseding the Rim-only and Rim/Mids rules. See [Galaxy](Galaxy.md).
 - 2026-12-08 (owner, APPROVED / IMPLEMENTED; owner tested and passed): no switch for the living economy, which is the default once built; the stage 0 switch is removed. See [Economy plan](EconomyPlan.md).
+- 2026-12-08 (owner, APPROVED / IMPLEMENTED; owner tested and passed): [Travel plan](TravelPlan.md) stage 4. Some cut-off systems are settled, with Frontier Stations using the ordinary station map icon; settlement chance, levels and market as proposed that day. See [Galaxy](Galaxy.md).
+- 2026-12-08 (owner, not decided): the 100-system galaxy size will likely be removed. It stays for now.

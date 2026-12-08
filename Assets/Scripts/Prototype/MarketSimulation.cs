@@ -179,7 +179,9 @@ namespace UniCom.Prototype
         {
             int level=station.StationType==Archetype.PirateHaven?3:Mathf.Clamp(station.Parent==null?0:station.Parent.ColonyLevel,0,5);
             int size=roll.Next(100),tier=0;
-            while(tier<4 && size>=Weights[level,tier]){size-=Weights[level,tier];tier++;}
+            // Frontier Stations only ever sell small amounts.
+            bool smallStock=sells && station.StationType==Archetype.FrontierStation;
+            while(!smallStock && tier<4 && size>=Weights[level,tier]){size-=Weights[level,tier];tier++;}
             int capacity=roll.Next(Minimum[tier],Maximum[tier]+1);
             float factor=(sells?SellOrderFactor:BuyOrderFactor)*(LeastRoll+(float)roll.NextDouble()*RollSpread);
             return new Order{Commodity=c,StationSells=sells,Capacity=capacity,Quantity=capacity,
@@ -192,6 +194,14 @@ namespace UniCom.Prototype
             // Other commodities retain normal Haven wildcard availability.
             if(station.StationType==Archetype.PirateHaven && c==Commodity.BlackMarketGoods)return !sells;
             if(Wildcard)return roll.NextDouble()<.65;
+            if(station.StationType==Archetype.FrontierStation)
+            {
+                // No specialised exports: a little of the basics, and everyday needs bought in.
+                if(sells)return c==Commodity.RawMaterials || c==Commodity.Provisions;
+                bool needed=c==Commodity.Provisions || c==Commodity.Fuel ||
+                    c==Commodity.ManufacturedGoods || c==Commodity.Pharmaceuticals;
+                return needed && roll.NextDouble()<.90;
+            }
             if(sells)return PrimaryExport(c) || (c==Commodity.BlackMarketGoods && roll.NextDouble()<.12);
             return roll.NextDouble()<(PrimaryImport(c)?.90:PrimaryExport(c)?.08:.25);
         }

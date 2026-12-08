@@ -188,6 +188,8 @@ namespace UniCom.Prototype
             foreach(var station in galaxy.Bodies)
             {
                 if(station.Kind!=GalaxyChunkPrototype.BodyKind.Station || GalaxyChunkPrototype.IsOutlawStation(station.StationType))continue;
+                // A new pilot does not start in a system without Jump Bridges.
+                if(station.StationType==GalaxyChunkPrototype.StationArchetype.FrontierStation)continue;
                 var region=galaxy.GetRegion(galaxy.Stars[station.SystemIndex].Position);
                 if(region!=GalaxyChunkPrototype.GalacticRegion.Mids&&region!=GalaxyChunkPrototype.GalacticRegion.Rim)continue;
                 // Find a clear point near the station, outside all solid bodies.

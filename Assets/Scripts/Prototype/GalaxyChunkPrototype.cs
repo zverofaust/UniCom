@@ -36,7 +36,7 @@ namespace UniCom.Prototype
             MiningStation, VolatileExtractionPlant, ManufacturingFacility,
             HighTechManufacturingFacility, FuelRefinery, AgriculturalStation,
             Shipyard, ResearchOutpost, CommercialHub, TerminusStation,
-            PirateHaven, BanditOutpost
+            PirateHaven, BanditOutpost, FrontierStation
         }
 
         public static readonly string[] StationArchetypeNames =
@@ -44,7 +44,7 @@ namespace UniCom.Prototype
             "Mining Station", "Volatile Extraction Plant", "Manufacturing Facility",
             "High-Tech Manufacturing Facility", "Fuel Refinery", "Agricultural Station",
             "Shipyard", "Research Outpost", "Commercial Hub", "Terminus Station",
-            "Pirate Haven", "Bandit Outpost"
+            "Pirate Haven", "Bandit Outpost", "Frontier Station"
         };
 
         public enum StellarType { YellowG, OrangeK, RedM, RedGiant, WhiteDwarf, Neutron, Protostar, BlueGiant }
@@ -419,7 +419,8 @@ namespace UniCom.Prototype
         private JumpNetworkPrototype colonyNetwork;
         private bool AllowsColonies(int system) =>
             system==0 || (colonyNetwork!=null && system>=0 &&
-                system<colonyNetwork.Degree.Length && colonyNetwork.Degree[system]>0 &&
+                system<colonyNetwork.Degree.Length &&
+                (colonyNetwork.Degree[system]>0 || settledCutOffSystems.Contains(system)) &&
                 !IsNaturallyIsolated(Stars[system].StarType));
 
         private static bool IsSettlementBiome(char planetClass) =>
@@ -432,28 +433,36 @@ namespace UniCom.Prototype
             var namingRandom=new System.Random(unchecked(GalaxySeed ^ 0x4E414D45));
             for(int i=1;i<Stars.Count;i++)
             {
-                var star=Stars[i];
-                string old=star.Name;
+                string old=Stars[i].Name;
                 string name;
                 if(network.Degree[i]==0)name="Uncharted-"+i.ToString("D3");
                 else if(!old.StartsWith("Uncharted-") && names.Add(old))name=old;
                 else
                 {
-                    do
-                    {
-                        name=StarPrefixes[namingRandom.Next(StarPrefixes.Length)] +
-                            StarSuffixes[namingRandom.Next(StarSuffixes.Length)] +
-                            StarSuffixes[namingRandom.Next(StarSuffixes.Length)];
-                    }while(!names.Add(name));
+                    do name=ThreePartStarName(namingRandom);
+                    while(!names.Add(name));
                 }
-                if(old==name)continue;
-                foreach(var body in Bodies)
-                {
-                    if(body.SystemIndex!=i)continue;
-                    string previous=body.Name;
-                    body.Name=body==star?name:name+previous.Substring(old.Length);
-                    if(body.ArtworkVisual!=null)body.ArtworkVisual.name=body.Name+" Artwork";
-                }
+                RenameSystem(i,name);
+            }
+        }
+
+        private static string ThreePartStarName(System.Random random) =>
+            StarPrefixes[random.Next(StarPrefixes.Length)] +
+            StarSuffixes[random.Next(StarSuffixes.Length)] +
+            StarSuffixes[random.Next(StarSuffixes.Length)];
+
+        // Renames the star and everything named after it.
+        private void RenameSystem(int system,string name)
+        {
+            var star=Stars[system];
+            string old=star.Name;
+            if(old==name)return;
+            foreach(var body in Bodies)
+            {
+                if(body.SystemIndex!=system)continue;
+                string previous=body.Name;
+                body.Name=body==star?name:name+previous.Substring(old.Length);
+                if(body.ArtworkVisual!=null)body.ArtworkVisual.name=body.Name+" Artwork";
             }
         }
 
@@ -480,7 +489,8 @@ namespace UniCom.Prototype
             {
                 var star=Stars[i];
                 if(i==0){star.UniComAuthority=10;continue;}
-                if(network.Degree[i]==0 || IsNaturallyIsolated(star.StarType)){star.UniComAuthority=0;continue;}
+                // Cut-off systems have UniCom authority only if they are settled.
+                if((network.Degree[i]==0 && star.ColonyCount==0) || IsNaturallyIsolated(star.StarType)){star.UniComAuthority=0;continue;}
                 var region=GetRegion(star.Position);
                 int low=region==GalacticRegion.Rim?1:region==GalacticRegion.Mids?4:8;
                 int high=region==GalacticRegion.Rim?4:region==GalacticRegion.Mids?8:10;
@@ -547,24 +557,14 @@ namespace UniCom.Prototype
             foreach (var body in Bodies)
                 if (body.ColonyLevel > 0) colonies.Add(body);
             foreach (var colony in colonies)
-            {
-                int chance = colony.ColonyLevel >= 3 ? 100 :
-                    colony.ColonyLevel == 2 ? 50 : 25;
-                int roll = (int)((uint)StableArtHash(colony.SystemIndex, colony.Name, 73) % 100u);
-                if (roll >= chance) continue;
-                // Sample different orbital bearings to avoid nearby moons/planets.
-                float initialAngle = (uint)StableArtHash(colony.SystemIndex, colony.Name, 79) % 360u;
-                bool placed = false;
-                for (int attempt = 0; attempt < 72 && !placed; attempt++)
-                    placed = AddStation(colony, colony.SystemIndex,
-                        colony.Name + " Station", initialAngle + attempt * 137.50776f, (attempt / 24) * 110f);
-                if (!placed)
-                    Debug.LogWarning("Could not place station around " + colony.Name);
-            }
+                PlaceColonyStation(colony);
 
             StationAllocation.Result stationChoice=AssignStationArchetypes(network);
             GenerateSystemAuthority(network);
             GeneratePirateHavens(network);
+            SettleCutOffSystems(network);
+            // Again, to count the new colonies and stations and give them authority.
+            GenerateSystemAuthority(network);
             // Summarize actual generated bodies after station placement, not
             // probabilistic targets. Level 0 is uncolonized and excluded.
             int rockyPlanets = 0;
@@ -636,6 +636,23 @@ namespace UniCom.Prototype
                     PlayerStart = new Vector3(0f, 0f, -21500f);
             }
             ApplyBodySizes();
+        }
+
+        // A colony's own chance of a station. Without a type, it is given one later.
+        private void PlaceColonyStation(Body colony, StationArchetype? archetype = null)
+        {
+            int chance = colony.ColonyLevel >= 3 ? 100 :
+                colony.ColonyLevel == 2 ? 50 : 25;
+            int roll = (int)((uint)StableArtHash(colony.SystemIndex, colony.Name, 73) % 100u);
+            if (roll >= chance) return;
+            // Sample different orbital bearings to avoid nearby moons/planets.
+            float initialAngle = (uint)StableArtHash(colony.SystemIndex, colony.Name, 79) % 360u;
+            bool placed = false;
+            for (int attempt = 0; attempt < 72 && !placed; attempt++)
+                placed = AddStation(colony, colony.SystemIndex, colony.Name + " Station",
+                    initialAngle + attempt * 137.50776f, (attempt / 24) * 110f, archetype);
+            if (!placed)
+                Debug.LogWarning("Could not place station around " + colony.Name);
         }
 
         // Independent placement stream: ordinary stars, colonies and stations keep
@@ -773,6 +790,7 @@ namespace UniCom.Prototype
                 case StationArchetype.ResearchOutpost: return "Station_Research";
                 case StationArchetype.CommercialHub: return "Station_Commercial";
                 case StationArchetype.TerminusStation: return "Station_Unicom";
+                case StationArchetype.FrontierStation: return "Station_Generic_1";
                 default: return null;
             }
         }
@@ -978,7 +996,9 @@ namespace UniCom.Prototype
             // Ordinary stations get their real type once all are placed (AssignStationArchetypes).
             StationArchetype type=capital?StationArchetype.TerminusStation:
                 archetype??StationArchetype.MiningStation;
-            Body station=Add(BodyKind.Station,pos,28f,system,capital?"Unity Stardock":name,host,stationType:type);
+            // Frontier Stations are half the size of other stations.
+            float radius=type==StationArchetype.FrontierStation?14f:28f;
+            Body station=Add(BodyKind.Station,pos,radius,system,capital?"Unity Stardock":name,host,stationType:type);
             if(type==StationArchetype.PirateHaven)station.Outfit=outfit;
             return true;
         }

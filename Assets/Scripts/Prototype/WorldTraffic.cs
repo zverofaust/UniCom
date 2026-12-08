@@ -917,7 +917,7 @@ namespace UniCom.Prototype
 
         private void SpawnAuthority(int system)
         {
-            // UniCom jurisdiction follows the bridge network reachable from Sector 001.
+            // Local forces follow system authority; roaming UCN fleets follow the bridge network.
             int authority=galaxy.Stars[system].UniComAuthority;
             if(authority==0)return;
             var region=galaxy.GetRegion(galaxy.Stars[system].Position);
