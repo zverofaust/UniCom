@@ -8,7 +8,8 @@ Where things live in `Assets/Scripts/Prototype/`. Most files are parts of one cl
 | Startup, flight, main loop | SpaceMovementPrototype.cs |
 | Main menu (Continue, New Game, Exit, New Galaxy Options, version text) | MainMenu.cs; art and font copies in Assets/Resources/MainMenu and Assets/Resources/Fonts; texture import settings in Assets/Editor/MainMenuImportSettings.cs |
 | Combat | DirectionalCombat.cs (mounts, aiming, shots), ShipCombat.cs (shared state, per-frame update, NPC damage), ShipDestruction.cs (destruction, recovery, explosions), ShipDurability.cs, WeaponDefinition.cs, WeaponMagazine.cs, ShipArmament.cs, WeaponEffects.cs, WeaponAudio.cs |
-| NPC ship data, traffic population, UniCom fleets, scans, hail surrender, test spawns, visuals | WorldTraffic.cs |
+| NPC ship data, UniCom fleets, scans, hail surrender, test spawns, visuals | WorldTraffic.cs |
+| Ordinary traffic decisions (how many journeys per system, when the next starts, the roll for each journey) | TrafficDirector.cs (no Unity types; see [TrafficDirector](TrafficDirector.md)) |
 | NPC combat (threat reactions, escape, security pursuit, attack flying) | NpcCombat.cs, NpcStrafing.cs (combat positioning) (part of the WorldTraffic class) |
 | NPC movement (routes, steering, drive, undocking, travel, bridge jumps) | NpcMovement.cs (part of the WorldTraffic class) |
 | Security and crime (offences, Wanted incidents, witnesses, alerts, responders, Standing checks) | WorldSecurity.cs (part of the WorldTraffic class); responder flight is in NpcCombat.cs |

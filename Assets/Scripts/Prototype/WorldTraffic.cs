@@ -420,9 +420,8 @@ namespace UniCom.Prototype
         private readonly List<Sprite> authorityCatalog = new List<Sprite>();
         private readonly Dictionary<int, List<GalaxyChunkPrototype.Body>> authoritySites = new Dictionary<int, List<GalaxyChunkPrototype.Body>>();
         private readonly Dictionary<int, List<GalaxyChunkPrototype.Body>> ports = new Dictionary<int, List<GalaxyChunkPrototype.Body>>();
-        private readonly Dictionary<int, int> targets = new Dictionary<int, int>();
-        private readonly Dictionary<int, float> spawnTimers = new Dictionary<int, float>();
-        private readonly Dictionary<int, int> populations = new Dictionary<int, int>();
+        // Decides how many journeys each system has and when the next one starts (TrafficDirector.cs).
+        private readonly TrafficDirector director;
         public int Arrivals { get; private set; }
         public int Departures { get; private set; }
         private const float Step = 0.2f;
@@ -441,6 +440,7 @@ namespace UniCom.Prototype
             this.visualLimit = Mathf.Max(0, visualLimit);
             this.activationRange = Mathf.Max(100f, activationRange);
             random = new System.Random(unchecked(galaxy.GalaxySeed ^ 0x52414646));
+            director = new TrafficDirector(random);
             cargoRandom = new System.Random(unchecked(galaxy.GalaxySeed ^ 0x43415247));
             eventRandom = new System.Random(unchecked(galaxy.GalaxySeed ^ 0x52414944));
             nextWorldEvent=eventRandom.Next(35,76);
@@ -496,22 +496,13 @@ namespace UniCom.Prototype
                 foreach (var port in entry.Value)
                     if (port.Kind == GalaxyChunkPrototype.BodyKind.Station) stations++;
                     else gates++;
-                int baseline = perStation <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(perStation * multiplier));
-                int target = stations * baseline;
-                if (stations == 0 && gates >= 2 && baseline > 0)
-                    target = Mathf.Max(1, Mathf.RoundToInt(baseline * 0.5f));
                 // Replace former mobile authority traffic with civilian journeys.
                 int authority=galaxy.Stars[system].UniComAuthority;
                 int siteCount=authoritySites.TryGetValue(system,out var securitySites)?securitySites.Count:gates;
-                if(baseline>0 && (stations>0 || gates>=2))
-                    target+=Mathf.RoundToInt(siteCount*authority*.35f);
-                targets[system] = target;
-                populations[system] = 0;
-                spawnTimers[system] = 3f + (float)random.NextDouble() * 12f;
-
+                director.Track(system, TrafficDirector.TargetFor(stations, gates, multiplier, perStation, authority, siteCount));
             }
             InitializeNavy();
-            Debug.Log("UniCom traffic: population targets initialized for " + targets.Count + " port systems; ships generated on activation.");
+            Debug.Log("UniCom traffic: population targets initialized for " + director.SystemCount + " port systems; ships generated on activation.");
         }
 
         private static bool IsCommercialHull(Sprite sprite)=>
@@ -522,19 +513,23 @@ namespace UniCom.Prototype
         {
             var local = ports[system];
             if (local.Count == 0 || catalog.Count == 0) return false;
-            // Commercial hulls remain the majority of civilian traffic.
-            bool commercial=random.NextDouble()<.75;
-            var choices=catalog.FindAll(x=>IsCommercialHull(x)==commercial);
-            if(choices.Count==0)choices=catalog;
-            // UniCom's government transport flies journeys alongside commercial traffic.
-            var government=commercial?authorityCatalog.Find(x=>ShipCatalogue.IdOf(x)=="transport_herakles_unicom"):null;
-            if(government!=null)choices.Add(government);
-            Sprite sprite=choices[random.Next(choices.Count)];
+            // The director rolls the journey; the hulls it picks from are listed here.
+            List<Sprite> choices=null;
+            var journey=director.Plan(local.Count,commercial=>
+            {
+                choices=catalog.FindAll(x=>IsCommercialHull(x)==commercial);
+                if(choices.Count==0)choices=catalog;
+                // UniCom's government transport flies journeys alongside commercial traffic.
+                var government=commercial?authorityCatalog.Find(x=>ShipCatalogue.IdOf(x)=="transport_herakles_unicom"):null;
+                if(government!=null)choices.Add(government);
+                return choices.Count;
+            });
+            Sprite sprite=choices[journey.Pick];
             var def = ShipDefinition.Resolve(ShipCatalogue.IdOf(sprite));
             var npc = new Npc { Definition = def, Sprite = sprite,
                 Role = (def.id=="corvette_swift"||def.id=="frigate_pilum"||def.id=="cruiser_odyssey"||def.id=="frigate_myrmidon") ? Role.Merchant :
                     def.shipType == "transport" || def.shipType == "freighter" ? Role.Hauler : Role.Civilian };
-            int offset = random.Next(local.Count);
+            int offset = journey.HomeOffset;
             bool assigned = false;
             for (int i = 0; i < local.Count; i++)
             {
@@ -558,14 +553,14 @@ namespace UniCom.Prototype
         // Multiple observers can share a system; each refreshes the same grace deadline.
         public void ObserveSystem(int system)
         {
-            if (!targets.TryGetValue(system, out int target)) return;
+            if (!director.IsTracked(system)) return;
             bool newlyActive = !activeUntil.ContainsKey(system);
             activeUntil[system] = simulationTime + SystemGraceSeconds;
             if (!newlyActive) return;
             SpawnAuthority(system);
-            int missing = Mathf.Max(0, target - populations[system]);
+            int missing = director.Missing(system);
             for (int i = 0; i < missing; i++)
-                if (SpawnJourney(system, true)) populations[system]++;
+                if (SpawnJourney(system, true)) director.Added(system);
         }
 
         private sealed class NavalFleet
@@ -1043,15 +1038,7 @@ namespace UniCom.Prototype
 
         private void Replenish(float dt)
         {
-            foreach (var entry in targets)
-            {
-                int system = entry.Key;
-                if (!IsSystemActive(system) || populations[system] >= entry.Value) continue;
-                spawnTimers[system] -= dt;
-                if (spawnTimers[system] > 0f) continue;
-                spawnTimers[system] = 5f + (float)random.NextDouble() * 15f;
-                if (SpawnJourney(system, false)) populations[system]++;
-            }
+            director.Replenish(dt, IsSystemActive, system => SpawnJourney(system, false));
         }
 
         public Vector3 RenderPosition(Npc npc, float frameOffset = 0f) =>
@@ -1153,7 +1140,7 @@ namespace UniCom.Prototype
                     if (npc.Visual != null) UnityEngine.Object.Destroy(npc.Visual.gameObject);
                     npc.Visual = null;
                     nearby.Remove(npc);
-                    if (!npc.TestEnemy && !npc.EventParticipant && npc.Authority == Organization.None) populations[npc.Home.SystemIndex]--;
+                    if (!npc.TestEnemy && !npc.EventParticipant && npc.Authority == Organization.None) director.Removed(npc.Home.SystemIndex);
                     ships.RemoveAt(i);
                 }
                 // One authoritative request per tick, after movement has selected the protocol.

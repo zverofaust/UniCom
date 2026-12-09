@@ -403,8 +403,7 @@ namespace UniCom.Prototype
                 npc.Destination = null;
                 if (!Clear(npc.A, npc.B, npc)) npc.B = npc.A;
             }
-            populations[previousSystem]--;
-            populations[receiving.SystemIndex]++;
+            director.Moved(previousSystem, receiving.SystemIndex);
             npc.GravityIntervals.Clear();
             BuildGravityIntervals(npc);
             npc.Position = npc.PreviousPosition = npc.A;

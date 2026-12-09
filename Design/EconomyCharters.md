@@ -26,7 +26,7 @@ The cargo ships already carry the large loads. A Charter is a name given to a fl
 **Where the player sees them**
 - Station **Illicit Activities, Whispers tab** (visible only to low-Standing players; owner change: not Rumours, since it is pirates who want to know where the valuable freighters run): for example "Fuel for Corvane Yards arrives under a Charter from Kestrel Depot". Only for stations the player docks at or knows.
 - **Economy Report** (developer): the list of Charters, goods and loads per hour.
-- **Stage 6 (ships in space)**: the Charter's freighters become real ships near the player, on their route, which pirates can find and attack. A freighter lost on a Charter loses its goods, as now, and both stations feel it. Nothing about this stage is built yet.
+- **Stage 6 (ships in space)**: the Charter's freighters become real ships near the player, on their route, which pirates can find and attack. A freighter lost on a Charter loses its goods, as now, and both stations feel it. Planned in three steps in [TrafficDirector](TrafficDirector.md); step 6a is built, the Charter ships are step 6c.
 
 ## 2. Freight Delivery, with real goods (decision 2)
 Freight Delivery keeps its name, its board size and refresh, its share of jobs, its pay formula and its Cargo Shipment rules (sealed, cannot be sold). What changes is that the goods are real and the job is a real need.
