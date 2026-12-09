@@ -328,8 +328,10 @@ namespace UniCom.Prototype
         public long distance;
         public int destinationAuthority;
         public bool express;
-        // Procurement.
+        // Procurement, and the real goods of a freight delivery. Purpose: 0 industry input, 1 colony, 2 Hub stock.
         public string commodity;
+        public string need;
+        public int purpose;
     }
 
     [Serializable]

@@ -69,10 +69,12 @@ namespace UniCom.Prototype
         private static bool OutdatedOffer(SavedMission o)
         {
             if(o==null)return true;
+            // Procurement offers keep the price fixed when they were made; older ones, which have no
+            // need recorded, were priced by the earlier formula and are made afresh.
             if(o.type==ProcurementSave.Type)
-                return !Enum.TryParse(o.commodity,out WorldTraffic.Commodity commodity)||
-                    o.payout!=ProcurementRules.Payout(commodity,o.volume);
-            return o.rateTenths<=0||
+                return !Enum.TryParse(o.commodity,out WorldTraffic.Commodity _)||string.IsNullOrEmpty(o.need)||o.payout<=0;
+            // Freight offers made before it carried real goods are made afresh.
+            return o.rateTenths<=0||string.IsNullOrEmpty(o.commodity)||
                 o.payout!=FreightRules.Pay(o.volume,o.rateTenths,o.distance,o.destinationAuthority,o.express).Total;
         }
 
@@ -111,7 +113,9 @@ namespace UniCom.Prototype
                 stageStarted=m.StageStarted,
                 outcome=m.Outcome,
                 volume=m.Volume,
-                commodity=m.Commodity.ToString()
+                commodity=m.Commodity.ToString(),
+                need=m.Need,
+                purpose=m.Purpose
             };
         }
 
@@ -121,7 +125,7 @@ namespace UniCom.Prototype
             if(s==null||s.type!=Type||s.volume<=0||s.payout<0)return null;
             if(!Enum.TryParse(s.status,out MissionStatus status))return null;
             if(!Enum.TryParse(s.commodity,out WorldTraffic.Commodity commodity))return null;
-            return new ProcurementMission(new MissionSite(s.destinationBody,s.destinationName),commodity,s.volume)
+            var mission=new ProcurementMission(new MissionSite(s.destinationBody,s.destinationName),commodity,s.volume)
             {
                 Id=s.id,
                 Status=status,
@@ -131,8 +135,12 @@ namespace UniCom.Prototype
                 Payout=s.payout,
                 Stage=s.stage,
                 StageStarted=s.stageStarted,
-                Outcome=s.outcome??""
+                Outcome=s.outcome??"",
+                Need=s.need??"",
+                Purpose=s.purpose
             };
+            mission.RequireOpenNeed();
+            return mission;
         }
     }
 
@@ -164,7 +172,9 @@ namespace UniCom.Prototype
                 rateTenths=m.RateTenths,
                 distance=m.Distance,
                 destinationAuthority=m.DestinationAuthority,
-                express=m.Express
+                express=m.Express,
+                commodity=m.Goods.HasValue?m.Goods.Value.ToString():null,
+                purpose=m.Purpose
             };
         }
 
@@ -173,7 +183,8 @@ namespace UniCom.Prototype
         {
             if(s==null||s.type!=Type||s.volume<=0||s.payout<0)return null;
             if(!Enum.TryParse(s.status,out MissionStatus status))return null;
-            return new FreightMission(s.volume,s.routeSeconds)
+            WorldTraffic.Commodity? goods=Enum.TryParse(s.commodity,out WorldTraffic.Commodity named)?named:(WorldTraffic.Commodity?)null;
+            var mission=new FreightMission(s.volume,s.routeSeconds)
             {
                 Id=s.id,
                 Status=status,
@@ -189,8 +200,12 @@ namespace UniCom.Prototype
                 RateTenths=s.rateTenths,
                 Distance=s.distance,
                 DestinationAuthority=s.destinationAuthority,
-                Express=s.express
+                Express=s.express,
+                Goods=goods,
+                Purpose=s.purpose
             };
+            mission.RequireGoods();
+            return mission;
         }
     }
 }

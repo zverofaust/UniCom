@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Commodity=UniCom.Prototype.WorldTraffic.Commodity;
 using Body=UniCom.Prototype.GalaxyChunkPrototype.Body;
 
 namespace UniCom.Prototype
@@ -47,13 +48,30 @@ namespace UniCom.Prototype
             var stations=new List<Body>();
             foreach(Body body in galaxy.Bodies)
                 if(body!=dockedStation&&PostsLawfulJobs(body))stations.Add(body);
-            var destinations=new List<FreightDestination>();
-            foreach(var route in EstimateJobRoutes(dockedStation,stations))
+            commodityMarkets.TryGetValue(dockedStation,out CommodityMarket market);
+            market?.Advance(marketTime);
+            // Freight is real goods: what this station has to spare, taken to a nearby station that needs it.
+            var spare=new Dictionary<Commodity,int>();
+            var lanes=new List<FreightLane>();
+            if(market!=null&&market.IsLive)
             {
-                if(!FreightRules.TryTimeLimit(route.Value,out _))continue;
-                Body destination=route.Key;
-                destinations.Add(new FreightDestination(SiteFor(destination),route.Value,
-                    Vector3.Distance(dockedStation.Position,destination.Position),galaxy.Stars[destination.SystemIndex].UniComAuthority));
+                foreach(Commodity commodity in Enum.GetValues(typeof(Commodity)))
+                {
+                    int have=market.SpareStock(commodity);
+                    if(have>=ProcurementRules.LeastVolume)spare[commodity]=have;
+                }
+                foreach(var route in EstimateJobRoutes(dockedStation,stations))
+                {
+                    if(spare.Count==0||!FreightRules.TryTimeLimit(route.Value,out _))continue;
+                    Body destination=route.Key;
+                    if(!commodityMarkets.TryGetValue(destination,out CommodityMarket buyer))continue;
+                    buyer.Advance(marketTime);
+                    var site=new FreightDestination(SiteFor(destination),route.Value,
+                        Vector3.Distance(dockedStation.Position,destination.Position),galaxy.Stars[destination.SystemIndex].UniComAuthority);
+                    foreach(CommodityMarket.Need need in buyer.Needs(ProcurementRules.LeastVolume))
+                        if(spare.ContainsKey(need.Commodity))
+                            lanes.Add(new FreightLane{Destination=site,Commodity=need.Commodity,Purpose=need.Purpose,Claimable=need.Quantity});
+                }
             }
             MissionSite issuer=SiteFor(dockedStation);
             int seed=unchecked((galaxy.GalaxySeed*397^issuer.Body)*397^(int)board.Rolled);
@@ -63,22 +81,30 @@ namespace UniCom.Prototype
             int count=MissionRoll.Count(FederationStanding,rollRandom);
             int procurementWanted=MissionRoll.ProcurementCount(count,rollRandom);
             // Procurement is listed first, with its own random sequence.
-            commodityMarkets.TryGetValue(dockedStation,out CommodityMarket market);
-            market?.Advance(marketTime);
-            if(market!=null&&procurementWanted>0)
+            if(market!=null&&market.IsLive&&procurementWanted>0)
             {
-                var candidates=ProcurementRules.Candidates(c=>market.Sells(c)||playerCargo.Quantity(c)>0);
-                foreach(ProcurementMission offer in ProcurementRules.CreateOffers(issuer,candidates,FederationStanding,development,procurementWanted,
-                    issuer.Body+":"+board.Rolled,new System.Random(unchecked(seed^0x50524F43))))board.Offers.Add(offer);
+                // Only goods the station really needs, and none the player already carries.
+                var needs=ProcurementNeeds(market);
+                foreach(ProcurementMission offer in ProcurementRules.CreateOffers(issuer,needs,(c,v)=>market.NeedPrice(c,v),
+                    FederationStanding,development,procurementWanted,issuer.Body+":"+board.Rolled,new System.Random(unchecked(seed^0x50524F43))))board.Offers.Add(offer);
             }
             // Freight takes up the rest, including any procurement that could not be offered.
             int freightWanted=count-board.Offers.Count;
             if(freightWanted>0)
             {
-                foreach(FreightMission offer in FreightRules.CreateOffers(issuer,destinations,FederationStanding,development,freightWanted,
+                foreach(FreightMission offer in FreightRules.CreateOffers(issuer,lanes,spare,FederationStanding,development,freightWanted,
                     issuer.Body+":"+board.Rolled,new System.Random(seed)))board.Offers.Add(offer);
             }
             return board;
+        }
+
+        private List<ProcurementNeed> ProcurementNeeds(CommodityMarket market)
+        {
+            var result=new List<ProcurementNeed>();
+            foreach(CommodityMarket.Need need in market.Needs(ProcurementRules.LeastVolume))
+                if(playerCargo.Quantity(need.Commodity)==0)
+                    result.Add(new ProcurementNeed{Commodity=need.Commodity,Quantity=need.Quantity,Purpose=need.Purpose,Text=need.Text});
+            return result;
         }
 
         private void AcceptJob(JobBoard board,Mission offer)
@@ -157,19 +183,37 @@ namespace UniCom.Prototype
         {
             if(!IsDocked||quantity<=0||playerCargo.Saleable(commodity,dockedStation.SystemIndex,marketTime)<quantity)return false;
             playerCargo.RemoveForSale(commodity,quantity,dockedStation.SystemIndex,marketTime);
-            // Goods handed in join the station's stock.
-            if(commodityMarkets.TryGetValue(dockedStation,out CommodityMarket station))station.Deposit(commodity,quantity);
             if(playerCargo.Quantity(commodity)==0)playerAverageCosts[(int)commodity]=0;
             Log(ShipLog.Category.Commerce,"Delivered "+quantity.ToString("N0")+" "+CommodityMarket.Names[(int)commodity]+".");
             return true;
         }
 
-        bool IMissionPlayer.StationSells(MissionSite station,WorldTraffic.Commodity commodity)
+        private CommodityMarket MarketOf(MissionSite site)
         {
-            Body body=SiteBody(station);
-            if(body==null||!commodityMarkets.TryGetValue(body,out CommodityMarket market))return false;
+            Body body=SiteBody(site);
+            if(body==null||!commodityMarkets.TryGetValue(body,out CommodityMarket market))return null;
             market.Advance(marketTime);
-            return market.Sells(commodity);
+            return market;
+        }
+
+        int IMissionPlayer.SpareStock(MissionSite station,WorldTraffic.Commodity commodity)=>MarketOf(station)?.SpareStock(commodity)??0;
+
+        bool IMissionPlayer.TakeGoods(MissionSite station,WorldTraffic.Commodity commodity,int units)=>
+            MarketOf(station)?.TakeSpare(commodity,units)??false;
+
+        int IMissionPlayer.ClaimableNeed(MissionSite station,WorldTraffic.Commodity commodity,int purpose)=>
+            MarketOf(station)?.ClaimableNeed(commodity,purpose)??0;
+
+        void IMissionPlayer.ClaimNeed(MissionSite station,WorldTraffic.Commodity commodity,int units,int purpose)=>
+            MarketOf(station)?.ClaimNeed(commodity,units,purpose);
+
+        void IMissionPlayer.ReleaseNeed(MissionSite station,WorldTraffic.Commodity commodity,int units,int purpose)=>
+            MarketOf(station)?.ReleaseNeed(commodity,units,purpose);
+
+        void IMissionPlayer.DeliverGoods(MissionSite station,WorldTraffic.Commodity commodity,int units,int purpose)
+        {
+            MarketOf(station)?.DeliverNeed(commodity,units,purpose);
+            Log(ShipLog.Category.Commerce,"Delivered "+units.ToString("N0")+" "+CommodityMarket.Names[(int)commodity]+" to "+station.Name+"'s stock.");
         }
 
         void IMissionPlayer.Pay(long amount,string payer,EarningsKind kind)

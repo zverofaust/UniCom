@@ -347,12 +347,81 @@ namespace UniCom.Prototype
             }
         }
 
-        // Goods handed in at the station, such as a procurement cargo, join its stock.
-        internal void Deposit(Commodity commodity,int units)
+        internal struct Need
         {
-            if(link==null||commodity==Commodity.BlackMarketGoods||units<=0)return;
-            link.Sim.Deposit(link.Colony,EconomyGoodOf(commodity),units);
+            public Commodity Commodity;
+            public int Quantity;
+            public int Purpose;
+            public string Text;
+        }
+
+        // The goods this station really needs (an urgent buy order), with how much a job may still
+        // claim of each, at least this many units.
+        internal List<Need> Needs(int least)
+        {
+            var needs=new List<Need>();
+            if(link==null)return needs;
+            for(int good=0;good<EconomySimulation.Goods;good++)
+            {
+                EconomySimulation.MarketQuote quote=link.Sim.Quote(link.Colony,good);
+                if(!link.Sim.Urgent(link.Colony,good,quote,out string text))continue;
+                int purpose=EconomySimulation.PurposeOf(quote.Role);
+                int open=link.Sim.Claimable(link.Colony,good,purpose);
+                if(open<least)continue;
+                needs.Add(new Need{Commodity=CommodityOf(good),Quantity=open,Purpose=purpose,Text=text});
+            }
+            return needs;
+        }
+
+        // What this station has to spare of a good, as its sell order shows.
+        internal int SpareStock(Commodity commodity)
+        {
+            Order order=Orders.Find(o=>o.Live!=null&&o.StationSells&&o.Commodity==commodity);
+            return order==null?0:order.Quantity;
+        }
+
+        // Takes goods out of the station's stock for a job. False if it no longer has them.
+        internal bool TakeSpare(Commodity commodity,int units)
+        {
+            Order order=Orders.Find(o=>o.Live!=null&&o.StationSells&&o.Commodity==commodity);
+            if(order==null||units<=0||order.Quantity<units)return false;
+            order.Take(units,0);
+            return true;
+        }
+
+        internal int ClaimableNeed(Commodity commodity,int purpose)=>
+            link==null||commodity==Commodity.BlackMarketGoods?0:link.Sim.Claimable(link.Colony,EconomyGoodOf(commodity),purpose);
+
+        internal void ClaimNeed(Commodity commodity,int units,int purpose)
+        {
+            if(link==null||commodity==Commodity.BlackMarketGoods)return;
+            link.Sim.Claim(link.Colony,EconomyGoodOf(commodity),purpose,units);
             SyncFromEconomy();
+        }
+
+        internal void ReleaseNeed(Commodity commodity,int units,int purpose)
+        {
+            if(link==null||commodity==Commodity.BlackMarketGoods)return;
+            link.Sim.Release(link.Colony,EconomyGoodOf(commodity),purpose,units);
+            SyncFromEconomy();
+        }
+
+        // Goods brought by a job join the station's stock, and the job's claim on its need ends.
+        internal void DeliverNeed(Commodity commodity,int units,int purpose)
+        {
+            if(link==null||commodity==Commodity.BlackMarketGoods)return;
+            link.Sim.Deliver(link.Colony,EconomyGoodOf(commodity),purpose,units);
+            SyncFromEconomy();
+        }
+
+        // The price of one unit if this many are delivered, priced at the middle of the delivery.
+        internal int NeedPrice(Commodity commodity,int units)
+        {
+            if(link==null)return Values[(int)commodity];
+            int good=EconomyGoodOf(commodity);
+            EconomySimulation.MarketQuote quote=link.Sim.Quote(link.Colony,good);
+            if(quote.StationSells||quote.Quantity<=0)return Values[(int)commodity];
+            return Mathf.Max(1,Mathf.RoundToInt(Values[(int)commodity]*(float)link.Sim.Factor(link.Colony,good,quote.Role,units*.5)));
         }
     }
 }

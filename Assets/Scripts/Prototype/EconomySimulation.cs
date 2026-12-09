@@ -44,6 +44,8 @@ namespace UniCom.Prototype
         public int Index;
         // Goods on their way here, by purpose (0 industry inputs, 1 colony, 2 Hub stock) then good.
         internal readonly double[] Inbound = new double[3 * EconomySimulation.Goods];
+        // Goods a player has accepted a job to bring here; counted as on their way, so no cargo ship is sent for them.
+        internal readonly double[] Claim = new double[3 * EconomySimulation.Goods];
         // Shipyards only: the ship being built and the materials put into it.
         internal int Building = -1;
         internal double BuildProgress;
@@ -281,6 +283,7 @@ namespace UniCom.Prototype
                 }
                 Shipbuilding(now);
                 Dispatch(now);
+                UpdateCharters();
             }
         }
 

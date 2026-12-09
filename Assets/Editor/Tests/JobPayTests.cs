@@ -33,7 +33,35 @@ namespace UniCom.Prototype.Tests
                 Deliverable -= quantity;
                 return true;
             }
-            public bool StationSells(MissionSite station, Commodity commodity) => false;
+            // The stock of the issuing station, and the need the destination lets a job claim.
+            public int Spare = 1000;
+            public int Claimable = 1000;
+            public int Taken, Claimed, Released, Delivered;
+            public int SpareStock(MissionSite station, Commodity commodity) => Spare;
+            public bool TakeGoods(MissionSite station, Commodity commodity, int units)
+            {
+                if (units > Spare) return false;
+                Spare -= units;
+                Taken += units;
+                return true;
+            }
+            public int ClaimableNeed(MissionSite station, Commodity commodity, int purpose) => Claimable;
+            public void ClaimNeed(MissionSite station, Commodity commodity, int units, int purpose)
+            {
+                Claimable -= units;
+                Claimed += units;
+            }
+            public void ReleaseNeed(MissionSite station, Commodity commodity, int units, int purpose)
+            {
+                Claimable += units;
+                Claimed -= units;
+                Released += units;
+            }
+            public void DeliverGoods(MissionSite station, Commodity commodity, int units, int purpose)
+            {
+                Claimed -= units;
+                Delivered += units;
+            }
             public void Pay(long amount, string payer, EarningsKind kind)
             {
                 Payments.Add(amount);
@@ -127,7 +155,12 @@ namespace UniCom.Prototype.Tests
                 new FreightDestination(Target, 300, 600000, Dangerous)
             };
 
-            var offers = FreightRules.CreateOffers(Origin, destinations, 5f, 3, 20, "board", new System.Random(7));
+            var lanes = new List<FreightLane>();
+            foreach (var destination in destinations)
+                lanes.Add(new FreightLane { Destination = destination, Commodity = Commodity.Fuel, Purpose = 1, Claimable = 100000 });
+            var spare = new Dictionary<Commodity, int> { { Commodity.Fuel, 100000 } };
+
+            var offers = FreightRules.CreateOffers(Origin, lanes, spare, 5f, 3, 20, "board", new System.Random(7));
 
             Assert.AreEqual(20, offers.Count);
             foreach (FreightMission offer in offers)
@@ -136,7 +169,79 @@ namespace UniCom.Prototype.Tests
                 Assert.AreEqual(offer.PayBreakdown.Total, offer.Payout);
                 Assert.That(offer.Volume, Is.InRange(20, 550));
                 Assert.AreEqual(0, offer.Volume % 5);
+                Assert.AreEqual(Commodity.Fuel, offer.Goods);
             }
+        }
+
+        [Test]
+        public void DeliveryOffersNeverTakeMoreThanTheStockOrTheNeedAllows()
+        {
+            var lanes = new List<FreightLane>
+            {
+                new FreightLane { Destination = new FreightDestination(Target, 300, 600000, Dangerous), Commodity = Commodity.Fuel, Purpose = 0, Claimable = 70 },
+                new FreightLane { Destination = new FreightDestination(Target, 300, 600000, Dangerous), Commodity = Commodity.Provisions, Purpose = 1, Claimable = 5000 }
+            };
+            for (int seed = 0; seed < 30; seed++)
+            {
+                var spare = new Dictionary<Commodity, int> { { Commodity.Fuel, 500 }, { Commodity.Provisions, 90 } };
+                var offers = FreightRules.CreateOffers(Origin, lanes, spare, 5f, 3, 10, "b", new System.Random(seed));
+                int fuel = 0, food = 0;
+                foreach (FreightMission offer in offers)
+                {
+                    Assert.GreaterOrEqual(offer.Volume, 20);
+                    if (offer.Goods == Commodity.Fuel) fuel += offer.Volume; else food += offer.Volume;
+                }
+                Assert.LessOrEqual(fuel, 70, "The destination's need limits Fuel.");
+                Assert.LessOrEqual(food, 90, "The origin's stock limits Provisions.");
+            }
+            // Nothing is offered when the origin has none to spare.
+            var none = FreightRules.CreateOffers(Origin, lanes, new Dictionary<Commodity, int>(), 5f, 3, 10, "b", new System.Random(1));
+            Assert.AreEqual(0, none.Count);
+        }
+
+        private static FreightMission RealDelivery(string id)
+        {
+            var job = new FreightMission(100, 300)
+            {
+                Id = id, Issuer = Origin, Destination = Target, TimeLimit = 600, Payout = 2800,
+                Goods = Commodity.Fuel, Purpose = 1
+            };
+            job.RequireGoods();
+            return job;
+        }
+
+        [Test]
+        public void ARealDeliveryTakesTheGoodsAndClaimsTheNeedThenDeliversThemIntoStock()
+        {
+            var player = new FakePlayer();
+            var log = new MissionLog();
+            var job = RealDelivery("real");
+            Assert.IsTrue(log.Accept(job, player));
+            Assert.AreEqual(100, player.Taken, "The goods leave the issuer's stock on accepting.");
+            Assert.AreEqual(100, player.Claimed);
+
+            Assert.IsTrue(log.TurnIn(job, player, Target));
+            Assert.AreEqual(100, player.Delivered);
+            Assert.AreEqual(0, player.Claimed);
+            Assert.AreEqual(0, player.Released);
+        }
+
+        [Test]
+        public void ARealDeliveryNeedsTheStockAndTheOpenNeedAndGivesTheNeedBackIfItFails()
+        {
+            var log = new MissionLog();
+            Assert.IsFalse(log.CanAccept(RealDelivery("a"), new FakePlayer { Spare = 99 }), "Not enough stock.");
+            Assert.IsFalse(log.CanAccept(RealDelivery("b"), new FakePlayer { Claimable = 99 }), "Not enough open need.");
+
+            var player = new FakePlayer();
+            var job = RealDelivery("c");
+            Assert.IsTrue(log.Accept(job, player));
+            player.Clock = job.Deadline;
+            log.Update(player);
+            Assert.AreEqual(MissionStatus.Failed, job.Status);
+            Assert.AreEqual(100, player.Released, "The claim is given back; the goods are not.");
+            Assert.AreEqual(0, player.Claimed);
+            Assert.AreEqual(900, player.Spare);
         }
 
         [Test]
@@ -198,13 +303,13 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
-        public void ProcurementTakesTheGoodsAndPaysAboveTheBestStationPrice()
+        public void ProcurementTakesTheGoodsAndPaysTheValuedStationPricePlusTenPercent()
         {
-            long unit = ProcurementRules.UnitPay(Commodity.Fuel);
-            Assert.Greater(unit, CommodityMarket.BestBuyPrice(Commodity.Fuel));
+            long unit = ProcurementRules.UnitPay(21, ProcurementRules.Premium);
+            Assert.AreEqual(15, unit, "21 x 0.65 x 1.10");
             var player = new FakePlayer();
             var log = new MissionLog();
-            var job = new ProcurementMission(Target, Commodity.Fuel, 40) { Id = "goods", TimeLimit = 600, Payout = ProcurementRules.Payout(Commodity.Fuel, 40) };
+            var job = new ProcurementMission(Target, Commodity.Fuel, 40) { Id = "goods", TimeLimit = 600, Payout = ProcurementRules.Payout(unit, 40) };
             Assert.IsTrue(log.Accept(job, player));
 
             player.Deliverable = 39;
@@ -215,6 +320,58 @@ namespace UniCom.Prototype.Tests
             Assert.AreEqual(10, player.Deliverable);
             CollectionAssert.AreEqual(new[] { unit * 40 }, player.Payments);
             Assert.AreEqual(EarningsKind.Procurement, player.LastPayKind);
+        }
+
+        private static ProcurementNeed Need(Commodity commodity, int quantity) =>
+            new ProcurementNeed { Commodity = commodity, Quantity = quantity, Purpose = 1, Text = "short 2.0 cycles" };
+
+        [Test]
+        public void ProcurementOffersAskOnlyForRealNeedsAndNeverMoreThanAJobMayClaim()
+        {
+            var needs = new List<ProcurementNeed> { Need(Commodity.Provisions, 36), Need(Commodity.Fuel, 25) };
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var offers = ProcurementRules.CreateOffers(Target, needs, (c, v) => 20, 0f, 3, 2, "b", new System.Random(seed));
+                Assert.LessOrEqual(offers.Count, 2);
+                foreach (var offer in offers)
+                {
+                    Assert.IsTrue(offer.Commodity == Commodity.Provisions || offer.Commodity == Commodity.Fuel);
+                    Assert.LessOrEqual(offer.Volume, offer.Commodity == Commodity.Provisions ? 36 : 25);
+                    Assert.GreaterOrEqual(offer.Volume, ProcurementRules.LeastVolume);
+                    Assert.AreEqual(ProcurementRules.UnitPay(20, ProcurementRules.Premium) * offer.Volume, offer.Payout);
+                    Assert.AreEqual(1, offer.Purpose);
+                }
+                if (offers.Count == 2)
+                    Assert.AreNotEqual(offers[0].Commodity, offers[1].Commodity, "Two offers never ask for the same good.");
+            }
+            Assert.AreEqual(0, ProcurementRules.CreateOffers(Target, new List<ProcurementNeed>(), (c, v) => 20, 0f, 3, 2, "b", new System.Random(1)).Count);
+        }
+
+        [Test]
+        public void AProcurementJobClaimsTheNeedWhenAcceptedAndReleasesItWhenItFails()
+        {
+            var log = new MissionLog();
+            var player = new FakePlayer { Claimable = 59 };
+            var job = new ProcurementMission(Target, Commodity.Fuel, 60) { Id = "p", TimeLimit = 600, Payout = 900, Purpose = 1 };
+            job.RequireOpenNeed();
+            Assert.IsFalse(log.CanAccept(job, player), "Only 59 m³ of the need is open.");
+            player.Claimable = 60;
+            Assert.IsTrue(log.Accept(job, player));
+            Assert.AreEqual(60, player.Claimed);
+
+            player.Clock = job.Deadline;
+            log.Update(player);
+            Assert.AreEqual(60, player.Released);
+            Assert.AreEqual(0, player.Claimed);
+
+            // The goods are bought after accepting, as the job requires none aboard when it is taken.
+            var other = new FakePlayer();
+            var done = new ProcurementMission(Target, Commodity.Fuel, 60) { Id = "q", TimeLimit = 600, Payout = 900, Purpose = 1 };
+            Assert.IsTrue(log.Accept(done, other));
+            other.Deliverable = 60;
+            Assert.IsTrue(log.TurnIn(done, other, Target));
+            Assert.AreEqual(60, other.Delivered);
+            Assert.AreEqual(0, other.Claimed);
         }
     }
 }

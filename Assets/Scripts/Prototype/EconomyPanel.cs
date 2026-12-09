@@ -91,10 +91,34 @@ namespace UniCom.Prototype
         private readonly List<CommodityMarket> economyMarkets=new List<CommodityMarket>();
         private long economyMarketCycle=-1;
 
+        // One station for each colony, to name the Charters.
+        private readonly Dictionary<int,GalaxyChunkPrototype.Body> economyStationOf=new Dictionary<int,GalaxyChunkPrototype.Body>();
+
+        // A Charter named by its stations, for Whispers (a good as a Commodity number).
+        private struct CharterRoute
+        {
+            public GalaxyChunkPrototype.Body From,To;
+            public int Commodity,Load;
+        }
+
+        // The Charters running in the economy now. Does not advance the economy.
+        private List<CharterRoute> CharterRoutes()
+        {
+            var routes=new List<CharterRoute>();
+            if(economy==null)return routes;
+            foreach(EconomyCharter charter in economy.Charters())
+                if(economyStationOf.TryGetValue(charter.From,out var from)&&economyStationOf.TryGetValue(charter.To,out var to))
+                    routes.Add(new CharterRoute{From=from,To=to,Commodity=charter.Good==6?7:charter.Good,Load=(int)charter.LastLoad});
+            return routes;
+        }
+
         private void BindMarkets(List<KeyValuePair<EconomyColony,GalaxyChunkPrototype.Body>> stations)
         {
             economyMarkets.Clear();
             economyMarketCycle=-1;
+            economyStationOf.Clear();
+            foreach(var pair in stations)
+                if(!economyStationOf.ContainsKey(pair.Key.Index))economyStationOf[pair.Key.Index]=pair.Value;
             foreach(var pair in stations)
                 if(commodityMarkets.TryGetValue(pair.Value,out CommodityMarket market))
                 {
@@ -132,6 +156,16 @@ namespace UniCom.Prototype
                 .Append(" | sent last cycle: ").Append(current.DispatchedLastCycle.ToString("N0")).Append(" m³")
                 .Append(" | goods lost with ships: ").Append(current.GoodsLost.ToString("N0")).Append(" m³")
                 .Append(" | fuel burned: ").Append(current.FuelBurned.ToString("N0")).Append(" m³\n");
+            // Charters: regular full-load flows (3 full loads in 12 cycles), only a name for what the ships do.
+            var charters=current.Charters();
+            text.Append("\nCHARTERS (").Append(charters.Count).Append("): from > to, good, latest load\n");
+            int shown=0;
+            foreach(var charter in charters)
+            {
+                if(shown++>=40){text.Append("  ...and ").Append(charters.Count-40).Append(" more\n");break;}
+                text.Append("  ").Append(current.Colonies[charter.From].Name).Append(" > ").Append(current.Colonies[charter.To].Name)
+                    .Append(", ").Append(((EconomyGood)charter.Good).ToString()).Append(", ").Append(charter.LastLoad.ToString("N0")).Append(" m³\n");
+            }
         }
 
         // Also gives each colony with its stations, whose markets read from it.

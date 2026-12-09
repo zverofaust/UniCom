@@ -322,7 +322,7 @@ namespace UniCom.Prototype
                     double full = FullNeed(colony, g);
                     if (full <= 0)
                         continue;
-                    double have = colony.InputStock[g] + colony.Inbound[g];
+                    double have = colony.InputStock[g] + colony.Inbound[g] + colony.Claim[g];
                     if (have < 4 * full)
                         AddNeed(needs, colony, g, 0, 6 * full - have, colony.InputStock[g] < full ? 0 : 2);
                 }
@@ -334,14 +334,14 @@ namespace UniCom.Prototype
                 double trigger = -OrderBalance;
                 if (balance > trigger)
                     continue;
-                double amount = (-balance + lead) * colony.BaseUse((EconomyGood)g) - colony.Inbound[Goods + g];
+                double amount = (-balance + lead) * colony.BaseUse((EconomyGood)g) - colony.Inbound[Goods + g] - colony.Claim[Goods + g];
                 AddNeed(needs, colony, g, 1, amount, balance <= -CriticalBalance ? 1 : 3);
             }
             if (!colony.IsHub)
                 return;
             for (int g = 0; g < Goods; g++)
             {
-                double have = colony.HubStock[g] + colony.Inbound[2 * Goods + g];
+                double have = colony.HubStock[g] + colony.Inbound[2 * Goods + g] + colony.Claim[2 * Goods + g];
                 if (have < .6 * hubTarget[g])
                     AddNeed(needs, colony, g, 2, hubTarget[g] - have, 4);
             }
@@ -433,6 +433,7 @@ namespace UniCom.Prototype
                     items[slot] = load;
                     order.Quantity[slot] -= load;
                     Launch(ship, order, items, seconds, now);
+                    RecordLoad(order.From, order.To, slot % Goods, load);
                 }
             while (true)
             {

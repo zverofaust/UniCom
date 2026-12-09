@@ -83,7 +83,14 @@ namespace UniCom.Prototype
         int CargoHeld(WorldTraffic.Commodity commodity);
         int DeliverableCargo(WorldTraffic.Commodity commodity);
         bool TakeCargo(WorldTraffic.Commodity commodity,int quantity);
-        bool StationSells(MissionSite station,WorldTraffic.Commodity commodity);
+        // Real goods in a station's stock: what it has spare, taking them for a job, and the part of its need
+        // a job may claim, claim, release and deliver into (purpose: 0 industry input, 1 colony, 2 Hub stock).
+        int SpareStock(MissionSite station,WorldTraffic.Commodity commodity);
+        bool TakeGoods(MissionSite station,WorldTraffic.Commodity commodity,int units);
+        int ClaimableNeed(MissionSite station,WorldTraffic.Commodity commodity,int purpose);
+        void ClaimNeed(MissionSite station,WorldTraffic.Commodity commodity,int units,int purpose);
+        void ReleaseNeed(MissionSite station,WorldTraffic.Commodity commodity,int units,int purpose);
+        void DeliverGoods(MissionSite station,WorldTraffic.Commodity commodity,int units,int purpose);
         void Pay(long amount,string payer,EarningsKind kind);
         void Transmit(string speaker,string message);
         void Report(string message,bool warning);

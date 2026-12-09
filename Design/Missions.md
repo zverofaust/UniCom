@@ -30,6 +30,7 @@ A mission is a class deriving from `Mission`. It overrides only what it needs:
 3. Give it a saved form (SavingMissions.cs, `SavedMission`).
 
 ## Freight delivery
+**Changed 2026-12-09 (owner approved; implemented; owner tested and passed): freight is now real goods** between a station with spare stock and a nearby station with an urgent need, see [EconomyCharters](EconomyCharters.md). The Cargo Shipment is still sealed and cannot be sold. Where this note says a job names no commodity or the issuer loads an abstract shipment, read it as the change above; pay, time limits and the board are unchanged. A Charter is no longer a job (see that note).
 **APPROVED (#42):**
 - Offered under station **Contacts → Job Board**. This is separate from the Illicit Activities placeholder.
 - Offers that do not fit the hold stay visible, with Accept disabled and the shortfall shown.
@@ -87,7 +88,7 @@ A mission is a class deriving from `Mission`. It overrides only what it needs:
 
 - A station asks for a quantity of a real commodity (never Black Market Goods) that it is not selling. The player buys it with their own credits and turns it in at that station. Accepting supplies nothing; delivery takes the quantity and pays once.
 - Accept needs: the ship's total hold able to take the quantity (occupied space ignored), none of that commodity aboard, and the station still not selling it. Offers are not made for commodities already aboard. Unmet conditions are shown on the offer. After acceptance the goods can be traded for as usual.
-- Pay is a premium on the most any station's buy order could offer: quantity × `CommodityMarket.BestBuyPrice` × (1 + 10%).
+- **Superseded by [EconomyJobs](EconomyJobs.md) (stage 5, 2026-12-09, owner tested and passed):** a station asks only for goods it really needs, up to its real order, and pays its own buy price × 0.65 × 1.10, fixed when offered. The `station not selling it` condition is dropped. Hubs also offer Charters (large loads, 5% premium, 10% deposit, Standing +2).
 
 Implementation choices, awaiting owner review: procurement is listed above freight; load sizes follow the freight range; 30-minute time limit; locally stolen goods cannot be turned in; no penalty for failure; the earnings tracker records the pay as Procurement and the goods under Trading.
 

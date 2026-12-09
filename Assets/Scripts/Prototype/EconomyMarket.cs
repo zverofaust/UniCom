@@ -83,6 +83,80 @@ namespace UniCom.Prototype
             return 0;
         }
 
+        // A buy order is urgent (stage 5, see Design/EconomyJobs.md) when a colony is in shortage,
+        // an industry holds under 4 cycles of an input, or a Hub holds under half its target.
+        private const double UrgentInputCycles = 4, UrgentHubShare = .5;
+
+        public bool Urgent(EconomyColony colony, int good, MarketQuote quote, out string text)
+        {
+            text = "";
+            if (quote.Quantity <= 0 || quote.StationSells)
+                return false;
+            switch (quote.Role)
+            {
+                case MarketRole.Shortage:
+                    text = "short " + (-colony.Balance[good]).ToString("0.0") + " cycles";
+                    return true;
+                case MarketRole.Industry:
+                    double need = FullNeed(colony, good);
+                    double cycles = need > 0 ? colony.InputStock[good] / need : 0;
+                    text = "holds " + cycles.ToString("0.0") + " cycles";
+                    return cycles < UrgentInputCycles;
+                case MarketRole.HubBuy:
+                    double share = colony.HubStock[good] / Math.Max(1, hubTarget[good]);
+                    text = "holds " + (100 * share).ToString("0") + "% of its target";
+                    return share < UrgentHubShare;
+                default:
+                    return false;
+            }
+        }
+
+        // Jobs (stage 5) may claim at most this share of a buyer's open need.
+        public const double ClaimShare = .5;
+
+        public static int PurposeOf(MarketRole role)
+        {
+            switch (role)
+            {
+                case MarketRole.Industry: return 0;
+                case MarketRole.Shortage: return 1;
+                case MarketRole.HubBuy: return 2;
+                default: return -1;
+            }
+        }
+
+        private static MarketRole RoleOfPurpose(int purpose) =>
+            purpose == 0 ? MarketRole.Industry : purpose == 1 ? MarketRole.Shortage : MarketRole.HubBuy;
+
+        // How much more of a good a job may claim at this buyer for this purpose.
+        public int Claimable(EconomyColony colony, int good, int purpose)
+        {
+            var quote = Quote(colony, good);
+            if (quote.StationSells || quote.Quantity <= 0 || PurposeOf(quote.Role) != purpose)
+                return 0;
+            return Math.Max(0, (int)Math.Floor(ClaimShare * quote.Quantity - colony.Claim[purpose * Goods + good]));
+        }
+
+        public void Claim(EconomyColony colony, int good, int purpose, double units)
+        {
+            colony.Claim[purpose * Goods + good] += units;
+            Revision++;
+        }
+
+        public void Release(EconomyColony colony, int good, int purpose, double units)
+        {
+            int slot = purpose * Goods + good;
+            colony.Claim[slot] = Math.Max(0, colony.Claim[slot] - units);
+            Revision++;
+        }
+
+        // Goods brought by a job: the claim is released and the goods join the buyer's stock.
+        public void Deliver(EconomyColony colony, int good, int purpose, double units)
+        {
+            Release(colony, good, purpose, units);
+            ApplyTrade(colony, good, RoleOfPurpose(purpose), units);
+        }
+
         private static double Clamp(double value, double least, double most) => value < least ? least : value > most ? most : value;
 
         // The price as a multiple of the reference price, after this many units have been traded.

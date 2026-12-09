@@ -200,6 +200,52 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
+        public void AProcurementJobComesBackWithItsNeedAndPurpose()
+        {
+            var job = new ProcurementMission(new MissionSite(4, "Hub"), WorldTraffic.Commodity.Fuel, 400)
+            {
+                Id = "board:P0",
+                Status = MissionStatus.Active,
+                TimeLimit = 1800,
+                Deadline = 5000,
+                Payout = 8400,
+                Need = "holds 12% of its target",
+                Purpose = 2
+            };
+
+            ProcurementMission loaded = ProcurementSave.Restore(ThroughText(ProcurementSave.Capture(job)));
+
+            Assert.AreEqual(2, loaded.Purpose);
+            Assert.AreEqual("holds 12% of its target", loaded.Need);
+            Assert.AreEqual(JsonUtility.ToJson(ProcurementSave.Capture(job)), JsonUtility.ToJson(ProcurementSave.Capture(loaded)));
+        }
+
+        [Test]
+        public void ARealFreightDeliveryComesBackWithItsGoodsAndPurpose()
+        {
+            var job = new FreightMission(120, 340)
+            {
+                Id = "board:3",
+                Status = MissionStatus.Active,
+                Issuer = new MissionSite(1, "Origin"),
+                Destination = new MissionSite(4, "Depot"),
+                TimeLimit = 900,
+                Deadline = 2000,
+                Payout = 5225,
+                RateTenths = 280,
+                Distance = 400000,
+                DestinationAuthority = 4,
+                Goods = WorldTraffic.Commodity.Provisions,
+                Purpose = 1
+            };
+
+            FreightMission loaded = FreightSave.Restore(ThroughText(FreightSave.Capture(job)));
+
+            Assert.AreEqual(WorldTraffic.Commodity.Provisions, loaded.Goods);
+            Assert.AreEqual(1, loaded.Purpose);
+            Assert.AreEqual(JsonUtility.ToJson(FreightSave.Capture(job)), JsonUtility.ToJson(FreightSave.Capture(loaded)));
+        }
+        [Test]
         public void EarningsFiguresComeBackUnchanged()
         {
             var period = new EarningsPeriod { Seconds = 3600, TravelSeconds = 900, DevtoolsUsed = true };

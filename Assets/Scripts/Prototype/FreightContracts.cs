@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Commodity=UniCom.Prototype.WorldTraffic.Commodity;
 
 namespace UniCom.Prototype
 {
@@ -15,6 +16,11 @@ namespace UniCom.Prototype
         internal long Distance;
         internal int DestinationAuthority;
         internal bool Express;
+        // The real goods in the shipment, taken from the issuer's stock and delivered into the
+        // destination's (stage 5, Design/EconomyCharters.md). Null for an older, abstract job.
+        internal Commodity? Goods;
+        // Which of the destination's needs the goods fill (0 industry input, 1 colony, 2 Hub stock).
+        internal int Purpose;
 
         internal FreightMission(int volume,double routeSeconds)
         {
@@ -25,7 +31,15 @@ namespace UniCom.Prototype
 
         internal FreightPay PayBreakdown=>FreightRules.Pay(Volume,RateTenths,Distance,DestinationAuthority,Express);
 
-        private string Load=>Volume.ToString("N0")+" m³ Cargo Shipment";
+        // The issuer must still have the goods, and the destination still need them.
+        internal void RequireGoods()
+        {
+            if(!Goods.HasValue)return;
+            Requirements.Add(new StockRequirement(Issuer,Goods.Value,Volume));
+            Requirements.Add(new NeedOpenRequirement(Destination,Goods.Value,Purpose,Volume));
+        }
+
+        private string Load=>Volume.ToString("N0")+" m³ Cargo Shipment"+(Goods.HasValue?" of "+CommodityMarket.Names[(int)Goods.Value]:"");
         internal override string TypeName=>Express?"Express freight delivery":"Freight delivery";
         internal override string Objective=>"Deliver a "+Load+" to "+Destination.Name;
         internal override string Progress(IMissionPlayer player)=>
@@ -34,8 +48,20 @@ namespace UniCom.Prototype
 
         internal override void OnAccepted(IMissionPlayer player)
         {
+            if(Goods.HasValue)
+            {
+                // The goods leave the issuer's stock now, and the destination's need is claimed.
+                player.TakeGoods(Issuer,Goods.Value,Volume);
+                player.ClaimNeed(Destination,Goods.Value,Volume,Purpose);
+            }
             player.LoadShipment(new Shipment(Id,Volume,Destination.Name));
             player.Transmit(Issuer.Name,"Your "+Load+" is aboard. Get it to "+Destination.Name+" before the deadline.");
+        }
+
+        // A job that fails loses its goods, and gives the need back to the cargo ships.
+        internal override void OnFailed(IMissionPlayer player)
+        {
+            if(Goods.HasValue)player.ReleaseNeed(Destination,Goods.Value,Volume,Purpose);
         }
 
         internal override bool TurnsInAt(MissionSite station)=>station.Body==Destination.Body;
@@ -46,6 +72,7 @@ namespace UniCom.Prototype
         internal override void OnTurnIn(IMissionPlayer player)
         {
             player.UnloadShipment(Id);
+            if(Goods.HasValue)player.DeliverGoods(Destination,Goods.Value,Volume,Purpose);
             player.Transmit(Destination.Name,"Cargo Shipment received. Payment sent.");
             Complete(player);
         }
@@ -82,6 +109,36 @@ namespace UniCom.Prototype
         internal long Total=>Base+Travel+Hazard+Express;
     }
 
+    // The issuer must still hold the goods in its stock.
+    internal sealed class StockRequirement:MissionRequirement
+    {
+        private readonly MissionSite station;
+        private readonly Commodity commodity;
+        private readonly int volume;
+        internal StockRequirement(MissionSite station,Commodity commodity,int volume)
+        {
+            this.station=station;
+            this.commodity=commodity;
+            this.volume=volume;
+        }
+        internal override RequirementCheck Check(IMissionPlayer player)
+        {
+            string name=CommodityMarket.Names[(int)commodity];
+            int spare=player.SpareStock(station,commodity);
+            return new RequirementCheck(spare>=volume,station.Name+" still holding "+name,
+                spare<=0?"no longer in stock":"only "+spare.ToString("N0")+" m³ in stock");
+        }
+    }
+
+    // A real delivery an offer could be made for: goods the issuer has to spare, and a destination that needs them.
+    internal struct FreightLane
+    {
+        internal FreightDestination Destination;
+        internal Commodity Commodity;
+        internal int Purpose;
+        // How much the destination's need lets a job claim.
+        internal int Claimable;
+    }
     // A destination an offer could name.
     internal struct FreightDestination
     {
@@ -193,18 +250,24 @@ namespace UniCom.Prototype
 
         private static int VolumeOfSize(int size,Random rng)=>rng.Next(SmallestLoad[size]/5,LargestLoad[size]/5+1)*5;
 
-        internal static List<FreightMission> CreateOffers(MissionSite issuer,IReadOnlyList<FreightDestination> destinations,float standing,int development,int count,string idPrefix,Random rng)
+        // Offers are real deliveries: goods the issuer has spare (its stock, by commodity) taken to a
+        // destination that needs them, never more than either allows.
+        internal static List<FreightMission> CreateOffers(MissionSite issuer,IReadOnlyList<FreightLane> lanes,Dictionary<Commodity,int> spare,float standing,int development,int count,string idPrefix,Random rng)
         {
             var offers=new List<FreightMission>();
-            var reachable=new List<FreightDestination>();
-            foreach(FreightDestination destination in destinations)
-                if(destination.Station.Body!=issuer.Body&&TryTimeLimit(destination.RouteSeconds,out _))reachable.Add(destination);
-            if(reachable.Count==0)return offers;
+            var open=new List<FreightLane>();
+            foreach(FreightLane lane in lanes)
+                if(lane.Destination.Station.Body!=issuer.Body&&TryTimeLimit(lane.Destination.RouteSeconds,out _))open.Add(lane);
+            var stock=new Dictionary<Commodity,int>(spare);
             for(int i=0;i<count;i++)
             {
-                FreightDestination destination=reachable[rng.Next(reachable.Count)];
+                open.RemoveAll(l=>l.Claimable<ProcurementRules.LeastVolume||!stock.TryGetValue(l.Commodity,out int have)||have<ProcurementRules.LeastVolume);
+                if(open.Count==0)break;
+                int pick=rng.Next(open.Count);
+                FreightLane lane=open[pick];
+                FreightDestination destination=lane.Destination;
                 int size=RollSize(standing,development,rng);
-                int volume=VolumeOfSize(size,rng);
+                int volume=Math.Min(VolumeOfSize(size,rng),Math.Min(lane.Claimable,stock[lane.Commodity]));
                 TryTimeLimit(destination.RouteSeconds,out double timeLimit);
                 var offer=new FreightMission(volume,destination.RouteSeconds)
                 {
@@ -215,13 +278,18 @@ namespace UniCom.Prototype
                     RateTenths=rng.Next(MeanRateTenths-RateVariationTenths,MeanRateTenths+RateVariationTenths+1),
                     Distance=Cedi(destination.Distance),
                     DestinationAuthority=destination.Authority,
-                    Express=standing>=ExpressStanding&&rng.NextDouble()<ExpressChance
+                    Express=standing>=ExpressStanding&&rng.NextDouble()<ExpressChance,
+                    Goods=lane.Commodity,
+                    Purpose=lane.Purpose
                 };
+                offer.RequireGoods();
                 offer.Payout=offer.PayBreakdown.Total;
                 offers.Add(offer);
+                stock[lane.Commodity]-=volume;
+                lane.Claimable-=volume;
+                open[pick]=lane;
             }
             offers.Sort((a,b)=>a.Volume.CompareTo(b.Volume));
             return offers;
-        }
-    }
+        }    }
 }

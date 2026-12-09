@@ -4,12 +4,17 @@ using Commodity=UniCom.Prototype.WorldTraffic.Commodity;
 
 namespace UniCom.Prototype
 {
-    // The procurement mission: a station asks for goods the player sources with their own
-    // credits and brings back. No screen code; see Design/Missions.md.
+    // The procurement mission: a station asks for goods it really needs, which the player sources
+    // with their own credits and brings back. No screen code; see Design/Missions.md and
+    // Design/EconomyJobs.md.
     internal sealed class ProcurementMission:Mission
     {
         internal readonly Commodity Commodity;
         internal readonly int Volume;
+        // What the station lacks, as shown on the offer ("short 2.1 cycles").
+        internal string Need="";
+        // Which of the buyer's needs this fills (0 industry input, 1 colony, 2 Hub stock).
+        internal int Purpose;
 
         // The goods go back to the station that asks for them.
         internal ProcurementMission(MissionSite station,Commodity commodity,int volume)
@@ -19,8 +24,10 @@ namespace UniCom.Prototype
             Volume=volume;
             Requirements.Add(new CargoCapacityRequirement(volume));
             Requirements.Add(new NotAboardRequirement(commodity));
-            Requirements.Add(new NotSoldRequirement(station,commodity));
         }
+
+        // Accepting claims part of the station's need, so it is not also fetched by cargo ships.
+        internal void RequireOpenNeed()=>Requirements.Add(new NeedOpenRequirement(Destination,Commodity,Purpose,Volume));
 
         private string Name=>CommodityMarket.Names[(int)Commodity];
         private string Load=>Volume.ToString("N0")+" m³ of "+Name;
@@ -30,8 +37,14 @@ namespace UniCom.Prototype
         internal override string Progress(IMissionPlayer player)=>
             "Aboard: "+Math.Min(player.CargoHeld(Commodity),Volume).ToString("N0")+" / "+Volume.ToString("N0")+" m³ required";
 
-        internal override void OnAccepted(IMissionPlayer player)=>
+        internal override void OnAccepted(IMissionPlayer player)
+        {
+            player.ClaimNeed(Destination,Commodity,Volume,Purpose);
             player.Transmit(Issuer.Name,"We need "+Load+". Buy it where you like and bring it back before the deadline.");
+        }
+
+        // A job that fails gives its share of the need back to the cargo ships.
+        internal override void OnFailed(IMissionPlayer player)=>player.ReleaseNeed(Destination,Commodity,Volume,Purpose);
 
         internal override bool TurnsInAt(MissionSite station)=>station.Body==Destination.Body;
         // Locally stolen goods cannot be handed over, just as they cannot be sold.
@@ -42,6 +55,7 @@ namespace UniCom.Prototype
         internal override void OnTurnIn(IMissionPlayer player)
         {
             if(!player.TakeCargo(Commodity,Volume))return;
+            player.DeliverGoods(Destination,Commodity,Volume,Purpose);
             player.Transmit(Destination.Name,"Goods received. Payment sent.");
             Complete(player);
         }
@@ -96,63 +110,79 @@ namespace UniCom.Prototype
         }
     }
 
-    // Stops a job that could be filled from the issuing station's own market.
-    internal sealed class NotSoldRequirement:MissionRequirement
+    // The buyer must still have enough open need for this job to claim.
+    internal sealed class NeedOpenRequirement:MissionRequirement
     {
         private readonly MissionSite station;
         private readonly Commodity commodity;
-        internal NotSoldRequirement(MissionSite station,Commodity commodity)
+        private readonly int purpose,volume;
+        internal NeedOpenRequirement(MissionSite station,Commodity commodity,int purpose,int volume)
         {
             this.station=station;
             this.commodity=commodity;
+            this.purpose=purpose;
+            this.volume=volume;
         }
         internal override RequirementCheck Check(IMissionPlayer player)
         {
             string name=CommodityMarket.Names[(int)commodity];
-            return new RequirementCheck(!player.StationSells(station,commodity),station.Name+" not selling "+name,
-                "unavailable now that this station sells it");
+            int open=player.ClaimableNeed(station,commodity,purpose);
+            return new RequirementCheck(open>=volume,station.Name+" still needing "+name,
+                open<=0?"no longer needed":"only "+open.ToString("N0")+" m³ still open to claim");
         }
     }
 
-    // All values are provisional.
+    // One thing a station really needs, from its buy orders.
+    internal struct ProcurementNeed
+    {
+        internal Commodity Commodity;
+        // How much a job may still claim.
+        internal int Quantity;
+        internal int Purpose;
+        internal string Text;
+    }
+
+    // All values are provisional. See Design/EconomyJobs.md.
     internal static class ProcurementRules
     {
         internal const double TimeLimit=1800;
-        // Paid on top of the most any station could offer for the same goods.
+        // A company does not pay its full buy price for a contract: the goods are valued at this
+        // share of the station's price (owner, 2026-12-09, after a test paid about double the cost),
+        // and the premium below is added to that.
+        internal const double ValueShare=.65;
         internal const double Premium=.10;
+        // Jobs under this many m³ are not offered.
+        internal const int LeastVolume=20;
 
-        internal static long UnitPay(Commodity commodity)=>
-            (long)Math.Round(CommodityMarket.BestBuyPrice(commodity)*(1+Premium),MidpointRounding.AwayFromZero);
+        internal static long UnitPay(long stationPrice,double premium)=>
+            (long)Math.Round(stationPrice*ValueShare*(1+premium),MidpointRounding.AwayFromZero);
 
-        internal static long Payout(Commodity commodity,int volume)=>UnitPay(commodity)*volume;
+        internal static long Payout(long unitPay,int volume)=>unitPay*volume;
 
-        // Black Market Goods are not lawful work.
-        internal static List<Commodity> Candidates(Func<Commodity,bool> excluded)
-        {
-            var result=new List<Commodity>();
-            foreach(Commodity commodity in Enum.GetValues(typeof(Commodity)))
-                if(commodity!=Commodity.BlackMarketGoods&&!excluded(commodity))result.Add(commodity);
-            return result;
-        }
-
-        internal static List<ProcurementMission> CreateOffers(MissionSite issuer,List<Commodity> candidates,
-            float standing,int development,int count,string idPrefix,Random rng)
+        // The price is for one unit when this many are delivered.
+        internal static List<ProcurementMission> CreateOffers(MissionSite issuer,List<ProcurementNeed> needs,
+            Func<Commodity,int,long> price,float standing,int development,int count,string idPrefix,Random rng)
         {
             var offers=new List<ProcurementMission>();
-            var remaining=new List<Commodity>(candidates);
+            var remaining=new List<ProcurementNeed>(needs);
             for(int i=0;i<count&&remaining.Count>0;i++)
             {
-                int pick=rng.Next(remaining.Count);
-                Commodity commodity=remaining[pick];
-                remaining.RemoveAt(pick);
-                // The same range of load sizes as freight.
-                int volume=FreightRules.RollVolume(standing,development,rng);
-                offers.Add(new ProcurementMission(issuer,commodity,volume)
+                ProcurementNeed need=remaining[rng.Next(remaining.Count)];
+                remaining.Remove(need);
+                // The same range of load sizes as freight, but never more than a job may claim.
+                int volume=Math.Min(FreightRules.RollVolume(standing,development,rng),need.Quantity);
+                if(volume<LeastVolume)continue;
+                long payout=Payout(UnitPay(price(need.Commodity,volume),Premium),volume);
+                var offer=new ProcurementMission(issuer,need.Commodity,volume)
                 {
                     Id=idPrefix+":P"+i,
                     TimeLimit=TimeLimit,
-                    Payout=Payout(commodity,volume)
-                });
+                    Payout=payout,
+                    Need=need.Text,
+                    Purpose=need.Purpose
+                };
+                offer.RequireOpenNeed();
+                offers.Add(offer);
             }
             return offers;
         }

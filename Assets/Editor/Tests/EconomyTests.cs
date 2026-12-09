@@ -218,6 +218,93 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
+        public void UrgentNeedsAreRealBuyOrdersAndDeliveringEasesThem()
+        {
+            var economy = new EconomySimulation(5, SmallGalaxy());
+            economy.AdvanceTo(24 * 3600);
+            int found = 0;
+            foreach (var colony in economy.Colonies)
+                for (int g = 0; g < EconomySimulation.Goods; g++)
+                {
+                    var quote = economy.Quote(colony, g);
+                    bool urgent = economy.Urgent(colony, g, quote, out string text);
+                    if (quote.StationSells || quote.Quantity <= 0)
+                    {
+                        Assert.IsFalse(urgent, "A station that sells or has no order has no urgent need.");
+                        continue;
+                    }
+                    if (!urgent)
+                        continue;
+                    found++;
+                    Assert.IsNotEmpty(text);
+                    if (quote.Role == EconomySimulation.MarketRole.Shortage)
+                        Assert.LessOrEqual(colony.Balance[g], -.75);
+                    if (quote.Role == EconomySimulation.MarketRole.Industry)
+                        Assert.Less(colony.InputStock[g], 4 * economy.FullNeed(colony, g) + 1e-9);
+
+                    // Handing over the whole order removes it.
+                    economy.Deposit(colony, g, quote.Quantity);
+                    Assert.IsFalse(economy.Urgent(colony, g, economy.Quote(colony, g), out _));
+                    return;
+                }
+            Assert.Greater(found, 0, "Some station should need something.");
+        }
+
+        [Test]
+        public void JobsMayClaimAtMostHalfOfANeedAndDeliveringTurnsTheClaimIntoStock()
+        {
+            var economy = new EconomySimulation(5, SmallGalaxy());
+            economy.AdvanceTo(24 * 3600);
+            foreach (var colony in economy.Colonies)
+                for (int g = 0; g < EconomySimulation.Goods; g++)
+                {
+                    var quote = economy.Quote(colony, g);
+                    if (!economy.Urgent(colony, g, quote, out _))
+                        continue;
+                    int purpose = EconomySimulation.PurposeOf(quote.Role);
+                    int open = economy.Claimable(colony, g, purpose);
+                    Assert.LessOrEqual(open, quote.Quantity * EconomySimulation.ClaimShare + 1e-9);
+
+                    economy.Claim(colony, g, purpose, open);
+                    Assert.AreEqual(0, economy.Claimable(colony, g, purpose), "Nothing more may be claimed.");
+                    economy.Release(colony, g, purpose, open);
+                    Assert.AreEqual(open, economy.Claimable(colony, g, purpose), "A released claim is open again.");
+
+                    // Delivering gives the goods to the buyer and ends the claim.
+                    economy.Claim(colony, g, purpose, open);
+                    var before = economy.Quote(colony, g).Quantity;
+                    economy.Deliver(colony, g, purpose, open);
+                    Assert.LessOrEqual(economy.Quote(colony, g).Quantity, before);
+                    return;
+                }
+            Assert.Fail("Some station should need something.");
+        }
+
+        [Test]
+        public void ChartersFormFromRepeatedFullLoadsAndAreKeptInASavedEconomy()
+        {
+            var economy = new EconomySimulation(8, SmallGalaxy());
+            economy.AdvanceTo(60 * 3600);
+            var charters = economy.Charters();
+            foreach (var charter in charters)
+            {
+                Assert.GreaterOrEqual(charter.Loads, EconomySimulation.CharterLoads);
+                Assert.GreaterOrEqual(charter.LastLoad, 500);
+            }
+
+            var restored = new EconomySimulation(8, SmallGalaxy());
+            Assert.IsTrue(restored.Restore(economy.Capture()));
+            var again = restored.Charters();
+            Assert.AreEqual(charters.Count, again.Count);
+            for (int i = 0; i < charters.Count; i++)
+            {
+                Assert.AreEqual(charters[i].From, again[i].From);
+                Assert.AreEqual(charters[i].To, again[i].To);
+                Assert.AreEqual(charters[i].Good, again[i].Good);
+            }
+        }
+
+        [Test]
         public void ATradeIsKeptInASavedEconomyAndProcurementGoodsJoinTheStock()
         {
             var economy = new EconomySimulation(4, SmallGalaxy());

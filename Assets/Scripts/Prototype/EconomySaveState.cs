@@ -10,7 +10,7 @@ namespace UniCom.Prototype
     // restored economy carries on identically to one that never stopped. See Design/EconomySaving.md.
     public sealed partial class EconomySimulation
     {
-        private const int StateVersion = 1;
+        private const int StateVersion = 2;
 
         public string Capture()
         {
@@ -29,6 +29,7 @@ namespace UniCom.Prototype
                 Write(text, colony.OutputStock, colony.Operating, colony.ShipWork);
                 WriteAll(text, colony.HubStock);
                 WriteAll(text, colony.Inbound);
+                WriteAll(text, colony.Claim);
                 Write(text, colony.Building, colony.BuildProgress);
             }
 
@@ -49,6 +50,13 @@ namespace UniCom.Prototype
                 int place = owner[shipment.Ship];
                 Write(text, shipment.From, shipment.To, shipment.ArriveAt, place);
                 WriteAll(text, shipment.Quantity);
+            }
+            Write(text, flows.Count);
+            foreach (var flow in flows.Values)
+            {
+                Write(text, flow.From, flow.To, flow.Good, flow.Charter ? 1 : 0, flow.Cycles.Count);
+                foreach (long cycle in flow.Cycles) text.Append(cycle).Append(' ');
+                Number(text, flow.LastLoad);
             }
             return text.ToString();
         }
@@ -83,6 +91,7 @@ namespace UniCom.Prototype
                     colony.OutputStock = read.Double(); colony.Operating = read.Double(); colony.ShipWork = read.Double();
                     ReadAll(read, colony.HubStock);
                     ReadAll(read, colony.Inbound);
+                    ReadAll(read, colony.Claim);
                     colony.Building = read.Int(); colony.BuildProgress = read.Double();
                 }
 
@@ -103,6 +112,19 @@ namespace UniCom.Prototype
                     shipment.Ship = ship;
                     ReadAll(read, shipment.Quantity);
                     shipments.Add(shipment);
+                }
+                flows.Clear();
+                int running = read.Int();
+                for (int n = 0; n < running; n++)
+                {
+                    var flow = new Flow { From = read.Int(), To = read.Int(), Good = read.Int(), Charter = read.Int() == 1 };
+                    int count = read.Int();
+                    for (int i = 0; i < count; i++)
+                        flow.Cycles.Add(read.Long());
+                    flow.LastLoad = read.Double();
+                    if (count == 0)
+                        return false;
+                    flows.Add(FlowKey(flow.From, flow.To, flow.Good), flow);
                 }
                 return read.AtEnd;
             }
@@ -138,6 +160,11 @@ namespace UniCom.Prototype
             text.Append(from).Append(' ').Append(to).Append(' ');
             Number(text, arriveAt);
             text.Append(place).Append(' ');
+        }
+
+        private static void Write(StringBuilder text, int from, int to, int good, int charter, int count)
+        {
+            text.Append(from).Append(' ').Append(to).Append(' ').Append(good).Append(' ').Append(charter).Append(' ').Append(count).Append(' ');
         }
 
         private static void Write(StringBuilder text, int building, double progress)

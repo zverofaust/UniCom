@@ -55,6 +55,12 @@ private List<ContactLead> WhisperLeads(){
  result.Add(new ContactLead{System=pair.Key.SystemIndex,Key="BM:"+pair.Key.SystemIndex+":"+pair.Key.Name+":"+order.StationSells+":"+order.Expiry,Distance=distance,
  Message=pair.Key.Name+" in "+galaxy.Stars[pair.Key.SystemIndex].Name+(order.StationSells?" is selling ":" is buying ")+"Black Market Goods. Last known offer: "+order.Price+" ₵ per unit."});
  }}
+ // Pirates want to know where the regular, valuable freighter runs are (Charters).
+ foreach(var route in CharterRoutes()){
+ float distance=Mathf.Min((route.From.Position-origin).sqrMagnitude,(route.To.Position-origin).sqrMagnitude);if(distance>range*range)continue;
+ result.Add(new ContactLead{System=route.From.SystemIndex,Key="CH:"+route.From.Name+":"+route.To.Name+":"+route.Commodity,Distance=distance,
+ Message="Freighters run regular full loads of "+CommodityMarket.Names[route.Commodity]+" from "+route.From.Name+" in "+galaxy.Stars[route.From.SystemIndex].Name+" to "+route.To.Name+" in "+galaxy.Stars[route.To.SystemIndex].Name+" under a standing Charter. The latest load was about "+route.Load.ToString("N0")+" m³."});
+ }
  if(worldTraffic!=null)foreach(var npc in worldTraffic.Ships){
  if(!WorldTraffic.ContactAvailable(npc)||npc.TestEnemy||npc.Authority!=WorldTraffic.Organization.None||npc.Affiliation!=WorldTraffic.Npc.Allegiance.Civilian||
  (npc.Role!=WorldTraffic.Role.Merchant&&npc.Role!=WorldTraffic.Role.Hauler)||npc.HailAbandoned)continue;

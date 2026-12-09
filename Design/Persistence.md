@@ -53,6 +53,8 @@ Resume rules chosen during implementation, **awaiting owner review**:
 ## Station markets and the economy (stage 4)
 Station orders for the seven economy goods come from the saved economy and are not saved. Black Market Goods orders and Pirate Haven markets are saved as before; the save format version is unchanged (see [EconomyMarket](EconomyMarket.md)).
 
+Saved procurement jobs also store the need text and purpose; saved freight jobs store the good and purpose (stage 5, [EconomyCharters](EconomyCharters.md)). The economy's saved state is version 2: it adds jobs' claims and the recent full-load flows behind Charters.
+
 ## Save version 7
 Version 7 added the living economy (`economyState`, one text block; see [EconomySaving](EconomySaving.md)). Older saves load and their economy starts afresh and runs on to the saved clock.
 

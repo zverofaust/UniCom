@@ -103,8 +103,9 @@ namespace UniCom.Prototype
         {
             var lines=new List<MissionLine>
             {
-                Line("PROCUREMENT",null,true),
+                Line(offer.TypeName.ToUpperInvariant(),null,true),
                 Line("Bring "+offer.Volume.ToString("N0")+" m³ of "+CommodityMarket.Names[(int)offer.Commodity]+" (bought with your own credits)"),
+                Line(offer.Destination.Name+": "+offer.Need),
                 OfferDestinationLine("Deliver to",offer.Destination),
                 Line("Time limit: "+MissionTime(offer.TimeLimit))
             };
@@ -126,7 +127,9 @@ namespace UniCom.Prototype
             var lines=new List<MissionLine>
             {
                 Line(offer.TypeName.ToUpperInvariant(),offer.Express?TurnInColor:(Color?)null,true),
-                Line("Cargo Shipment: "+offer.Volume.ToString("N0")+" m³ (supplied on acceptance)"),
+                Line(offer.Goods.HasValue
+                    ?"Cargo Shipment: "+offer.Volume.ToString("N0")+" m³ of "+CommodityMarket.Names[(int)offer.Goods.Value]+" (taken from "+offer.Issuer.Name+" on acceptance)"
+                    :"Cargo Shipment: "+offer.Volume.ToString("N0")+" m³ (supplied on acceptance)"),
                 OfferDestinationLine("Destination",offer.Destination),
                 Line("Time limit: "+MissionTime(offer.TimeLimit)+"     Estimated trip: "+MissionTime(offer.RouteSeconds))
             };
@@ -147,7 +150,7 @@ namespace UniCom.Prototype
             style.normal.textColor=MissionTextColor;
             StillText(style);
             GUI.Label(new Rect(area.x,area.y,area.width,18),procurement.Volume.ToString("N0")+" m³ @ "+
-                ProcurementRules.UnitPay(procurement.Commodity).ToString("N0")+" ₵",style);
+                (procurement.Payout/System.Math.Max(1,procurement.Volume)).ToString("N0")+" ₵",style);
             var total=new GUIStyle(GUI.skin.label){fontSize=13,fontStyle=FontStyle.Bold,padding=new RectOffset(0,0,0,0)};
             StillText(total);
             GUI.Label(new Rect(area.x,area.y+19,area.width,20),"TOTAL PAY: "+procurement.Payout.ToString("N0")+" ₵",total);
@@ -334,9 +337,9 @@ namespace UniCom.Prototype
                 lines.Add(Line(mission.Outcome,statusColor));
                 lines.Add(Line("Time limit: "+MissionTime(mission.TimeLimit)));
             }
-            // Procurement's other conditions apply only to accepting, so they are not repeated.
+            // Other conditions (stock, need, goods already aboard) apply only to accepting, so they are not repeated.
             foreach(MissionRequirement requirement in mission.Requirements)
-                if(!(mission is ProcurementMission)||requirement is CargoCapacityRequirement)
+                if(requirement is CargoSpaceRequirement||requirement is CargoCapacityRequirement)
                     lines.Add(Line("Required to accept: "+requirement.Check(this).Description));
             lines.Add(Line("Payout: "+mission.Payout.ToString("N0")+" ₵"));
             return lines;
