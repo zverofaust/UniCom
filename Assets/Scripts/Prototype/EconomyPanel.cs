@@ -27,10 +27,55 @@ namespace UniCom.Prototype
                 economyGalaxy=galaxy;
                 economyFastForward=0;
                 economyTextCycle=-1;
+                economyStateStale=true;
                 economy=BuildEconomy();
             }
             economy.AdvanceTo(marketTime+economyFastForward);
             return economy;
+        }
+
+        // The economy follows the game clock, so it stands still while the game is closed. It
+        // steps one cycle at a time as the clock reaches it, whether or not the report is open.
+        private void TickEconomy()
+        {
+            if(galaxy!=null)CurrentEconomy();
+        }
+
+        // The saved text is made again only after the economy has stepped, or been changed by
+        // the report's test button, so most autosaves reuse it.
+        private string economyStateText;
+        private long economyStateCycle=-1;
+        private bool economyStateStale=true;
+
+        private string CaptureEconomyState()
+        {
+            EconomySimulation current=CurrentEconomy();
+            if(current==null)return null;
+            if(economyStateStale||economyStateCycle!=current.Cycles||economyStateText==null)
+            {
+                economyStateText=current.Capture();
+                economyStateCycle=current.Cycles;
+                economyStateStale=false;
+            }
+            return economyStateText;
+        }
+
+        // Called after the game clock is restored. With nothing usable saved, a new economy is
+        // run on to the clock, which is what it would have been.
+        private void RestoreEconomy(string state)
+        {
+            economyGalaxy=galaxy;
+            economyTextCycle=-1;
+            economyStateStale=true;
+            economy=BuildEconomy();
+            economyFastForward=0;
+            if(!string.IsNullOrEmpty(state)&&!economy.Restore(state))
+            {
+                Debug.LogWarning("UniCom: the saved economy could not be read, so it was started again.");
+                economy=BuildEconomy();
+            }
+            // A developer fast-forward leaves the economy ahead of the clock. Keep it so.
+            economyFastForward=System.Math.Max(0,economy.Cycles*EconomySimulation.CycleSeconds-marketTime);
         }
 
         private EconomySimulation BuildEconomy()
@@ -143,7 +188,7 @@ namespace UniCom.Prototype
                 if(GUI.Button(new Rect(x,panel.yMax-66f,third,26f),"Fast-forward 1 hour"))economyFastForward+=3600;
                 if(GUI.Button(new Rect(x+third+6f,panel.yMax-66f,third,26f),"Fast-forward 10 hours"))economyFastForward+=36000;
                 // Developer test: shortages should rise, then recover.
-                if(GUI.Button(new Rect(x+2*(third+6f),panel.yMax-66f,third,26f),"Destroy 1/4 of cargo ships")){current.DestroyFleet(.25);economyTextCycle=-1;}
+                if(GUI.Button(new Rect(x+2*(third+6f),panel.yMax-66f,third,26f),"Destroy 1/4 of cargo ships")){current.DestroyFleet(.25);economyTextCycle=-1;economyStateStale=true;}
             }
             if(GUI.Button(new Rect(x,panel.yMax-34f,width,26f),"Close"))economyReportVisible=false;
             if((Event.current.isMouse||Event.current.type==EventType.ScrollWheel)&&panel.Contains(Event.current.mousePosition))Event.current.Use();

@@ -404,6 +404,7 @@ namespace UniCom.Prototype
             if (!galaxyStarted) return;
             marketTime+=Time.fixedDeltaTime;
             TickEarnings(Time.fixedDeltaTime);
+            TickEconomy();
             UpdateMissions();
             UpdateStellarDiscovery();
             UpdateLeadVisits();

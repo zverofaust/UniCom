@@ -9,8 +9,11 @@ namespace UniCom.Prototype
     public sealed class PilotSave
     {
         // Version 2 added the ship, 3 added Wanted status, 4 added the world, 5 added missions
-        // and 6 marks saves made while a Connections slider was tried (no data now). Older saves still load.
-        public const int CurrentVersion = 6;
+        // 6 marks saves made while a Connections slider was tried (no data now) and 7 added the
+        // living economy. Older saves still load; the economy of one made before 7 starts afresh
+        // and runs on to the saved clock.
+        public const int CurrentVersion = 7;
+        public const int EconomyVersion = 7;
         public const int MissionVersion = 5;
         public const int ShipVersion = 2;
         public const int LawVersion = 3;
@@ -34,6 +37,8 @@ namespace UniCom.Prototype
         public SavedMissions missionState;
         // Empty in older saves.
         public SavedEarnings earningsState;
+        // The living economy, as one text block of numbers. Empty before version 7.
+        public string economyState;
         // Describes the galaxy the seed produced when saving. Empty in older saves.
         public string galaxyFingerprint;
 

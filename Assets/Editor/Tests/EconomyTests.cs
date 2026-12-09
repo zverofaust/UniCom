@@ -63,6 +63,70 @@ namespace UniCom.Prototype.Tests
             Assert.Greater(economy.Trips, 0);
         }
 
+        private static void AssertSame(EconomySimulation a, EconomySimulation b)
+        {
+            Assert.AreEqual(a.Cycles, b.Cycles);
+            Assert.AreEqual(a.Trips, b.Trips);
+            Assert.AreEqual(a.ShipsInFlight, b.ShipsInFlight);
+            Assert.AreEqual(a.GoodsLost, b.GoodsLost);
+            Assert.AreEqual(a.FuelBurned, b.FuelBurned);
+            CollectionAssert.AreEqual(a.ShipsBuilt, b.ShipsBuilt);
+            CollectionAssert.AreEqual(a.ShipsLost, b.ShipsLost);
+            CollectionAssert.AreEqual(a.EmergencyBuilt, b.EmergencyBuilt);
+            for (int t = 0; t < 3; t++)
+            {
+                Assert.AreEqual(a.FleetCount((EconomyCarrier)t), b.FleetCount((EconomyCarrier)t));
+                Assert.AreEqual(a.FleetBusy((EconomyCarrier)t), b.FleetBusy((EconomyCarrier)t));
+            }
+            for (int i = 0; i < a.Colonies.Count; i++)
+            {
+                CollectionAssert.AreEqual(a.Colonies[i].Balance, b.Colonies[i].Balance);
+                CollectionAssert.AreEqual(a.Colonies[i].InputStock, b.Colonies[i].InputStock);
+                CollectionAssert.AreEqual(a.Colonies[i].HubStock, b.Colonies[i].HubStock);
+                Assert.AreEqual(a.Colonies[i].OutputStock, b.Colonies[i].OutputStock);
+                Assert.AreEqual(a.Colonies[i].Operating, b.Colonies[i].Operating);
+                Assert.AreEqual(a.Colonies[i].ShipWork, b.Colonies[i].ShipWork);
+            }
+        }
+
+        [Test]
+        public void ASavedEconomyCarriesOnExactlyLikeOneThatNeverStopped()
+        {
+            var straight = new EconomySimulation(21, SmallGalaxy());
+            var interrupted = new EconomySimulation(21, SmallGalaxy());
+            straight.AdvanceTo(30 * 3600);
+            interrupted.AdvanceTo(30 * 3600);
+            interrupted.DestroyFleet(.25);
+            straight.DestroyFleet(.25);
+            // Part-way through a cycle's trips, with ships on their way.
+            straight.AdvanceTo(30 * 3600 + 1800);
+            interrupted.AdvanceTo(30 * 3600 + 1800);
+            Assert.Greater(interrupted.ShipsInFlight, 0);
+
+            string saved = interrupted.Capture();
+            var restored = new EconomySimulation(21, SmallGalaxy());
+            Assert.IsTrue(restored.Restore(saved));
+            AssertSame(interrupted, restored);
+            Assert.AreEqual(saved, restored.Capture());
+
+            straight.AdvanceTo(60 * 3600);
+            restored.AdvanceTo(60 * 3600);
+            AssertSame(straight, restored);
+        }
+
+        [Test]
+        public void ASavedEconomyOfAnotherGalaxyOrDamagedTextIsRefused()
+        {
+            var economy = new EconomySimulation(21, SmallGalaxy());
+            economy.AdvanceTo(3600);
+            string saved = economy.Capture();
+
+            Assert.IsFalse(new EconomySimulation(22, SmallGalaxy()).Restore(saved));
+            Assert.IsFalse(new EconomySimulation(21, SmallGalaxy()).Restore(saved.Substring(0, saved.Length / 2)));
+            Assert.IsFalse(new EconomySimulation(21, SmallGalaxy()).Restore(""));
+            Assert.IsFalse(new EconomySimulation(21, SmallGalaxy()).Restore(saved + "7"));
+        }
+
         [Test]
         public void ALostFleetIsRebuiltAndShipsLostWithCargoLoseTheCargo()
         {

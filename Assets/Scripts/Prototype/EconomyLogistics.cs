@@ -13,7 +13,6 @@ namespace UniCom.Prototype
     {
         public EconomyCarrier Type;
         public double FreeAt;
-        internal EconomyShipment Cargo;
     }
 
     public sealed class EconomyShipment
@@ -144,7 +143,6 @@ namespace UniCom.Prototype
                         default: to.HubStock[good] += amount; break;
                     }
                 }
-                shipment.Ship.Cargo = null;
                 shipments.RemoveAt(i);
                 i--;
             }
@@ -236,18 +234,21 @@ namespace UniCom.Prototype
             var ship = fleet[type][index];
             fleet[type].RemoveAt(index);
             ShipsLost[type]++;
-            if (ship.Cargo == null)
-                return;
-            var shipment = ship.Cargo;
-            var to = Colonies[shipment.To];
-            for (int slot = 0; slot < 3 * Goods; slot++)
+            // A ship may be on more than one trip at once, so every shipment it carries is lost.
+            for (int n = shipments.Count - 1; n >= 0; n--)
             {
-                to.Inbound[slot] = Math.Max(0, to.Inbound[slot] - shipment.Quantity[slot]);
-                GoodsLost += shipment.Quantity[slot];
+                var shipment = shipments[n];
+                if (shipment.Ship != ship)
+                    continue;
+                var to = Colonies[shipment.To];
+                for (int slot = 0; slot < 3 * Goods; slot++)
+                {
+                    to.Inbound[slot] = Math.Max(0, to.Inbound[slot] - shipment.Quantity[slot]);
+                    GoodsLost += shipment.Quantity[slot];
+                }
+                shipments.RemoveAt(n);
             }
-            shipments.Remove(shipment);
         }
-
         // Developer test: this share of the cargo fleet is lost, with whatever it carries.
         public void DestroyFleet(double share)
         {
@@ -540,7 +541,6 @@ namespace UniCom.Prototype
             double start = Math.Max(now, ship.FreeAt);
             shipment.ArriveAt = start + seconds * slow + LoadSeconds;
             ship.FreeAt = start + 2 * seconds * slow + 2 * LoadSeconds;
-            ship.Cargo = shipment;
             shipments.Add(shipment);
             Trips++;
             DispatchedLastCycle += loaded;

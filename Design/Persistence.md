@@ -50,6 +50,9 @@ Resume rules chosen during implementation, **awaiting owner review**:
 - Deadlines are simulation clock times, so they pause while the game is closed and reloading does not reset them.
 - See [Missions](Missions.md).
 
+## Save version 7
+Version 7 added the living economy (`economyState`, one text block; see [EconomySaving](EconomySaving.md)). Older saves load and their economy starts afresh and runs on to the saved clock.
+
 ## Save version 6
 Saves are written as version 6, which marks those made while a Connections slider was tried (#48). It holds no extra data. The number was kept so those saves still load. Older saves load too; earlier versions of the game cannot open a version 6 save.
 

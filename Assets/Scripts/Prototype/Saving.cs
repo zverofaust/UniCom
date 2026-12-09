@@ -132,6 +132,7 @@ namespace UniCom.Prototype
             if(world!=null)RestoreHackSession(world);
             if(save.version>=PilotSave.MissionVersion&&save.missionState!=null)RestoreMissions(save.missionState);
             RestoreEarnings(save.earningsState);
+            RestoreEconomy(save.version>=PilotSave.EconomyVersion?save.economyState:null);
             savingBlocked=!safeToSave;
             autosaveActive=safeToSave;
             nextAutosave=Time.unscaledTime+AutosaveSeconds;
@@ -198,6 +199,7 @@ namespace UniCom.Prototype
                 worldState=CaptureWorld(),
                 missionState=CaptureMissions(),
                 earningsState=CaptureEarnings(),
+                economyState=CaptureEconomyState(),
                 galaxyFingerprint=galaxyFingerprint??(galaxyFingerprint=FingerprintGalaxy())
             };
         }
