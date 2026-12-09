@@ -201,6 +201,8 @@ namespace UniCom.Prototype
             internal readonly List<Vector2> GravityIntervals = new List<Vector2>();
             public bool Returning;
             internal bool Retired;
+            // Held as data only (NpcDataForm.cs): not in the ships list, not drawn, not flown.
+            internal bool Data;
             internal readonly float[] PersistenceUntil = new float[4];
             internal GalaxyChunkPrototype.Body ReceivingBridge;
             public float Wait;
@@ -534,18 +536,19 @@ namespace UniCom.Prototype
             for (int i = 0; i < local.Count; i++)
             {
                 npc.Home = local[(offset + i) % local.Count];
-                if (AssignRoute(npc, local)) { assigned = true; break; }
+                // Routes are checked round obstacles only for journeys close enough to be flown.
+                if (AssignRoute(npc, local, FlownFrom(npc.Home.Position))) { assigned = true; break; }
             }
             if (!assigned) return false;
             if(def.id=="transport_herakles_unicom"){npc.Affiliation=Npc.Allegiance.UniCom;npc.Authority=Organization.ComSec;}
             npc.Id = ++nextId;
-            npc.Position = initial && Clear(npc.A,npc.B,npc) ? Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.85f) : npc.A;
+            npc.Position = initial && (!FlownFrom(npc.A) || Clear(npc.A,npc.B,npc)) ? Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.85f) : npc.A;
             npc.PreviousPosition = npc.Position;
             BuildGravityIntervals(npc);
             npc.State = State.Transit;
             LoadContractCargo(npc, npc.Home, npc.Destination);
-            if (!initial && npc.Home.Kind == GalaxyChunkPrototype.BodyKind.Station && !BeginNpcUndock(npc,npc.Home)) return false;
-            ships.Add(npc);
+            if (!initial && npc.Home.Kind == GalaxyChunkPrototype.BodyKind.Station && FlownFrom(npc.Position) && !BeginNpcUndock(npc,npc.Home)) return false;
+            AddJourneyShip(npc);
             if (!initial && npc.Home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) Arrivals++;
             return true;
         }
@@ -554,13 +557,12 @@ namespace UniCom.Prototype
         public void ObserveSystem(int system)
         {
             if (!director.IsTracked(system)) return;
+            // Ordinary traffic comes with tracking, which reaches farther (NpcDataForm.cs).
+            TrackSystem(system);
             bool newlyActive = !activeUntil.ContainsKey(system);
             activeUntil[system] = simulationTime + SystemGraceSeconds;
             if (!newlyActive) return;
             SpawnAuthority(system);
-            int missing = director.Missing(system);
-            for (int i = 0; i < missing; i++)
-                if (SpawnJourney(system, true)) director.Added(system);
         }
 
         private sealed class NavalFleet
@@ -1019,6 +1021,7 @@ namespace UniCom.Prototype
 
         private void ObservePosition(Vector3 observer)
         {
+            UpdateTracking(observer);
             // Include the sensor approach buffer so contacts do not appear at the boundary.
             for (int i = 0; i < galaxy.Stars.Count; i++)
             {
@@ -1034,11 +1037,12 @@ namespace UniCom.Prototype
             foreach (var entry in activeUntil)
                 if (entry.Value <= simulationTime) expiredSystems.Add(entry.Key);
             foreach (int system in expiredSystems) activeUntil.Remove(system);
+            ExpireTracking();
         }
 
         private void Replenish(float dt)
         {
-            director.Replenish(dt, IsSystemActive, system => SpawnJourney(system, false));
+            director.Replenish(dt, IsSystemTracked, system => SpawnJourney(system, false));
         }
 
         public Vector3 RenderPosition(Npc npc, float frameOffset = 0f) =>
@@ -1133,7 +1137,7 @@ namespace UniCom.Prototype
                     if(!npc.EventParticipant&&AdvanceInspection(npc,Step,observer))continue;
                     if(Time.time<npc.ModuleStunnedUntil&&!npc.Retired){npc.Relativistic=false;npc.Spool=0;npc.Position+=npc.Velocity*Step;}
                     else if(npc.TestEnemy||npc.EventParticipant){if(!npc.Retired)AdvanceTestEnemy(npc,Step,observer);}
-                    else if (!IsSystemActive(npc.Home.SystemIndex) && !IsPersistent(npc) && npc.State != State.Jumping)
+                    else if (!IsSimulated(npc) && !IsPersistent(npc) && npc.State != State.Jumping)
                         npc.Retired = true;
                     else Advance(npc, Step);
                     if (!npc.Retired) continue;
@@ -1143,6 +1147,7 @@ namespace UniCom.Prototype
                     if (!npc.TestEnemy && !npc.EventParticipant && npc.Authority == Organization.None) director.Removed(npc.Home.SystemIndex);
                     ships.RemoveAt(i);
                 }
+                UpdateDataShips(Step, observer);
                 // One authoritative request per tick, after movement has selected the protocol.
                 foreach(var n in ships)UpdateReactorProfile(n);
                 Replenish(Step);
@@ -1241,7 +1246,9 @@ namespace UniCom.Prototype
         private void RefreshVisuals(Vector3 observer)
         {
             nearby.Clear();
-            float range2 = activationRange * activationRange;
+            // Nothing outside the player's sensor range is drawn.
+            float range = Mathf.Min(activationRange, PlayerSensorRange);
+            float range2 = range * range;
             foreach (var npc in ships)
                 if (!npc.Retired && npc.State != State.Docked && npc.State != State.Jumping && (npc.Position-observer).sqrMagnitude <= range2)
                     nearby.Add(npc);

@@ -1,6 +1,6 @@
 # Traffic director (economy stage 6)
 
-**Owner approved the design (2026-12-09), with two requirements: the director is separate from the economy files, and ships out of sensor range exist only as data. Step 6a IMPLEMENTED on `living-economy`; owner tested and passed 2026-12-09. 6b and 6c are not started.** Stage 6 of [Economy plan](EconomyPlan.md). It builds on [EconomyCarriers](EconomyCarriers.md) (cargo ships as records) and [EconomyCharters](EconomyCharters.md). All numbers are provisional.
+**Owner approved the design (2026-12-09), with two requirements: the director is separate from the economy files, and ships out of sight are not drawn. Step 6a IMPLEMENTED on `living-economy`; owner tested and passed 2026-12-09. 6b IMPLEMENTED; owner tested and passed 2026-12-09. 6c is not started.** Stage 6 of [Economy plan](EconomyPlan.md). It builds on [EconomyCarriers](EconomyCarriers.md) (cargo ships as records) and [EconomyCharters](EconomyCharters.md). All numbers are provisional.
 
 ## Three parts
 1. **Economy** (the `Economy*.cs` files). Knows what is shipped, where, in which ship type and when it arrives. It offers a read-only list of current shipments and accepts two reports back: arrived, and destroyed. It never spawns, steers or draws anything.
@@ -11,7 +11,7 @@ Patrols, fleets, security, world events and distress calls stay in WorldTraffic 
 
 ## Steps (owner approved)
 - **6a, no gameplay change (built).** The director takes over the decisions that used to be inside WorldTraffic: how many journeys each system should have (`TargetFor`), how many each system lacks when it becomes active, the timers that start the next journey (`Replenish`), and the roll for each journey (`Plan`: commercial or other hull, the pick, the starting port). The random numbers are drawn in the same order as before, so a seeded galaxy gets the same traffic. WorldTraffic still builds and flies the ships, and still chooses their cargo.
-- **6b, data and physical forms (not started).** Every traffic ship is either **data** (a small record: type, position, heading, state, progress along its plan; nothing drawn or simulated, position worked out from the plan and the clock) or **physical** (today's ship). A ship becomes physical when it comes inside the player's current sensor range and goes back to data only about 20% beyond it. It is never made data while it is in an incident, hailed or compliant, towed, in combat or in a world event (the existing persistent rule). Outside sensor range a ship is never shown in any way, including on the sensor display. Economy shipments need no per-ship work as data: their position comes from their departure and arrival times.
+- **6b, traffic tiers (built).** Where an ordinary ship exists depends on its distance from the player; see the table below. Redesigned by the owner after testing the first build.
 - **6c, economy connected (not started).** Freighters and transports are the economy's shipments, created by the director when one is due to leave or arrive in the player's system. Merchants (100 m³) stay as records. A destroyed ship loses its shipment: the goods are gone and the destination's expected delivery is cancelled, so its need stays open; shipyards replace the ship. Charter freighters are included.
 
 ## Decisions for 6c (owner approved 2026-12-09)
@@ -21,6 +21,28 @@ Patrols, fleets, security, world events and distress calls stay in WorldTraffic 
 4. Attacking a cargo ship is a crime like any other attack on a civilian under the existing rules. No new responders and no escorts; Charter escorts can be considered after the balance stage.
 5. NPC pirates do not hunt Charters (pirate bases come later).
 6. Ships are not saved. On Continue, shipments resume as records and ships appear when the player is next in their system.
+
+## As built in 6b
+Owner decisions (2026-12-09), replacing the first 6b build (data beyond sensor range):
+
+| Distance from the player | What an ordinary ship is |
+|---|---|
+| Inside sensor range | Flown and drawn |
+| Out to 2x sensor range (and 20% more before it drops back) | Flown by the usual flying code, not drawn |
+| Systems within 100,000 SU, and systems one bridge from the player's own | Tracked: a record flying in a straight line |
+| Anywhere else | Not simulated |
+
+- A tracked ship does not path round obstacles or turn: it points where it is going. When it wants to drive it waits a flat 5 seconds, whatever its class (`TrafficDirector.WarpDelay`), then drives, and drops out for gravity wells and the approach as a flown ship does (`TrafficDirector.Fly`). It keeps its waits, cargo and turn-round. Leaving a station is instant.
+- A ship passes between tracked and flown with its speed and drive state. On becoming flown it plans a path round obstacles from where it is; if it is inside a planet it is moved to the surface, and if there is no path it is removed. Both happen out of sight.
+- Civilians (not freighters or transports) that reach a bridge go through to the other side if that system is tracked. Freighters and transports still leave at the bridge until the economy's shipments replace them (6c). This is a known gap.
+- Tracked ships are not in the ships list, so the sensor display, scans, combat, security and events do not see them. The hacked system telemetry reads both lists.
+- Patrols, fleets, UniCom ships (except the government freight hauler), event ships and anything in combat, hailed, towed or in an incident are always flown. Patrols still appear only when the player is near.
+- No ship is drawn outside sensor range.
+- The Economy Report shows a live line: ships drawn, flown, tracked, and systems tracked.
+- Developer check: Devtools, Traffic Map shows civilians (grey) and cargo ships (yellow) within 100,000 SU, light for the full flight model and dark for the simple one (`TrafficMapPanel.cs`).
+- Code: `NpcDataForm.cs` (part of the WorldTraffic class); ranges and straight-line flight in `TrafficDirector.cs`; the arrival step in `NpcMovement.cs` is `FinishPath`. All figures are provisional.
+## Later: arriving from far away (raised by the owner 2026-12-09, PROPOSED, not designed)
+TransWarp jumps and wormholes move the player instantly beyond the simulated area. Idea: an animated transition that hides a loading step, in which the arrival area is tracked, ships are promoted from data to flown to drawn, and only then is the view revealed. Bridge jumps could use the same step.
 
 ## As built in 6a
 - `TrafficDirector.cs`: `TargetFor`, `Track`, `Missing`, `Added`/`Removed`/`Moved` (population counts), `Plan`, `Replenish`. It takes the game's existing seeded random generator.

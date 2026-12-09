@@ -13,7 +13,7 @@ namespace UniCom.Prototype
 
         // Phase one uses prevalidated straight local corridors. No global path search
         // per ship or frame. A local holding leg is used if no port is reachable.
-        private bool AssignRoute(Npc npc, List<GalaxyChunkPrototype.Body> ports)
+        private bool AssignRoute(Npc npc, List<GalaxyChunkPrototype.Body> ports, bool planned = true)
         {
             var home = npc.Home;
             int offset = random.Next(ports.Count);
@@ -27,7 +27,7 @@ namespace UniCom.Prototype
                 Vector3 a = home.Position + dir * (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 40f : GalaxyChunkPrototype.ObstacleSurfaceDistance(home,dir,home.Kind==GalaxyChunkPrototype.BodyKind.Station?approachPadding:12f));
                 Vector3 b = dest.Position - dir * (dest.Kind == GalaxyChunkPrototype.BodyKind.Station ?
                     GalaxyChunkPrototype.ObstacleSurfaceDistance(dest,-dir,approachPadding) : 40f);
-                if (Vector3.Dot(b-a, dir) < 100f || FindNpcPath(a,b,npc)==null) continue;
+                if (Vector3.Dot(b-a, dir) < 100f || planned && FindNpcPath(a,b,npc)==null) continue;
                 npc.A = a; npc.B = b; npc.Destination = dest; return true;
             }
             if (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge) return false;
@@ -345,32 +345,7 @@ namespace UniCom.Prototype
                 npc.Spool = 0f;
                 npc.PathIndex++;
                 if(npc.PathIndex<npc.Path.Count){npc.SegmentStart=goal;return;}
-                npc.Path=null;
-                if (npc.Duty == Assignment.Patrol)
-                {
-                    npc.Returning = !npc.Returning;
-                    return;
-                }
-                var arrival = npc.Returning ? npc.Home : npc.Destination;
-                if (arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge)
-                {
-                    gateActivated?.Invoke(arrival,false);
-                    Departures++;
-                    if(npc.EventExitBridge!=null&&npc.Visual!=null)npc.Visual.gameObject.SetActive(false);
-                    if (npc.EventExitBridge==null && IsPersistent(npc) && bridgePairs.TryGetValue(arrival, out var receiving))
-                    {
-                        npc.ReceivingBridge = receiving;
-                        npc.State = State.Jumping;
-                        npc.Wait = 2.5f;
-                        if (npc.Visual != null) UnityEngine.Object.Destroy(npc.Visual.gameObject);
-                        npc.Visual = null;
-                    }
-                    else npc.Retired = true;
-                    return;
-                }
-                npc.State = arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.Station ?
-                    State.Docked : State.Holding;
-                npc.Wait = 5f + (float)random.NextDouble() * 15f;
+                FinishPath(npc);
                 return;
             }
             if(npc.Relativistic){
@@ -388,13 +363,49 @@ namespace UniCom.Prototype
             else{npc.Velocity=Vector3.zero;npc.Relativistic=false;npc.Spool=0;npc.Path=null;}
         }
 
+        // A ship has reached the end of its path: it docks, holds, jumps or leaves. Used by ships
+        // flown physically and by ships kept as data (NpcDataForm.cs).
+        private void FinishPath(Npc npc)
+        {
+            npc.Path=null;
+            if (npc.Duty == Assignment.Patrol)
+            {
+                npc.Returning = !npc.Returning;
+                return;
+            }
+            var arrival = npc.Returning ? npc.Home : npc.Destination;
+            if (arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge)
+            {
+                // A ship held as data is out of sensor range: no gate effect is played for it.
+                if(!npc.Data)gateActivated?.Invoke(arrival,false);
+                Departures++;
+                if(npc.EventExitBridge!=null&&npc.Visual!=null)npc.Visual.gameObject.SetActive(false);
+                // Civilians go on through to a tracked system. Freighters and transports wait for
+                // the economy's shipments (step 6c), so for now they leave at the bridge.
+                if (npc.EventExitBridge==null && bridgePairs.TryGetValue(arrival, out var receiving) &&
+                    (IsPersistent(npc) || IsOrdinary(npc) && npc.Role!=Role.Hauler && IsSystemTracked(receiving.SystemIndex)))
+                {
+                    npc.ReceivingBridge = receiving;
+                    npc.State = State.Jumping;
+                    npc.Wait = 2.5f;
+                    if (npc.Visual != null) UnityEngine.Object.Destroy(npc.Visual.gameObject);
+                    npc.Visual = null;
+                }
+                else npc.Retired = true;
+                return;
+            }
+            npc.State = arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.Station ?
+                State.Docked : State.Holding;
+            npc.Wait = 5f + (float)random.NextDouble() * 15f;
+        }
+
         private void CompleteNpcJump(Npc npc)
         {
             var receiving = npc.ReceivingBridge;
-            gateActivated?.Invoke(receiving,true);
+            if(!npc.Data)gateActivated?.Invoke(receiving,true);
             int previousSystem = npc.Home.SystemIndex;
             npc.Home = receiving;
-            if (!AssignRoute(npc, ports[receiving.SystemIndex]))
+            if (!AssignRoute(npc, ports[receiving.SystemIndex], !npc.Data))
             {
                 // Preserve identity even if the receiving system has no clear onward route.
                 Vector3 inward = (galaxy.Stars[receiving.SystemIndex].Position - receiving.Position).normalized;

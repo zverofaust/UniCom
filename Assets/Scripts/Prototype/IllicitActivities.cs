@@ -307,7 +307,8 @@ namespace UniCom.Prototype
             if (worldTraffic != null)
             {
                 float frameOffset = Mathf.Max(0f, Time.time - Time.fixedTime);
-                foreach (var npc in worldTraffic.Ships)
+                // Telemetry shows the whole system, including ships held only as data.
+                foreach (var npc in worldTraffic.AllTraffic)
                 {
                     Vector3 p = worldTraffic.RenderPosition(npc, frameOffset) - center;
                     // Local traffic currently stays in its home system; also

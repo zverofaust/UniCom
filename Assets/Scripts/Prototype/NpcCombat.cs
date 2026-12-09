@@ -17,7 +17,7 @@ namespace UniCom.Prototype
         internal bool RespondingToNpcOnly(Npc n)=>n.Incident!=null&&n.Incident.Suspect!=null||
             n.FleetSupport&&n.Intent==CombatIntent.Regroup&&
             fleets.Exists(f=>f.Members.Contains(n)&&f.Members.Exists(m=>m.CombatOpponent!=null));
-        internal static bool ContactAvailable(Npc n)=>n!=null&&!n.Retired&&n.State!=State.Docked&&n.State!=State.Jumping;
+        internal static bool ContactAvailable(Npc n)=>n!=null&&!n.Retired&&!n.Data&&n.State!=State.Docked&&n.State!=State.Jumping;
         internal static bool CombatAllies(Npc a,Npc b)
         {
             if(a==null||b==null)return false;

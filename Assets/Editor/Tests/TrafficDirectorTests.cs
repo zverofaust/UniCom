@@ -93,6 +93,66 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
+        public void AShipIsFlownWithinTwiceSensorRangeAndStaysSoUntilWellOutside()
+        {
+            Assert.IsTrue(TrafficDirector.IsPhysical(false, 19999f, 10000f));
+            Assert.IsFalse(TrafficDirector.IsPhysical(false, 20001f, 10000f));
+            // Already flown: it stays until 20% farther, so the edge does not flicker.
+            Assert.IsTrue(TrafficDirector.IsPhysical(true, 23000f, 10000f));
+            Assert.IsFalse(TrafficDirector.IsPhysical(true, 24001f, 10000f));
+        }
+
+        [Test]
+        public void SystemsAreTrackedWithinRangeOrOneBridgeAway()
+        {
+            Assert.IsTrue(TrafficDirector.IsWithinTracking(120000f, 23000f, false));
+            Assert.IsFalse(TrafficDirector.IsWithinTracking(130000f, 23000f, false));
+            Assert.IsTrue(TrafficDirector.IsWithinTracking(900000f, 23000f, true));
+        }
+
+        private static TrafficDirector.FlightLimits Limits(bool canDrive) => new TrafficDirector.FlightLimits
+        {
+            Cruise = 100f, Drive = 1000f, Acceleration = 50f, Braking = 50f, CanDrive = canDrive,
+            FinalApproach = 500f, DriveExitBraking = 700f, DriveAcceleration = 220f
+        };
+
+        // Flies a straight leg with no gravity wells, and returns the time taken.
+        private static float FlyLeg(float length, bool canDrive, out float firstDrive, out float fastest)
+        {
+            var stage = new TrafficDirector.FlightStage();
+            float left = length, time = 0f;
+            firstDrive = -1f;
+            fastest = 0f;
+            for (int i = 0; i < 20000; i++)
+            {
+                left -= TrafficDirector.Fly(ref stage, Limits(canDrive), left, left, false, .2f, out bool arrived);
+                time += .2f;
+                if (stage.Driving && firstDrive < 0f) firstDrive = time;
+                fastest = Math.Max(fastest, stage.Speed);
+                if (arrived) return time;
+            }
+            Assert.Fail("The ship never arrived.");
+            return time;
+        }
+
+        [Test]
+        public void ADataShipWaitsFiveSecondsAndThenDrives()
+        {
+            float time = FlyLeg(20000f, true, out float firstDrive, out float fastest);
+            Assert.AreEqual(TrafficDirector.WarpDelay, firstDrive, .25f);
+            Assert.AreEqual(1000f, fastest, .001f);
+            Assert.Less(time, 60f);
+        }
+
+        [Test]
+        public void ADataShipWithoutADriveCruisesTheWholeWay()
+        {
+            float time = FlyLeg(20000f, false, out float firstDrive, out float fastest);
+            Assert.Less(firstDrive, 0f);
+            Assert.LessOrEqual(fastest, 100f);
+            Assert.Greater(time, 195f);
+        }
+        [Test]
         public void AJourneyThatCouldNotBeMadeIsNotCountedAndTriesAgainLater()
         {
             var director = new TrafficDirector(new Random(5));

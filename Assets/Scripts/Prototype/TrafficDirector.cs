@@ -31,6 +31,98 @@ namespace UniCom.Prototype
             this.random = random;
         }
 
+        // Step 6b. Ordinary traffic is kept in tiers by distance from the player.
+        //  - Drawn: inside sensor range.
+        //  - Flown but not drawn: out to PhysicalRangeFactor times sensor range.
+        //  - Tracked: a record moved in a straight line, in systems within TrackedRange of the
+        //    player and in the systems one bridge away from the player's own.
+        //  - Beyond that, not simulated.
+        public const float PhysicalRangeFactor = 2f;
+        // Once flown, a ship stays so until this much farther out, so ships at the edge do not
+        // flicker between the two.
+        public const float LeaveRangeFactor = 1.2f;
+        public const float TrackedRange = 100000f;
+
+        public static bool IsPhysical(bool wasPhysical, float distance, float sensorRange)
+        {
+            float range = sensorRange * PhysicalRangeFactor;
+            return distance <= (wasPhysical ? range * LeaveRangeFactor : range);
+        }
+
+        // Whether a system is tracked: within range of the player (measured to its edge), or one
+        // bridge from the system the player is in.
+        public static bool IsWithinTracking(float distanceToStar, float systemRadius, bool bridgedToPlayer)
+        {
+            return bridgedToPlayer || distanceToStar <= TrackedRange + systemRadius;
+        }
+
+        // A ship held as data waits this long, whatever its class, and then drives. It does not
+        // turn: it points where it is going at once.
+        public const float WarpDelay = 5f;
+
+        // The figures of one ship's straight-line flight.
+        public struct FlightLimits
+        {
+            public float Cruise, Drive, Acceleration, Braking;
+            // False when the ship has no drive power, nowhere to go, or too short a leg.
+            public bool CanDrive;
+            public float FinalApproach, DriveExitBraking, DriveAcceleration;
+        }
+
+        // What changes as it flies.
+        public struct FlightStage
+        {
+            public float Speed, Waited;
+            public bool Driving;
+        }
+
+        // One step of a ship held as data: wait, drive outside gravity wells, drop out for the
+        // approach, cruise in. distance is what is left to the goal, wellClear how far ahead the
+        // next gravity well starts. Returns how far it moves; arrived is set when it reaches the goal.
+        public static float Fly(ref FlightStage stage, in FlightLimits limits, float distance, float wellClear,
+            bool inWell, float dt, out bool arrived)
+        {
+            float cruise = Math.Max(1f, limits.Cruise), drive = Math.Max(cruise, limits.Drive);
+            float stopping = Math.Max(0f, (drive * drive - cruise * cruise) / (2f * limits.DriveExitBraking)) + drive * dt;
+            float exit = limits.FinalApproach + stopping, wellExit = stopping + 20f;
+            bool eligible = limits.CanDrive && !inWell && distance > exit &&
+                wellClear > wellExit + drive * 2f && drive > cruise;
+            if (stage.Driving && (inWell || distance <= exit || wellClear <= wellExit))
+                stage.Driving = false;
+            if (!stage.Driving)
+            {
+                stage.Waited = eligible ? stage.Waited + dt : 0f;
+                if (eligible)
+                {
+                    // It holds still while it waits.
+                    stage.Speed = 0f;
+                    if (stage.Waited >= WarpDelay - .001f)
+                    {
+                        stage.Driving = true;
+                        stage.Waited = 0f;
+                    }
+                    else
+                    {
+                        arrived = false;
+                        return 0f;
+                    }
+                }
+            }
+            float desired = Math.Min(cruise, (float)Math.Sqrt(2f * limits.Braking * distance));
+            if (stage.Driving) stage.Speed = Toward(stage.Speed, drive, limits.DriveAcceleration * dt);
+            else
+                stage.Speed = Toward(stage.Speed, desired, (stage.Speed > cruise ? limits.DriveExitBraking :
+                    desired < stage.Speed ? limits.Braking : limits.Acceleration) * dt);
+            arrived = distance <= Math.Max(2f, stage.Speed * dt) &&
+                (stage.Driving || stage.Speed < Math.Max(5f, limits.Braking * dt * 2f));
+            return arrived ? distance : Math.Min(distance, stage.Speed * dt);
+        }
+
+        private static float Toward(float value, float target, float step)
+        {
+            return Math.Abs(target - value) <= step ? target : value + Math.Sign(target - value) * step;
+        }
+
         public int SystemCount => targets.Count;
 
         // How many journeys a system should have: a baseline per station, scaled by region, plus

@@ -245,7 +245,10 @@ namespace UniCom.Prototype
                     economyText=EconomyReportText(current);
                 }
                 var style=new GUIStyle(GUI.skin.label){fontSize=12,wordWrap=true};
-                var view=new Rect(x,panel.y+28f,width,panel.height-150f);
+                // Live count of ships by tier.
+                if(worldTraffic!=null)
+                    GUI.Label(new Rect(x,panel.y+28f,width,18f),"Ships: "+worldTraffic.DrawnShipCount+" drawn, "+worldTraffic.PhysicalShipCount+" flown, "+worldTraffic.DataShipCount+" tracked as data, "+worldTraffic.TrackedSystemCount+" systems",style);
+                var view=new Rect(x,panel.y+48f,width,panel.height-170f);
                 if(GUI.Button(new Rect(x,panel.yMax-116f,width,26f),"Save report to file"))SaveEconomyReport();
                 GUI.Label(new Rect(x,panel.yMax-90f,width,22f),economySavedNote,new GUIStyle(GUI.skin.label){fontSize=10});
                 float textWidth=width-20f;
