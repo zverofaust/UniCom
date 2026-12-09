@@ -38,6 +38,10 @@ namespace UniCom.Prototype
             public bool StationSells;
             public int Quantity, Capacity, BasePrice;
             internal double Expiry;
+            // Set while the order is read from the living economy (stage 4).
+            internal EconomyLink Live;
+            internal int Good;
+            internal EconomySimulation.MarketRole Role;
             // Recovery is counted from a fixed moment rather than added up between queries, so
             // that asking often and asking seldom give the same stock.
             internal double RecoveryStart;
@@ -46,19 +50,32 @@ namespace UniCom.Prototype
             {
                 get
                 {
+                    if(Live!=null)return LivePrice(0);
                     float remaining=(float)Quantity/Mathf.Max(1,Capacity);
                     return Mathf.Max(1,Mathf.RoundToInt(BasePrice*(StationSells?1f+.5f*(1f-remaining):1f-.5f*(1f-remaining))));
                 }
             }
+            private int LivePrice(double units)=>
+                Mathf.Max(1,Mathf.RoundToInt(Values[(int)Commodity]*(float)Live.Sim.Factor(Live.Colony,Good,Role,units)));
+            // The price per unit for a trade of this many units. For an order read from the
+            // economy it is the price half way through the trade, so a big trade is not priced
+            // as if the stock did not move.
+            public int PriceFor(int units)=>Live!=null?LivePrice(units*.5):Price;
             // Stock bought, sold or stolen. The market must already be advanced to this time.
             public void Take(int units,double now)
             {
+                if(Live!=null)
+                {
+                    Live.Sim.ApplyTrade(Live.Colony,Good,Role,units);
+                    Live.Changed();
+                    return;
+                }
                 if(Quantity>=Capacity){RecoveryStart=now;Recovered=0;}
                 Quantity=Mathf.Max(0,Quantity-units);
             }
             internal void RecoverTo(double time)
             {
-                if(Quantity>=Capacity)return;
+                if(Live!=null||Quantity>=Capacity)return;
                 int due=(int)Math.Min(Math.Floor((time-RecoveryStart)/SecondsPerUnit),int.MaxValue)-Recovered;
                 if(due<=0)return;
                 Quantity=(int)Math.Min(Capacity,(long)Quantity+due);
@@ -103,7 +120,17 @@ namespace UniCom.Prototype
             public int Next(int least,int below)=>least+Next(below-least);
         }
 
+        // A station market read from the living economy. Black Market Goods stay scripted.
+        internal sealed class EconomyLink
+        {
+            public EconomySimulation Sim;
+            public EconomyColony Colony;
+            public Action Changed;
+        }
+
         public readonly List<Order> Orders=new List<Order>();
+        private EconomyLink link;
+        public bool IsLive=>link!=null;
         private readonly int seed;
         private readonly Body station;
         private double nextRefresh=RefreshSeconds;
@@ -212,6 +239,8 @@ namespace UniCom.Prototype
             for(int i=0;i<Names.Length;i++)
             {
                 var c=(Commodity)i;
+                // Orders for the seven economy goods come from the economy, not from rolls.
+                if(link!=null&&c!=Commodity.BlackMarketGoods)continue;
                 // Even exhausted orders retain their side until expiry.
                 if(Has(c))continue;
                 bool sells=Eligible(c,true,ref roll),buys=Eligible(c,false,ref roll);
@@ -232,9 +261,11 @@ namespace UniCom.Prototype
         // again is exactly what the seed would produce.
         internal SavedMarket Capture()
         {
-            if(!fromEarlierSave&&!Orders.Exists(o=>o.Quantity<o.Capacity))return null;
+            // Orders read from the economy are saved with the economy, not here.
+            var scripted=link==null?Orders:Orders.FindAll(o=>o.Live==null);
+            if(!fromEarlierSave&&!scripted.Exists(o=>o.Quantity<o.Capacity))return null;
             var orders=new List<SavedOrder>();
-            foreach(Order order in Orders)
+            foreach(Order order in scripted)
             {
                 orders.Add(new SavedOrder
                 {
@@ -275,6 +306,53 @@ namespace UniCom.Prototype
             }
             nextRefresh=Math.Max(1,Math.Ceiling(save.nextRefresh/RefreshSeconds))*RefreshSeconds;
             fromEarlierSave=earlier||save.fromEarlierSave;
+            SyncFromEconomy();
+        }
+
+        // Called once the economy exists. Scripted orders for the seven goods are dropped.
+        internal void Bind(EconomySimulation sim,EconomyColony colony)
+        {
+            link=new EconomyLink{Sim=sim,Colony=colony};
+            link.Changed=SyncFromEconomy;
+            Orders.RemoveAll(o=>o.Commodity!=Commodity.BlackMarketGoods);
+            SyncFromEconomy();
+        }
+
+        private static int EconomyGoodOf(Commodity commodity)=>commodity==Commodity.Pharmaceuticals?6:(int)commodity;
+        private static Commodity CommodityOf(int good)=>good==6?Commodity.Pharmaceuticals:(Commodity)good;
+
+        // Brings the economy goods' orders up to date with the economy's stock. Orders that
+        // stay keep their identity, so a selection or an open trade is not lost.
+        internal void SyncFromEconomy()
+        {
+            if(link==null)return;
+            for(int good=0;good<EconomySimulation.Goods;good++)
+            {
+                Commodity commodity=CommodityOf(good);
+                EconomySimulation.MarketQuote quote=link.Sim.Quote(link.Colony,good);
+                Order order=Orders.Find(o=>o.Commodity==commodity);
+                if(order!=null&&(quote.Quantity<=0||order.StationSells!=quote.StationSells||order.Live==null))
+                {
+                    Orders.Remove(order);
+                    order=null;
+                }
+                if(quote.Quantity<=0)continue;
+                if(order==null)
+                {
+                    order=new Order{Commodity=commodity,StationSells=quote.StationSells,Expiry=double.MaxValue};
+                    Orders.Add(order);
+                }
+                order.Live=link;order.Good=good;order.Role=quote.Role;
+                order.Quantity=quote.Quantity;order.Capacity=quote.Quantity;
+            }
+        }
+
+        // Goods handed in at the station, such as a procurement cargo, join its stock.
+        internal void Deposit(Commodity commodity,int units)
+        {
+            if(link==null||commodity==Commodity.BlackMarketGoods||units<=0)return;
+            link.Sim.Deposit(link.Colony,EconomyGoodOf(commodity),units);
+            SyncFromEconomy();
         }
     }
 }

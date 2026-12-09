@@ -50,6 +50,9 @@ Resume rules chosen during implementation, **awaiting owner review**:
 - Deadlines are simulation clock times, so they pause while the game is closed and reloading does not reset them.
 - See [Missions](Missions.md).
 
+## Station markets and the economy (stage 4)
+Station orders for the seven economy goods come from the saved economy and are not saved. Black Market Goods orders and Pirate Haven markets are saved as before; the save format version is unchanged (see [EconomyMarket](EconomyMarket.md)).
+
 ## Save version 7
 Version 7 added the living economy (`economyState`, one text block; see [EconomySaving](EconomySaving.md)). Older saves load and their economy starts afresh and runs on to the saved clock.
 

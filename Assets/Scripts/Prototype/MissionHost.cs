@@ -157,6 +157,8 @@ namespace UniCom.Prototype
         {
             if(!IsDocked||quantity<=0||playerCargo.Saleable(commodity,dockedStation.SystemIndex,marketTime)<quantity)return false;
             playerCargo.RemoveForSale(commodity,quantity,dockedStation.SystemIndex,marketTime);
+            // Goods handed in join the station's stock.
+            if(commodityMarkets.TryGetValue(dockedStation,out CommodityMarket station))station.Deposit(commodity,quantity);
             if(playerCargo.Quantity(commodity)==0)playerAverageCosts[(int)commodity]=0;
             Log(ShipLog.Category.Commerce,"Delivered "+quantity.ToString("N0")+" "+CommodityMarket.Names[(int)commodity]+".");
             return true;

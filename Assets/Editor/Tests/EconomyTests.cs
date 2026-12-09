@@ -128,6 +128,117 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
+        public void AProducerSellsItsRealSpareStockAndATradeMovesIt()
+        {
+            var economy = new EconomySimulation(4, SmallGalaxy());
+            EconomyColony producer = null;
+            int good = 0;
+            foreach (var colony in economy.Colonies)
+            {
+                if (!EconomySimulation.Produces(colony.Industry))
+                    continue;
+                good = (int)EconomySimulation.Product(colony.Industry);
+                if (economy.Quote(colony, good).Quantity >= 50)
+                {
+                    producer = colony;
+                    break;
+                }
+            }
+            Assert.IsNotNull(producer);
+
+            var quote = economy.Quote(producer, good);
+            Assert.IsTrue(quote.StationSells);
+            Assert.AreEqual(EconomySimulation.MarketRole.Producer, quote.Role);
+            Assert.AreEqual((int)System.Math.Floor(producer.OutputStock - .5 * economy.FullOutput(producer)), quote.Quantity);
+
+            double before = producer.OutputStock;
+            double first = economy.Factor(producer, good, quote.Role, 0);
+            double middle = economy.Factor(producer, good, quote.Role, quote.Quantity / 2.0);
+            double last = economy.Factor(producer, good, quote.Role, quote.Quantity);
+            Assert.Less(first, middle);
+            Assert.LessOrEqual(middle, last);
+
+            int half = quote.Quantity / 2;
+            economy.ApplyTrade(producer, good, quote.Role, half);
+            Assert.AreEqual(before - half, producer.OutputStock, 1e-9);
+            Assert.Greater(economy.Factor(producer, good, quote.Role, 0), first);
+
+            // Buying all that is offered leaves the half-cycle reserve and no order.
+            economy.ApplyTrade(producer, good, quote.Role, economy.Quote(producer, good).Quantity);
+            Assert.IsFalse(economy.Quote(producer, good).StationSells);
+            Assert.GreaterOrEqual(producer.OutputStock, .5 * economy.FullOutput(producer) - 1e-9);
+        }
+
+        [Test]
+        public void AnIndustryBuysOnlyWhatItNeedsAndPaysLessAsItFills()
+        {
+            var economy = new EconomySimulation(4, SmallGalaxy());
+            EconomyColony buyer = null;
+            int good = 0;
+            foreach (var colony in economy.Colonies)
+                for (int g = 0; g < EconomySimulation.Goods && buyer == null; g++)
+                {
+                    var quote = economy.Quote(colony, g);
+                    if (!quote.StationSells && quote.Role == EconomySimulation.MarketRole.Industry && quote.Quantity >= 20)
+                    {
+                        buyer = colony;
+                        good = g;
+                    }
+                }
+            Assert.IsNotNull(buyer);
+
+            var order = economy.Quote(buyer, good);
+            double stock = buyer.InputStock[good];
+            double first = economy.Factor(buyer, good, order.Role, 0);
+            economy.ApplyTrade(buyer, good, order.Role, order.Quantity);
+            Assert.AreEqual(stock + order.Quantity, buyer.InputStock[good], 1e-9);
+            Assert.Less(economy.Factor(buyer, good, order.Role, 0), first);
+            Assert.AreEqual(0, economy.Quote(buyer, good).Quantity, "It buys no more once at its limit.");
+        }
+
+        [Test]
+        public void PricesStayWithinTheProposedRangeAndStateStaysNonNegative()
+        {
+            var economy = new EconomySimulation(6, SmallGalaxy());
+            for (int hours = 6; hours <= 48; hours += 6)
+            {
+                economy.AdvanceTo(hours * 3600);
+                foreach (var colony in economy.Colonies)
+                    for (int g = 0; g < EconomySimulation.Goods; g++)
+                    {
+                        var quote = economy.Quote(colony, g);
+                        if (quote.Quantity <= 0)
+                            continue;
+                        Assert.GreaterOrEqual(quote.Quantity, EconomySimulation.MinimumOrder);
+                        double factor = economy.Factor(colony, g, quote.Role, quote.Quantity / 2.0);
+                        Assert.GreaterOrEqual(factor, .6);
+                        Assert.LessOrEqual(factor, 1.8);
+                    }
+            }
+        }
+
+        [Test]
+        public void ATradeIsKeptInASavedEconomyAndProcurementGoodsJoinTheStock()
+        {
+            var economy = new EconomySimulation(4, SmallGalaxy());
+            economy.AdvanceTo(6 * 3600);
+            int index = 0;
+            while (economy.Colonies[index].Industry != EconomyIndustry.Manufacturing)
+                index++;
+            var colony = economy.Colonies[index];
+            int raw = (int)EconomyGood.RawMaterials;
+            double stock = colony.InputStock[raw];
+            long revision = economy.Revision;
+            economy.Deposit(colony, raw, 100);
+            Assert.AreEqual(stock + 100, colony.InputStock[raw], 1e-9);
+            Assert.Greater(economy.Revision, revision);
+
+            var restored = new EconomySimulation(4, SmallGalaxy());
+            Assert.IsTrue(restored.Restore(economy.Capture()));
+            Assert.AreEqual(stock + 100, restored.Colonies[index].InputStock[raw], 1e-9);
+        }
+
+        [Test]
         public void ALostFleetIsRebuiltAndShipsLostWithCargoLoseTheCargo()
         {
             var economy = new EconomySimulation(8, SmallGalaxy());

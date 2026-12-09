@@ -28,9 +28,16 @@ namespace UniCom.Prototype
                 economyFastForward=0;
                 economyTextCycle=-1;
                 economyStateStale=true;
-                economy=BuildEconomy();
+                economy=BuildEconomy(out var stations);
+                BindMarkets(stations);
             }
             economy.AdvanceTo(marketTime+economyFastForward);
+            // Station orders follow the economy each time it steps.
+            if(economy.Cycles!=economyMarketCycle)
+            {
+                economyMarketCycle=economy.Cycles;
+                foreach(var market in economyMarkets)market.SyncFromEconomy();
+            }
             return economy;
         }
 
@@ -44,17 +51,18 @@ namespace UniCom.Prototype
         // The saved text is made again only after the economy has stepped, or been changed by
         // the report's test button, so most autosaves reuse it.
         private string economyStateText;
-        private long economyStateCycle=-1;
+        private long economyStateCycle=-1,economyStateRevision=-1;
         private bool economyStateStale=true;
 
         private string CaptureEconomyState()
         {
             EconomySimulation current=CurrentEconomy();
             if(current==null)return null;
-            if(economyStateStale||economyStateCycle!=current.Cycles||economyStateText==null)
+            if(economyStateStale||economyStateCycle!=current.Cycles||economyStateRevision!=current.Revision||economyStateText==null)
             {
                 economyStateText=current.Capture();
                 economyStateCycle=current.Cycles;
+                economyStateRevision=current.Revision;
                 economyStateStale=false;
             }
             return economyStateText;
@@ -67,20 +75,39 @@ namespace UniCom.Prototype
             economyGalaxy=galaxy;
             economyTextCycle=-1;
             economyStateStale=true;
-            economy=BuildEconomy();
+            economy=BuildEconomy(out var stations);
             economyFastForward=0;
             if(!string.IsNullOrEmpty(state)&&!economy.Restore(state))
             {
                 Debug.LogWarning("UniCom: the saved economy could not be read, so it was started again.");
-                economy=BuildEconomy();
+                economy=BuildEconomy(out stations);
             }
+            BindMarkets(stations);
             // A developer fast-forward leaves the economy ahead of the clock. Keep it so.
             economyFastForward=System.Math.Max(0,economy.Cycles*EconomySimulation.CycleSeconds-marketTime);
         }
 
-        private EconomySimulation BuildEconomy()
+        // Station markets that read from the economy, and the cycle they were last brought up to date.
+        private readonly List<CommodityMarket> economyMarkets=new List<CommodityMarket>();
+        private long economyMarketCycle=-1;
+
+        private void BindMarkets(List<KeyValuePair<EconomyColony,GalaxyChunkPrototype.Body>> stations)
         {
-            var colonies=EconomyColonies(out var sites);
+            economyMarkets.Clear();
+            economyMarketCycle=-1;
+            foreach(var pair in stations)
+                if(commodityMarkets.TryGetValue(pair.Value,out CommodityMarket market))
+                {
+                    market.Bind(economy,pair.Key);
+                    economyMarkets.Add(market);
+                }
+        }
+
+        private EconomySimulation BuildEconomy()=>BuildEconomy(out _);
+
+        private EconomySimulation BuildEconomy(out List<KeyValuePair<EconomyColony,GalaxyChunkPrototype.Body>> stations)
+        {
+            var colonies=EconomyColonies(out var sites,out stations);
             var positions=new List<Vector3>();
             foreach(var star in galaxy.Stars)positions.Add(star.Position);
             var bridges=new List<Vector2Int>();
@@ -107,8 +134,11 @@ namespace UniCom.Prototype
                 .Append(" | fuel burned: ").Append(current.FuelBurned.ToString("N0")).Append(" m³\n");
         }
 
-        private List<EconomyColony> EconomyColonies(out List<StationAllocation.Site> sites)
+        // Also gives each colony with its stations, whose markets read from it.
+        private List<EconomyColony> EconomyColonies(out List<StationAllocation.Site> sites,out List<KeyValuePair<EconomyColony,GalaxyChunkPrototype.Body>> stations)
         {
+            stations=new List<KeyValuePair<EconomyColony,GalaxyChunkPrototype.Body>>();
+            var colonyOf=new Dictionary<GalaxyChunkPrototype.Body,EconomyColony>();
             var industries=new Dictionary<GalaxyChunkPrototype.Body,EconomyIndustry>();
             var hubs=new HashSet<GalaxyChunkPrototype.Body>();
             foreach(var body in galaxy.Bodies)
@@ -125,9 +155,14 @@ namespace UniCom.Prototype
                 bool world=body.Kind==GalaxyChunkPrototype.BodyKind.RockyPlanet||body.Kind==GalaxyChunkPrototype.BodyKind.Moon;
                 if(!world||body.ColonyLevel<=0)continue;
                 industries.TryGetValue(body,out EconomyIndustry industry);
-                colonies.Add(new EconomyColony{Name=body.Name,Level=body.ColonyLevel,PlanetClass=body.PlanetClass,Industry=industry,IsHub=hubs.Contains(body)});
+                var colony=new EconomyColony{Name=body.Name,Level=body.ColonyLevel,PlanetClass=body.PlanetClass,Industry=industry,IsHub=hubs.Contains(body)};
+                colonies.Add(colony);
+                colonyOf[body]=colony;
                 sites.Add(new StationAllocation.Site{System=body.SystemIndex,Position=body.Position});
             }
+            foreach(var body in galaxy.Bodies)
+                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station&&body.Parent!=null&&colonyOf.TryGetValue(body.Parent,out EconomyColony host))
+                    stations.Add(new KeyValuePair<EconomyColony,GalaxyChunkPrototype.Body>(host,body));
             return colonies;
         }
 
@@ -204,7 +239,7 @@ namespace UniCom.Prototype
                 .Append(current.Cycles).Append(" cycles).\n");
             text.Append("Colonies: ").Append(current.Colonies.Count);
             for(int level=1;level<=5;level++)text.Append(" | L").Append(level).Append(": ").Append(levels[level]);
-            text.Append("\nRuns unseen: the current market is still the one in use. Cargo ships are records, not flying ships.\n");
+            text.Append("\nStation markets read their orders from this economy. Cargo ships are records, not flying ships.\n");
             AppendCarrierReport(text,current);
 
             text.Append("\nINDUSTRIES (count | running now | stopped | output stored)\n");

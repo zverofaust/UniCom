@@ -100,19 +100,28 @@ namespace UniCom.Prototype
             market.Advance(marketTime);return market;
         }
         private int EffectiveCommodityPrice(CommodityMarket.Order order)=>freeStuff?0:order.Price;
+        // What a trade of this many units costs or pays. An order read from the economy is priced
+        // at the midpoint of the trade.
+        private long CommodityTotal(CommodityMarket.Order order,int quantity)=>freeStuff?0:(long)quantity*order.PriceFor(quantity);
         private int MaxTransaction(CommodityMarket.Order order)
         {
             if(order==null)return 0;
             if(order.StationSells)
-                return Mathf.Max(0,Mathf.Min(order.Quantity,Mathf.Min(PlayerCargoCapacity-PlayerCargoUsed,
+            {
+                int most=Mathf.Max(0,Mathf.Min(order.Quantity,Mathf.Min(PlayerCargoCapacity-PlayerCargoUsed,
                     (freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,AvailablePurchaseCredits/order.Price)))));
+                // The price rises as the stock is bought, so the whole trade may cost more than the first unit.
+                for(int tries=0;tries<40&&!freeStuff&&most>0&&CommodityTotal(order,most)>AvailablePurchaseCredits;tries++)
+                    most=(int)Math.Max(0,Math.Min(most-1,AvailablePurchaseCredits/Math.Max(1,order.PriceFor(most))));
+                return most;
+            }
             return Mathf.Min(order.Quantity,Mathf.Min(playerCargo.Saleable(order.Commodity,dockedStation.SystemIndex,marketTime),(freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,(long.MaxValue-playerCredits)/order.Price))));
         }
         private bool ExecuteTransaction(CommodityMarket.Order order,int quantity)
         {
             var market=CurrentMarket();
             if(market==null || !market.Orders.Contains(order) || quantity<=0 || quantity>MaxTransaction(order))return false;
-            long total=(long)quantity*EffectiveCommodityPrice(order);
+            long total=CommodityTotal(order,quantity);
             int index=(int)order.Commodity;
             if(order.StationSells)
             {
@@ -216,9 +225,9 @@ namespace UniCom.Prototype
             string entered=GUI.TextField(new Rect(x+inner-80,y+103,80,27),transactionText,10);
             if(entered!=transactionText){transactionText=entered;int.TryParse(entered,out transactionQuantity);}
             bool valid=int.TryParse(transactionText,out int amount)&&amount>0&&amount<=max;
-            GUI.Label(new Rect(x,y+140,inner,24),"Total ₵: "+(valid?((long)amount*EffectiveCommodityPrice(order)).ToString("N0"):"Invalid quantity"));
+            GUI.Label(new Rect(x,y+140,inner,24),"Total ₵: "+(valid?CommodityTotal(order,amount).ToString("N0"):"Invalid quantity"));
             if(order.StationSells&&valid)
-                GUI.Label(new Rect(x,y+160,inner,24),PaymentSource((long)amount*EffectiveCommodityPrice(order)));
+                GUI.Label(new Rect(x,y+160,inner,24),PaymentSource(CommodityTotal(order,amount)));
             bool enabled=GUI.enabled;GUI.enabled=enabled&&valid;
             if(GUI.Button(new Rect(x,rect.yMax-48,inner*.55f-4,34),"Confirm "+(order.StationSells?"Buy":"Sell")))
             {

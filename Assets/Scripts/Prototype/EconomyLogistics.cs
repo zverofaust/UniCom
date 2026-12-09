@@ -252,6 +252,7 @@ namespace UniCom.Prototype
         // Developer test: this share of the cargo fleet is lost, with whatever it carries.
         public void DestroyFleet(double share)
         {
+            Revision++;
             var random = new Random(unchecked((int)Cycles * 7919 + seed));
             for (int t = 0; t < 3; t++)
             {

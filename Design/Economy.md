@@ -37,7 +37,7 @@ Pirate Havens have a fixed Level 3 economy, not derived from a colony: Outlaws h
 - Code: EarningsLedger.cs (figures) and EarningsPanel.cs (timing, saving, window). Every new way of gaining or paying credits must record it.
 
 ## Living economy direction (not built)
-Staged build plan (PROPOSED): [EconomyPlan](EconomyPlan.md). Production and use, with the owner's station inputs and outputs and proposed numbers: [EconomyNumbers](EconomyNumbers.md). Proposed carriers and shipbuilding: [EconomyCarriers](EconomyCarriers.md). Proposed saving: [EconomySaving](EconomySaving.md).
+Staged build plan (PROPOSED): [EconomyPlan](EconomyPlan.md). Production and use, with the owner's station inputs and outputs and proposed numbers: [EconomyNumbers](EconomyNumbers.md). Proposed carriers and shipbuilding: [EconomyCarriers](EconomyCarriers.md). Proposed saving: [EconomySaving](EconomySaving.md). Proposed player market: [EconomyMarket](EconomyMarket.md).
 
 **APPROVED (owner, 2026-12-07).** Everything above describes the current scripted market, which this direction will replace once designed and built.
 - Goal: real supply chains, in which goods are produced, consumed and carried.
@@ -64,6 +64,7 @@ Staged build plan (PROPOSED): [EconomyPlan](EconomyPlan.md). Production and use,
 - PROPOSED, not decided: freight as the income benchmark; stage-by-stage earnings targets; further money sinks (fuel, tolls or jump bridge fees, hull-specific running costs, ammunition).
 
 ## Market schedule (#55)
+**Replaced for the seven economy goods by [EconomyMarket](EconomyMarket.md) (stage 4, 2026-12-09; owner tested and passed).** Black Market Goods and Pirate Haven markets still follow the schedule below.
 **APPROVED / IMPLEMENTED (source); owner playtested and passed 2026-12-05.** Each station market runs on its own schedule on the simulation clock: expired orders are removed and missing ones replaced only at fixed five-minute boundaries, caught up in order when the market is next read. What a market holds depends on the seed, the time and the player's transactions, not on who asked or how often. Stock still changes immediately on purchase, sale and theft, and recovers one unit every 12 seconds. Eligibility, prices, sizing and expiry rules are unchanged. `Snapshot` gives a read-only copy for the GMX feed (#56). The change alters the rolls future orders get. Code in MarketSimulation.cs.
 
 ## Market receivers (#56)
