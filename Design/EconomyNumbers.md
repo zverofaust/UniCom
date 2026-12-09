@@ -90,7 +90,7 @@ Times are from a rough simulation of the random part only, without the host-clas
 
 About 12% (shipyards) and 16% (UniCom) of all volume on a mock galaxy. UniCom's use grows with the galaxy. The shipyard order follows the owner's later listing (Raw Materials, Manufactured Goods, Fuel, Advanced Components, Volatiles), superseding Advanced Components first. Both run at full rate; whether they slow when fleets are at strength, and what a ship costs, are stage 2 decisions.
 
-**Output** is a station's size points times a rate for its type. The rate is worked out for each galaxy so that total capacity is 110% of total demand, because station numbers vary by seed and size. A station short of an input produces in proportion to its scarcest one.
+**Output** is a station's size points times a rate for its type. The rate is worked out for each galaxy so that total capacity is 130% of total demand (110% at first; changed 2026-12-09, see EconomyCarriers), because station numbers vary by seed and size. A station short of an input produces in proportion to its scarcest one.
 
 **Industrial storage:** up to 12 cycles of each input and of output; a new galaxy starts at 6.
 

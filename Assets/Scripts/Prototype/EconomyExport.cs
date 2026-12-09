@@ -37,12 +37,12 @@ namespace UniCom.Prototype
 
         private string SavedEconomyText()
         {
-            List<EconomyColony> colonies=EconomyColonies();
-            var run=new EconomySimulation(galaxy.GalaxySeed,colonies);
+            var run=BuildEconomy();
+            List<EconomyColony> colonies=new List<EconomyColony>(run.Colonies);
             var text=new StringBuilder();
             text.AppendLine("UNICOM ECONOMY REPORT");
             text.AppendLine("Galaxy seed "+galaxy.GalaxySeed+", "+galaxy.Stars.Count+" systems, "+colonies.Count+" colonies.");
-            text.AppendLine("Stage 1: goods are used and made, but nothing carries them and your market does not use this yet.");
+            text.AppendLine("Stage 2: goods are used, made and carried by cargo ships (records, not flying ships). Your market does not use this yet.");
 
             var levels=new int[6];
             foreach(var colony in colonies)levels[Mathf.Clamp(colony.Level,0,5)]++;
@@ -121,6 +121,7 @@ namespace UniCom.Prototype
             var shortages=new StringBuilder();
             var critical=new StringBuilder();
             var running=new StringBuilder();
+            var fleets=new StringBuilder();
             foreach(int hours in EconomyReportHours)
             {
                 run.AdvanceTo(hours*3600d);
@@ -149,7 +150,26 @@ namespace UniCom.Prototype
                     share+=colony.Operating;
                 }
                 running.AppendLine("  After "+hours+" h: "+Percent(share,industries));
+                fleets.AppendLine("  After "+hours+" h: "+FleetLine(run));
             }
+
+            // Lose a quarter of the cargo ships and watch the recovery.
+            var recovery=new StringBuilder();
+            double after=100*3600d;
+            run.DestroyFleet(.25);
+            recovery.AppendLine("  Just after: "+RecoveryLine(run,colonies));
+            foreach(int hours in new[]{1,2,5,10,20})
+            {
+                run.AdvanceTo(after+hours*3600d);
+                recovery.AppendLine("  "+hours+" h later: "+RecoveryLine(run,colonies));
+            }
+
+            text.AppendLine();
+            text.AppendLine("CARGO SHIPS (freighters/transports/merchants now, then trips so far, goods sent in the last cycle, free ships built, ships lost)");
+            text.Append(fleets);
+            text.AppendLine();
+            text.AppendLine("IF A QUARTER OF THE CARGO SHIPS IS DESTROYED AT 100 h (ships now, industry running, colonies critically short of anything)");
+            text.Append(recovery);
             text.AppendLine();
             text.AppendLine("COLONIES SHORT OF EACH GOOD (random shortages only)");
             text.Append(shortages);
@@ -157,9 +177,32 @@ namespace UniCom.Prototype
             text.AppendLine("COLONIES CRITICALLY SHORT (these would post procurement missions)");
             text.Append(critical);
             text.AppendLine();
-            text.AppendLine("INDUSTRY RUNNING (expected to stop after about an hour, since nothing delivers yet)");
+            text.AppendLine("INDUSTRY RUNNING (average share of full output)");
             text.Append(running);
             return text.ToString();
+        }
+
+        private static string FleetLine(EconomySimulation run)
+        {
+            long free=run.EmergencyBuilt[0]+run.EmergencyBuilt[1]+run.EmergencyBuilt[2];
+            long lost=run.ShipsLost[0]+run.ShipsLost[1]+run.ShipsLost[2];
+            return run.FleetCount(EconomyCarrier.Freighter)+"/"+run.FleetCount(EconomyCarrier.Transport)+"/"+run.FleetCount(EconomyCarrier.Merchant)
+                +" (targets "+run.FleetTarget[0]+"/"+run.FleetTarget[1]+"/"+run.FleetTarget[2]+"), trips "+run.Trips
+                +", sent "+run.DispatchedLastCycle.ToString("N0")+" m3, free "+free+", lost "+lost;
+        }
+
+        private static string RecoveryLine(EconomySimulation run,List<EconomyColony> colonies)
+        {
+            int industries=0,anyCritical=0;
+            double share=0;
+            foreach(var colony in colonies)
+            {
+                if(colony.Industry!=EconomyIndustry.None){industries++;share+=colony.Operating;}
+                for(int g=0;g<EconomySimulation.Goods;g++)
+                    if(colony.Critical((EconomyGood)g)){anyCritical++;break;}
+            }
+            return run.FleetCount(EconomyCarrier.Freighter)+"/"+run.FleetCount(EconomyCarrier.Transport)+"/"+run.FleetCount(EconomyCarrier.Merchant)
+                +" ships, industry "+Percent(share,industries)+", critical "+Percent(anyCritical,colonies.Count);
         }
 
         private static string Percent(double part,double whole)=>(whole<=0?0:100*part/whole).ToString("0.#")+"%";

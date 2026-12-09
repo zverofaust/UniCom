@@ -3,10 +3,11 @@ using System.Collections.Generic;
 
 namespace UniCom.Prototype
 {
-    // The living economy's rules: what colonies and industries use, make and store. No game
-    // objects or screen code, so it can be tested on its own. Stage 1: nothing is carried yet
-    // and the player's market does not read it. All figures are provisional tuning values.
-    // See Design/EconomyNumbers.md.
+    // The living economy's rules: what colonies and industries use, make and store, and the
+    // carriers that move goods between them (EconomyLogistics.cs). No game objects or screen
+    // code, so it can be tested on its own. Stages 1 and 2: the player's market does not read
+    // it yet. All figures are provisional tuning values. See Design/EconomyNumbers.md and
+    // Design/EconomyCarriers.md.
     public enum EconomyGood
     {
         RawMaterials, Volatiles, ManufacturedGoods, Provisions, Fuel, AdvancedComponents, Pharmaceuticals
@@ -36,6 +37,17 @@ namespace UniCom.Prototype
         // Shipyards and UniCom only: full-rate building done so far.
         public double ShipWork;
 
+        // Commercial Hubs, and Unity, keep stock for the stations around them.
+        public bool IsHub;
+        public readonly double[] HubStock = new double[EconomySimulation.Goods];
+        // Position in the colony list, set by the economy.
+        public int Index;
+        // Goods on their way here, by purpose (0 industry inputs, 1 colony, 2 Hub stock) then good.
+        internal readonly double[] Inbound = new double[3 * EconomySimulation.Goods];
+        // Shipyards only: the ship being built and the materials put into it.
+        internal int Building = -1;
+        internal double BuildProgress;
+
         public double SizePoints => EconomySimulation.SizePoints(Level);
         public double BaseUse(EconomyGood good) => SizePoints * EconomySimulation.UsePerPoint[(int)good];
         public bool Short(EconomyGood good) => Balance[(int)good] <= -EconomySimulation.OrderBalance;
@@ -43,15 +55,15 @@ namespace UniCom.Prototype
         public bool Critical(EconomyGood good) => Balance[(int)good] <= -EconomySimulation.CriticalBalance;
     }
 
-    public sealed class EconomySimulation
+    public sealed partial class EconomySimulation
     {
         public const int Goods = 7;
         public const double CycleSeconds = 600;
         public const double OrderBalance = .75, CriticalBalance = 1.75;
         private const double RepeatChance = .5, BalanceKept = .75;
         private const double StartCycles = 6, StorageCycles = 12;
-        // Total industrial capacity against total demand.
-        private const double SpareCapacity = 1.1;
+        // Total industrial capacity against total demand. 110% was too thin once goods were carried.
+        private const double SpareCapacity = 1.3;
 
         // In EconomyGood order.
         internal static readonly double[] UsePerPoint = { 8, 6, 14, 20, 20, 2, 3 };
@@ -163,15 +175,24 @@ namespace UniCom.Prototype
         // Size points of every colony together.
         private readonly double galaxyPoints;
 
-        public EconomySimulation(int seed, IReadOnlyList<EconomyColony> colonies)
+        // tripSeconds gives the one-way trip between two colonies, by position in the list.
+        public EconomySimulation(int seed, IReadOnlyList<EconomyColony> colonies, Func<int, int, double> tripSeconds = null)
         {
             this.seed = seed;
             Colonies = colonies;
-            foreach (var colony in colonies)
-                galaxyPoints += colony.SizePoints;
+            trip = tripSeconds ?? ((from, to) => 300);
+            for (int i = 0; i < colonies.Count; i++)
+            {
+                colonies[i].Index = i;
+                galaxyPoints += colonies[i].SizePoints;
+            }
+            // The fleet's fuel adds to demand, and the fleet is sized from demand.
+            SetRates();
+            SizeFleet();
             SetRates();
             foreach (var colony in colonies)
                 Stock(colony);
+            StockHubs();
         }
 
         // Full output per cycle for each size point of this industry.
@@ -212,8 +233,9 @@ namespace UniCom.Prototype
             }
             outside[(int)EconomyGood.Provisions] += Math.Max(0, foodGap);
             for (int g = 0; g < Goods; g++)
-                outside[g] += ShipyardUsePerPoint[g] * points[(int)EconomyIndustry.Shipyard]
+                outside[g] += PeaceYardDuty * ShipyardUsePerPoint[g] * points[(int)EconomyIndustry.Shipyard]
                     + (points[(int)EconomyIndustry.UniCom] > 0 ? UniComUsePerGalaxyPoint[g] * galaxyPoints : 0);
+            outside[(int)EconomyGood.Fuel] += carrierFuel;
 
             // Industries use each other's goods, so repeat until the rates settle.
             for (int pass = 0; pass < 200; pass++)
@@ -250,11 +272,15 @@ namespace UniCom.Prototype
             while (Cycles < due)
             {
                 Cycles++;
+                double now = Cycles * CycleSeconds;
+                Deliver(now);
                 for (int i = 0; i < Colonies.Count; i++)
                 {
                     Drift(Colonies[i], i);
                     Work(Colonies[i]);
                 }
+                Shipbuilding(now);
+                Dispatch(now);
             }
         }
 
@@ -272,7 +298,9 @@ namespace UniCom.Prototype
                     colony.Condition[g] = draw < swing.Short ? -1 : draw < swing.Short + swing.Surplus ? 1 : 0;
                 }
                 double move = swing.Least + (swing.Most - swing.Least) * Next(ref state);
-                colony.Balance[g] = colony.Balance[g] * BalanceKept + colony.Condition[g] * move;
+                // A steady gap is bought in every cycle; an excess (food) builds up to be sold.
+                double cover = LocalCover((EconomyGood)g, colony.PlanetClass);
+                colony.Balance[g] = colony.Balance[g] * BalanceKept + colony.Condition[g] * move + (cover - 1);
             }
         }
 
@@ -304,11 +332,22 @@ namespace UniCom.Prototype
             if (output > 0)
                 share = Math.Min(share, (StorageCycles * output - colony.OutputStock) / output);
             share = Math.Max(0, share);
+            // Shipyards work at full rate only while a fleet is short.
+            if (colony.Industry == EconomyIndustry.Shipyard)
+                share = Math.Min(share, YardActivity());
+            double used = 0;
             for (int g = 0; g < Goods; g++)
-                colony.InputStock[g] = Math.Max(0, colony.InputStock[g] - share * FullNeed(colony, g));
+            {
+                double taken = Math.Min(colony.InputStock[g], share * FullNeed(colony, g));
+                colony.InputStock[g] -= taken;
+                used += taken;
+            }
             colony.OutputStock += share * output;
             if (colony.Industry == EconomyIndustry.Shipyard)
+            {
                 colony.ShipWork += share * colony.SizePoints;
+                AddToBuild(colony, used);
+            }
             if (colony.Industry == EconomyIndustry.UniCom)
                 colony.ShipWork += share;
             colony.Operating = share;

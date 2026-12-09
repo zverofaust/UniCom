@@ -1,6 +1,6 @@
 # Plan: building the living economy
 
-**Status: PROPOSED plan (2026-12-08). Stage 0 is implemented on `living-economy`, owner tested and passed 2026-12-08; stage 1 is implemented there, owner tested and passed 2026-12-08.** It does not approve any PROPOSED rule. Direction and decisions are in [Economy](Economy.md); the rough model is `Tools/EconomyViewer/economy_viewer.html`, whose numbers are trial values.
+**Status: PROPOSED plan (2026-12-08). Stage 0 is implemented on `living-economy`, owner tested and passed 2026-12-08; stage 1 is implemented there, owner tested and passed 2026-12-08; stage 2 is implemented there, owner tested and passed 2026-12-09.** It does not approve any PROPOSED rule. Direction and decisions are in [Economy](Economy.md); the rough model is `Tools/EconomyViewer/economy_viewer.html`, whose numbers are trial values.
 
 ## Where the game is today
 - Station markets are scripted (`MarketSimulation.cs`): orders appear and expire on a five-minute schedule from the galaxy seed. Nothing is produced, consumed or carried.
@@ -24,7 +24,7 @@
 [TravelPlan](TravelPlan.md) stage 1 (one drive speed) should come first: trip times set how fast goods move, and so every production figure. Its stages 2 and 3 can follow at any point. Its stage 4 (colonies and generic stations in cut-off systems) is needed before stage 1 below.
 
 ## Stages
-Stage 0 as built: Devtools has an **Economy Report** window showing the galaxy size. Code in EconomyPanel.cs. The switch first built with it was removed at the owner's request. Stage 1 as built: [EconomyNumbers](EconomyNumbers.md); the report has fast-forward buttons that move only the economy, and nothing of it is saved yet.
+Stage 0 as built: Devtools has an **Economy Report** window showing the galaxy size. Code in EconomyPanel.cs. The switch first built with it was removed at the owner's request. Stage 2 as built (owner tested and passed 2026-12-09): [EconomyCarriers](EconomyCarriers.md); the report lists cargo ships and has a button that destroys a quarter of them. Stage 1 as built: [EconomyNumbers](EconomyNumbers.md); the report has fast-forward buttons that move only the economy, and nothing of it is saved yet.
 
 | Stage | What gets built | What the owner checks in Unity | Decide first |
 |---|---|---|---|

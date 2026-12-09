@@ -37,7 +37,7 @@ Pirate Havens have a fixed Level 3 economy, not derived from a colony: Outlaws h
 - Code: EarningsLedger.cs (figures) and EarningsPanel.cs (timing, saving, window). Every new way of gaining or paying credits must record it.
 
 ## Living economy direction (not built)
-Staged build plan (PROPOSED): [EconomyPlan](EconomyPlan.md). Production and use, with the owner's station inputs and outputs and proposed numbers: [EconomyNumbers](EconomyNumbers.md).
+Staged build plan (PROPOSED): [EconomyPlan](EconomyPlan.md). Production and use, with the owner's station inputs and outputs and proposed numbers: [EconomyNumbers](EconomyNumbers.md). Proposed carriers and shipbuilding: [EconomyCarriers](EconomyCarriers.md).
 
 **APPROVED (owner, 2026-12-07).** Everything above describes the current scripted market, which this direction will replace once designed and built.
 - Goal: real supply chains, in which goods are produced, consumed and carried.

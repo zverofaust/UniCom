@@ -43,6 +43,13 @@ namespace UniCom.Prototype
             public uint ShipyardKey, TypeKey;
         }
 
+        // The same trip estimate for the living economy's carriers, between two sites by position
+        // in the list given. See EconomyPanel.cs.
+        public static System.Func<int,int,float> TripEstimator(IReadOnlyList<Vector3> stars,IReadOnlyList<Vector2Int> bridges,IReadOnlyList<Site> sites)
+        {
+            return new Travel(stars,bridges,sites).Seconds;
+        }
+
         public sealed class Result
         {
             public Archetype[] Types;

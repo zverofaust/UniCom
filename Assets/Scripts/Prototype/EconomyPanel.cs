@@ -27,25 +27,61 @@ namespace UniCom.Prototype
                 economyGalaxy=galaxy;
                 economyFastForward=0;
                 economyTextCycle=-1;
-                economy=new EconomySimulation(galaxy.GalaxySeed,EconomyColonies());
+                economy=BuildEconomy();
             }
             economy.AdvanceTo(marketTime+economyFastForward);
             return economy;
         }
 
-        private List<EconomyColony> EconomyColonies()
+        private EconomySimulation BuildEconomy()
+        {
+            var colonies=EconomyColonies(out var sites);
+            var positions=new List<Vector3>();
+            foreach(var star in galaxy.Stars)positions.Add(star.Position);
+            var bridges=new List<Vector2Int>();
+            if(jumpNetwork!=null)foreach(var link in jumpNetwork.Connections)bridges.Add(new Vector2Int(link.From,link.To));
+            var estimate=StationAllocation.TripEstimator(positions,bridges,sites);
+            return new EconomySimulation(galaxy.GalaxySeed,colonies,(from,to)=>estimate(from,to));
+        }
+
+        private static readonly string[] CarrierNames={"Freighters","Transports","Merchants"};
+
+        private void AppendCarrierReport(StringBuilder text,EconomySimulation current)
+        {
+            text.Append("\nCARGO SHIPS (now | target | busy | built | built free by Unity | lost)\n");
+            for(int t=0;t<3;t++)
+            {
+                var type=(EconomyCarrier)t;
+                text.Append(CarrierNames[t]).Append(": ").Append(current.FleetCount(type)).Append(" | ").Append(current.FleetTarget[t])
+                    .Append(" | ").Append(current.FleetBusy(type)).Append(" | ").Append(current.ShipsBuilt[t])
+                    .Append(" | ").Append(current.EmergencyBuilt[t]).Append(" | ").Append(current.ShipsLost[t]).Append('\n');
+            }
+            text.Append("Trips made: ").Append(current.Trips).Append(" | on the way now: ").Append(current.ShipsInFlight)
+                .Append(" | sent last cycle: ").Append(current.DispatchedLastCycle.ToString("N0")).Append(" m³")
+                .Append(" | goods lost with ships: ").Append(current.GoodsLost.ToString("N0")).Append(" m³")
+                .Append(" | fuel burned: ").Append(current.FuelBurned.ToString("N0")).Append(" m³\n");
+        }
+
+        private List<EconomyColony> EconomyColonies(out List<StationAllocation.Site> sites)
         {
             var industries=new Dictionary<GalaxyChunkPrototype.Body,EconomyIndustry>();
+            var hubs=new HashSet<GalaxyChunkPrototype.Body>();
             foreach(var body in galaxy.Bodies)
-                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station&&body.Parent!=null&&IndustryOf(body.StationType)!=EconomyIndustry.None)
-                    industries[body.Parent]=IndustryOf(body.StationType);
+            {
+                if(body.Kind!=GalaxyChunkPrototype.BodyKind.Station||body.Parent==null)continue;
+                if(IndustryOf(body.StationType)!=EconomyIndustry.None)industries[body.Parent]=IndustryOf(body.StationType);
+                // Unity Stardock is a Hub as well as UniCom's shipyard.
+                if(body.StationType==Archetype.CommercialHub||body.StationType==Archetype.TerminusStation)hubs.Add(body.Parent);
+            }
             var colonies=new List<EconomyColony>();
+            sites=new List<StationAllocation.Site>();
             foreach(var body in galaxy.Bodies)
             {
                 bool world=body.Kind==GalaxyChunkPrototype.BodyKind.RockyPlanet||body.Kind==GalaxyChunkPrototype.BodyKind.Moon;
                 if(!world||body.ColonyLevel<=0)continue;
                 industries.TryGetValue(body,out EconomyIndustry industry);
-                colonies.Add(new EconomyColony{Name=body.Name,Level=body.ColonyLevel,PlanetClass=body.PlanetClass,Industry=industry});
+                colonies.Add(new EconomyColony{Name=body.Name,Level=body.ColonyLevel,PlanetClass=body.PlanetClass,Industry=industry,IsHub=hubs.Contains(body)});
+                sites.Add(new StationAllocation.Site{System=body.SystemIndex,Position=body.Position});
             }
             return colonies;
         }
@@ -103,9 +139,11 @@ namespace UniCom.Prototype
                 economyScroll=GUI.BeginScrollView(view,economyScroll,new Rect(0,0,textWidth,textHeight));
                 GUI.Label(new Rect(0,0,textWidth,textHeight),economyText,style);
                 GUI.EndScrollView();
-                float half=(width-6f)*.5f;
-                if(GUI.Button(new Rect(x,panel.yMax-66f,half,26f),"Fast-forward 1 hour"))economyFastForward+=3600;
-                if(GUI.Button(new Rect(x+half+6f,panel.yMax-66f,half,26f),"Fast-forward 10 hours"))economyFastForward+=36000;
+                float third=(width-12f)/3f;
+                if(GUI.Button(new Rect(x,panel.yMax-66f,third,26f),"Fast-forward 1 hour"))economyFastForward+=3600;
+                if(GUI.Button(new Rect(x+third+6f,panel.yMax-66f,third,26f),"Fast-forward 10 hours"))economyFastForward+=36000;
+                // Developer test: shortages should rise, then recover.
+                if(GUI.Button(new Rect(x+2*(third+6f),panel.yMax-66f,third,26f),"Destroy 1/4 of cargo ships")){current.DestroyFleet(.25);economyTextCycle=-1;}
             }
             if(GUI.Button(new Rect(x,panel.yMax-34f,width,26f),"Close"))economyReportVisible=false;
             if((Event.current.isMouse||Event.current.type==EventType.ScrollWheel)&&panel.Contains(Event.current.mousePosition))Event.current.Use();
@@ -121,7 +159,8 @@ namespace UniCom.Prototype
                 .Append(current.Cycles).Append(" cycles).\n");
             text.Append("Colonies: ").Append(current.Colonies.Count);
             for(int level=1;level<=5;level++)text.Append(" | L").Append(level).Append(": ").Append(levels[level]);
-            text.Append("\nRuns unseen: the current market is still the one in use, and nothing is carried yet.\n");
+            text.Append("\nRuns unseen: the current market is still the one in use. Cargo ships are records, not flying ships.\n");
+            AppendCarrierReport(text,current);
 
             text.Append("\nINDUSTRIES (count | running now | stopped | output stored)\n");
             for(int type=1;type<=(int)EconomyIndustry.UniCom;type++)
