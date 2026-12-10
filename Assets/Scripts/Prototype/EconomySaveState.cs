@@ -10,7 +10,7 @@ namespace UniCom.Prototype
     // restored economy carries on identically to one that never stopped. See Design/EconomySaving.md.
     public sealed partial class EconomySimulation
     {
-        private const int StateVersion = 3;
+        private const int StateVersion = 4;
 
         public string Capture()
         {
@@ -57,7 +57,7 @@ namespace UniCom.Prototype
             Write(text, nextCarrierId, nextRunId, returns.Count);
             foreach (var run in returns)
             {
-                Write(text, run.Id, run.CarrierId, (int)run.Type, run.From, run.To);
+                Write(text, run.Id, run.CarrierId, (int)run.Type, run.From, run.To, run.Military ? 1 : 0);
                 Write(text, run.DepartAt, run.ArriveAt);
             }
             Write(text, flows.Count);
@@ -132,7 +132,7 @@ namespace UniCom.Prototype
                     returns.Add(new EconomyRun
                     {
                         Id = read.Int(), CarrierId = read.Int(), Type = (EconomyCarrier)read.Int(),
-                        From = read.Int(), To = read.Int(), DepartAt = read.Double(), ArriveAt = read.Double()
+                        From = read.Int(), To = read.Int(), Military = read.Int() == 1, DepartAt = read.Double(), ArriveAt = read.Double()
                     });
                 flows.Clear();
                 int running = read.Int();

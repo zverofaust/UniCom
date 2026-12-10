@@ -22,11 +22,7 @@ namespace UniCom.Prototype
                 var dest = ports[(i + offset) % ports.Count];
                 if (dest == home) continue;
                 Vector3 dir = (dest.Position - home.Position).normalized;
-                // The ship's middle ends up this far outside the station's collision edge.
-                float approachPadding=Mathf.Max(6f,Mathf.Max(5f,npc.Definition.visualLength*.5f)+2f);
-                Vector3 a = home.Position + dir * (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 40f : GalaxyChunkPrototype.ObstacleSurfaceDistance(home,dir,home.Kind==GalaxyChunkPrototype.BodyKind.Station?approachPadding:12f));
-                Vector3 b = dest.Position - dir * (dest.Kind == GalaxyChunkPrototype.BodyKind.Station ?
-                    GalaxyChunkPrototype.ObstacleSurfaceDistance(dest,-dir,approachPadding) : 40f);
+                RouteEnds(npc, home, dest, out Vector3 a, out Vector3 b);
                 if (Vector3.Dot(b-a, dir) < 100f || planned && FindNpcPath(a,b,npc)==null) continue;
                 npc.A = a; npc.B = b; npc.Destination = dest; return true;
             }
@@ -41,6 +37,19 @@ namespace UniCom.Prototype
                 npc.A = a; npc.B = b; npc.Destination = null; return true;
             }
             return false;
+        }
+
+        // Where a journey between two ports starts and ends: just clear of each.
+        private static void RouteEnds(Npc npc, GalaxyChunkPrototype.Body home, GalaxyChunkPrototype.Body dest,
+            out Vector3 a, out Vector3 b)
+        {
+            Vector3 dir = (dest.Position - home.Position).normalized;
+            // The ship's middle ends up this far outside the station's collision edge.
+            float approachPadding=Mathf.Max(6f,Mathf.Max(5f,npc.Definition.visualLength*.5f)+2f);
+            a = home.Position + dir * (home.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ? 40f : GalaxyChunkPrototype.ObstacleSurfaceDistance(home,dir,home.Kind==GalaxyChunkPrototype.BodyKind.Station?approachPadding:12f));
+            b = dest.Position - dir * (dest.Kind == GalaxyChunkPrototype.BodyKind.Station ?
+                GalaxyChunkPrototype.ObstacleSurfaceDistance(dest,-dir,approachPadding) : dest.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ?
+                40f : GalaxyChunkPrototype.ObstacleSurfaceDistance(dest,-dir,12f));
         }
 
         // Visibility graph over clearance rings around local obstacles.
@@ -254,6 +263,7 @@ namespace UniCom.Prototype
             {
                 npc.Wait -= dt;
                 if (npc.Wait > 0f) return;
+                if (FinishedSailing(npc)) return;
                 // Station turnaround represents unloading/loading contracted goods.
                 // A holding point or gate is not a station and cannot refill cargo.
                 if (npc.State == State.Docked)
@@ -363,6 +373,16 @@ namespace UniCom.Prototype
             else{npc.Velocity=Vector3.zero;npc.Relativistic=false;npc.Spool=0;npc.Path=null;}
         }
 
+        // A cargo ship that has docked at its sailing's end leaves the world: the trip home is a
+        // sailing of its own.
+        private bool FinishedSailing(Npc npc)
+        {
+            if (npc.Run == null) return false;
+            if (IsPersistent(npc)) npc.Wait = 5f;
+            else npc.Retired = true;
+            return true;
+        }
+
         // A ship has reached the end of its path: it docks, holds, jumps or leaves. Used by ships
         // flown physically and by ships kept as data (NpcDataForm.cs).
         private void FinishPath(Npc npc)
@@ -380,10 +400,10 @@ namespace UniCom.Prototype
                 if(!npc.Data)gateActivated?.Invoke(arrival,false);
                 Departures++;
                 if(npc.EventExitBridge!=null&&npc.Visual!=null)npc.Visual.gameObject.SetActive(false);
-                // Civilians go on through to a tracked system. Freighters and transports wait for
-                // the economy's shipments (step 6c), so for now they leave at the bridge.
+                // Cargo ships follow their route through. Other civilians go on through to a
+                // tracked system.
                 if (npc.EventExitBridge==null && bridgePairs.TryGetValue(arrival, out var receiving) &&
-                    (IsPersistent(npc) || IsOrdinary(npc) && npc.Role!=Role.Hauler && IsSystemTracked(receiving.SystemIndex)))
+                    (IsPersistent(npc) || npc.Run != null || IsOrdinary(npc) && npc.Role!=Role.Hauler && IsSystemTracked(receiving.SystemIndex)))
                 {
                     npc.ReceivingBridge = receiving;
                     npc.State = State.Jumping;
@@ -405,6 +425,17 @@ namespace UniCom.Prototype
             if(!npc.Data)gateActivated?.Invoke(receiving,true);
             int previousSystem = npc.Home.SystemIndex;
             npc.Home = receiving;
+            if (npc.Run != null && npc.Run.Hop + 1 < npc.Run.Hops.Count)
+            {
+                SetCargoHop(npc, npc.Run.Hop + 1);
+                npc.Position = npc.PreviousPosition = npc.A;
+                npc.Velocity = Vector3.zero;
+                npc.ReceivingBridge = null;
+                npc.Path = null;
+                npc.State = State.Transit;
+                Arrivals++;
+                return;
+            }
             if (!AssignRoute(npc, ports[receiving.SystemIndex], !npc.Data))
             {
                 // Preserve identity even if the receiving system has no clear onward route.
@@ -414,7 +445,7 @@ namespace UniCom.Prototype
                 npc.Destination = null;
                 if (!Clear(npc.A, npc.B, npc)) npc.B = npc.A;
             }
-            director.Moved(previousSystem, receiving.SystemIndex);
+            if (npc.Run == null) director.Moved(previousSystem, receiving.SystemIndex);
             npc.GravityIntervals.Clear();
             BuildGravityIntervals(npc);
             npc.Position = npc.PreviousPosition = npc.A;

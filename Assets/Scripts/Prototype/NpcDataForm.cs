@@ -44,7 +44,16 @@ namespace UniCom.Prototype
         private bool IsSimulated(Npc npc)
         {
             int system = npc.Home.SystemIndex;
+            // A cargo ship may be between stars, so it also counts by how close it is.
+            if (npc.Run != null && DistanceToObserver(npc.Position) <= TrafficDirector.TrackedRange) return true;
             return IsSystemActive(system) || IsOrdinary(npc) && trackedUntil.ContainsKey(system);
+        }
+
+        // Removed for being too far off to matter.
+        private void DropUnseen(Npc npc)
+        {
+            npc.Retired = true;
+            if (npc.Run != null) npc.Run.Dropped = true;
         }
 
         private bool IsSystemTracked(int system) => trackedUntil.ContainsKey(system);
@@ -137,10 +146,10 @@ namespace UniCom.Prototype
                         continue;
                     }
                     // No way onward from here: drop it while it is still well out of sight.
-                    npc.Retired = true;
+                    DropUnseen(npc);
                 }
                 if (!npc.Retired) continue;
-                if (npc.Authority == Organization.None) director.Removed(npc.Home.SystemIndex);
+                if (npc.Authority == Organization.None && npc.Run == null) director.Removed(npc.Home.SystemIndex);
                 dataShips.RemoveAt(i);
             }
             // Flown ordinary ships that are well out of range become data.
@@ -204,7 +213,7 @@ namespace UniCom.Prototype
             npc.Cooldown = 0f;
             if (!IsSimulated(npc) && !IsPersistent(npc) && npc.State != State.Jumping)
             {
-                npc.Retired = true;
+                DropUnseen(npc);
                 return;
             }
             if (npc.State == State.Jumping)
@@ -217,6 +226,7 @@ namespace UniCom.Prototype
             {
                 npc.Wait -= dt;
                 if (npc.Wait > 0f) return;
+                if (FinishedSailing(npc)) return;
                 // As in Advance: a ship that has been out and back is finished with.
                 if (npc.Returning && !IsPersistent(npc)) { npc.Retired = true; return; }
                 var station = npc.State == State.Docked ? (npc.Returning ? npc.Home : npc.Destination) : null;
@@ -252,6 +262,13 @@ namespace UniCom.Prototype
                 CanDrive = npc.DrivePower >= 2 && npc.Destination != null && Vector3.Distance(npc.A, npc.B) >= MinimumDriveLeg,
                 FinalApproach = FinalApproach, DriveExitBraking = DriveExitBraking, DriveAcceleration = 220f
             };
+            // A cargo ship held as data drives at whatever speed keeps its schedule.
+            if (npc.Run != null)
+            {
+                double left = npc.Run.Hops[npc.Run.Hop].Ends - cargoNow;
+                if (left > 1)
+                    limits.Drive = Mathf.Clamp((float)(distance / left), cruise * 1.05f, Mathf.Max(cruise * 1.1f, limits.Drive * 3f));
+            }
             var stage = new TrafficDirector.FlightStage
             {
                 Speed = npc.Velocity.magnitude, Waited = npc.Spool, Driving = npc.Relativistic

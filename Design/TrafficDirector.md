@@ -1,6 +1,6 @@
 # Traffic director (economy stage 6)
 
-**Owner approved the design (2026-12-09), with two requirements: the director is separate from the economy files, and ships out of sight are not drawn. Step 6a IMPLEMENTED on `living-economy`; owner tested and passed 2026-12-09. 6b IMPLEMENTED; owner tested and passed 2026-12-09. 6c-1 tested and passed; 6c-2 is not started.** Stage 6 of [Economy plan](EconomyPlan.md). It builds on [EconomyCarriers](EconomyCarriers.md) (cargo ships as records) and [EconomyCharters](EconomyCharters.md). All numbers are provisional.
+**Owner approved the design (2026-12-09), with two requirements: the director is separate from the economy files, and ships out of sight are not drawn. Step 6a IMPLEMENTED on `living-economy`; owner tested and passed 2026-12-09. 6b IMPLEMENTED; owner tested and passed 2026-12-09. 6c-1 tested and passed; 6c-2 tested and passed.** Stage 6 of [Economy plan](EconomyPlan.md). It builds on [EconomyCarriers](EconomyCarriers.md) (cargo ships as records) and [EconomyCharters](EconomyCharters.md). All numbers are provisional.
 
 ## Three parts
 1. **Economy** (the `Economy*.cs` files). Knows what is shipped, where, in which ship type and when it arrives. It offers a read-only list of current shipments and accepts two reports back: arrived, and destroyed. It never spawns, steers or draws anything.
@@ -34,7 +34,7 @@ Owner decisions (2026-12-09), replacing the first 6b build (data beyond sensor r
 
 - A tracked ship does not path round obstacles or turn: it points where it is going. When it wants to drive it waits a flat 5 seconds, whatever its class (`TrafficDirector.WarpDelay`), then drives, and drops out for gravity wells and the approach as a flown ship does (`TrafficDirector.Fly`). It keeps its waits, cargo and turn-round. Leaving a station is instant.
 - A ship passes between tracked and flown with its speed and drive state. On becoming flown it plans a path round obstacles from where it is; if it is inside a planet it is moved to the surface, and if there is no path it is removed. Both happen out of sight.
-- Civilians (not freighters or transports) that reach a bridge go through to the other side if that system is tracked. Freighters and transports still leave at the bridge until the economy's shipments replace them (6c). This is a known gap.
+- Civilians (not freighters or transports) that reach a bridge go through to the other side if that system is tracked. Since 6c-2, freighters and transports are the economy's shipments and follow their route through bridges.
 - Tracked ships are not in the ships list, so the sensor display, scans, combat, security and events do not see them. The hacked system telemetry reads both lists.
 - Patrols, fleets, UniCom ships (except the government freight hauler), event ships and anything in combat, hailed, towed or in an incident are always flown. Patrols still appear only when the player is near.
 - No ship is drawn outside sensor range.
@@ -45,7 +45,16 @@ Owner decisions (2026-12-09), replacing the first 6b build (data beyond sensor r
 
 **What exists.** A shipment records origin, destination, arrival time, goods and its carrier. Trip time comes from `StationAllocation`'s estimate: 350 SU/s within a system; between systems the quicker of a direct flight and a chain of bridges. It records no departure time and no route, and a carrier's return trip is empty time with nothing moving.
 
-Status: 6c-1 IMPLEMENTED; owner tested and passed 2026-12-09. 6c-2 and 6c-3 not built.
+Status: 6c-1 IMPLEMENTED; owner tested and passed 2026-12-09. 6c-2 IMPLEMENTED; owner tested and passed 2026-12-10. 6c-3 not built.
+
+**6c-2 as built** (`CargoTraffic.cs`)
+- A ship is made for a freighter or transport sailing that is under way and passes through a tracked system or within 100,000 SU. Merchants stay records.
+- It is placed where the clock puts it, follows the estimate's bridges, and leaves the world after docking. Out of reach it is dropped, and made again if the sailing comes back in reach.
+- Flown ships move on the ordinary flight model, so they can arrive somewhat before or after the schedule. Ships held as data drive at the speed that keeps the schedule. The economy delivers by the schedule either way until 6c-3.
+- Hull by carrier: always the same one for the same carrier. Military supplies to Unity (goods for UniCom's own use) and their return are a UniCom Herakles.
+- Everyday random traffic no longer uses freighter or transport hulls; events still do.
+- A new game has no sailings until the economy's first 10-minute cycle, so no cargo ships appear for about 11 minutes.
+- Saves from before this step start a new economy.
 
 **Steps**
 - **6c-1, schedules (nothing visible changes).** Each shipment gets an identity, a departure time and a route: the flights and bridge crossings the estimate chose, with the time of each. The return trip is recorded the same way. Identities and times are saved; the route is worked out again from the galaxy when needed (`StationAllocation.TripRouter`). Older saves are not converted. Tested without Unity.

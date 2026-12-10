@@ -118,6 +118,43 @@ namespace UniCom.Prototype
             return arrived ? distance : Math.Min(distance, stage.Speed * dt);
         }
 
+        // Cargo sailings (step 6c). A sailing is a chain of flights with a bridge crossing between
+        // each pair. Its scheduled time, less the crossings, is shared out by the flights' lengths.
+        public const float BridgeCrossing = 2.5f;
+
+        // When one flight starts, in seconds from departure, and how long it takes.
+        public static void FlightTimes(IReadOnlyList<float> flights, double duration, int index,
+            out double starts, out double seconds)
+        {
+            double total = 0, before = 0;
+            for (int i = 0; i < flights.Count; i++)
+            {
+                total += flights[i];
+                if (i < index) before += flights[i];
+            }
+            double flying = Math.Max(duration * .5, duration - (flights.Count - 1) * (double)BridgeCrossing);
+            double crossing = flights.Count > 1 ? (duration - flying) / (flights.Count - 1) : 0;
+            starts = total > 0 ? flying * before / total + index * crossing : 0;
+            seconds = total > 0 ? flying * flights[index] / total : duration;
+        }
+
+        // Which flight a sailing is on, and how far along it. -1 while it is crossing a bridge.
+        public static int FlightAt(IReadOnlyList<float> flights, double duration, double elapsed,
+            out float fraction, out double seconds)
+        {
+            for (int i = 0; i < flights.Count; i++)
+            {
+                FlightTimes(flights, duration, i, out double starts, out seconds);
+                if (elapsed < starts) break;
+                if (elapsed > starts + seconds && i < flights.Count - 1) continue;
+                fraction = seconds > 0 ? (float)Math.Max(0, Math.Min(1, (elapsed - starts) / seconds)) : 1f;
+                return i;
+            }
+            fraction = 0f;
+            seconds = 0;
+            return -1;
+        }
+
         private static float Toward(float value, float target, float step)
         {
             return Math.Abs(target - value) <= step ? target : value + Math.Sign(target - value) * step;

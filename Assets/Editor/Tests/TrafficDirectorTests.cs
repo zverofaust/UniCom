@@ -163,5 +163,21 @@ namespace UniCom.Prototype.Tests
             Assert.Greater(tries, 1);
             Assert.AreEqual(0, director.Population(1));
         }
+
+        [Test]
+        public void ASailingSharesItsTimeByDistanceAndCrossesBridgesInBetween()
+        {
+            var flights = new[] { 1000f, 3000f };
+            // 400 s of flying and one 2.5 s crossing: 100 s then 300 s.
+            double duration = 400 + TrafficDirector.BridgeCrossing;
+            Assert.AreEqual(0, TrafficDirector.FlightAt(flights, duration, 50, out float fraction, out double seconds));
+            Assert.AreEqual(.5f, fraction, 1e-4f);
+            Assert.AreEqual(100, seconds, 1e-4);
+            Assert.AreEqual(-1, TrafficDirector.FlightAt(flights, duration, 101, out _, out _));
+            Assert.AreEqual(1, TrafficDirector.FlightAt(flights, duration, 252.5, out fraction, out _));
+            Assert.AreEqual(.5f, fraction, 1e-4f);
+            Assert.AreEqual(1, TrafficDirector.FlightAt(flights, duration, duration, out fraction, out _));
+            Assert.AreEqual(1f, fraction, 1e-4f);
+        }
     }
 }

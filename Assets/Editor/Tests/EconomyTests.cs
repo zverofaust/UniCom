@@ -367,6 +367,12 @@ namespace UniCom.Prototype.Tests
             }
             Assert.AreEqual(economy.ShipsInFlight, loaded);
             Assert.Greater(loaded, 0);
+            foreach (var run in runs)
+            {
+                var goods = economy.CargoOf(run.Id);
+                Assert.AreEqual(run.Loaded, goods != null);
+                if (run.Military) Assert.AreEqual(EconomyIndustry.UniCom, economy.Colonies[run.Loaded ? run.To : run.From].Industry);
+            }
 
             var restored = new EconomySimulation(8, SmallGalaxy());
             Assert.IsTrue(restored.Restore(economy.Capture()));

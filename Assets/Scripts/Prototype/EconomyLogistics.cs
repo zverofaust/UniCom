@@ -37,6 +37,8 @@ namespace UniCom.Prototype
         public EconomyCarrier Type;
         public double DepartAt, ArriveAt;
         public bool Loaded;
+        // Carrying military supplies to Unity, or coming back from doing so.
+        public bool Military;
     }
 
     // The carriers, shipbuilding and Hubs of the living economy. See Design/EconomyCarriers.md.
@@ -277,10 +279,34 @@ namespace UniCom.Prototype
                 runs.Add(new EconomyRun
                 {
                     Id = shipment.Id, CarrierId = shipment.Ship.Id, Type = shipment.Ship.Type, From = shipment.From,
-                    To = shipment.To, DepartAt = shipment.DepartAt, ArriveAt = shipment.ArriveAt, Loaded = true
+                    To = shipment.To, DepartAt = shipment.DepartAt, ArriveAt = shipment.ArriveAt, Loaded = true,
+                    Military = IsMilitary(shipment)
                 });
             runs.AddRange(returns);
             return runs;
+        }
+
+        // Goods for UniCom's own use, as opposed to ordinary restocking of Unity's Hub.
+        private bool IsMilitary(EconomyShipment shipment)
+        {
+            if (Colonies[shipment.To].Industry != EconomyIndustry.UniCom) return false;
+            for (int g = 0; g < Goods; g++)
+                if (shipment.Quantity[g] > 0) return true;
+            return false;
+        }
+
+        // How much of each good a loaded sailing carries; null if there is no such sailing.
+        public double[] CargoOf(int runId)
+        {
+            foreach (var shipment in shipments)
+            {
+                if (shipment.Id != runId) continue;
+                var goods = new double[Goods];
+                for (int slot = 0; slot < 3 * Goods; slot++)
+                    goods[slot % Goods] += shipment.Quantity[slot];
+                return goods;
+            }
+            return null;
         }
 
         // Developer test: this share of the cargo fleet is lost, with whatever it carries.
@@ -583,7 +609,7 @@ namespace UniCom.Prototype
             returns.Add(new EconomyRun
             {
                 Id = ++nextRunId, CarrierId = ship.Id, Type = ship.Type, From = order.To, To = order.From,
-                DepartAt = shipment.ArriveAt + LoadSeconds, ArriveAt = ship.FreeAt
+                DepartAt = shipment.ArriveAt + LoadSeconds, ArriveAt = ship.FreeAt, Military = IsMilitary(shipment)
             });
             Trips++;
             DispatchedLastCycle += loaded;

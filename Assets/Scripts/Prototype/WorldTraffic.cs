@@ -167,6 +167,8 @@ namespace UniCom.Prototype
                 if(DrivePower<2){if(Relativistic)Cooldown=Mathf.Max(Cooldown,Definition.rdCooldown);Relativistic=false;Spool=0;}
             }
             public readonly CargoManifest Cargo = new CargoManifest();
+            // Set for a freighter or transport standing for an economy sailing (CargoTraffic.cs).
+            internal CargoShip Run;
             public Role Role;
             public Organization Authority;
             public Assignment Duty;
@@ -467,6 +469,7 @@ namespace UniCom.Prototype
                     ShipCatalogue.IsType(sprite,"frigate")||ShipCatalogue.IsType(sprite,"cruiser"))
                     catalog.Add(sprite);
             }
+            LoadCargoHulls(allSprites,reserved);
             if (catalog.Count == 0) { Debug.LogWarning("UniCom traffic: no civilian sprites."); return; }
             foreach (var body in galaxy.Bodies)
             {
@@ -511,6 +514,11 @@ namespace UniCom.Prototype
             ShipCatalogue.IsType(sprite,"shuttle") || ShipCatalogue.IsType(sprite,"merchant") ||
             ShipCatalogue.IsType(sprite,"transport") || ShipCatalogue.IsType(sprite,"freighter");
 
+        // Freighters and transports in everyday traffic are only ever the economy's sailings. Events
+        // still draw them from the catalogue.
+        private static bool IsCargoHull(Sprite sprite)=>
+            ShipCatalogue.IsType(sprite,"transport") || ShipCatalogue.IsType(sprite,"freighter");
+
         private bool SpawnJourney(int system, bool initial)
         {
             var local = ports[system];
@@ -519,11 +527,8 @@ namespace UniCom.Prototype
             List<Sprite> choices=null;
             var journey=director.Plan(local.Count,commercial=>
             {
-                choices=catalog.FindAll(x=>IsCommercialHull(x)==commercial);
-                if(choices.Count==0)choices=catalog;
-                // UniCom's government transport flies journeys alongside commercial traffic.
-                var government=commercial?authorityCatalog.Find(x=>ShipCatalogue.IdOf(x)=="transport_herakles_unicom"):null;
-                if(government!=null)choices.Add(government);
+                choices=catalog.FindAll(x=>IsCommercialHull(x)==commercial&&!IsCargoHull(x));
+                if(choices.Count==0)choices=catalog.FindAll(x=>!IsCargoHull(x));
                 return choices.Count;
             });
             Sprite sprite=choices[journey.Pick];
@@ -540,7 +545,6 @@ namespace UniCom.Prototype
                 if (AssignRoute(npc, local, FlownFrom(npc.Home.Position))) { assigned = true; break; }
             }
             if (!assigned) return false;
-            if(def.id=="transport_herakles_unicom"){npc.Affiliation=Npc.Allegiance.UniCom;npc.Authority=Organization.ComSec;}
             npc.Id = ++nextId;
             npc.Position = initial && (!FlownFrom(npc.A) || Clear(npc.A,npc.B,npc)) ? Vector3.Lerp(npc.A, npc.B, (float)random.NextDouble() * 0.85f) : npc.A;
             npc.PreviousPosition = npc.Position;
@@ -1138,15 +1142,16 @@ namespace UniCom.Prototype
                     if(Time.time<npc.ModuleStunnedUntil&&!npc.Retired){npc.Relativistic=false;npc.Spool=0;npc.Position+=npc.Velocity*Step;}
                     else if(npc.TestEnemy||npc.EventParticipant){if(!npc.Retired)AdvanceTestEnemy(npc,Step,observer);}
                     else if (!IsSimulated(npc) && !IsPersistent(npc) && npc.State != State.Jumping)
-                        npc.Retired = true;
+                        DropUnseen(npc);
                     else Advance(npc, Step);
                     if (!npc.Retired) continue;
                     if (npc.Visual != null) UnityEngine.Object.Destroy(npc.Visual.gameObject);
                     npc.Visual = null;
                     nearby.Remove(npc);
-                    if (!npc.TestEnemy && !npc.EventParticipant && npc.Authority == Organization.None) director.Removed(npc.Home.SystemIndex);
+                    if (!npc.TestEnemy && !npc.EventParticipant && npc.Authority == Organization.None && npc.Run == null) director.Removed(npc.Home.SystemIndex);
                     ships.RemoveAt(i);
                 }
+                TickCargo(Step);
                 UpdateDataShips(Step, observer);
                 // One authoritative request per tick, after movement has selected the protocol.
                 foreach(var n in ships)UpdateReactorProfile(n);
@@ -1374,6 +1379,7 @@ namespace UniCom.Prototype
                 trafficVisualLimit, trafficActivationRange, jumpBridgePairs, this, PlayPortalEffect);
             worldTraffic.CivilianCrimeMessage+=message=>Log(ShipLog.Category.Communications,message);
             worldTraffic.PlayerStandingChanged+=AdjustStandingFromGameplay;
+            worldTraffic.CargoSource=CargoTrafficFeed;
         }
 
         private float NpcMapAngle(WorldTraffic.Npc npc)

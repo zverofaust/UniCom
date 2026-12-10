@@ -127,6 +127,21 @@ namespace UniCom.Prototype
                 }
         }
 
+        // The route behind each trip, for cargo ships shown in space.
+        private System.Func<int,int,List<StationAllocation.TripLeg>> economyRouter;
+        // Each colony's world, for a colony with no station to fly to.
+        private readonly List<GalaxyChunkPrototype.Body> economyWorlds=new List<GalaxyChunkPrototype.Body>();
+
+        private WorldTraffic.CargoFeed CargoTrafficFeed()
+        {
+            EconomySimulation current=CurrentEconomy();
+            if(current==null)return null;
+            return new WorldTraffic.CargoFeed{
+                Economy=current,Now=marketTime+economyFastForward,Route=economyRouter,
+                Port=colony=>economyStationOf.TryGetValue(colony,out var station)?station:
+                    colony>=0&&colony<economyWorlds.Count?economyWorlds[colony]:null};
+        }
+
         private EconomySimulation BuildEconomy()=>BuildEconomy(out _);
 
         private EconomySimulation BuildEconomy(out List<KeyValuePair<EconomyColony,GalaxyChunkPrototype.Body>> stations)
@@ -137,6 +152,7 @@ namespace UniCom.Prototype
             var bridges=new List<Vector2Int>();
             if(jumpNetwork!=null)foreach(var link in jumpNetwork.Connections)bridges.Add(new Vector2Int(link.From,link.To));
             var estimate=StationAllocation.TripEstimator(positions,bridges,sites);
+            economyRouter=StationAllocation.TripRouter(positions,bridges,sites);
             return new EconomySimulation(galaxy.GalaxySeed,colonies,(from,to)=>estimate(from,to));
         }
 
@@ -184,6 +200,7 @@ namespace UniCom.Prototype
             }
             var colonies=new List<EconomyColony>();
             sites=new List<StationAllocation.Site>();
+            economyWorlds.Clear();
             foreach(var body in galaxy.Bodies)
             {
                 bool world=body.Kind==GalaxyChunkPrototype.BodyKind.RockyPlanet||body.Kind==GalaxyChunkPrototype.BodyKind.Moon;
@@ -193,6 +210,7 @@ namespace UniCom.Prototype
                 colonies.Add(colony);
                 colonyOf[body]=colony;
                 sites.Add(new StationAllocation.Site{System=body.SystemIndex,Position=body.Position});
+                economyWorlds.Add(body);
             }
             foreach(var body in galaxy.Bodies)
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station&&body.Parent!=null&&colonyOf.TryGetValue(body.Parent,out EconomyColony host))
