@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 7538c1ba7f540af4e9b40456c26734e5
+guid: 8c99a19ebb9b77d47ab970fe31e08b92
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 6613812284636626207
-    second: ship_cruiser_calliope_0
+      213: -2258429425933773429
+    second: ship_cruiser_nebula_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ship_cruiser_calliope_0
+      name: ship_cruiser_nebula_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 59
-        height: 85
+        width: 63
+        height: 88
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: f1d71ec3b3bf8cb50800000000000000
-      internalID: 6613812284636626207
+      spriteID: b859dec176278a0e0800000000000000
+      internalID: -2258429425933773429
       vertices: []
       indices: 
       edges: []

@@ -1,6 +1,23 @@
 {
-  "baseShip": "frigate_havoc",
-  "sprite": "ship_frigate_havoc_unicom",
+  "shipType": "frigate",
+  "sprite": "ship_frigate_vector",
+  "displayName": "Vector",
+  "hull": 680,
+  "shields": 420,
+  "cargoCapacity": 80,
+  "maxSpeed": 46,
+  "maxTurnRate": 135,
+  "angularAcceleration": 260,
+  "angularBraking": 360,
+  "forwardThrust": 1124,
+  "reverseThrust": 562,
+  "lateralThrust": 550,
+  "assistedBrakingThrust": 511,
+  "brakingThrust": 1789,
+  "rdInSystemSpeed": 350,
+  "fireControlCapacity": 175,
+  "auxiliarySlots": 2,
+  "specialModules": ["cloak"],
   "armament": {
       "orientationVersion": 1,
       "magazineCapacity": 0.0,
@@ -118,8 +135,8 @@
                       "z": -2.3637053966522219
                   }
               ],
-              "bearing": 90.0,
-              "arc": 180.0,
+              "bearing": 45.0,
+              "arc": 90.0,
               "traverse": 360.0,
               "salvoInterval": 0.10000000149011612,
               "usePivot": false,
@@ -142,8 +159,8 @@
                       "z": -2.442495584487915
                   }
               ],
-              "bearing": -90.0,
-              "arc": 180.0,
+              "bearing": -45.0,
+              "arc": 90.0,
               "traverse": 360.0,
               "salvoInterval": 0.10000000149011612,
               "usePivot": false,
@@ -154,60 +171,60 @@
   "spriteFx": {
       "contrails": [
           {
-              "x": -3.0028183460235596,
+              "x": -3.0028183460235597,
               "y": 0.3499999940395355,
-              "z": -2.8902127742767334
+              "z": -2.8902127742767336
           },
           {
               "x": 3.115424156188965,
               "y": 0.3499999940395355,
-              "z": -2.8902127742767334
+              "z": -2.8902127742767336
           }
       ],
       "exhausts": [
           {
               "position": {
                   "x": -1.3137331008911133,
-                  "y": 0.44999998807907104,
+                  "y": 0.44999998807907107,
                   "z": -5.067255973815918
               },
               "width": 0.800000011920929,
               "length": 1.899999976158142,
               "color": {
-                  "r": 1,
+                  "r": 1.0,
                   "g": 0.3400000035762787,
                   "b": 0.03999999910593033,
-                  "a": 1
+                  "a": 1.0
               }
           },
           {
               "position": {
-                  "x": 0,
-                  "y": 0.44999998807907104,
+                  "x": 0.0,
+                  "y": 0.44999998807907107,
                   "z": -5.104791164398193
               },
               "width": 0.800000011920929,
               "length": 1.899999976158142,
               "color": {
-                  "r": 1,
+                  "r": 1.0,
                   "g": 0.3400000035762787,
                   "b": 0.03999999910593033,
-                  "a": 1
+                  "a": 1.0
               }
           },
           {
               "position": {
                   "x": 1.3137331008911133,
-                  "y": 0.44999998807907104,
+                  "y": 0.44999998807907107,
                   "z": -5.067255973815918
               },
               "width": 0.800000011920929,
               "length": 1.899999976158142,
               "color": {
-                  "r": 1,
+                  "r": 1.0,
                   "g": 0.3400000035762787,
                   "b": 0.03999999910593033,
-                  "a": 1
+                  "a": 1.0
               }
           }
       ]

@@ -550,7 +550,7 @@ namespace UniCom.Prototype
             Sprite sprite=choices[journey.Pick];
             var def = ShipDefinition.Resolve(ShipCatalogue.IdOf(sprite));
             var npc = new Npc { Definition = def, Sprite = sprite,
-                Role = (def.id=="corvette_swift"||def.id=="frigate_pilum"||def.id=="cruiser_odyssey"||def.id=="frigate_myrmidon") ? Role.Merchant :
+                Role = (def.id=="corvette_hawkmoth"||def.id=="frigate_pilum"||def.id=="cruiser_odyssey"||def.id=="frigate_myrmidon") ? Role.Merchant :
                     def.shipType == "transport" || def.shipType == "freighter" ? Role.Hauler : Role.Civilian };
             int offset = journey.HomeOffset;
             bool assigned = false;

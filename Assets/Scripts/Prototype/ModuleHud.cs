@@ -376,7 +376,7 @@ namespace UniCom.Prototype
                 Vector3 radial=pos-dustStar.Position;radial.y=0;
                 if(radial.sqrMagnitude>.01f)drift=Quaternion.AngleAxis(UnityEngine.Random.Range(-12f,12f),Vector3.up)*Vector3.Cross(Vector3.up,radial.normalized);
             }
-            var resource=CreateRecoverable(tier+" "+kind,kind,sprite,pos,drift*UnityEngine.Random.Range(10f,40f),ShipDefinition.Resolve(size==0?"shuttle_cherub":size==1?"frigate_pilum":"frigate_havoc").visualLength*UnityEngine.Random.Range(.85f,1.15f),(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
+            var resource=CreateRecoverable(tier+" "+kind,kind,sprite,pos,drift*UnityEngine.Random.Range(10f,40f),ShipDefinition.Resolve(size==0?"shuttle_cherub":size==1?"frigate_pilum":"frigate_vector").visualLength*UnityEngine.Random.Range(.85f,1.15f),(size==0?20:size==1?100:500)*UnityEngine.Random.Range(.75f,1.25f),UnityEngine.Random.Range(-12f,12f));
             if(resource!=null){resource.procedural=true;resource.protostarAsteroid=dustStar!=null;}
         }
         private void SpawnDerelict(Vector3 pos,bool interstellar,bool chart){
