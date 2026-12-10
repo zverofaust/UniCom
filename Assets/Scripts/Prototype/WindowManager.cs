@@ -13,7 +13,7 @@ namespace UniCom.Prototype
         {
             var order=new List<int>{1,2,3,4,6,7,9,10,13};
             for(int panel=0;panel<HudPanelCount;panel++)order.Add(HudWindowBase+panel);
-            order.Add(ReceiverMapWindow);
+            order.Add(ReceiverMapWindow);order.Add(CargoTransferWindow);
             return order;
         }
         private static bool IsHudWindow(int id)=>id>=HudWindowBase&&id<HudWindowBase+HudPanelCount;
@@ -22,6 +22,7 @@ namespace UniCom.Prototype
             if(IsHudWindow(id))return HudWindowEligible(id-HudWindowBase);
             if(id==13)return PlayerStatusCardVisible;
             if(id==ReceiverMapWindow)return receiverMapOpen&&!sensorExpanded&&!starmapExpanded;
+            if(id==CargoTransferWindow)return UnifiedFlight&&CargoTransferOpen;
             if(UnifiedFlight)return false;
             if(sensorExpanded||starmapExpanded)return id==1&&starmapExpanded||id==2&&sensorExpanded;
             if(IsDocked)return id==7;
@@ -31,7 +32,7 @@ namespace UniCom.Prototype
         private Rect WindowRect(int id)
         {
             if(IsHudWindow(id))return HudPanelRect(id-HudWindowBase);
-            switch(id){case ReceiverMapWindow:return ReceiverMapRect();case 13:return PlayerStatusPortraitRect();case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return WeaponPanelRect();default:return new Rect(-100,-100,0,0);}
+            switch(id){case ReceiverMapWindow:return ReceiverMapRect();case CargoTransferWindow:return CargoTransferRect();case 13:return PlayerStatusPortraitRect();case 1:return StarmapPanelRect();case 2:return SensorPanelRect();case 3:return SelectedObjectPanelRect();case 4:return CargoInventoryRect();case 6:return ShipLogRect();case 7:return DockingWindowRect();case 9:return NavigationWindowRect();case 10:return WeaponPanelRect();default:return new Rect(-100,-100,0,0);}
         }
         private void RaiseWindow(int id){if(windowOrder.Remove(id))windowOrder.Add(id);}
         private void DrawManagedWindow(int id)
@@ -41,7 +42,7 @@ namespace UniCom.Prototype
                 DrawHudPanel(id-HudWindowBase);
                 return;
             }
-            switch(id){case ReceiverMapWindow:DrawReceiverMapWindow();break;case 13:DrawPlayerStatusCard();break;case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDirectionalCombat();break;}
+            switch(id){case ReceiverMapWindow:DrawReceiverMapWindow();break;case CargoTransferWindow:DrawCargoTransferWindow();break;case 13:DrawPlayerStatusCard();break;case 1:DrawStarmapWindow();break;case 2:DrawSensorWindow();break;case 3:DrawFloatingSelectedObject();break;case 4:DrawCargoInventory();break;case 6:DrawShipLog();break;case 7:DrawDockingWindow();break;case 9:DrawNavigationWindow();break;case 10:DrawDirectionalCombat();break;}
         }
         private void BeginWindowInput()
         {

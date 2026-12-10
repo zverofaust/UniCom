@@ -74,6 +74,22 @@ namespace UniCom.Prototype
                 stolen.RemoveAll(l=>l.Quantity<=0);quantities[index]-=taken;return taken;
             }
             public int Remove(Commodity commodity,int requested)=>RemoveInternal(commodity,requested,-1,false);
+            // Moves cargo to another hold with its stolen marks; unmarked units go first. Returns the units moved.
+            internal int MoveTo(CargoManifest other,Commodity commodity,int requested)
+            {
+                int index=(int)commodity,moved=Mathf.Clamp(requested,0,quantities[index]),tagged=0;
+                foreach(var lot in stolen)if(lot.Commodity==commodity)tagged+=lot.Quantity;
+                int left=Mathf.Max(0,moved-(quantities[index]-tagged));
+                foreach(var lot in stolen)
+                {
+                    if(left<=0)break;
+                    if(lot.Commodity!=commodity)continue;
+                    int n=Mathf.Min(left,lot.Quantity);lot.Quantity-=n;left-=n;
+                    other.stolen.Add(new StolenLot{Commodity=commodity,System=lot.System,Quantity=n,Expires=lot.Expires});
+                }
+                stolen.RemoveAll(l=>l.Quantity<=0);quantities[index]-=moved;other.quantities[index]+=moved;
+                return moved;
+            }
             internal int RemoveForSale(Commodity commodity,int requested,int system,double now)
             {ExpireStolen(now);return RemoveInternal(commodity,requested,system,true);}
         }

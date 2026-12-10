@@ -323,7 +323,8 @@ namespace UniCom.Prototype
             EnsureDirectionalPlayer();
             if(directionalPlayer==null||worldTraffic==null)return;
             bool available=!ModuleActive("cloak")&&!IsDocked&&!jumpTransitActive&&!relativisticDriveEngaged&&!relativisticDriveCharging&&!playerWrecked&&!lifepodActive&&playerDurability!=null&&!playerDurability.IsDestroyed;
-            if(!freecamActive&&Keyboard.current!=null&&!IsDocked){
+            // Digits typed into a Cargo Transfer amount are not weapon commands.
+            if(!freecamActive&&Keyboard.current!=null&&!IsDocked&&!(CargoTransferOpen&&GUIUtility.keyboardControl!=0)){
                 if(Keyboard.current.digit1Key.wasPressedThisFrame)CycleDirectionalGroup(WeaponGroup.Primary);
                 if(Keyboard.current.digit2Key.wasPressedThisFrame)CycleDirectionalGroup(WeaponGroup.Secondary);
                 if(Keyboard.current.digit3Key.wasPressedThisFrame)CycleDirectionalGroup(WeaponGroup.Tertiary);

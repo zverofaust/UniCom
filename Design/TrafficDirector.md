@@ -16,7 +16,7 @@ Patrols, fleets, security, world events and distress calls stay in WorldTraffic 
 
 ## Decisions for 6c (owner approved 2026-12-09)
 1. Real ships are the economy's shipments, created by the director; only ships in the player's own system exist physically.
-2. A destroyed cargo ship loses its shipment; cargo dropped from the wreck follows the existing jettison and salvage rules, and anything the player picks up is marked stolen.
+2. A destroyed cargo ship loses its shipment; cargo left in the wreck follows the wreck looting rules ([Ship systems](ShipSystems.md)), and anything the player picks up is marked stolen.
 3. Piracy has a limited effect: a player cannot starve the galaxy alone. Player kills count for at most a few percent beside the 1% per hour background losses; emergency shipbuilding recovers the rest.
 4. Attacking a cargo ship is a crime like any other attack on a civilian under the existing rules. No new responders and no escorts; Charter escorts can be considered after the balance stage.
 5. NPC pirates do not hunt Charters (pirate bases come later).
@@ -49,7 +49,7 @@ Status: 6c-1 IMPLEMENTED; owner tested and passed 2026-12-09. 6c-2 IMPLEMENTED; 
 
 **6c-3 as built** (owner, 2026-12-10)
 - **Cargo and ship are separate.** Goods taken from a surrendered ship leave the shipment (the destination goes short) and the carrier stays in service. Only destroying a ship loses the carrier, with everything it was to carry.
-- A destroyed cargo ship's wreck holds its cargo. Salvage takes as much as fits, marked stolen (unless from a Pirate); the hull is then salvaged as any wreck.
+- A destroyed cargo ship's wreck holds what survives of its cargo (25% per unit, #88). It is taken through Cargo Transfer, marked stolen (unless from a Pirate); salvaging the hull is separate.
 - Interdicted, stunned, towed, surrendered and abandoned ships' goods wait for them.
 - **Late ships (owner chose, replacing the "schedule is final" part of decision 3):** a loaded ship flown near the player that is behind schedule is not delivered until it arrives.
 - Crime rules are the ordinary ones; nothing new was added. NPC pirates do not hunt cargo ships.
@@ -76,7 +76,7 @@ Status: 6c-1 IMPLEMENTED; owner tested and passed 2026-12-09. 6c-2 IMPLEMENTED; 
 1. Empty return trips are shown as ships.
 2. Direct flights between stars are allowed, so cargo ships can be in interstellar space.
 3. Goods on a delayed ship (interdicted, stunned, towed) wait for it. Otherwise the schedule is final unless it is destroyed.
-4. Freighter holds are tripled: Hanuman 930, Startrotter 1,440, Providence 1,650 (class default 1,500). The Hanuman stays: a 1,000 m3 load shown on it only limits salvage to 930.
+4. Freighter holds are tripled: Hanuman 930, Startrotter 1,440, Providence 1,650 (class default 1,500). The Hanuman stays: a 1,000 m3 load shown on it only limits what its wreck can hold to 930.
 5. A shipment carrying military supplies to Unity, and its empty return, is shown as a UniCom Herakles. Every other shipment uses a civilian hull, including ordinary Hub restocking at Unity. The Herakles leaves random traffic. It is an appearance only: no separate government fleet is counted. Attacking one is an offence against the authorities.
 **Risk.** There will be far fewer cargo ships than now: roughly 150 freighters and transports serve a 250-system galaxy, so only a few are near the player at once. Check the numbers with the Traffic Map after 6c-2; if too empty, fleet size or merchants as ships can be revisited.
 

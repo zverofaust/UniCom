@@ -168,7 +168,19 @@ namespace UniCom.Prototype
             GUI.Label(new Rect(x,y,w,r),"Mass: "+o.mass.ToString("0"),small);y+=r;
             GUI.Label(new Rect(x,y,w,r),o.velocity.magnitude.ToString("0")+" SU/s",small);
             if(TargetAction(p,0,1,"Approach",true))ApproachRecoverable();
-            FillTargetActions(p,1);
+            int slots=1;
+            if(o.kind=="wreck")
+            {
+                // No picture for this one, so the button carries its name.
+                Rect loot=TargetActionRect(p,slots++);
+                bool can=CanTransferCargo(o),wasEnabled=GUI.enabled;
+                DrawReadoutInset(loot);
+                GUI.enabled=wasEnabled&&can;
+                if(GUI.Button(loot,"Loot\nCargo",new GUIStyle(GUI.skin.button){fontSize=9,wordWrap=true,padding=new RectOffset()}))OpenCargoTransfer(o);
+                GUI.enabled=wasEnabled;
+                QueueHudTooltip(loot,can?"Loot Cargo":"Loot Cargo: within "+CargoTransferRange.ToString("0")+" SU");
+            }
+            FillTargetActions(p,slots);
         }
         private readonly System.Collections.Generic.HashSet<WorldTraffic.Npc> identifiedShips=new System.Collections.Generic.HashSet<WorldTraffic.Npc>();
         private void DrawCompactNpc(Rect p)

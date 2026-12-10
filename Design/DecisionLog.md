@@ -290,3 +290,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-10 (owner approved; IMPLEMENTED; owner tested and passed 2026-12-10): procurement jobs pay the station's posted buying price plus 10%. Replaces the 2026-12-09 valuation at 65% of that price. See [Economy jobs](EconomyJobs.md).
 - 2026-12-10 (owner, #86; IMPLEMENTED; owner tested and passed 2026-12-10): the Sensor's AUTO label is removed and the expand arrow sits in its title bar. See [User interface](UserInterface.md).
 - 2026-12-10 (owner, #89; IMPLEMENTED; owner tested and passed 2026-12-10): Jump Bridges win Sensor clicks without drawing above ships. See [User interface](UserInterface.md).
+- 2026-12-10 (owner, #88; IMPLEMENTED; owner tested and passed 2026-12-10): wreck cargo is looted through a Cargo Transfer window (25% of units survive destruction, the player's own wreck included) and salvage yields materials from the hull, replacing salvage-takes-cargo. See [Ship systems](ShipSystems.md).

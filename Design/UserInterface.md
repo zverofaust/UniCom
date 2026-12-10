@@ -127,3 +127,5 @@ Sensor ship colours, owner 2026-12-08: red while attacking the player; yellow wh
 **APPROVED / IMPLEMENTED (source), playtested and passed 2026-12-10, #86:** the flight Sensor panel no longer shows AUTO: ON/OFF; the expand arrow sits at the right of its title bar.
 
 **APPROVED / IMPLEMENTED (source), playtested and passed 2026-12-10, #89:** on the Sensor, a Jump Bridge wins a click over overlapping icons as a station does, but is still drawn beneath ships unless selected. The icon setting is clickPriority in icons.json.
+
+**APPROVED / IMPLEMENTED (source), playtested and passed 2026-12-10, #88:** a selected wreck has a Loot Cargo button (within 50 SU) opening the Cargo Transfer window: your hold and the wreck's side by side, with > and < and an amount under each that starts at the most that can be moved. Cargo Shipments are listed but cannot be moved. Code in CargoTransfer.cs.

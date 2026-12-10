@@ -110,7 +110,7 @@ namespace UniCom.Prototype
             if(activeShipDefinition.id!="shuttle_cherub"){
                 var sprite=Resources.Load<Sprite>("Ships/"+activeShipDefinition.sprite);
                 var wreck=CreateRecoverable(activeShipDefinition.displayName+"-class wreck","wreck",sprite,ship.position,velocity,activeShipDefinition.visualLength,activeShipDefinition.CurrentMass,0);
-                if(wreck!=null){wreck.definition=activeShipDefinition;wreck.coastUntil=Time.time+15;wreck.visual.rotation=ship.rotation;wreck.spin=InitialWreckSpin(activeShipDefinition.visualLength);}
+                if(wreck!=null){wreck.definition=activeShipDefinition;wreck.coastUntil=Time.time+15;wreck.visual.rotation=ship.rotation;wreck.spin=InitialWreckSpin(activeShipDefinition.visualLength);LeavePlayerCargo(wreck);}
             }
             playerCargo.Clear();System.Array.Clear(playerAverageCosts,0,playerAverageCosts.Length);
             LoseShipments("lost with the ship");
