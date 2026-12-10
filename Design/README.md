@@ -18,6 +18,7 @@ Status: **IMPLEMENTED** = present in source; **APPROVED** = accepted design, not
 - [EconomyPlan](./EconomyPlan.md)
 - [TravelPlan](./TravelPlan.md)
 - [CrimeAndLaw](./CrimeAndLaw.md)
+- [Piracy](./Piracy.md)
 - [NPCs](./NPCs.md)
 - [Encounters](./Encounters.md)
 - [Missions](./Missions.md)

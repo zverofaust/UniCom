@@ -36,7 +36,7 @@ Stage 0 as built: Devtools has an **Economy Report** window showing the galaxy s
 | 5. Work from real shortages | Job Board delivery and procurement jobs come from actual needs; then Charters | Jobs point at real shortages; delivering relieves them | Contract pay; Charter deposits and requirements; proposals in [EconomyJobs](EconomyJobs.md); Charters, delivery and claims in [EconomyCharters](EconomyCharters.md) |
 | 6. Ships in space | Owner approved three steps ([TrafficDirector](TrafficDirector.md)): 6a a traffic director with today's behaviour (built; owner tested and passed 2026-12-09); 6b ships are drawn, flown or only tracked by distance from the player (built; owner tested and passed 2026-12-09); 6c ships met near the player stand for real shipments, and losing one loses its goods | 6a: traffic looks the same. 6c: destroy haulers and see the destination go short | Decided: response by UniCom; how much piracy can matter |
 | 7. Balance | Earnings and money sinks tuned with the [earnings tracker](Economy.md) | Hours of play per ship tier against the 50 to 100 hour goal | Targets per stage of progression |
-| Later | Unity military shortages affecting authority, possibly collapse | | All of it |
+| Later | Unity military shortages affecting authority, possibly collapse; pirate bases and Bandits ([Piracy](Piracy.md)) | | All of it |
 
 The branch is ready to merge after stage 7 passes.
 

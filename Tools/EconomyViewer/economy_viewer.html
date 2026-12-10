@@ -46,9 +46,18 @@
     <option value="real">1 : 160 : 16000 (truck, train, ship)</option>
   </select><br>
   Economy size <select id="econ">
-    <option value="1">x1 (as before)</option>
-    <option value="10" selected>x10</option>
+    <option value="1" selected>x1 (as in EconomyNumbers)</option>
+    <option value="10">x10</option>
     <option value="100">x100</option>
+  </select><br>
+  Industry can make <select id="spare">
+    <option value="110">110% of demand (as the game is built)</option>
+    <option value="125" selected>125% of demand (suggested)</option>
+    <option value="150">150% of demand</option>
+  </select><br>
+  A station short of an input <select id="floor">
+    <option value="0">makes less, down to nothing (as the game is built)</option>
+    <option value="25" selected>still makes at least 25% (needed to recover)</option>
   </select>
   <h3>Freighters</h3>
   <select id="charter">
@@ -101,11 +110,39 @@
   </select> an hour
   <pre id="emerg" style="white-space:pre-wrap;margin:4px 0"></pre>
   <h3>Unity (Hub, Shipyard, Military)</h3>
-  Military demand: <span id="milv">10</span>% on top of everyone else <span style="color:#6f8a86">(supply is built for 10)</span><br>
-  <input type="range" id="mil" min="0" max="50" step="5" value="10">
+  Military demand: <span id="milv">0</span>% on top of everyone else <span style="color:#6f8a86">(left for later: supply is built for 0)</span><br>
+  <input type="range" id="mil" min="0" max="50" step="5" value="0">
   <pre id="unity" style="white-space:pre-wrap;margin:4px 0"></pre>
+  <h3>Piracy (trial)</h3>
+  <label><input type="checkbox" id="pirates" checked> Pirate Havens, Freeports and Bandits</label><br>
+  Temporary Freeports at most <select id="fcap">
+    <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option>
+  </select> <button id="spawn">Spawn a Freeport</button><br>
+  After a collapse, UniCom recovers <select id="lever">
+    <option value="0" selected>never by itself</option>
+    <option value="0.005">slowly by itself</option>
+    <option value="0.02">quickly by itself</option>
+  </select>
+  <pre id="bases" style="white-space:pre-wrap;margin:4px 0"></pre>
+  Get involved: <select id="pwhere">
+    <option value="free">with a Freeport</option>
+    <option value="outer">with the outermost Haven</option>
+    <option value="inner">with the innermost Haven</option>
+  </select><br>
+  <select id="pact">
+    <option value="supply">Sell the pirates supplies</option>
+    <option value="attack">Attack UniCom nearby</option>
+    <option value="both" selected>Supply them and attack UniCom</option>
+    <option value="hunt">Hunt the pirates</option>
+    <option value="defend">Reinforce UniCom</option>
+  </select>
+  <select id="pnum">
+    <option value="1" selected>1 player</option><option value="3">3 players</option><option value="10">10 players</option>
+  </select><br>
+  <button id="pgo">Start</button><button id="pstop">Stop</button>
+  <pre id="ptext" style="white-space:pre-wrap;margin:4px 0"></pre>
   <h3>Cause something</h3>
-  <button data-ev="raid">Raiders</button><button data-ev="breakdown">Breakdown</button>
+  <button data-ev="raid">Bandits</button><button data-ev="breakdown">Breakdown</button>
   <button data-ev="surge">Demand surge</button><button data-ev="closed">Close a Hub</button>
   <button id="wreck">Destroy 60% of ships</button>
   <h3>Player pressure (stress test)</h3>
@@ -143,7 +180,7 @@
   <pre id="info">Point at a station.</pre>
   <h3>Key</h3>
   <div id="key"></div>
-  <p style="color:#6f8a86">Rough model with made-up quantities. Travel times follow the game's autopilot figures, taking the quicker of direct flight or Jump Bridges; no drive cooldown, obstacles, NPC money or players. Generic colonies (small plain squares) import only; cut-off systems hold nothing else. Small needs travel as mixed Hub loads.</p>
+  <p style="color:#6f8a86">Rough model; production and use figures from Design/EconomyNumbers.md and EconomySimulation.cs (provisional). World classes are dealt evenly. Colony surpluses are not sold. Travel times follow the game's autopilot figures, taking the quicker of direct flight or Jump Bridges; no drive cooldown, obstacles, NPC money or players. Generic colonies (small plain squares) have base needs only; cut-off systems hold nothing else. Small needs travel as mixed Hub loads.</p>
 </div>
 <script>
 "use strict";
@@ -151,20 +188,52 @@ const GOODS=["Raw Materials","Volatiles","Provisions","Fuel","Manufactured","Pha
 const TAG=["Ra","Vo","Pr","Fu","Ma","Ph","Ad"];
 const COL=["#d8945a","#7fd8e8","#9be04f","#ff8c2e","#b7a2ff","#ff79c6","#ffffff"];
 const [RAW,VOL,PROV,FUEL,MFG,PHARM,ADV]=[0,1,2,3,4,5,6];
-const RECIPE={Mine:[RAW,{3:.10,2:.10}],Gas:[VOL,{3:.10,2:.10}],Farm:[PROV,{4:.05,3:.10}],
-  Ref:[FUEL,{1:1.2,4:.05,6:.02}],Fac:[MFG,{0:1.5,1:.30}],Tech:[ADV,{4:.80,0:.50,1:.30}],
-  Lab:[PHARM,{0:.30,1:.30,2:.50,6:.10}],Yard:[null,{0:1,4:1,6:.20,1:.30}]};
+// Figures from Design/EconomyNumbers.md (proposed). Inputs are per unit produced; the Shipyard's
+// are per size point per minute.
+const RECIPE={Mine:[RAW,{3:.10,4:.06,1:.04}],Gas:[VOL,{4:.12,3:.08,6:.02}],Farm:[PROV,{0:.20,1:.10}],
+  Ref:[FUEL,{1:.90,4:.10}],Fac:[MFG,{0:.80,1:.40,3:.20}],Tech:[ADV,{4:.90,0:.60,1:.30}],
+  Lab:[PHARM,{0:.50,1:.30}],Yard:[null,{6:1.2,4:1,0:.8,3:.5}]};
 const NAMES={Mine:"Mining",Gas:"Volatile Extraction",Farm:"Agricultural",Ref:"Fuel Refinery",Fac:"Manufacturing",
   Tech:"High-Tech",Lab:"Research",Yard:"Shipyard",Hub:"Commercial Hub",Set:"Generic",Unity:"Unity Station"};
-// Generic (unspecialized) colonies: what they must import per size point per minute, all seven goods.
-// Provisions are already reduced by the share they grow themselves.
-const SET_NEED=[.05,.05,.35,.15,.20,.06,.02];
 const MIX={Mine:10,Gas:8,Farm:7,Ref:7,Fac:5,Tech:2,Lab:3,Yard:2,Hub:5};
-const SCALE=[0,1,2,3.5,6,10], USE={2:.50,4:.20,5:.08};
+const SCALE=[0,1,2,3.5,6,10];
+// Colony base use per size point per 10-minute cycle, and the rules of EconomySimulation.cs.
+// Local production covers it on average except Provisions, which depend on the world's class.
+const BASE=[8,6,20,10,12,3,2], CYCLE=10;
+const FOOD_COVER={O:1.6,M:1.3,L:.7,K:.5,H:.4,D:.2};
+// Chance of short, of surplus, least and most moved. Essentials fall short harder.
+function swingFor(g,world){
+  if(g===2)return world==="M"?[.30,.12,.45,1]:[.30,.12,.35,.90];
+  if(g===5)return[.30,.12,.35,.90];
+  if(g===3)return[.24,.16,.30,.85];
+  return[.20,.20,.25,.75];
+}
+function condition(was,r,w){
+  if(r()<.5)return was;
+  const x=r();return x<w[0]?-1:x<w[0]+w[1]?1:0;
+}
+const swing=(bal,cond,r,w)=>bal*.75+cond*(w[2]+(w[3]-w[2])*r());
+// Average amount a colony buys in per cycle because of random shortages, in cycles of use.
+const shortCache={};
+function shortAvg(g,world){
+  const w=swingFor(g,world),key=w.join();
+  if(shortCache[key]===undefined){
+    const r=mulberry(12345);let c=0,bal=0,bought=0;
+    for(let i=0;i<100000;i++){
+      c=condition(c,r,w);bal=swing(bal,c,r,w);
+      if(bal<=-.75){bought-=bal;bal=0;}
+    }
+    shortCache[key]=bought/100000;
+  }
+  return shortCache[key];
+}
+// What a colony buys in, per cycle and per size point: the food gap and random shortages.
+const bought=(g,world)=>BASE[g]*((g===2?Math.max(0,1-FOOD_COVER[world]):0)+shortAvg(g,world));
 // Work needed for a medium ship. Four times cheaper than before, so that ordinary yards can
 // keep up with everyday raider losses on their own.
 let SHIP_COST=100;
-const FUEL_PER_MIN=.15, COVER=120, SPARE=1.25, FLOOR=.25;
+// Storage: 12 cycles at most, 6 to start. Spare capacity is set on the page.
+const FUEL_PER_MIN=.15, COVER=60;
 // Holds in cargo units, and build cost relative to the smallest. The medium hold stays 150.
 // Costs for 1:160:16000 are the owner's figures; the others are assumed to follow a similar curve.
 const SIZES={one:{cap:[150],cost:[1]},game:{cap:[55,150,300],cost:[1,2.6,4.2]},
@@ -173,7 +242,7 @@ const SIZES={one:{cap:[150],cost:[1]},game:{cap:[55,150,300],cost:[1,2.6,4.2]},
 const STATION_TAG={Mine:"Mi",Gas:"Vo",Farm:"Ag",Ref:"Fu",Fac:"Ma",Tech:"Hi",Lab:"Re",Yard:"Sh",Hub:"Co",Unity:"Un"};
 // The military consumes these and produces nothing. Its share of each is set by the slider;
 // production is built to cover MIL_BASE. UNITY_YARD is the size of Unity's own shipyard.
-const MIL_GOODS=[2,3,4,5,6], MIL_BASE=.10, UNITY_YARD=4;
+const MIL_GOODS=[2,3,4,5,6], MIL_BASE=0, UNITY_YARD=0;
 const EVENT_TAG={raid:"RAIDERS",breakdown:"BREAKDOWN",surge:"SURGE",closed:"CLOSED"};
 const $=id=>document.getElementById(id);
 let traders=[],deals=[],tally,mRnd,charters=[],charterOn=false,tradeText="",tradeAt=-1,kind,econ=10,mid,have,out,healthy,sizing=false,stats;
@@ -194,7 +263,7 @@ const total=a=>a.reduce((x,y)=>x+y,0);
 const UNIT=80000, SYS_R=23000, V_LOCAL=350, SPOOL=8, BRIDGE_S=2.5, DOCK_S=20, GATE_R=21500;
 let links,gates,T,paths,geoRnd,geoText="";
 const geoCache={};
-const fleetKey=()=>seed+$("sizes").value+econ+$("charter").value+$("vfar").value+"m"+$("mil").value+"s"+$("stars").value;
+const fleetKey=()=>seed+$("sizes").value+econ+$("charter").value+$("vfar").value+"m"+$("mil").value+"s"+$("stars").value+"f"+$("floor").value+"p"+$("spare").value;
 
 function makeStars(){
   geoRnd=mulberry(seed+9000);
@@ -387,31 +456,34 @@ function build(){
   hubStars.forEach(s=>add("Hub",s));
   types.forEach(t=>add(t,pick(hosts.slice(0,Math.round(45*big)))));
   const core=st.slice();
-  // The other colonies: no specialization, levels 1 and 2 only, demand that drifts.
+  // The other colonies: no specialization, levels 1 and 2 only.
   while(st.length<Math.round(92*big)){
     const h=pick(hosts),n=taken.get(h)||0,l=weighted([[1,26],[2,12]]);taken.set(h,n+1);
-    st.push({t:"Set",level:l,k:SCALE[l]*econ,star:h,x:h.x+n*.27,y:h.y+n*.17,vx:h.x+n*.45,vy:h.y+n*.17,id:st.length+1,
-      drift:SET_NEED.map(()=>({period:(8+rnd()*22)*60,phase:rnd()*6.28}))});
+    st.push({t:"Set",level:l,k:SCALE[l]*econ,star:h,x:h.x+n*.27,y:h.y+n*.17,vx:h.x+n*.45,vy:h.y+n*.17,id:st.length+1});
   }
   st.push({t:"Unity",level:5,k:SCALE[5]*econ,star:stars[0],x:0,y:0,vx:0,vy:0,id:st.length+1});
   for(const s of st)s.hub=s.t==="Hub"||s.t==="Unity";
   const unity=st[st.length-1],yardk=SCALE[UNITY_YARD]*econ;
   placeStations();
   makeNetwork();
-  const k={},rate={};let allk=0,setk=0;
+  const k={},rate={};let allk=0;
   for(const t in RECIPE){k[t]=st.filter(s=>s.t===t).reduce((a,s)=>a+s.k,0);rate[t]=1;}
   k.Yard+=yardk;
-  st.forEach(s=>{if(s.t==="Set")setk+=s.k;else allk+=s.k;});
+  const worldRnd=mulberry(seed+4000),colonyUse=[0,0,0,0,0,0,0];
+  for(const s of st){
+    s.world=s.t==="Unity"?"M":"OMLKHD"[Math.floor(worldRnd()*6)];
+    for(let g=0;g<7;g++)colonyUse[g]+=bought(g,s.world)/CYCLE*s.k;
+  }
+  st.forEach(s=>allk+=s.k);
   for(let n=0;n<200;n++){
     const d=[0,0,0,0,0,0,0];
-    for(const g in USE)d[g]+=USE[g]*allk;
-    SET_NEED.forEach((u,g)=>d[g]+=u*setk);
+    colonyUse.forEach((u,g)=>d[g]+=u);
     for(const t in RECIPE)for(const g in RECIPE[t][1])d[g]+=RECIPE[t][1][g]*rate[t]*k[t];
     d[FUEL]*=1.15;
     for(const g of MIL_GOODS)d[g]*=1+MIL_BASE;
     for(const t in RECIPE)if(t!=="Yard")rate[t]=d[RECIPE[t][0]]/k[t];
   }
-  for(const t in RECIPE)if(t!=="Yard")rate[t]*=SPARE;
+  for(const t in RECIPE)if(t!=="Yard")rate[t]*=$("spare").value/100;
   const useTotal=[0,0,0,0,0,0,0];
   for(const s of st){
     const r=RECIPE[s.t]||[null,{}];
@@ -419,8 +491,9 @@ function build(){
     s.use=[0,0,0,0,0,0,0];
     if(s===unity){s.inputs=RECIPE.Yard[1];s.cap=rate.Yard*yardk;}
     for(const g in s.inputs)s.use[g]+=s.inputs[g]*s.cap;
-    if(s.t==="Set")s.use=SET_NEED.map(u=>u*s.k);
-    else for(const g in USE)s.use[g]+=USE[g]*s.k;
+    for(let g=0;g<7;g++)s.use[g]+=bought(g,s.world)/CYCLE*s.k;
+    s.base=BASE.map(u=>u*s.k);
+    s.cond=[0,0,0,0,0,0,0];s.bal=[0,0,0,0,0,0,0];
     s.use.forEach((u,g)=>useTotal[g]+=u);
   }
   // The military's appetite is a share of what the whole galaxy uses.
@@ -431,8 +504,8 @@ function build(){
   militaryShips*=$("mil").value/100;
   readiness={goods:1,ships:1};
   for(const s of st){
-    s.target=s.use.map(u=>u*COVER);
-    if(s.t==="Hub")s.target=useTotal.map(u=>u/mix.Hub*COVER*.5);
+    s.target=s.use.map((u,g)=>u*COVER+s.base[g]*1.5);
+    if(s.t==="Hub")s.target=useTotal.map((u,g)=>u/mix.Hub*COVER*.5+s.base[g]*1.5);
     // Unity keeps a Hub's warehouse plus its own needs, and holds back a reserve for itself.
     s.keep=[0,0,0,0,0,0,0];
     s.flow=s.target.map(v=>v/COVER*(s.t==="Hub"?HUB_FLOW:1));
@@ -460,6 +533,7 @@ function build(){
   out=kind.cap.map(()=>0);
   stats={trips:kind.cap.map(()=>0),cargo:kind.cap.map(()=>0),fill:0};
   ships=[];events=[];tick=0;yardWork=0;gGot=0;gWant=0;met=1;history=[];lost=0;active=1;stress=null;
+  makeBases();
 }
 
 // Reference prices are the game's. Scarcity raises a price, a full warehouse lowers it.
@@ -780,7 +854,9 @@ function runMerchants(){
     }
     const b=job.dest;
     if(job.booked)b.incoming[g]-=job.units;
-    if((raided(b)||raided(job.from))&&mRnd()<.1){
+    const danger=risk(b,job.from);
+    if(danger>0&&mRnd()<danger){
+      seized(baseAt(job.from,b));
       // Raiders took ship and cargo; the owner starts again later.
       t.lost++;m.wait=240;m.doing="lost the ship to raiders near "+label(b);continue;
     }
@@ -829,6 +905,141 @@ function sizeFleet(){
   return fleetCache[key];
 }
 
+// ---- pirate bases ----
+// All trial numbers. Strength runs from 10 (minimum) to 100; UniCom force from 0 to 1.
+const P_MIN=10, P_HOLD=25, KILL=1.5, LOOT_MAX=.8, LOOT_HALF=.5, UC_RECOVER=.05, UC_ATTRITION=.02;
+// What one player working flat out does in an hour.
+const P_SUPPLY=1.5, P_HUNT=1.5, UC_DAMAGE=.012;
+const HAVEN_NAMES=["Jolly Rogers Haven","Reavers Haven","Void Angels Haven"];
+let bases=[],pRnd,baseNo=0,help=null,helpNote="",gone=[];
+const piracy=()=>$("pirates").checked&&!sizing;
+const rim=()=>499000*Math.sqrt(big)/UNIT;
+const far=p=>Math.min(1,Math.hypot(p.x,p.y)/rim());
+const radius=b=>.9+b.P/80;
+const inBase=(b,s)=>dist({x:b.cx,y:b.cy},s.star)<=radius(b);
+// Below this share of normal force, with the pirates still strong, UniCom cannot recover.
+// It is higher (easier to reach) far from Unity and when Unity itself is short.
+function tipLine(b){
+  const ready=Math.min(1,readiness.goods,readiness.ships);
+  return Math.max(.15,Math.min(.75,.25+.35*far(b.star)+.25*(1-ready)));
+}
+const tipped=b=>b.U<tipLine(b)&&b.P>=P_HOLD;
+function newBase(haven,star,name){
+  const a=pRnd()*6.28,o=pRnd()*.25,P=haven?13+pRnd()*7:45+pRnd()*15;
+  return{haven,star,name,P,U:1,grit:.95+pRnd()*.4,hits:0,seized:0,born:tick,was:P,trend:0,
+    cx:star.x+o*Math.cos(a),cy:star.y+o*Math.sin(a),ph:[pRnd()*6.28,pRnd()*6.28]};
+}
+const emptyStars=()=>{const used=new Set(st.map(s=>s.si));return stars.filter(p=>!used.has(p.i));};
+// The place farthest from the given ones, with a little chance in it.
+function spread(list,from){
+  const score=p=>from.length?Math.min(...from.map(q=>dist(p,q))):1;
+  const best=list.map(p=>[p,score(p)]).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  return best.length?best[Math.floor(pRnd()*best.length)][0]:null;
+}
+function makeBases(){
+  pRnd=mulberry(seed+3000);bases=[];baseNo=0;help=null;helpNote="";gone=[];
+  const empty=emptyStars(),outer=empty.filter(p=>far(p)>.5),cut=outer.filter(p=>lonely.has(p.i));
+  for(const name of HAVEN_NAMES){
+    const taken=bases.map(b=>b.star);
+    const list=[cut,outer,empty].map(l=>l.filter(p=>!taken.includes(p))).find(l=>l.length);
+    if(list)bases.push(newBase(true,spread(list,taken),name));
+  }
+}
+function spawnFreeport(){
+  const havens=bases.filter(b=>b.haven).map(b=>b.star);
+  const list=emptyStars().filter(p=>far(p)>.25&&!bases.some(b=>b.star===p));
+  const clear=list.filter(p=>havens.every(h=>dist(h,p)>3.2)&&bases.every(b=>dist(b.star,p)>2));
+  const pool=clear.length?clear:list;
+  if(!pool.length)return null;
+  const b=newBase(false,pool[Math.floor(pRnd()*pool.length)],"Freeport "+(++baseNo));
+  bases.push(b);return b;
+}
+function startHelp(){
+  const where=$("pwhere").value,havens=bases.filter(b=>b.haven).sort((a,b)=>far(a.star)-far(b.star));
+  let b=where==="outer"?havens[havens.length-1]:where==="inner"?havens[0]:bases.find(x=>!x.haven)||spawnFreeport();
+  if(!b)return;
+  help={b,act:$("pact").value,n:+$("pnum").value,since:tick};helpNote="";
+}
+// A ship taken inside a zone is loot for that base.
+const baseAt=(a,b)=>piracy()?bases.find(x=>inBase(x,a)||inBase(x,b)):undefined;
+function seized(b){if(b){b.hits+=1/6;b.seized++;}}
+function runBases(){
+  if(!piracy())return;
+  const temp=bases.filter(b=>!b.haven&&!tipped(b)).length;
+  if(tick%60===0&&temp<Math.round(+$("fcap").value*big)&&pRnd()<Math.min(1,.05*big))spawnFreeport();
+  const back=+$("lever").value;
+  for(let i=bases.length-1;i>=0;i--){
+    const b=bases[i],stuck=tipped(b);
+    const mine=help&&help.b===b?help:null,n=mine?mine.n:0,act=mine?mine.act:"";
+    let dP=LOOT_MAX*b.hits/(b.hits+LOOT_HALF)-KILL*b.grit*b.U*(stuck?.2:1);
+    if(act==="supply"||act==="both")dP+=P_SUPPLY*n;
+    if(act==="hunt")dP-=P_HUNT*n;
+    if(dP>0)dP*=1-b.P/100;
+    const wear=UC_ATTRITION*Math.max(0,b.P-P_MIN)/90;
+    let dU=stuck?(back>0?back:-wear):UC_RECOVER*(1-b.U)-wear;
+    if(act==="attack"||act==="both")dU-=UC_DAMAGE*n;
+    if(act==="defend")dU+=UC_DAMAGE*n;
+    b.P=Math.min(100,b.P+dP/60);
+    b.U=Math.max(0,Math.min(1,b.U+dU/60));
+    b.hits*=Math.exp(-1/360);
+    if((tick-b.born)%180===179){b.trend=b.P-b.was;b.was=b.P;}
+    if(b.P<=P_MIN){
+      if(b.haven)b.P=P_MIN;
+      else{
+        gone.unshift(b.name+" destroyed after "+Math.round((tick-b.born)/60)+" h");gone.length=Math.min(gone.length,3);
+        if(mine){helpNote=b.name+" has been destroyed.";help=null;}
+        bases.splice(i,1);
+      }
+    }
+  }
+}
+// Authority: highest near Unity, lowered where a pirate zone has worn UniCom down.
+function authority(s){
+  let a=10-6*far(s.star);
+  if(piracy())for(const b of bases)if(inBase(b,s))a=Math.min(a,(10-6*far(s.star))*b.U);
+  return a;
+}
+// 0 safe to 1 worst. Bandits count as a middling threat.
+function threat(s){
+  if(s.t==="Unity")return 0;
+  let worst=events.some(e=>e.type==="raid"&&dist(e.s,s)<=e.r)?.5:0;
+  if(piracy())for(const b of bases)if(inBase(b,s))worst=Math.max(worst,.15+.85*(b.P-P_MIN)/90);
+  return worst;
+}
+const avoid_=s=>piracy()?Math.min(.85,threat(s)):raided(s)?.92:0;
+const risk=(a,b)=>piracy()?.07*Math.min(1,1.2*Math.max(threat(a),threat(b))):raided(a)||raided(b)?.1:0;
+
+function drawBases(){
+  if(!piracy())return;
+  for(const b of bases){
+    ctx.beginPath();
+    for(let i=0;i<=40;i++){
+      const a=i/40*6.2832,r=radius(b)*76*(1+.16*Math.sin(3*a+b.ph[0])+.09*Math.sin(5*a+b.ph[1]));
+      const x=px(b.cx)+r*Math.cos(a),y=px(b.cy)+r*Math.sin(a);
+      if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+    }
+    ctx.closePath();ctx.fillStyle="rgba(255,40,40,"+(tipped(b)?.3:.14)+")";ctx.fill();
+    ctx.strokeStyle="#ff3030";ctx.lineWidth=tipped(b)?4:2;ctx.stroke();
+  }
+}
+function drawBaseMarks(){
+  if(!piracy())return;
+  for(const b of bases){
+    const x=px(b.star.x),y=px(b.star.y);
+    ctx.fillStyle="#ff8c1a";ctx.beginPath();ctx.moveTo(x,y-14);ctx.lineTo(x+14,y);ctx.lineTo(x,y+14);ctx.lineTo(x-14,y);ctx.closePath();ctx.fill();
+    text(b.haven?"PH":"FP",x,y+1,"#000",12,true);
+    text(Math.round(b.P)+(b.trend>1?" up":b.trend<-1?" down":"")+(tipped(b)?" TIPPED":""),x,y+24,"#ffb066",12,true);
+    if(help&&help.b===b){ctx.strokeStyle="#ff3df0";ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,21,0,7);ctx.stroke();}
+  }
+}
+function basePanel(){
+  $("bases").textContent=!piracy()?"Off: the old wandering raiders.":bases.map(b=>
+    b.name+(b.haven?"":" ("+Math.round((tick-b.born)/60)+" h old)")+"\n  strength "+Math.round(b.P)+
+    (b.trend>1?", growing":b.trend<-1?", shrinking":", holding")+"; UniCom "+Math.round(100*b.U)+"%, tips below "+
+    Math.round(100*tipLine(b))+"%"+(tipped(b)?"  TIPPED":"")).concat(gone).join("\n");
+  $("ptext").textContent=help?"Involved with "+help.b.name+" for "+((tick-help.since)/60).toFixed(0)+" h.":helpNote;
+}
+
 // ---- troubles ----
 function startEvent(type){
   // Only one raider zone at a time; asking for another moves it.
@@ -836,8 +1047,11 @@ function startEvent(type){
   const free=st.filter(s=>!events.some(e=>e.s===s));
   const pool=free.filter(s=>type==="closed"?s.t==="Hub":type==="breakdown"?s.out!==null:type==="surge"?!s.hub:s.t!=="Unity");
   if(!pool.length)return;
-  const s=pick(pool,evRnd),hours={raid:[6,14],breakdown:[5,14],surge:[4,10],closed:[6,12]}[type];
-  const e={type,s,start:tick,until:tick+Math.round((hours[0]+evRnd()*(hours[1]-hours[0]))*60),r:1.2};
+  let s=pick(pool,evRnd);
+  // Bandits come where Authority is low.
+  if(type==="raid"&&piracy())for(let i=0;i<8&&evRnd()>(11-authority(s))/8;i++)s=pick(pool,evRnd);
+  const hours={raid:[6,14],breakdown:[5,14],surge:[4,10],closed:[6,12]}[type];
+  const e={type,s,start:tick,until:tick+Math.round((hours[0]+evRnd()*(hours[1]-hours[0]))*60),r:type==="raid"&&piracy()?.8:1.2};
   if(type==="surge")e.good=pick([PROV,MFG,PHARM],evRnd);
   events.push(e);
 }
@@ -851,7 +1065,7 @@ function updateEvents(){
   }
 }
 // Raiders never reach the capital.
-const raided=s=>s.t!=="Unity"&&events.some(e=>e.type==="raid"&&dist(e.s,s)<=e.r);
+const raided=s=>piracy()?threat(s)>=.25:s.t!=="Unity"&&events.some(e=>e.type==="raid"&&dist(e.s,s)<=e.r);
 const eventOn=(s,type)=>events.find(e=>e.type===type&&e.s===s);
 
 // ---- player pressure ----
@@ -922,12 +1136,13 @@ function emergencyYards(){
 function minute(){
   updateEvents();
   applyStress();
+  runBases();
   for(let i=ships.length-1;i>=0;i--){
     const v=ships[i];
     if(!v.done&&tick>=v.arrive){
       for(const [g,q] of v.load)v.to.incoming[g]-=q;
       v.done=true;
-      if(v.doomed){lost++;if(v.ch){v.ch.have=Math.max(0,v.ch.have-1);v.ch.out--;}else{have[v.c]=Math.max(0,have[v.c]-1);out[v.c]--;}ships.splice(i,1);continue;}
+      if(v.doomed){seized(v.by);lost++;if(v.ch){v.ch.have=Math.max(0,v.ch.have-1);v.ch.out--;}else{have[v.c]=Math.max(0,have[v.c]-1);out[v.c]--;}ships.splice(i,1);continue;}
       for(const [g,q] of v.load)v.to.stock[g]+=q;
     }
     if(tick>=v.back){ships.splice(i,1);if(v.ch)v.ch.out--;else out[v.c]--;}
@@ -939,12 +1154,17 @@ function minute(){
       const w=base*(surge&&surge.good===g?6:1);
       got+=Math.min(s.stock[g],w);wanted+=w;s.stock[g]=Math.max(0,s.stock[g]-w);
     };
-    if(s.t==="Set"){
-      // Demand rises and falls by up to half over many hours.
-      s.drift.forEach((d,g)=>eat(g,s.use[g]*(1+.5*Math.sin(tick/d.period*6.28+d.phase))));
-      continue;
+    if(FOOD_COVER[s.world]<1)eat(PROV,s.base[PROV]/CYCLE*(1-FOOD_COVER[s.world]));
+    if(surge)eat(surge.good,s.base[surge.good]/CYCLE);
+    if(tick%CYCLE===0)for(let g=0;g<7;g++){
+      const w=swingFor(g,s.world);
+      s.cond[g]=condition(s.cond[g],rnd,w);
+      s.bal[g]=swing(s.bal[g],s.cond[g],rnd,w);
+      if(s.bal[g]<=-.75){
+        const want=-s.bal[g]*s.base[g],took=Math.min(s.stock[g],want);
+        s.stock[g]-=took;s.bal[g]+=took/s.base[g];got+=took;wanted+=want;
+      }
     }
-    for(const g in USE)eat(+g,USE[g]*s.k);
     if(s.mil){
       let had=0,asked=0;
       for(const g of MIL_GOODS){const n=s.mil[g],t=Math.min(s.stock[g],n);s.stock[g]-=t;had+=t;asked+=n;}
@@ -954,7 +1174,7 @@ function minute(){
     if(s.cap<=0)continue;
     let avail=1;
     for(const g in s.inputs){const n=s.inputs[g]*s.cap;if(s.stock[g]<n)avail=Math.min(avail,s.stock[g]/n);}
-    let frac=Math.max(FLOOR,avail);
+    let frac=Math.max(+$("floor").value/100,avail);
     if(eventOn(s,"breakdown"))frac=0;
     if(s.out!==null){const room=s.max[s.out]-s.stock[s.out];if(s.cap*frac>room)frac=Math.max(0,room/s.cap);}
     for(const g in s.inputs)s.stock[g]=Math.max(0,s.stock[g]-s.inputs[g]*s.cap*frac);
@@ -1033,7 +1253,7 @@ function dispatch(){
   for(const j of jobs){
     const s=j.s;
     // Most NPC carriers will not run into raiders.
-    if(raided(s)&&rnd()<.92)continue;
+    if(avoid_(s)>0&&rnd()<avoid_(s))continue;
     if(j.small)smallRun(j,low,shortOf);else bulkRun(s,j.g,shortOf(s,j.g));
   }
 }
@@ -1056,7 +1276,7 @@ function smallRun({s,small,fill},low,shortOf){
   const hold=kind.cap[c];
   for(const o of s.near){
     if(!o.hub||o===s||eventOn(o,"closed"))continue;
-    if(raided(o)&&rnd()<.92)continue;
+    if(avoid_(o)>0&&rnd()<avoid_(o))continue;
     const load=[];let room=hold;
     for(const g of order){
       const q=Math.min(room,shortOf(s,g),o.stock[g]-o.keep[g]);
@@ -1092,7 +1312,7 @@ function bulkRun(s,g,short){
         if(worth&&n>=Math.min(short,150)*.25&&n>q){best=c;q=n;}
       });
       if(best<0)break;
-      if(avoid===null)avoid=raided(o)&&rnd()<.92;
+      if(avoid===null)avoid=avoid_(o)>0&&rnd()<avoid_(o);
       if(avoid)break;
       send(o,s,[[g,q]],best);short-=q;o.taken=(o.taken||0)+q;
     }
@@ -1105,13 +1325,15 @@ function send(o,s,load,c,ch){
   let sum=0;
   for(const [g,q] of load){o.stock[g]-=q;s.incoming[g]+=q;sum+=q;}
   o.stock[FUEL]=Math.max(0,o.stock[FUEL]-FUEL_PER_MIN*t*Math.pow(kind.cap[c]/150,.7));
-  const doomed=(raided(o)||raided(s))&&rnd()<.1;
-  ships.push({from:o,to:s,load,c,ch,depart:tick,arrive:tick+t,back:tick+2*t,done:false,doomed});
+  const danger=risk(o,s),doomed=danger>0&&rnd()<danger;
+  ships.push({from:o,to:s,load,c,ch,depart:tick,arrive:tick+t,back:tick+2*t,done:false,doomed,by:doomed?baseAt(o,s):undefined});
   if(ch)ch.out++;else out[c]++;
   stats.trips[c]++;stats.cargo[c]+=sum;stats.fill+=sum/kind.cap[c];
 }
 
+const critical=s=>s.bal.some(b=>b<=-1.75);
 function state(s){
+  if(critical(s))return 2;
   let low=1;
   for(let g=0;g<7;g++)if(s.target[g]>0&&s.out!==g)low=Math.min(low,s.stock[g]/s.target[g]);
   return low<.1?2:low<.5?1:0;
@@ -1137,6 +1359,7 @@ function text(t,x,y,color,pt,bold){
 function draw(){
   ctx.fillStyle="#000";ctx.fillRect(0,0,1000*zoom(),1000*zoom());
   ctx.textAlign="center";ctx.textBaseline="middle";
+  drawBases();
   for(const e of events)if(e.type==="raid"){
     ctx.fillStyle="rgba(255,60,60,.13)";ctx.strokeStyle="rgba(255,90,90,.5)";ctx.lineWidth=1;
     ctx.beginPath();ctx.arc(px(e.s.vx),px(e.s.vy),e.r*76,0,7);ctx.fill();ctx.stroke();
@@ -1191,6 +1414,7 @@ function draw(){
       ctx.fillStyle="#3fd0ff";ctx.beginPath();ctx.arc(x,y,2+m.c,0,7);ctx.fill();
     }
   }
+  drawBaseMarks();
   drawFollowed(now);
   if(stress&&["region","pirate","flood"].includes(stress.type)){
     ctx.strokeStyle="#ff3df0";ctx.lineWidth=2;ctx.beginPath();
@@ -1198,7 +1422,7 @@ function draw(){
   }
   for(const e of events){
     const x=px(e.s.vx),y=px(e.s.vy)-22;
-    text(EVENT_TAG[e.type]+(e.type==="surge"?" "+TAG[e.good]:""),x,y,e.type==="raid"?"#ff8080":"#ffd27a",11,true);
+    text(e.type==="raid"&&piracy()?"BANDITS":EVENT_TAG[e.type]+(e.type==="surge"?" "+TAG[e.good]:""),x,y,e.type==="raid"?"#ff8080":"#ffd27a",11,true);
   }
   panels();
 }
@@ -1228,8 +1452,19 @@ function drawFollowed(now){
 
 function describe(e){
   const where=NAMES[e.s.t]+" #"+e.s.id,left=" ("+Math.ceil((e.until-tick)/60)+" h left)";
-  return (e.type==="raid"?"Raiders near "+where:e.type==="breakdown"?"Breakdown at "+where:
+  return (e.type==="raid"?(piracy()?"Bandits near ":"Raiders near ")+where:e.type==="breakdown"?"Breakdown at "+where:
     e.type==="surge"?GOODS[e.good]+" demand surge at "+where:where+" closed")+left;
+}
+// Share of industrial capacity actually usable: the scarcest input at each producer.
+function output(){
+  let can=0,full=0;
+  for(const s of st){
+    if(!(s.cap>0)||s.out===null)continue;
+    let avail=1;
+    for(const g in s.inputs){const n=s.inputs[g]*s.cap;if(s.stock[g]<n)avail=Math.min(avail,s.stock[g]/n);}
+    can+=s.cap*Math.max(+$("floor").value/100,avail);full+=s.cap;
+  }
+  return can/Math.max(1e-9,full);
 }
 function panels(){
   const reds=st.filter(s=>state(s)===2).length,greens=st.filter(s=>state(s)===0).length;
@@ -1260,16 +1495,19 @@ function panels(){
     (emergency?"\nEMERGENCY YARDS WORKING":"");
   $("geo").textContent=geoText+"\n"+lonely.size+" cut-off systems with "+cut.length+" colonies:\n  "+
     [1,2,3,4,5].map(l=>"L"+l+": "+cut.filter(s=>s.level===l).length).join("  ");
+  basePanel();
   $("events").textContent=events.length?events.map(describe).join("\n"):"None.";
   $("stats").textContent=
     "Game time           "+Math.floor(tick/60)+" h "+(tick%60)+" min\n"+
     "Colony needs met    "+Math.round(met*100)+"%\n"+
     "Comfortably supplied "+greens+" of "+st.length+" stations\n"+
     "Nearly out of something "+reds+" of "+st.length+"\n"+
+    "Colonies critically short "+st.filter(critical).length+"\n"+
+    "Industry running at   "+Math.round(100*output())+"%\n"+
     kind.cap.map((hold,c)=>(kind.cap.length>1?["Small ","Medium","Large "][c]:"Ships ")+
       " (hold "+Math.round(hold)+")  "+Math.round(have[c])+" ships, "+out[c]+" in flight\n").join("")+
     (charterOn?"Chartered freighters "+Math.round(total(charters.map(c=>c.have)))+" on "+charters.length+" routes, "+total(charters.map(c=>c.out))+" in flight\n":"")+
-    "Lost to raiders     "+lost;
+    "Lost to attacks     "+lost;
   cc.fillStyle="#000";cc.fillRect(0,0,360,90);
   const cy=v=>88-Math.max(0,(v-.4)/.6)*86;
   [1,.9,.7,.5].forEach(v=>{cc.fillStyle="#24343a";cc.fillRect(0,cy(v),360,1);cc.fillText(v*100+"%",332,cy(v)+9);});
@@ -1283,7 +1521,7 @@ function hover(){
   if(!best){$("info").textContent="Point at a station.";return;}
   const causes=events.filter(e=>e.s===best||(e.type==="raid"&&dist(e.s,best)<=e.r)).map(describe);
   const out=lacking(best);
-  $("info").textContent=NAMES[best.t]+" #"+best.id+"  (level "+best.level+")"+(lonely.has(best.si)?"  no Jump Bridge":"")+"\n"+
+  $("info").textContent=NAMES[best.t]+" #"+best.id+"  (level "+best.level+")"+(lonely.has(best.si)?"  no Jump Bridge":"")+"\nWorld class "+best.world+", authority "+authority(best).toFixed(1)+"\n"+
     GOODS.map((n,g)=>best.target[g]<=0&&best.out!==g?null:
       n.padEnd(16)+(best.out===g?"makes it, stock "+Math.round(best.stock[g]):
         String(Math.round(100*best.stock[g]/best.target[g])).padStart(3)+"% of wanted")+"  @ "+Math.round(price(best,g))+" cr").filter(x=>x).join("\n")+
@@ -1331,12 +1569,17 @@ $("unfollow").onclick=()=>{followed=-1;draw();};
 $("show").onchange=()=>draw();
 $("stressGo").onclick=()=>{startStress($("stress").value,+$("players").value);draw();};
 $("stressStop").onclick=()=>{stress=null;draw();};
+$("pgo").onclick=()=>{if(piracy())startHelp();draw();};
+$("pstop").onclick=()=>{help=null;helpNote="";draw();};
+$("spawn").onclick=()=>{if(piracy())spawnFreeport();draw();};
+$("pirates").onchange=()=>{events=events.filter(e=>e.type!=="raid");help=null;draw();};
+$("lever").onchange=()=>draw();
 $("wreck").onclick=()=>{have=have.map(n=>n*.4);charters.forEach(c=>c.have*=.4);tradeAt=-1;draw();};
-$("sizes").onchange=$("econ").onchange=$("charter").onchange=fresh;
+$("sizes").onchange=$("spare").onchange=$("floor").onchange=$("econ").onchange=$("charter").onchange=fresh;
 $("hold").onchange=()=>{tradeAt=-1;draw();};
 $("lanes").onchange=()=>draw();
 document.querySelectorAll("[data-ev]").forEach(b=>b.onclick=()=>{startEvent(b.dataset.ev);draw();});
-$("key").innerHTML="Square: station (green supplied, amber low, red nearly out; white frame = Hub; large gold frame = Unity, a Hub, Shipyard and Military station at the centre). "+
+$("key").innerHTML="Orange diamond: pirate base (PH Haven, FP Freeport) with its strength; red blob: its zone, darker and thicker when tipped. Square: station (green supplied, amber low, red nearly out; white frame = Hub; large gold frame = Unity, a Hub, Shipyard and Military station at the centre). "+
   "Letters in a square: station type ("+Object.keys(STATION_TAG).map(k=>STATION_TAG[k]+" "+NAMES[k]).join(", ")+"). Numbers: colony level. Grey specks: empty ships returning. Mx: mixed load. Ringed letters: independent merchants carrying cargo; blue dots: merchants flying empty. Bigger letters mean bigger ships. Cargo letters: "+
   GOODS.map((n,i)=>'<span style="color:'+COL[i]+'"><b>'+TAG[i]+"</b> "+n+"</span>").join(", ");
 fresh();
