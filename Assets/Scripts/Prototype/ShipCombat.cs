@@ -49,6 +49,7 @@ namespace UniCom.Prototype
             if(n.CombatHull<=0){
                 if(playerAttributed&&worldTraffic!=null&&worldTraffic.ReportPlayerDestruction(n,ship.position,out var witness))
                     Log(ShipLog.Category.Warning,witness.Authority+" "+witness.Definition.displayName+" reported ship destruction. Wanted status updated.");
+                worldTraffic?.CargoShipDestroyed(n);
                 CreateShipWreck(n);ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);
             }
         }

@@ -382,5 +382,49 @@ namespace UniCom.Prototype.Tests
             economy.DestroyFleet(1);
             Assert.AreEqual(0, economy.Runs().Count);
         }
+
+        [Test]
+        public void ARobbedCarrierLosesOnlyItsCargoAndADestroyedOneIsGone()
+        {
+            var economy = new EconomySimulation(8, SmallGalaxy());
+            economy.AdvanceTo(6 * 3600);
+            var run = economy.Runs().Find(r => r.Loaded);
+            var goods = economy.CargoOf(run.Id);
+            int good = System.Array.FindIndex(goods, amount => amount > 0);
+            long ships = economy.FleetCount(run.Type), lost = economy.ShipsLost[(int)run.Type];
+
+            // Robbed: the goods are gone, the ship and its sailing carry on.
+            Assert.AreEqual(goods[good], economy.TakeCargo(run.Id, good, 1e9), 1e-9);
+            Assert.AreEqual(0, economy.CargoOf(run.Id)[good], 1e-9);
+            Assert.AreEqual(ships, economy.FleetCount(run.Type));
+            Assert.IsNotNull(economy.CargoOf(run.Id));
+
+            // Held up: it arrives later, and not before the time of the hold-up.
+            double shift = economy.Delay(run.Id, 500, 6 * 3600);
+            Assert.GreaterOrEqual(shift, 500 - 1e-9);
+            var late = economy.Runs().Find(r => r.Id == run.Id);
+            Assert.AreEqual(run.ArriveAt + shift, late.ArriveAt, 1e-6);
+
+            // Destroyed: the carrier and its sailings are gone.
+            Assert.IsTrue(economy.LoseSailing(run.Id));
+            Assert.AreEqual(ships - 1, economy.FleetCount(run.Type));
+            Assert.AreEqual(lost + 1, economy.ShipsLost[(int)run.Type]);
+            Assert.IsFalse(economy.Runs().Exists(r => r.CarrierId == run.CarrierId));
+            Assert.IsFalse(economy.LoseSailing(run.Id));
+        }
+
+        [Test]
+        public void CarriersAreRobbedMoreOftenThanTheyAreLost()
+        {
+            var economy = new EconomySimulation(8, SmallGalaxy());
+            economy.AdvanceTo(200 * 3600);
+            long robbed = economy.Hijacked[0] + economy.Hijacked[1] + economy.Hijacked[2];
+            long lost = economy.ShipsLost[0] + economy.ShipsLost[1] + economy.ShipsLost[2];
+            Assert.Greater(robbed, lost);
+
+            var restored = new EconomySimulation(8, SmallGalaxy());
+            Assert.IsTrue(restored.Restore(economy.Capture()));
+            CollectionAssert.AreEqual(economy.Hijacked, restored.Hijacked);
+        }
     }
 }

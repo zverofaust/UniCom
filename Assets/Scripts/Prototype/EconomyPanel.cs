@@ -160,13 +160,13 @@ namespace UniCom.Prototype
 
         private void AppendCarrierReport(StringBuilder text,EconomySimulation current)
         {
-            text.Append("\nCARGO SHIPS (now | target | busy | built | built free by Unity | lost)\n");
+            text.Append("\nCARGO SHIPS (now | target | busy | built | built free by Unity | lost | robbed)\n");
             for(int t=0;t<3;t++)
             {
                 var type=(EconomyCarrier)t;
                 text.Append(CarrierNames[t]).Append(": ").Append(current.FleetCount(type)).Append(" | ").Append(current.FleetTarget[t])
                     .Append(" | ").Append(current.FleetBusy(type)).Append(" | ").Append(current.ShipsBuilt[t])
-                    .Append(" | ").Append(current.EmergencyBuilt[t]).Append(" | ").Append(current.ShipsLost[t]).Append('\n');
+                    .Append(" | ").Append(current.EmergencyBuilt[t]).Append(" | ").Append(current.ShipsLost[t]).Append(" | ").Append(current.Hijacked[t]).Append('\n');
             }
             text.Append("Trips made: ").Append(current.Trips).Append(" | on the way now: ").Append(current.ShipsInFlight)
                 .Append(" | sent last cycle: ").Append(current.DispatchedLastCycle.ToString("N0")).Append(" m³")

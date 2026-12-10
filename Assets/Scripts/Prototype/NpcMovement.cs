@@ -8,7 +8,7 @@ namespace UniCom.Prototype
     public sealed partial class WorldTraffic
     {
         private const float MinimumDriveLeg = 1000f;
-        private const float FinalApproach = 500f;
+        private const float FinalApproach = 300f;
         private const float DriveExitBraking = 700f;
 
         // Phase one uses prevalidated straight local corridors. No global path search
@@ -74,7 +74,7 @@ namespace UniCom.Prototype
             float clear=length;
             foreach(var body in galaxy.Bodies)
             {
-                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station || body.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind==GalaxyChunkPrototype.BodyKind.Wormhole)continue;
+                if(body.Kind==GalaxyChunkPrototype.BodyKind.Station || body.Kind==GalaxyChunkPrototype.BodyKind.Wormhole)continue;
                 Vector3 relative=body.Position-npc.Position;
                 float projection=Vector3.Dot(relative,dir), radius=galaxy.DrivePlanningWellRadius(body);
                 float perpendicular=(relative-dir*projection).sqrMagnitude;
@@ -112,8 +112,7 @@ namespace UniCom.Prototype
             Vector3 dir = ab / length;
             foreach (var body in galaxy.Bodies)
             {
-                if (body.Kind == GalaxyChunkPrototype.BodyKind.Station ||
-                    (body.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge || body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)) continue;
+                if (body.Kind == GalaxyChunkPrototype.BodyKind.Station || body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole) continue;
                 Vector3 relative = body.Position - npc.A;
                 float projection = Vector3.Dot(relative, dir);
                 float radius = galaxy.DrivePlanningWellRadius(body);
@@ -300,7 +299,7 @@ namespace UniCom.Prototype
             float accel = Mathf.Max(1f, npc.Definition.forwardThrust / npc.Definition.CurrentMass*npc.PropulsionFactor);
             float cruise = Mathf.Max(1f, npc.Definition.maxSpeed * npc.PropulsionFactor);
             float driveSpeed = Mathf.Max(cruise, npc.Definition.rdInSystemSpeed*npc.DriveFactor);
-            float exitDistance = FinalApproach + Mathf.Max(0f,
+            float exitDistance = ApproachRange(npc) + Mathf.Max(0f,
                 (driveSpeed * driveSpeed - cruise * cruise) / (2f * DriveExitBraking)) + driveSpeed * dt;
             float clearDistance = SegmentDriveClearance(npc,goal);
             float wellExitDistance = Mathf.Max(0f,
@@ -383,6 +382,16 @@ namespace UniCom.Prototype
             return true;
         }
 
+        // How far short of its goal a ship leaves the drive for the approach. Gravity wells are not
+        // counted in it: bound for a Jump Bridge, a ship stays in drive up to the edge of the
+        // bridge's well. Journeys end 40 SU out.
+        private static float ApproachRange(Npc npc)
+        {
+            var arrival = npc.Returning ? npc.Home : npc.Destination;
+            return arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.JumpBridge ?
+                GalaxyChunkPrototype.JumpBridgeWellRadius - 40f : FinalApproach;
+        }
+
         // A ship has reached the end of its path: it docks, holds, jumps or leaves. Used by ships
         // flown physically and by ships kept as data (NpcDataForm.cs).
         private void FinishPath(Npc npc)
@@ -404,19 +413,22 @@ namespace UniCom.Prototype
                 // tracked system.
                 if (npc.EventExitBridge==null && bridgePairs.TryGetValue(arrival, out var receiving) &&
                     (IsPersistent(npc) || npc.Run != null || IsOrdinary(npc) && npc.Role!=Role.Hauler && IsSystemTracked(receiving.SystemIndex)))
-                {
-                    npc.ReceivingBridge = receiving;
-                    npc.State = State.Jumping;
-                    npc.Wait = 2.5f;
-                    if (npc.Visual != null) UnityEngine.Object.Destroy(npc.Visual.gameObject);
-                    npc.Visual = null;
-                }
+                    EnterBridge(npc, receiving);
                 else npc.Retired = true;
                 return;
             }
             npc.State = arrival != null && arrival.Kind == GalaxyChunkPrototype.BodyKind.Station ?
                 State.Docked : State.Holding;
             npc.Wait = 5f + (float)random.NextDouble() * 15f;
+        }
+
+        private void EnterBridge(Npc npc, GalaxyChunkPrototype.Body receiving)
+        {
+            npc.ReceivingBridge = receiving;
+            npc.State = State.Jumping;
+            npc.Wait = (float)TrafficDirector.BridgeCrossing;
+            if (npc.Visual != null) UnityEngine.Object.Destroy(npc.Visual.gameObject);
+            npc.Visual = null;
         }
 
         private void CompleteNpcJump(Npc npc)

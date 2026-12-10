@@ -45,7 +45,18 @@ Owner decisions (2026-12-09), replacing the first 6b build (data beyond sensor r
 
 **What exists.** A shipment records origin, destination, arrival time, goods and its carrier. Trip time comes from `StationAllocation`'s estimate: 350 SU/s within a system; between systems the quicker of a direct flight and a chain of bridges. It records no departure time and no route, and a carrier's return trip is empty time with nothing moving.
 
-Status: 6c-1 IMPLEMENTED; owner tested and passed 2026-12-09. 6c-2 IMPLEMENTED; owner tested and passed 2026-12-10. 6c-3 not built.
+Status: 6c-1 IMPLEMENTED; owner tested and passed 2026-12-09. 6c-2 IMPLEMENTED; owner tested and passed 2026-12-10. 6c-3 IMPLEMENTED; owner tested and passed 2026-12-10.
+
+**6c-3 as built** (owner, 2026-12-10)
+- **Cargo and ship are separate.** Goods taken from a surrendered ship leave the shipment (the destination goes short) and the carrier stays in service. Only destroying a ship loses the carrier, with everything it was to carry.
+- A destroyed cargo ship's wreck holds its cargo. Salvage takes as much as fits, marked stolen (unless from a Pirate); the hull is then salvaged as any wreck.
+- Interdicted, stunned, towed, surrendered and abandoned ships' goods wait for them.
+- **Late ships (owner chose, replacing the "schedule is final" part of decision 3):** a loaded ship flown near the player that is behind schedule is not delivered until it arrives.
+- Crime rules are the ordinary ones; nothing new was added. NPC pirates do not hunt cargo ships.
+- **Background hijackings (owner, 2026-12-10):** 3% of each carrier type per hour lose a load on the way and stay in service, beside the 1% per hour lost outright. Applied as the load arrives, so the destination goes short. Counted in the Economy Report.
+- **No gate waits (owner, 2026-12-10):** waits at bridges were tried and removed. Flown and data ships alike are slowed by the bridge's gravity well, which is the only delay besides the 2.5 s crossing.
+- **Jump Bridge gravity well (owner, 2026-12-10):** 250 SU round every bridge, for the player and all ships, the same restriction as a planet's well: no R-Drive spooling or travel inside it. The autopilot and NPC ships stay in drive until the well's edge when bound for a bridge.
+- **Drive safety margin (owner, 2026-12-10):** ships leave the R-Drive 300 SU short of their goal (was 500), for the player's autopilot and NPCs. Gravity wells are not added to it: a well is entered no farther than its edge. In the setting, the bridge's stabilised wormhole causes it.
 
 **6c-2 as built** (`CargoTraffic.cs`)
 - A ship is made for a freighter or transport sailing that is under way and passes through a tracked system or within 100,000 SU. Merchants stay records.

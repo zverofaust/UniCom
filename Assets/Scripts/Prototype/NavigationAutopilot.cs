@@ -8,7 +8,7 @@ namespace UniCom.Prototype
     internal static class FlightRoute
     {
         private static bool Solid(GalaxyChunkPrototype.Body b)=>GalaxyChunkPrototype.IsFlightObstacle(b.Kind);
-        private static bool Well(GalaxyChunkPrototype.Body b)=>b.Kind==GalaxyChunkPrototype.BodyKind.Star||GalaxyChunkPrototype.IsOffsetPlanet(b.Kind);
+        private static bool Well(GalaxyChunkPrototype.Body b)=>b.Kind==GalaxyChunkPrototype.BodyKind.Star||b.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge||GalaxyChunkPrototype.IsOffsetPlanet(b.Kind);
         private static float DistanceToSegment(Vector3 p,Vector3 a,Vector3 b){
             Vector3 d=b-a;return Vector3.Distance(p,a+d*Mathf.Clamp01(Vector3.Dot(p-a,d)/Mathf.Max(.001f,d.sqrMagnitude)));
         }
@@ -190,12 +190,28 @@ namespace UniCom.Prototype
                 FtlEngageAngle && Mathf.Abs(angularVelocity) < 2f;
         }
 
+        // The autopilot comes out of the drive this far short of its goal. Gravity wells are not
+        // counted in it: bound for something inside its own well, the ship stays in drive until
+        // braking will bring it to sublight at the well's edge.
+        private const float DriveSafetyMargin = 300f;
+        private float DriveBraking(float speed) => Mathf.Max(0f, speed * speed - maxSpeed * maxSpeed) /
+            (2f * RelativisticExitDeceleration) + speed * Time.fixedDeltaTime;
+        private float ApproachRange
+        {
+            get
+            {
+                float depth = autopilotDestination == null ? 0f :
+                    GalaxyChunkPrototype.GravityWellRadius(autopilotDestination) -
+                    Vector3.Distance(NavigationGoal, autopilotDestination.Position);
+                return Mathf.Max(12f, depth > 0f ? depth : DriveSafetyMargin) + DriveBraking(velocity.magnitude);
+            }
+        }
         private bool DestinationOutsideInnerRing()
         {
             if (!HasNavigationTarget) return false;
             // Inner ring is one third of the selected sensor tier.
             return !autopilotFinalApproach &&
-                Vector3.Distance(ship.position, NavigationGoal) > 500f;
+                Vector3.Distance(ship.position, NavigationGoal) > ApproachRange;
         }
 
         private void UpdateAutopilotInputs(float dt)
@@ -203,7 +219,7 @@ namespace UniCom.Prototype
             if (!autopilotActive || !HasNavigationTarget) return;
             // Transition to sublight for final approach; do not re-spool.
             if (!autopilotFinalApproach &&
-                Vector3.Distance(ship.position, NavigationGoal) <= 500f)
+                Vector3.Distance(ship.position, NavigationGoal) <= ApproachRange)
             {
                 autopilotFinalApproach = true;
                 autoSpeedDeparturePending = false;
@@ -348,13 +364,16 @@ namespace UniCom.Prototype
             Vector3 goal=navigationRoute[Mathf.Min(routeWaypointIndex,navigationRoute.Count-1)];
             float speed=Mathf.Max(maxSpeed,velocity.magnitude);
             float clearance=FlightRoute.WellClearance(galaxy,ship.position,goal);
-            float reserve=Mathf.Max(500f,speed*speed/(2f*RelativisticExitDeceleration)+speed*Time.fixedDeltaTime+40f);
+            // A well ahead needs only braking room; the margin short of the goal is separate.
+            float length=Vector3.Distance(ship.position,goal);
+            bool wellAhead=clearance<length-.01f;
             if(starting){
                 float spool=Mathf.Max(0f,(activeShipDefinition!=null?activeShipDefinition.rdSpoolTime:3.75f)*SpoolFactor());
                 float targetSpeed=(activeShipDefinition!=null?activeShipDefinition.rdInSystemSpeed:350f)*PowerFactor(3)*TowSpeedFactor;
-                reserve=Mathf.Max(reserve,500f+maxSpeed*spool+targetSpeed*targetSpeed/(2f*RelativisticExitDeceleration)+100f);
+                float needed=maxSpeed*spool+targetSpeed*targetSpeed/(2f*RelativisticExitDeceleration)+100f;
+                return wellAhead?clearance>needed:length>needed+DriveSafetyMargin;
             }
-            return clearance>reserve;
+            return !wellAhead||clearance>DriveBraking(speed)+5f;
         }
         private void RebuildNavigationRoute(){
             if(!autopilotActive||!HasNavigationTarget)return;
@@ -363,7 +382,7 @@ namespace UniCom.Prototype
             if(navigationRoute.Count>0&&routeWaypointIndex<navigationRoute.Count&&
                 Vector3.Distance(navigationRoute[navigationRoute.Count-1],goal)<5f&&
                 RouteSegmentClear(start,navigationRoute[routeWaypointIndex],autopilotDestination))return;
-            bool drive=systemPower[3]>=2&&Vector3.Distance(start,goal)>500f;
+            bool drive=systemPower[3]>=2&&Vector3.Distance(start,goal)>DriveSafetyMargin;
             if(galaxy.ContainingProtostar(start)!=null&&galaxy.ContainingProtostar(goal)==null)
                 autoSpeedDeparturePending=drive;
             var route=FlightRoute.Plan(galaxy,start,goal,5f,drive);

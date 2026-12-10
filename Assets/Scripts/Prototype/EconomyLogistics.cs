@@ -53,6 +53,7 @@ namespace UniCom.Prototype
         private static readonly double[] FleetShare = { .65, .25, .10 };
 
         private const double PeaceYardDuty = .4, ReserveYardActivity = .25, YardFullBelow = .95;
+        private const double HijackPerCycle = .03 / 6;
         private const double LossPerCycle = .01 / 6, EmergencyLevel = .8, EmergencyPerCycle = .02 / 6;
         private const double HubCycles = 3, LegsFactor = 1.5, FleetSpare = 1.75, FleetBusyShare = .6;
         private const double LoadSeconds = 60, FreighterLeast = 500, MinimumLoad = 25;
@@ -72,6 +73,8 @@ namespace UniCom.Prototype
         public readonly long[] ShipsBuilt = new long[3], EmergencyBuilt = new long[3], ShipsLost = new long[3];
         public readonly double[] Delivered = new double[Goods], UnservedLastCycle = new double[Goods];
         public double GoodsLost, FuelBurned, DispatchedLastCycle;
+        // Loads taken from carriers that stayed in service, by carrier type.
+        public readonly long[] Hijacked = new long[3];
         public long Trips;
 
         public int FleetCount(EconomyCarrier type) => fleet[(int)type].Count;
@@ -143,6 +146,7 @@ namespace UniCom.Prototype
         {
             currentTime = now;
             returns.RemoveAll(run => run.ArriveAt <= now);
+            Hijack(now);
             for (int i = 0; i < shipments.Count; i++)
             {
                 var shipment = shipments[i];
@@ -166,6 +170,44 @@ namespace UniCom.Prototype
                 }
                 shipments.RemoveAt(i);
                 i--;
+            }
+        }
+
+        // Carriers robbed on the way: 3% of each fleet an hour loses a load and keeps flying, three
+        // times as often as a ship is lost outright. The goods fail to arrive.
+        private void Hijack(double now)
+        {
+            for (int t = 0; t < 3; t++)
+            {
+                ulong state = unchecked((ulong)(uint)seed * 0x9E3779B97F4A7C15UL
+                    ^ (ulong)Cycles * 0xD1B54A32D192ED03UL ^ (ulong)(t + 1) * 0x2545F4914F6CDD1DUL);
+                var arriving = new List<EconomyShipment>();
+                foreach (var shipment in shipments)
+                {
+                    if (shipment.ArriveAt > now || (int)shipment.Ship.Type != t)
+                        continue;
+                    foreach (double amount in shipment.Quantity)
+                        if (amount > 0)
+                        {
+                            arriving.Add(shipment);
+                            break;
+                        }
+                }
+                int count = (int)Math.Floor(fleet[t].Count * HijackPerCycle + Next(ref state));
+                for (; count > 0 && arriving.Count > 0; count--)
+                {
+                    int pick = (int)(Next(ref state) * arriving.Count);
+                    var robbed = arriving[pick];
+                    arriving.RemoveAt(pick);
+                    var to = Colonies[robbed.To];
+                    for (int slot = 0; slot < 3 * Goods; slot++)
+                    {
+                        to.Inbound[slot] = Math.Max(0, to.Inbound[slot] - robbed.Quantity[slot]);
+                        GoodsLost += robbed.Quantity[slot];
+                        robbed.Quantity[slot] = 0;
+                    }
+                    Hijacked[t]++;
+                }
             }
         }
 
@@ -307,6 +349,109 @@ namespace UniCom.Prototype
                 return goods;
             }
             return null;
+        }
+
+        // Goods and ships are lost separately: a robbed carrier loses its load and stays in
+        // service; a destroyed one is gone along with everything it was to carry (step 6c-3).
+
+        // Goods taken off a loaded sailing. Returns how much was really there.
+        public double TakeCargo(int runId, int good, double amount)
+        {
+            double taken = 0;
+            foreach (var shipment in shipments)
+            {
+                if (shipment.Id != runId) continue;
+                var to = Colonies[shipment.To];
+                for (int purpose = 0; purpose < 3; purpose++)
+                {
+                    int slot = purpose * Goods + good;
+                    double part = Math.Min(shipment.Quantity[slot], amount - taken);
+                    if (part <= 0) continue;
+                    shipment.Quantity[slot] -= part;
+                    to.Inbound[slot] = Math.Max(0, to.Inbound[slot] - part);
+                    taken += part;
+                }
+            }
+            if (taken > 0)
+            {
+                GoodsLost += taken;
+                Revision++;
+            }
+            return taken;
+        }
+
+        // The carrier of this sailing is destroyed. False if the sailing is already over.
+        public bool LoseSailing(int runId)
+        {
+            int carrier = CarrierOf(runId);
+            for (int t = 0; carrier > 0 && t < 3; t++)
+                for (int n = 0; n < fleet[t].Count; n++)
+                {
+                    if (fleet[t][n].Id != carrier) continue;
+                    Lose(t, n);
+                    Revision++;
+                    return true;
+                }
+            return false;
+        }
+
+        // A sailing that is held up arrives later by this many seconds, and at least DelayMargin
+        // from now, so its goods wait for it. The carrier's later sailings move with it. Returns
+        // how far the arrival moved.
+        public const double DelayMargin = 30;
+        public double Delay(int runId, double seconds, double now)
+        {
+            int carrier = CarrierOf(runId);
+            if (carrier == 0) return 0;
+            double arrive = 0;
+            foreach (var shipment in shipments)
+                if (shipment.Id == runId) arrive = shipment.ArriveAt;
+            foreach (var run in returns)
+                if (run.Id == runId) arrive = run.ArriveAt;
+            double shift = Math.Max(arrive + seconds, now + DelayMargin) - arrive;
+            if (shift <= 0) return 0;
+            EconomyShip ship = null;
+            foreach (var shipment in shipments)
+            {
+                if (shipment.Ship.Id != carrier) continue;
+                ship = shipment.Ship;
+                if (shipment.Id == runId)
+                    shipment.ArriveAt += shift;
+                else if (shipment.DepartAt > arrive)
+                {
+                    shipment.DepartAt += shift;
+                    shipment.ArriveAt += shift;
+                }
+            }
+            for (int i = 0; i < returns.Count; i++)
+            {
+                var run = returns[i];
+                if (run.CarrierId != carrier) continue;
+                if (run.Id == runId)
+                    run.ArriveAt += shift;
+                else if (run.DepartAt > arrive)
+                {
+                    run.DepartAt += shift;
+                    run.ArriveAt += shift;
+                }
+                returns[i] = run;
+            }
+            for (int t = 0; t < 3; t++)
+                foreach (var owned in fleet[t])
+                    if (owned.Id == carrier) ship = owned;
+            if (ship != null) ship.FreeAt += shift;
+            Revision++;
+            return shift;
+        }
+
+        // 0 if there is no such sailing.
+        private int CarrierOf(int runId)
+        {
+            foreach (var shipment in shipments)
+                if (shipment.Id == runId) return shipment.Ship.Id;
+            foreach (var run in returns)
+                if (run.Id == runId) return run.CarrierId;
+            return 0;
         }
 
         // Developer test: this share of the cargo fleet is lost, with whatever it carries.

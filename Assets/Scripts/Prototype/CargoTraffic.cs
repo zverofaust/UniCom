@@ -33,6 +33,9 @@ namespace UniCom.Prototype
         {
             public int RunId;
             public List<CargoHop> Hops;
+            public bool Loaded;
+            // When the whole sailing is due.
+            public double Ends;
             public int Hop;
             // Removed only because it was too far away: it is made again if it comes back in reach.
             public bool Dropped;
@@ -76,6 +79,7 @@ namespace UniCom.Prototype
             if (feed == null || feed.Economy == null) return;
             if (feed.Economy != cargoEconomy) { cargoEconomy = feed.Economy; cargoShips.Clear(); cargoRoutes.Clear(); }
             cargoNow = feed.Now;
+            HoldUpSailings();
 
             cargoPresent.Clear();
             foreach (var run in feed.Economy.Runs())
@@ -88,6 +92,13 @@ namespace UniCom.Prototype
                 var made = CreateCargoShip(feed, run);
                 if (made != null) cargoShips[run.Id] = made;
             }
+            // A ship still about after its sailing is over has handed its goods on.
+            foreach (var entry in cargoShips)
+                if (entry.Value.Run.Loaded && !entry.Value.Retired && !cargoPresent.Contains(entry.Key))
+                {
+                    entry.Value.Cargo.Clear();
+                    entry.Value.Run.Loaded = false;
+                }
             // Forget sailings that are over once their ships have gone.
             cargoGone.Clear();
             foreach (var entry in cargoShips)
@@ -97,6 +108,46 @@ namespace UniCom.Prototype
             foreach (var entry in cargoRoutes)
                 if (!cargoPresent.Contains(entry.Key)) cargoGone.Add(entry.Key);
             foreach (int id in cargoGone) cargoRoutes.Remove(id);
+        }
+
+        // Interdicted, stunned, towed, surrendered and abandoned ships' goods wait for them. So does
+        // a loaded ship flown near the player that is running behind its schedule.
+        private void HoldUpSailings()
+        {
+            foreach (var entry in cargoShips)
+            {
+                var npc = entry.Value;
+                if (npc.Retired) continue;
+                bool held = npc.HailRestrained || npc.ModuleTowed || Time.time < npc.ModuleStunnedUntil;
+                bool late = !npc.Data && (npc.State == State.Transit || npc.State == State.Jumping ) &&
+                    npc.Run.Loaded && npc.Run.Ends - cargoNow < EconomySimulation.DelayMargin;
+                if (!held && !late) continue;
+                double shift = cargoEconomy.Delay(entry.Key, held ? CargoSyncSeconds : 0, cargoNow);
+                if (shift <= 0) continue;
+                npc.Run.Ends += shift;
+                for (int i = 0; i < npc.Run.Hops.Count; i++)
+                {
+                    var hop = npc.Run.Hops[i];
+                    hop.Ends += shift;
+                    npc.Run.Hops[i] = hop;
+                }
+                cargoRoutes.Remove(entry.Key);
+            }
+        }
+
+        // Destroying a cargo ship loses its carrier and everything it was to carry.
+        internal void CargoShipDestroyed(Npc npc)
+        {
+            if (npc.Run != null) cargoEconomy?.LoseSailing(npc.Run.RunId);
+        }
+
+        // Goods taken from a cargo ship leave its shipment; the ship itself carries on.
+        internal void CargoTaken(Npc npc, Commodity commodity, int quantity)
+        {
+            // Black Market Goods aboard are never part of a shipment.
+            if (npc.Run == null || commodity == Commodity.BlackMarketGoods) return;
+            int good = commodity == Commodity.Pharmaceuticals ? 6 : (int)commodity;
+            cargoEconomy?.TakeCargo(npc.Run.RunId, good, quantity);
         }
 
         // The flights of a sailing: from port to bridge, bridge to bridge and bridge to port.
@@ -179,7 +230,7 @@ namespace UniCom.Prototype
             var npc = new Npc
             {
                 Definition = definition, Sprite = sprite, Role = Role.Hauler, Home = leg.From,
-                Run = new CargoShip { RunId = run.Id, Hops = hops, Hop = current }
+                Run = new CargoShip { RunId = run.Id, Hops = new List<CargoHop>(hops), Hop = current, Loaded = run.Loaded, Ends = run.ArriveAt }
             };
             if (definition.id == "transport_herakles_unicom")
             {

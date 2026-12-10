@@ -260,7 +260,7 @@ namespace UniCom.Prototype
                 Acceleration = Mathf.Max(1f, d.forwardThrust / mass * npc.PropulsionFactor),
                 Braking = Mathf.Max(1f, d.brakingThrust / mass * npc.PropulsionFactor),
                 CanDrive = npc.DrivePower >= 2 && npc.Destination != null && Vector3.Distance(npc.A, npc.B) >= MinimumDriveLeg,
-                FinalApproach = FinalApproach, DriveExitBraking = DriveExitBraking, DriveAcceleration = 220f
+                FinalApproach = ApproachRange(npc), DriveExitBraking = DriveExitBraking, DriveAcceleration = 220f
             };
             // A cargo ship held as data drives at whatever speed keeps its schedule.
             if (npc.Run != null)

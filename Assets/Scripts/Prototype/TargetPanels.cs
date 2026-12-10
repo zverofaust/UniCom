@@ -450,7 +450,7 @@ namespace UniCom.Prototype
             // Match the navigation controller's final-approach threshold,
             // using the actual arrival point rather than the object's center.
             return body.SystemIndex == ClosestStarIndex(ship.position) &&
-                Vector3.Distance(ship.position, ArrivalPoint(body)) <= 500f ?
+                Vector3.Distance(ship.position, ArrivalPoint(body)) <= DriveSafetyMargin ?
                 "Approach" : "Autopilot";
         }
 

@@ -1226,9 +1226,12 @@ namespace UniCom.Prototype
         // The Sensor overlay uses this same physical boundary.
         public static float GravityWellRadius(Body body)
         {
-            if(body.Kind==BodyKind.Station||body.Kind==BodyKind.JumpBridge||body.Kind==BodyKind.Wormhole)return 0f;
+            // A Jump Bridge's stabilised wormhole stops R-Drives spooling over a wide area.
+            if(body.Kind==BodyKind.JumpBridge)return JumpBridgeWellRadius;
+            if(body.Kind==BodyKind.Station||body.Kind==BodyKind.Wormhole)return 0f;
             return body.Radius*5f;
         }
+        public const float JumpBridgeWellRadius=250f;
         // Interdictor fields, rewritten each frame with the position of the ships projecting them (#78).
         public const float ModuleGravityWellRadius=400f;
         public readonly List<Vector3> InterdictionFields=new List<Vector3>();
@@ -1254,6 +1257,7 @@ namespace UniCom.Prototype
         {
             if(body.Kind==BodyKind.Star&&body.StarType==StellarType.Protostar)
                 return SystemRadius(body.SystemIndex);
+            if(body.Kind==BodyKind.JumpBridge)return JumpBridgeWellRadius;
             return body.Radius*3f+10f;
         }
         public bool IsInGravityWell(Vector3 position)=>ContainingProtostar(position)!=null||IsInPhysicalGravityWell(position);

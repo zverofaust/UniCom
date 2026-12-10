@@ -261,6 +261,9 @@ namespace UniCom.Prototype
             public Vector3 position,velocity;
             public Transform visual;
             public ShipDefinition definition;
+            // What a destroyed cargo ship was carrying, by commodity; null for anything else.
+            public int[] cargo;
+            public bool cargoStolen;
         }
         private readonly List<Recoverable> recoverables=new List<Recoverable>();
         private Recoverable selectedRecoverable, extractionTarget;
@@ -324,6 +327,11 @@ namespace UniCom.Prototype
             if(w==null)return;
             w.definition=n.Definition;w.coastUntil=Time.time+15;w.spin=InitialWreckSpin(n.Definition.visualLength);
             if(n.Visual!=null)w.visual.rotation=n.Visual.rotation;
+            if(n.Run!=null&&n.Cargo.Total>0){
+                w.cargo=new int[CommodityMarket.Names.Length];
+                for(int i=0;i<w.cargo.Length;i++)w.cargo[i]=n.Cargo.Quantity((WorldTraffic.Commodity)i);
+                w.cargoStolen=n.Affiliation!=WorldTraffic.Npc.Allegiance.Pirate;
+            }
             int fires=UnityEngine.Random.Range(1,4);
             for(int i=0;i<fires;i++){
                 var fire=new GameObject("Wreck fire");fire.transform.SetParent(w.visual,false);
@@ -437,6 +445,8 @@ namespace UniCom.Prototype
             extractionCycle=Time.time+5;
             if(UnityEngine.Random.value>Mathf.Min(1,.5f+.05f*extractionAttempts++)){Log(ShipLog.Category.Systems,ModuleName(extractionKind)+" cycle unsuccessful; retrying.");return;}
             var target=extractionTarget;
+            // A wreck's cargo comes out first; the hull is salvaged afterwards, as any wreck.
+            if(target.cargo!=null&&SalvageCargo(target))return;
             int amount=Mathf.Max(1,Mathf.RoundToInt(target.mass*UnityEngine.Random.Range(.08f,.18f)*(target.kind=="wreck"?1f:10f)));
             int commodity=target.kind=="comet"?1:target.kind=="wreck"?2:0;
             int accepted=Mathf.Min(amount,Mathf.Max(0,PlayerCargoCapacity-PlayerCargoUsed));
@@ -447,6 +457,31 @@ namespace UniCom.Prototype
             if(selectedRecoverable==target)selectedRecoverable=null;
             if(towedWreck==target)ReleaseTow("target extracted");
             recoverables.Remove(target);Destroy(target.visual.gameObject);
+        }
+        // Takes what fits of a wreck's cargo. False once there is none left to take.
+        private bool SalvageCargo(Recoverable target)
+        {
+            int free=Mathf.Max(0,PlayerCargoCapacity-PlayerCargoUsed),left=0,total=0;
+            for(int i=0;i<target.cargo.Length;i++)
+            {
+                int taken=Mathf.Min(target.cargo[i],free);
+                if(taken>0)
+                {
+                    var commodity=(WorldTraffic.Commodity)i;
+                    int held=playerCargo.Quantity(commodity);
+                    playerAverageCosts[i]=playerAverageCosts[i]*held/(held+taken);
+                    if(target.cargoStolen)playerCargo.AddStolen(commodity,taken,worldTraffic.SystemAt(target.position),marketTime);
+                    else playerCargo.Add(commodity,taken);
+                    target.cargo[i]-=taken;free-=taken;total+=taken;
+                    Log(ShipLog.Category.Commerce,ModuleName(extractionKind)+": recovered "+taken+" "+CommodityMarket.Names[i]+(target.cargoStolen?" (stolen).":"."));
+                }
+                left+=target.cargo[i];
+            }
+            if(total==0&&left==0)return false;
+            if(total==0)Log(ShipLog.Category.Warning,"Cargo hold full: "+left+" units remain in the wreck.");
+            Log(ShipLog.Category.Systems,ModuleName(extractionKind)+" deactivated.");
+            moduleStates[extractionKind].active=false;extractionTarget=null;
+            return true;
         }
         // A recoverable's kind ("wreck", "asteroid", "comet") is also its map icon.
         private void AddRecoverableContacts(MapIconLayer layer,Vector3 center,float scale,float cx,float cy)

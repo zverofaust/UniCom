@@ -10,13 +10,14 @@ namespace UniCom.Prototype
     // restored economy carries on identically to one that never stopped. See Design/EconomySaving.md.
     public sealed partial class EconomySimulation
     {
-        private const int StateVersion = 4;
+        private const int StateVersion = 5;
 
         public string Capture()
         {
             var text = new StringBuilder(1 << 18);
             Write(text, StateVersion, seed, Colonies.Count, Cycles, currentTime, fuelTurn, Trips);
             WriteAll(text, ShipsBuilt); WriteAll(text, EmergencyBuilt); WriteAll(text, ShipsLost);
+            foreach (long count in Hijacked) text.Append(count).Append(' ');
             WriteAll(text, emergencyOwed); WriteAll(text, Delivered); WriteAll(text, UnservedLastCycle);
             Write(text, GoodsLost, FuelBurned, DispatchedLastCycle);
             WriteAll(text, FleetTarget);
@@ -86,6 +87,7 @@ namespace UniCom.Prototype
                 fuelTurn = read.Int();
                 Trips = read.Long();
                 ReadAll(read, ShipsBuilt); ReadAll(read, EmergencyBuilt); ReadAll(read, ShipsLost);
+                for (int t = 0; t < 3; t++) Hijacked[t] = read.Long();
                 ReadAll(read, emergencyOwed); ReadAll(read, Delivered); ReadAll(read, UnservedLastCycle);
                 GoodsLost = read.Double(); FuelBurned = read.Double(); DispatchedLastCycle = read.Double();
                 for (int t = 0; t < 3; t++)

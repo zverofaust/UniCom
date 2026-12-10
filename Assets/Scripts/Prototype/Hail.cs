@@ -138,6 +138,7 @@ namespace UniCom.Prototype
                 int held=playerCargo.Quantity(commodity);
                 int taken=n.Cargo.Remove(commodity,free);
                 if(taken<=0)continue;
+                worldTraffic.CargoTaken(n,commodity,taken);
                 playerAverageCosts[i]=playerAverageCosts[i]*held/(held+taken);
                 if(n.Affiliation==WorldTraffic.Npc.Allegiance.Pirate)playerCargo.Add(commodity,taken);
                 else playerCargo.AddStolen(commodity,taken,worldTraffic.SystemAt(n.Position),marketTime);
