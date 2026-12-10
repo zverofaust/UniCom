@@ -4,7 +4,7 @@
   "displayName": "Startrotter",
   "hull": 480,
   "shields": 210,
-  "cargoCapacity": 480,
+  "cargoCapacity": 1440,
   "maxSpeed": 49,
   "maxTurnRate": 150,
   "angularAcceleration": 289,

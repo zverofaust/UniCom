@@ -147,7 +147,7 @@ namespace UniCom.Prototype
                     case "cutter": def.cargoCapacity=40;break;
                     case "merchant": def.cargoCapacity=100;break;
                     case "transport": def.cargoCapacity=250;break;
-                    case "freighter": def.cargoCapacity=500;break;
+                    case "freighter": def.cargoCapacity=1500;break;
                     case "corvette": def.cargoCapacity=60;break;
                     case "frigate": def.cargoCapacity=80;break;
                     case "cruiser": def.cargoCapacity=120;break;

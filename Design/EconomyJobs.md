@@ -42,7 +42,7 @@ A Charter is a large procurement job for Freighters, offered only by a **Commerc
 
 ## 4. Freighter hold sizes (decision 4) - no longer needed
 With Charters no longer a player job, Freighter hold sizes do not matter to them; the options below are kept as a record.
-Carriers in the economy have 1,000 m³ holds, but the freighter ships a player can fly hold 310 to 550 m³ ([EconomyCarriers](EconomyCarriers.md)). With those holds a Charter would be limited to 310 to 550 m³.
+Superseded 2026-12-09: the owner tripled the freighter ships' holds to 930 to 1,650 m³. The question as it stood: carriers in the economy have 1,000 m³ holds, but the freighter ships a player can fly hold 310 to 550 m³ ([EconomyCarriers](EconomyCarriers.md)). With those holds a Charter would be limited to 310 to 550 m³.
 - **Option A (recommended):** leave the ships alone in stage 5. Charters are sized to the hold (the cap above becomes the ship's hold, down to the 300 m³ minimum), so a 550 m³ freighter takes charters up to 550. Revisit hold sizes in stage 7 with the progression time goal.
 - **Option B:** raise the player freighters' holds to around 1,000 m³ now. This is a ship-balance change that also affects trading profit, so it is better made in stage 7.
 

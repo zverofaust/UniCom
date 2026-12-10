@@ -13,7 +13,7 @@ Carriers are records, not flying ships. Visible NPC traffic and the player's mar
 | Transport | 250 | Hub to the stations it serves, with mixed loads | 1.5 |
 | Merchant | 100 | Own account: buys surplus, sells into shortage, including cut-off systems | 0.8 |
 
-- Transport and Merchant holds match the game's generic ship classes. The owner raised the Freighter hold to 1,000 (2026-12-09), above the current freighter ships (310 to 550), whose holds will need raising.
+- Transport and Merchant holds match the game's generic ship classes. The owner raised the Freighter hold to 1,000 (2026-12-09), and the same day had the freighter ships' holds tripled to 930 to 1,650.
 - Each station is served by its nearest Hub. Unity is a Hub.
 - A producer within reach of a large order ships directly; otherwise surplus goes to its Hub.
 - A Hub holds up to 6 cycles of its area's demand and knows the orders of the stations it serves. Freighters and transports go where Hubs send them.

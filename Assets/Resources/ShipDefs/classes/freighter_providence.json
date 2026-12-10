@@ -4,7 +4,7 @@
   "displayName": "Providence",
   "hull": 620,
   "shields": 130,
-  "cargoCapacity": 550,
+  "cargoCapacity": 1650,
   "maxSpeed": 41,
   "maxTurnRate": 115,
   "angularAcceleration": 221,
