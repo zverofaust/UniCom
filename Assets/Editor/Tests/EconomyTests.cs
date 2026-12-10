@@ -342,5 +342,39 @@ namespace UniCom.Prototype.Tests
             for (int t = 0; t < 3; t++)
                 Assert.GreaterOrEqual(economy.FleetCount((EconomyCarrier)t), .6 * economy.FleetTarget[t], "Fleet type " + t + " should recover.");
         }
+
+        [Test]
+        public void EverySailingGoesOutLoadedAndComesHomeEmpty()
+        {
+            var economy = new EconomySimulation(8, SmallGalaxy());
+            economy.AdvanceTo(6 * 3600);
+            var runs = economy.Runs();
+            var ids = new HashSet<int>();
+            int loaded = 0;
+            foreach (var run in runs)
+            {
+                Assert.IsTrue(ids.Add(run.Id), "Each sailing has its own number.");
+                Assert.Less(run.DepartAt, run.ArriveAt);
+                Assert.Greater(run.CarrierId, 0);
+                if (!run.Loaded) continue;
+                loaded++;
+                var home = runs.Find(r => !r.Loaded && r.Id == run.Id + 1);
+                Assert.AreEqual(run.CarrierId, home.CarrierId);
+                Assert.AreEqual(run.To, home.From);
+                Assert.AreEqual(run.From, home.To);
+                Assert.Greater(home.DepartAt, run.ArriveAt);
+                Assert.AreEqual(run.ArriveAt - run.DepartAt, home.ArriveAt - home.DepartAt, 1e-6);
+            }
+            Assert.AreEqual(economy.ShipsInFlight, loaded);
+            Assert.Greater(loaded, 0);
+
+            var restored = new EconomySimulation(8, SmallGalaxy());
+            Assert.IsTrue(restored.Restore(economy.Capture()));
+            CollectionAssert.AreEqual(runs, restored.Runs());
+
+            // A lost ship takes its sailings with it, loaded or empty.
+            economy.DestroyFleet(1);
+            Assert.AreEqual(0, economy.Runs().Count);
+        }
     }
 }

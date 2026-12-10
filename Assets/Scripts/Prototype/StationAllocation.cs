@@ -50,6 +50,21 @@ namespace UniCom.Prototype
             return new Travel(stars,bridges,sites).Seconds;
         }
 
+        // One part of a trip: a flight, within a system or direct between two, or a bridge jump.
+        public struct TripLeg
+        {
+            public bool Jump;
+            public int FromSystem, ToSystem;
+            public float Seconds;
+        }
+
+        // How the estimated trip is made: the legs the estimate above chose, adding up to the same
+        // time. For cargo ships shown in space (economy stage 6).
+        public static System.Func<int,int,List<TripLeg>> TripRouter(IReadOnlyList<Vector3> stars,IReadOnlyList<Vector2Int> bridges,IReadOnlyList<Site> sites)
+        {
+            return new Travel(stars,bridges,sites).Route;
+        }
+
         public sealed class Result
         {
             public Archetype[] Types;
@@ -283,8 +298,47 @@ namespace UniCom.Prototype
                 return times[b];
             }
 
+            private readonly Dictionary<int,int[]> cameFrom=new Dictionary<int,int[]>();
+
+            public List<TripLeg> Route(int from,int to)
+            {
+                var legs=new List<TripLeg>();
+                if(from==to)return legs;
+                int a=sites[from].System,b=sites[to].System;
+                float total=Seconds(from,to);
+                // The systems passed through by bridge, from the destination back to the origin.
+                var path=new List<int>();
+                // Where the bridges are joined: the origin, or a star flown to directly first.
+                int start=b;
+                if(a!=b)
+                    for(;cameFrom[a][start]>=0;start=cameFrom[a][start])path.Add(start);
+                if(path.Count==0)
+                {
+                    legs.Add(new TripLeg{FromSystem=a,ToSystem=b,Seconds=total});
+                    return legs;
+                }
+                path.Reverse();
+                // The estimate counts a flight to each bridge; the flight from the last bridge to
+                // the station shares that time, so the total stays the same.
+                float direct=start==a?0f:Vector3.Distance(stars[a],stars[start])/DriveSpeed+DriveSeconds;
+                float flight=(total-direct-path.Count*BridgeSeconds)/(path.Count+1);
+                if(start!=a)legs.Add(new TripLeg{FromSystem=a,ToSystem=start,Seconds=direct});
+                int at=start;
+                foreach(int next in path)
+                {
+                    legs.Add(new TripLeg{FromSystem=at,ToSystem=at,Seconds=flight});
+                    legs.Add(new TripLeg{Jump=true,FromSystem=at,ToSystem=next,Seconds=BridgeSeconds});
+                    at=next;
+                }
+                legs.Add(new TripLeg{FromSystem=at,ToSystem=at,Seconds=flight});
+                return legs;
+            }
+
             private float[] Times(int origin)
             {
+                var previous=new int[stars.Count];
+                for(int i=0;i<previous.Length;i++)previous[i]=-1;
+                cameFrom[origin]=previous;
                 var times=new float[stars.Count];
                 for(int i=0;i<times.Length;i++)
                 {
@@ -303,6 +357,7 @@ namespace UniCom.Prototype
                     {
                         if(onward>=times[next])continue;
                         times[next]=onward;
+                        previous[next]=here;
                         if(!queued[next]){waiting.Enqueue(next);queued[next]=true;}
                     }
                 }

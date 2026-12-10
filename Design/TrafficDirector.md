@@ -1,6 +1,6 @@
 # Traffic director (economy stage 6)
 
-**Owner approved the design (2026-12-09), with two requirements: the director is separate from the economy files, and ships out of sight are not drawn. Step 6a IMPLEMENTED on `living-economy`; owner tested and passed 2026-12-09. 6b IMPLEMENTED; owner tested and passed 2026-12-09. 6c is not started.** Stage 6 of [Economy plan](EconomyPlan.md). It builds on [EconomyCarriers](EconomyCarriers.md) (cargo ships as records) and [EconomyCharters](EconomyCharters.md). All numbers are provisional.
+**Owner approved the design (2026-12-09), with two requirements: the director is separate from the economy files, and ships out of sight are not drawn. Step 6a IMPLEMENTED on `living-economy`; owner tested and passed 2026-12-09. 6b IMPLEMENTED; owner tested and passed 2026-12-09. 6c-1 tested and passed; 6c-2 is not started.** Stage 6 of [Economy plan](EconomyPlan.md). It builds on [EconomyCarriers](EconomyCarriers.md) (cargo ships as records) and [EconomyCharters](EconomyCharters.md). All numbers are provisional.
 
 ## Three parts
 1. **Economy** (the `Economy*.cs` files). Knows what is shipped, where, in which ship type and when it arrives. It offers a read-only list of current shipments and accepts two reports back: arrived, and destroyed. It never spawns, steers or draws anything.
@@ -41,6 +41,25 @@ Owner decisions (2026-12-09), replacing the first 6b build (data beyond sensor r
 - The Economy Report shows a live line: ships drawn, flown, tracked, and systems tracked.
 - Developer check: Devtools, Traffic Map shows civilians (grey) and cargo ships (yellow) within 100,000 SU, light for the full flight model and dark for the simple one (`TrafficMapPanel.cs`).
 - Code: `NpcDataForm.cs` (part of the WorldTraffic class); ranges and straight-line flight in `TrafficDirector.cs`; the arrival step in `NpcMovement.cs` is `FinishPath`. All figures are provisional.
+## 6c plan (APPROVED by the owner 2026-12-09)
+
+**What exists.** A shipment records origin, destination, arrival time, goods and its carrier. Trip time comes from `StationAllocation`'s estimate: 350 SU/s within a system; between systems the quicker of a direct flight and a chain of bridges. It records no departure time and no route, and a carrier's return trip is empty time with nothing moving.
+
+Status: 6c-1 IMPLEMENTED; owner tested and passed 2026-12-09. 6c-2 and 6c-3 not built.
+
+**Steps**
+- **6c-1, schedules (nothing visible changes).** Each shipment gets an identity, a departure time and a route: the flights and bridge crossings the estimate chose, with the time of each. The return trip is recorded the same way. Identities and times are saved; the route is worked out again from the galaxy when needed (`StationAllocation.TripRouter`). Older saves are not converted. Tested without Unity.
+- **6c-2, real ships.** The director makes freighters and transports from shipments passing through tracked systems, positioned by the clock. Random freighters and transports stop spawning. Each carrier keeps the same hull and carries its real goods.
+- **6c-3, consequences.** Destroying a ship loses its shipment and carrier; salvage is stolen; the normal crime rules apply (decisions below).
+
+**Decided (owner, 2026-12-09)**
+1. Empty return trips are shown as ships.
+2. Direct flights between stars are allowed, so cargo ships can be in interstellar space.
+3. Goods on a delayed ship (interdicted, stunned, towed) wait for it. Otherwise the schedule is final unless it is destroyed.
+4. Freighter holds are tripled: Hanuman 930, Startrotter 1,440, Providence 1,650 (class default 1,500). The Hanuman stays: a 1,000 m3 load shown on it only limits salvage to 930.
+5. A shipment carrying military supplies to Unity, and its empty return, is shown as a UniCom Herakles. Every other shipment uses a civilian hull, including ordinary Hub restocking at Unity. The Herakles leaves random traffic. It is an appearance only: no separate government fleet is counted. Attacking one is an offence against the authorities.
+**Risk.** There will be far fewer cargo ships than now: roughly 150 freighters and transports serve a 250-system galaxy, so only a few are near the player at once. Check the numbers with the Traffic Map after 6c-2; if too empty, fleet size or merchants as ships can be revisited.
+
 ## Later: arriving from far away (raised by the owner 2026-12-09, PROPOSED, not designed)
 TransWarp jumps and wormholes move the player instantly beyond the simulated area. Idea: an animated transition that hides a loading step, in which the arrival area is tracked, ships are promoted from data to flown to drawn, and only then is the view revealed. Bridge jumps could use the same step.
 

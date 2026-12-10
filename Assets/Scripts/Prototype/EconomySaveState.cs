@@ -10,7 +10,7 @@ namespace UniCom.Prototype
     // restored economy carries on identically to one that never stopped. See Design/EconomySaving.md.
     public sealed partial class EconomySimulation
     {
-        private const int StateVersion = 2;
+        private const int StateVersion = 3;
 
         public string Capture()
         {
@@ -41,6 +41,7 @@ namespace UniCom.Prototype
                 for (int n = 0; n < fleet[t].Count; n++)
                 {
                     owner[fleet[t][n]] = t * 1000000 + n;
+                    Write(text, fleet[t][n].Id);
                     Write(text, fleet[t][n].FreeAt);
                 }
             }
@@ -49,7 +50,15 @@ namespace UniCom.Prototype
             {
                 int place = owner[shipment.Ship];
                 Write(text, shipment.From, shipment.To, shipment.ArriveAt, place);
+                Write(text, shipment.Id);
+                Write(text, shipment.DepartAt);
                 WriteAll(text, shipment.Quantity);
+            }
+            Write(text, nextCarrierId, nextRunId, returns.Count);
+            foreach (var run in returns)
+            {
+                Write(text, run.Id, run.CarrierId, (int)run.Type, run.From, run.To);
+                Write(text, run.DepartAt, run.ArriveAt);
             }
             Write(text, flows.Count);
             foreach (var flow in flows.Values)
@@ -100,7 +109,7 @@ namespace UniCom.Prototype
                     fleet[t].Clear();
                     int count = read.Int();
                     for (int n = 0; n < count; n++)
-                        fleet[t].Add(new EconomyShip { Type = (EconomyCarrier)t, FreeAt = read.Double() });
+                        fleet[t].Add(new EconomyShip { Type = (EconomyCarrier)t, Id = read.Int(), FreeAt = read.Double() });
                 }
                 shipments.Clear();
                 int flying = read.Int();
@@ -110,9 +119,21 @@ namespace UniCom.Prototype
                     int place = read.Int();
                     var ship = fleet[place / 1000000][place % 1000000];
                     shipment.Ship = ship;
+                    shipment.Id = read.Int();
+                    shipment.DepartAt = read.Double();
                     ReadAll(read, shipment.Quantity);
                     shipments.Add(shipment);
                 }
+                nextCarrierId = read.Int();
+                nextRunId = read.Int();
+                returns.Clear();
+                int homing = read.Int();
+                for (int n = 0; n < homing; n++)
+                    returns.Add(new EconomyRun
+                    {
+                        Id = read.Int(), CarrierId = read.Int(), Type = (EconomyCarrier)read.Int(),
+                        From = read.Int(), To = read.Int(), DepartAt = read.Double(), ArriveAt = read.Double()
+                    });
                 flows.Clear();
                 int running = read.Int();
                 for (int n = 0; n < running; n++)

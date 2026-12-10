@@ -13,15 +13,30 @@ namespace UniCom.Prototype
     {
         public EconomyCarrier Type;
         public double FreeAt;
+        // Stays with the ship for its whole life, so it can always be shown as the same one.
+        public int Id;
     }
 
     public sealed class EconomyShipment
     {
         public int From, To;
         public double ArriveAt;
+        // This sailing's number, and when it left after loading.
+        public int Id;
+        public double DepartAt;
         // By purpose (0 industry inputs, 1 colony, 2 Hub stock) then good.
         public readonly double[] Quantity = new double[3 * EconomySimulation.Goods];
         internal EconomyShip Ship;
+    }
+
+    // One leg of a cargo ship's work, for showing it as a real ship: loaded on the way out, empty
+    // on the way back. Times are economy seconds. See Design/TrafficDirector.md.
+    public struct EconomyRun
+    {
+        public int Id, CarrierId, From, To;
+        public EconomyCarrier Type;
+        public double DepartAt, ArriveAt;
+        public bool Loaded;
     }
 
     // The carriers, shipbuilding and Hubs of the living economy. See Design/EconomyCarriers.md.
@@ -45,6 +60,9 @@ namespace UniCom.Prototype
         private double currentTime;
         private readonly List<EconomyShip>[] fleet = { new List<EconomyShip>(), new List<EconomyShip>(), new List<EconomyShip>() };
         private readonly List<EconomyShipment> shipments = new List<EconomyShipment>();
+        // Empty trips home, which carry nothing and change nothing.
+        private readonly List<EconomyRun> returns = new List<EconomyRun>();
+        private int nextCarrierId, nextRunId;
         private readonly double[] hubTarget = new double[Goods];
         private readonly double[] emergencyOwed = new double[3];
 
@@ -97,7 +115,7 @@ namespace UniCom.Prototype
             {
                 FleetTarget[t] = Math.Max(1, (int)Math.Ceiling(hold * FleetShare[t] / CarrierHold[t]));
                 for (int n = 0; n < FleetTarget[t]; n++)
-                    fleet[t].Add(new EconomyShip { Type = (EconomyCarrier)t });
+                    fleet[t].Add(new EconomyShip { Type = (EconomyCarrier)t, Id = ++nextCarrierId });
                 carrierFuel += FleetTarget[t] * CarrierFuelPerMinute[t] * (CycleSeconds / 60) * FleetBusyShare;
             }
         }
@@ -122,6 +140,7 @@ namespace UniCom.Prototype
         private void Deliver(double now)
         {
             currentTime = now;
+            returns.RemoveAll(run => run.ArriveAt <= now);
             for (int i = 0; i < shipments.Count; i++)
             {
                 var shipment = shipments[i];
@@ -195,7 +214,7 @@ namespace UniCom.Prototype
                 if (yard.BuildProgress < cost)
                     return;
                 yard.BuildProgress -= cost;
-                fleet[yard.Building].Add(new EconomyShip { Type = (EconomyCarrier)yard.Building, FreeAt = currentTime });
+                fleet[yard.Building].Add(new EconomyShip { Type = (EconomyCarrier)yard.Building, FreeAt = currentTime, Id = ++nextCarrierId });
                 ShipsBuilt[yard.Building]++;
                 yard.Building = -1;
             }
@@ -222,7 +241,7 @@ namespace UniCom.Prototype
                 emergencyOwed[t] += FleetTarget[t] * EmergencyPerCycle;
                 while (emergencyOwed[t] >= 1 && fleet[t].Count < level)
                 {
-                    fleet[t].Add(new EconomyShip { Type = (EconomyCarrier)t, FreeAt = now + CycleSeconds });
+                    fleet[t].Add(new EconomyShip { Type = (EconomyCarrier)t, FreeAt = now + CycleSeconds, Id = ++nextCarrierId });
                     EmergencyBuilt[t]++;
                     emergencyOwed[t] -= 1;
                 }
@@ -234,6 +253,7 @@ namespace UniCom.Prototype
             var ship = fleet[type][index];
             fleet[type].RemoveAt(index);
             ShipsLost[type]++;
+            returns.RemoveAll(run => run.CarrierId == ship.Id);
             // A ship may be on more than one trip at once, so every shipment it carries is lost.
             for (int n = shipments.Count - 1; n >= 0; n--)
             {
@@ -249,6 +269,20 @@ namespace UniCom.Prototype
                 shipments.RemoveAt(n);
             }
         }
+        // Every sailing under way or about to leave: loaded ones out, empty ones home.
+        public List<EconomyRun> Runs()
+        {
+            var runs = new List<EconomyRun>(shipments.Count + returns.Count);
+            foreach (var shipment in shipments)
+                runs.Add(new EconomyRun
+                {
+                    Id = shipment.Id, CarrierId = shipment.Ship.Id, Type = shipment.Ship.Type, From = shipment.From,
+                    To = shipment.To, DepartAt = shipment.DepartAt, ArriveAt = shipment.ArriveAt, Loaded = true
+                });
+            runs.AddRange(returns);
+            return runs;
+        }
+
         // Developer test: this share of the cargo fleet is lost, with whatever it carries.
         public void DestroyFleet(double share)
         {
@@ -543,7 +577,14 @@ namespace UniCom.Prototype
             double start = Math.Max(now, ship.FreeAt);
             shipment.ArriveAt = start + seconds * slow + LoadSeconds;
             ship.FreeAt = start + 2 * seconds * slow + 2 * LoadSeconds;
+            shipment.Id = ++nextRunId;
+            shipment.DepartAt = start + LoadSeconds;
             shipments.Add(shipment);
+            returns.Add(new EconomyRun
+            {
+                Id = ++nextRunId, CarrierId = ship.Id, Type = ship.Type, From = order.To, To = order.From,
+                DepartAt = shipment.ArriveAt + LoadSeconds, ArriveAt = ship.FreeAt
+            });
             Trips++;
             DispatchedLastCycle += loaded;
         }
