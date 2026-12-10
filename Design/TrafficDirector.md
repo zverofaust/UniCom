@@ -80,7 +80,7 @@ Status: 6c-1 IMPLEMENTED; owner tested and passed 2026-12-09. 6c-2 IMPLEMENTED; 
 5. A shipment carrying military supplies to Unity, and its empty return, is shown as a UniCom Herakles. Every other shipment uses a civilian hull, including ordinary Hub restocking at Unity. The Herakles leaves random traffic. It is an appearance only: no separate government fleet is counted. Attacking one is an offence against the authorities.
 **Risk.** There will be far fewer cargo ships than now: roughly 150 freighters and transports serve a 250-system galaxy, so only a few are near the player at once. Check the numbers with the Traffic Map after 6c-2; if too empty, fleet size or merchants as ships can be revisited.
 
-**Traffic Map (owner, 2026-12-10):** linked Jump Bridges are joined by dashed cyan lines, stations show as larger cyan squares, and the player's square is always drawn on top.
+**Traffic Map (owner, 2026-12-10):** linked Jump Bridges are joined by dashed cyan lines, stations show as larger cyan squares, and the player's square is always drawn on top. UniCom ships of every kind (patrols, fleets, government haulers) are shown in a darker shade of their Sensor Map blue wherever they currently exist; this changes the map only.
 
 ## Later: arriving from far away (raised by the owner 2026-12-09, PROPOSED, not designed)
 TransWarp jumps and wormholes move the player instantly beyond the simulated area. Idea: an animated transition that hides a loading step, in which the arrival area is tracked, ships are promoted from data to flown to drawn, and only then is the view revealed. Bridge jumps could use the same step.

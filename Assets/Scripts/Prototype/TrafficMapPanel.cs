@@ -23,13 +23,15 @@ namespace UniCom.Prototype
             DrawOpaqueDockingBackground(panel);
             GUI.Box(panel, "TRAFFIC MAP");
             var small = new GUIStyle(GUI.skin.label) { fontSize = 11 };
-            var map = new Rect(panel.x + 8f, panel.y + 26f, panel.width - 16f, panel.height - 106f);
+            var map = new Rect(panel.x + 8f, panel.y + 26f, panel.width - 16f, panel.height - 124f);
             GUI.Box(map, GUIContent.none);
             Event e = Event.current;
             if (e.type == EventType.ScrollWheel && map.Contains(e.mousePosition))
                 trafficMapZoom = Mathf.Clamp(trafficMapZoom * Mathf.Pow(1.12f, -e.delta.y), 1f, 20f);
 
-            int fullCivil = 0, simpleCivil = 0, fullCargo = 0, simpleCargo = 0;
+            int fullCivil = 0, simpleCivil = 0, fullCargo = 0, simpleCargo = 0, fullUniCom = 0, simpleUniCom = 0;
+            // The Sensor Map blue, darkened to stand apart from the cyan of bridges and stations.
+            Color uniCom = MapIconLibrary.Colour("unicom") * new Color(.65f, .65f, .75f, 1f);
             if (worldTraffic != null && galaxy != null && ship != null)
             {
                 // At zoom 1 the map reaches the tracked range from the player, in the middle.
@@ -72,15 +74,19 @@ namespace UniCom.Prototype
                 }
                 foreach (var npc in worldTraffic.AllTraffic)
                 {
-                    // Civilians and cargo ships only: not patrols, fleets or event ships.
-                    if (!WorldTraffic.IsOrdinary(npc) || npc.State == WorldTraffic.State.Jumping) continue;
+                    // Civilians, cargo ships and every UniCom ship (patrols, fleets and government
+                    // haulers included). Other event and test ships are left off.
+                    bool government = npc.Affiliation == WorldTraffic.Npc.Allegiance.UniCom;
+                    if (!government && !WorldTraffic.IsOrdinary(npc) || npc.Retired ||
+                        npc.State == WorldTraffic.State.Jumping) continue;
                     bool cargo = npc.Role == WorldTraffic.Role.Hauler;
-                    if (cargo) { if (npc.Data) simpleCargo++; else fullCargo++; }
+                    if (government) { if (npc.Data) simpleUniCom++; else fullUniCom++; }
+                    else if (cargo) { if (npc.Data) simpleCargo++; else fullCargo++; }
                     else { if (npc.Data) simpleCivil++; else fullCivil++; }
                     if (e.type != EventType.Repaint) continue;
                     Vector3 p = (npc.Position - centre) * scale;
                     if (Mathf.Abs(p.x) > cx || Mathf.Abs(p.z) > cy) continue;
-                    DrawRadarLine(new Rect(cx + p.x - 2f, cy - p.z - 2f, 4f, 4f), TrafficMapColour(cargo, npc.Data));
+                    DrawRadarLine(new Rect(cx + p.x - 2f, cy - p.z - 2f, 4f, 4f), government ? uniCom : TrafficMapColour(cargo, npc.Data));
                 }
                 // The player is drawn last, on a dark edge, so nothing hides it.
                 if (e.type == EventType.Repaint)
@@ -101,7 +107,10 @@ namespace UniCom.Prototype
             Key(panel.x + 10f + half, y, false, true, "Civilian, simple: " + simpleCivil);
             Key(panel.x + 10f, y + 18f, true, false, "Cargo, full flight: " + fullCargo);
             Key(panel.x + 10f + half, y + 18f, true, true, "Cargo, simple: " + simpleCargo);
-            GUI.Label(new Rect(panel.x + 10f, y + 36f, panel.width - 20f, 18f),
+            DrawRadarLine(new Rect(panel.x + 10f, y + 42f, 8f, 8f), uniCom);
+            GUI.Label(new Rect(panel.x + 24f, y + 36f, panel.width - 34f, 18f),
+                "UniCom: " + fullUniCom + " full flight, " + simpleUniCom + " simple", small);
+            GUI.Label(new Rect(panel.x + 10f, y + 54f, panel.width - 20f, 18f),
                 "Green: you. Cyan: stations (large), bridges and links. Rings: ranges. Scroll: zoom.", small);
             if (GUI.Button(new Rect(panel.x + 10f, panel.yMax - 24f, panel.width - 20f, 20f), "Close")) trafficMapVisible = false;
             if ((e.isMouse || e.type == EventType.ScrollWheel) && panel.Contains(e.mousePosition)) e.Use();
