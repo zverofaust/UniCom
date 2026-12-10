@@ -36,7 +36,7 @@
     { "id": "lifepod",       "image": "default",       "size": 12, "priority": 50, "color": "neutral", "rotates": true, "outline": true },
 
     { "id": "station",       "image": "Station",       "size": 14, "priority": 80, "color": "neutral", "outline": true },
-    { "id": "gate",          "image": "gate",          "size": 14, "priority": 25, "color": "neutral", "outline": true },
+    { "id": "gate",          "image": "gate",          "size": 14, "priority": 25, "clickPriority": 80, "color": "neutral", "outline": true },
     { "id": "wormhole",      "image": "Wormhole",      "size": 14, "priority": 20, "color": "plain" },
 
     { "id": "wreck",         "image": "wreck",         "size": 11, "priority": 35, "color": "wreck",    "outline": true },

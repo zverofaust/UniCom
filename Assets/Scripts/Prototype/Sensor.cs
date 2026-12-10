@@ -428,7 +428,7 @@ namespace UniCom.Prototype
                 float dist = Vector2.Distance(p, local);
                 float hitRadius = Mathf.Max(5f, MapBodySize(body,scale)*.5f);
                 if (dist > hitRadius) continue;
-                int priority = MapIconLibrary.Get(BodyIconId(body)).priority;
+                int priority = MapIconLibrary.Get(BodyIconId(body)).ClickPriority;
                 if (priority < bestPriority || (priority == bestPriority && dist >= best)) continue;
                 nearest = body;
                 best = dist;

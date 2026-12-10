@@ -26,6 +26,9 @@ namespace UniCom.Prototype
             public bool scalesWithBody;
             // Higher is drawn on top, and wins a click where icons overlap.
             public int priority;
+            // Set only where winning a click differs from being drawn on top (#89).
+            public int clickPriority;
+            public int ClickPriority => clickPriority > 0 ? clickPriority : priority;
             // A colour name from the list in the file, or a #RRGGBB value.
             public string color;
             public bool rotates;
