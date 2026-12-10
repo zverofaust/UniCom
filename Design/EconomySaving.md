@@ -35,7 +35,7 @@ Today it runs only while the report is open. From this stage, it steps one cycle
 - A test: save the economy part-way, restore it into a fresh economy, run both on, and require them to be identical (every stock, every ship, every counter).
 - The Economy Report's numbers must be unchanged by Quit and Continue.
 
-Stage 5 added claims and the Charter flows to the saved text (state version 2).
+Stage 5 added claims and the Charter flows to the saved text (state version 2). The posted market board of [EconomyMarket](EconomyMarket.md) is saved too (state version 6, 2026-12-10).
 
 ## What the owner would check
 - Open the report, note some figures and the hours shown, press Fast-forward 10 hours, note them again, then Quit and Continue: the report must show the same figures, including ships on the way.

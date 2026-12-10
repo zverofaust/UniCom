@@ -10,7 +10,7 @@ namespace UniCom.Prototype
     // restored economy carries on identically to one that never stopped. See Design/EconomySaving.md.
     public sealed partial class EconomySimulation
     {
-        private const int StateVersion = 5;
+        private const int StateVersion = 6;
 
         public string Capture()
         {
@@ -32,6 +32,11 @@ namespace UniCom.Prototype
                 WriteAll(text, colony.Inbound);
                 WriteAll(text, colony.Claim);
                 Write(text, colony.Building, colony.BuildProgress);
+                foreach (var posted in colony.Board)
+                {
+                    Write(text, posted.Side, posted.Quantity, (int)posted.Role, posted.LastSide, posted.Idle);
+                    Number(text, posted.Level);
+                }
             }
 
             // Each shipment names its ship by type and place in that fleet, in order.
@@ -104,6 +109,12 @@ namespace UniCom.Prototype
                     ReadAll(read, colony.Inbound);
                     ReadAll(read, colony.Claim);
                     colony.Building = read.Int(); colony.BuildProgress = read.Double();
+                    for (int g = 0; g < Goods; g++)
+                        colony.Board[g] = new Posting
+                        {
+                            Side = read.Int(), Quantity = read.Int(), Role = (MarketRole)read.Int(),
+                            LastSide = read.Int(), Idle = read.Int(), Level = read.Double()
+                        };
                 }
 
                 for (int t = 0; t < 3; t++)

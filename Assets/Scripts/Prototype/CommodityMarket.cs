@@ -100,20 +100,14 @@ namespace UniCom.Prototype
             market.Advance(marketTime);return market;
         }
         private int EffectiveCommodityPrice(CommodityMarket.Order order)=>freeStuff?0:order.Price;
-        // What a trade of this many units costs or pays. An order read from the economy is priced
-        // at the midpoint of the trade.
-        private long CommodityTotal(CommodityMarket.Order order,int quantity)=>freeStuff?0:(long)quantity*order.PriceFor(quantity);
+        private long CommodityTotal(CommodityMarket.Order order,int quantity)=>freeStuff?0:(long)quantity*order.Price;
         private int MaxTransaction(CommodityMarket.Order order)
         {
             if(order==null)return 0;
             if(order.StationSells)
             {
-                int most=Mathf.Max(0,Mathf.Min(order.Quantity,Mathf.Min(PlayerCargoCapacity-PlayerCargoUsed,
+                return Mathf.Max(0,Mathf.Min(order.Quantity,Mathf.Min(PlayerCargoCapacity-PlayerCargoUsed,
                     (freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,AvailablePurchaseCredits/order.Price)))));
-                // The price rises as the stock is bought, so the whole trade may cost more than the first unit.
-                for(int tries=0;tries<40&&!freeStuff&&most>0&&CommodityTotal(order,most)>AvailablePurchaseCredits;tries++)
-                    most=(int)Math.Max(0,Math.Min(most-1,AvailablePurchaseCredits/Math.Max(1,order.PriceFor(most))));
-                return most;
             }
             return Mathf.Min(order.Quantity,Mathf.Min(playerCargo.Saleable(order.Commodity,dockedStation.SystemIndex,marketTime),(freeStuff?int.MaxValue:(int)Math.Min(int.MaxValue,(long.MaxValue-playerCredits)/order.Price))));
         }

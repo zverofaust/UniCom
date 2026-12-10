@@ -41,7 +41,8 @@ namespace UniCom.Prototype
             // Set while the order is read from the living economy (stage 4).
             internal EconomyLink Live;
             internal int Good;
-            internal EconomySimulation.MarketRole Role;
+            // The posted price as a multiple of the reference price.
+            internal double Level;
             // Recovery is counted from a fixed moment rather than added up between queries, so
             // that asking often and asking seldom give the same stock.
             internal double RecoveryStart;
@@ -50,23 +51,17 @@ namespace UniCom.Prototype
             {
                 get
                 {
-                    if(Live!=null)return LivePrice(0);
+                    if(Live!=null)return Mathf.Max(1,Mathf.RoundToInt(Values[(int)Commodity]*(float)Level));
                     float remaining=(float)Quantity/Mathf.Max(1,Capacity);
                     return Mathf.Max(1,Mathf.RoundToInt(BasePrice*(StationSells?1f+.5f*(1f-remaining):1f-.5f*(1f-remaining))));
                 }
             }
-            private int LivePrice(double units)=>
-                Mathf.Max(1,Mathf.RoundToInt(Values[(int)Commodity]*(float)Live.Sim.Factor(Live.Colony,Good,Role,units)));
-            // The price per unit for a trade of this many units. For an order read from the
-            // economy it is the price half way through the trade, so a big trade is not priced
-            // as if the stock did not move.
-            public int PriceFor(int units)=>Live!=null?LivePrice(units*.5):Price;
             // Stock bought, sold or stolen. The market must already be advanced to this time.
             public void Take(int units,double now)
             {
                 if(Live!=null)
                 {
-                    Live.Sim.ApplyTrade(Live.Colony,Good,Role,units);
+                    Live.Sim.Trade(Live.Colony,Good,units);
                     Live.Changed();
                     return;
                 }
@@ -342,7 +337,7 @@ namespace UniCom.Prototype
                     order=new Order{Commodity=commodity,StationSells=quote.StationSells,Expiry=double.MaxValue};
                     Orders.Add(order);
                 }
-                order.Live=link;order.Good=good;order.Role=quote.Role;
+                order.Live=link;order.Good=good;order.Level=quote.Level;
                 order.Quantity=quote.Quantity;order.Capacity=quote.Quantity;
             }
         }
@@ -414,14 +409,14 @@ namespace UniCom.Prototype
             SyncFromEconomy();
         }
 
-        // The price of one unit if this many are delivered, priced at the middle of the delivery.
+        // The price of one unit delivered: the station's posted buying price.
         internal int NeedPrice(Commodity commodity,int units)
         {
             if(link==null)return Values[(int)commodity];
             int good=EconomyGoodOf(commodity);
             EconomySimulation.MarketQuote quote=link.Sim.Quote(link.Colony,good);
             if(quote.StationSells||quote.Quantity<=0)return Values[(int)commodity];
-            return Mathf.Max(1,Mathf.RoundToInt(Values[(int)commodity]*(float)link.Sim.Factor(link.Colony,good,quote.Role,units*.5)));
+            return Mathf.Max(1,Mathf.RoundToInt(Values[(int)commodity]*(float)quote.Level));
         }
     }
 }

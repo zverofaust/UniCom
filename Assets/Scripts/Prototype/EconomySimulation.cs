@@ -40,6 +40,8 @@ namespace UniCom.Prototype
         // Commercial Hubs, and Unity, keep stock for the stations around them.
         public bool IsHub;
         public readonly double[] HubStock = new double[EconomySimulation.Goods];
+        // The station's posted market orders, one for each good.
+        internal readonly EconomySimulation.Posting[] Board = new EconomySimulation.Posting[EconomySimulation.Goods];
         // Position in the colony list, set by the economy.
         public int Index;
         // Goods on their way here, by purpose (0 industry inputs, 1 colony, 2 Hub stock) then good.
@@ -195,6 +197,7 @@ namespace UniCom.Prototype
             foreach (var colony in colonies)
                 Stock(colony);
             StockHubs();
+            PostMarket();
         }
 
         // Full output per cycle for each size point of this industry.
@@ -284,6 +287,7 @@ namespace UniCom.Prototype
                 Shipbuilding(now);
                 Dispatch(now);
                 UpdateCharters();
+                PostMarket();
             }
         }
 

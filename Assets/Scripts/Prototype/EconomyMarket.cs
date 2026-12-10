@@ -14,79 +14,134 @@ namespace UniCom.Prototype
             public bool StationSells;
             public int Quantity;
             public MarketRole Role;
+            // The posted price as a multiple of the reference price.
+            public double Level;
         }
 
-        // Orders smaller than this are not shown.
+        // What one station has posted for one good, until the next market tick.
+        internal struct Posting
+        {
+            // 1 the station sells, -1 it buys, 0 neither.
+            public int Side, Quantity;
+            public MarketRole Role;
+            public double Level;
+            // The side it was last on, and the ticks since it posted an order.
+            public int LastSide, Idle;
+        }
+
+        // Orders smaller than this are not posted.
         public const double MinimumOrder = 10;
         // A producer keeps this many cycles of its output; a Hub sells this share of its stock.
         private const double ProducerReserve = .5, HubSellShare = .9;
-        // An industry buys up to this many cycles of its needs; a colony up to this far over zero.
-        private const double InputLimit = 8, ShortageOver = 1;
+
+        // A station sells only what it holds above this share of its comfortable stock, and buys
+        // only to bring itself up to the lower share, so a purchase never makes it buy back.
+        private const double SellAbove = .7, BuyBelow = .6;
+        // Ticks with no order before a station may change from selling to buying or back (1 hour).
+        private const int SwitchTicks = 6;
+
+        // Each station has one price level for a good, set by everything it holds of it. It sells
+        // at that level and buys at a share of it, so it pays less than it charges.
+        private const double PriceTop = 1.4, PriceSlope = .4, LeastLevel = .6, MostLevel = 1.8, BuyShare = .9;
+        // The comfortable stock, in cycles: a producer's output, an industry's inputs and a
+        // colony's own use. A colony's balance is counted from this many cycles below zero.
+        private const double OutputComfort = 4, InputComfort = 6, ColonyComfort = 2;
+        // Below these a buy order is urgent (see Urgent).
+        private const double UrgentInputCycles = 4, UrgentHubShare = .5;
 
         // Bumped by every change a trade makes, so saved text is made again.
         public long Revision;
 
-        // What the colony's station sells, or else buys, of one good, from the real stock.
+        // The order the colony's station has posted for one good. Trading only lowers what is
+        // left of it; the price and the side change only at a market tick.
         public MarketQuote Quote(EconomyColony colony, int good)
         {
-            double sells = SellAmount(colony, good, out MarketRole sellRole);
-            double buys = BuyAmount(colony, good, out MarketRole buyRole);
-            if (sellRole != MarketRole.None && sells >= buys)
-                return new MarketQuote { StationSells = true, Quantity = (int)Math.Floor(sells), Role = sellRole };
-            if (buyRole != MarketRole.None)
-                return new MarketQuote { StationSells = false, Quantity = (int)Math.Floor(buys), Role = buyRole };
-            return default;
+            Posting posted = colony.Board[good];
+            if (posted.Side == 0 || posted.Quantity <= 0)
+                return default;
+            return new MarketQuote { StationSells = posted.Side > 0, Quantity = posted.Quantity, Role = posted.Role, Level = posted.Level };
         }
 
-        private double SellAmount(EconomyColony colony, int good, out MarketRole role)
+        // The market tick: every station reviews its stock and posts new orders and prices.
+        public void PostMarket()
         {
-            double amount;
-            if (Produces(colony.Industry) && (int)Product(colony.Industry) == good)
-            {
-                amount = colony.OutputStock - ProducerReserve * FullOutput(colony);
-                if (amount >= MinimumOrder) { role = MarketRole.Producer; return amount; }
-            }
-            if (colony.IsHub)
-            {
-                amount = HubSellShare * colony.HubStock[good];
-                if (amount >= MinimumOrder) { role = MarketRole.HubSell; return amount; }
-            }
-            if (colony.Balance[good] >= OrderBalance)
-            {
-                amount = (colony.Balance[good] - .25) * colony.BaseUse((EconomyGood)good);
-                if (amount >= MinimumOrder) { role = MarketRole.Surplus; return amount; }
-            }
-            role = MarketRole.None;
-            return 0;
+            foreach (var colony in Colonies)
+                for (int g = 0; g < Goods; g++)
+                    Post(colony, g);
+            Revision++;
         }
 
-        private double BuyAmount(EconomyColony colony, int good, out MarketRole role)
+        private void Post(EconomyColony colony, int good)
         {
-            double amount;
+            Supply(colony, good, out double held, out double comfort);
+            double output = SpareOutput(colony, good), hub = SpareHub(colony, good), surplus = SpareSurplus(colony, good);
+            double sells = Math.Min(output + hub + surplus, held - SellAbove * comfort);
+            double buys = BuyBelow * comfort - held;
+            int side = sells >= MinimumOrder ? 1 : buys >= MinimumOrder ? -1 : 0;
+
+            Posting posted = colony.Board[good];
+            if (side != 0 && posted.LastSide != 0 && side != posted.LastSide && posted.Idle < SwitchTicks)
+                side = 0;
+            if (side == 0)
+            {
+                posted.Side = posted.Quantity = 0;
+                posted.Role = MarketRole.None;
+                posted.Level = 0;
+                posted.Idle++;
+            }
+            else
+            {
+                posted.Side = posted.LastSide = side;
+                posted.Idle = 0;
+                posted.Quantity = (int)Math.Floor(side > 0 ? sells : buys);
+                posted.Role = side > 0 ? SellRole(output, hub, surplus) : BuyRole(colony, good);
+                posted.Level = Level(held / comfort) * (side > 0 ? 1 : BuyShare);
+            }
+            colony.Board[good] = posted;
+        }
+
+        private double SpareOutput(EconomyColony colony, int good) =>
+            Produces(colony.Industry) && (int)Product(colony.Industry) == good
+                ? Math.Max(0, colony.OutputStock - ProducerReserve * FullOutput(colony)) : 0;
+
+        private static double SpareHub(EconomyColony colony, int good) => colony.IsHub ? HubSellShare * colony.HubStock[good] : 0;
+
+        private static double SpareSurplus(EconomyColony colony, int good) =>
+            Math.Max(0, colony.Balance[good] - .25) * colony.BaseUse((EconomyGood)good);
+
+        // The stock most of a sale comes from.
+        private static MarketRole SellRole(double output, double hub, double surplus) =>
+            output >= hub && output >= surplus ? MarketRole.Producer : hub >= surplus ? MarketRole.HubSell : MarketRole.Surplus;
+
+        // What each stock lacks of what it would like.
+        private double InputGap(EconomyColony colony, int good)
+        {
             double need = colony.Industry == EconomyIndustry.None ? 0 : FullNeed(colony, good);
-            if (need > 0)
-            {
-                amount = InputLimit * need - colony.InputStock[good];
-                if (amount >= MinimumOrder) { role = MarketRole.Industry; return amount; }
-            }
-            if (colony.IsHub)
-            {
-                amount = hubTarget[good] - colony.HubStock[good];
-                if (amount >= MinimumOrder) { role = MarketRole.HubBuy; return amount; }
-            }
+            return Math.Max(0, InputComfort * need - colony.InputStock[good]);
+        }
+
+        private double HubGap(EconomyColony colony, int good) => colony.IsHub ? Math.Max(0, hubTarget[good] - colony.HubStock[good]) : 0;
+
+        private static double ColonyGap(EconomyColony colony, int good) =>
+            Math.Max(0, -colony.Balance[good]) * colony.BaseUse((EconomyGood)good);
+
+        // Why the station buys, for jobs: an urgent stock first, otherwise the one lacking most.
+        private MarketRole BuyRole(EconomyColony colony, int good)
+        {
+            double need = colony.Industry == EconomyIndustry.None ? 0 : FullNeed(colony, good);
+            if (need > 0 && colony.InputStock[good] < UrgentInputCycles * need)
+                return MarketRole.Industry;
             if (colony.Balance[good] <= -OrderBalance)
-            {
-                amount = (-colony.Balance[good] + ShortageOver) * colony.BaseUse((EconomyGood)good);
-                if (amount >= MinimumOrder) { role = MarketRole.Shortage; return amount; }
-            }
-            role = MarketRole.None;
-            return 0;
+                return MarketRole.Shortage;
+            if (colony.IsHub && colony.HubStock[good] < UrgentHubShare * hubTarget[good])
+                return MarketRole.HubBuy;
+            double input = InputGap(colony, good), hub = HubGap(colony, good), own = ColonyGap(colony, good);
+            return input > 0 && input >= hub && input >= own ? MarketRole.Industry
+                : hub > 0 && hub >= own ? MarketRole.HubBuy : MarketRole.Shortage;
         }
 
         // A buy order is urgent (stage 5, see Design/EconomyJobs.md) when a colony is in shortage,
         // an industry holds under 4 cycles of an input, or a Hub holds under half its target.
-        private const double UrgentInputCycles = 4, UrgentHubShare = .5;
-
         public bool Urgent(EconomyColony colony, int good, MarketQuote quote, out string text)
         {
             text = "";
@@ -95,8 +150,8 @@ namespace UniCom.Prototype
             switch (quote.Role)
             {
                 case MarketRole.Shortage:
-                    text = "short " + (-colony.Balance[good]).ToString("0.0") + " cycles";
-                    return true;
+                    text = "short " + Math.Max(0, -colony.Balance[good]).ToString("0.0") + " cycles";
+                    return colony.Balance[good] <= -OrderBalance;
                 case MarketRole.Industry:
                     double need = FullNeed(colony, good);
                     double cycles = need > 0 ? colony.InputStock[good] / need : 0;
@@ -159,32 +214,82 @@ namespace UniCom.Prototype
 
         private static double Clamp(double value, double least, double most) => value < least ? least : value > most ? most : value;
 
-        // The price as a multiple of the reference price, after this many units have been traded.
-        public double Factor(EconomyColony colony, int good, MarketRole role, double units)
+        private static bool IsSale(MarketRole role) =>
+            role == MarketRole.Producer || role == MarketRole.HubSell || role == MarketRole.Surplus;
+
+        private void Supply(EconomyColony colony, int good, out double held, out double comfort)
         {
             double use = colony.BaseUse((EconomyGood)good);
-            switch (role)
+            held = (colony.Balance[good] + ColonyComfort) * use;
+            comfort = ColonyComfort * use;
+            if (Produces(colony.Industry) && (int)Product(colony.Industry) == good)
             {
-                case MarketRole.Producer:
-                    return Clamp(1.45 - .07 * (colony.OutputStock - units) / Math.Max(1, FullOutput(colony)), .6, 1.45);
-                case MarketRole.HubSell:
-                    return Clamp(1.3 - .5 * (colony.HubStock[good] - units) / Math.Max(1, hubTarget[good]), .7, 1.4);
-                case MarketRole.Surplus:
-                    return Clamp(.9 - .1 * (colony.Balance[good] - units / use), .6, .9);
-                case MarketRole.Industry:
-                    return Clamp(1.7 - .12 * (colony.InputStock[good] + units) / Math.Max(1, FullNeed(colony, good)), .8, 1.8);
-                case MarketRole.HubBuy:
-                    return Clamp(1.1 + .4 * (1 - (colony.HubStock[good] + units) / Math.Max(1, hubTarget[good])), .8, 1.5);
-                case MarketRole.Shortage:
-                    return Clamp(1.1 + .3 * (-colony.Balance[good] - units / use), 1.1, 1.8);
-                default:
-                    return 1;
+                held += colony.OutputStock;
+                comfort += OutputComfort * FullOutput(colony);
+            }
+            double need = colony.Industry == EconomyIndustry.None ? 0 : FullNeed(colony, good);
+            if (need > 0)
+            {
+                held += colony.InputStock[good];
+                comfort += InputComfort * need;
+            }
+            if (colony.IsHub)
+            {
+                held += colony.HubStock[good];
+                comfort += hubTarget[good];
             }
         }
 
-        // Stock moves by a trade made at the station: sold to the player, or bought from the player.
+        private static double Level(double ratio) => Clamp(PriceTop - PriceSlope * ratio, LeastLevel, MostLevel);
+
+        // A trade at the posted order: bought from the station, or sold to it.
+        public void Trade(EconomyColony colony, int good, double units)
+        {
+            Posting posted = colony.Board[good];
+            if (posted.Side == 0)
+                return;
+            double left = units, part;
+            if (posted.Side > 0)
+            {
+                part = Math.Min(left, SpareOutput(colony, good));
+                Move(colony, good, MarketRole.Producer, part); left -= part;
+                part = Math.Min(left, SpareHub(colony, good));
+                Move(colony, good, MarketRole.HubSell, part); left -= part;
+                Move(colony, good, MarketRole.Surplus, left);
+            }
+            else
+            {
+                part = Math.Min(left, InputGap(colony, good));
+                Move(colony, good, MarketRole.Industry, part); left -= part;
+                part = Math.Min(left, HubGap(colony, good));
+                Move(colony, good, MarketRole.HubBuy, part); left -= part;
+                part = Math.Min(left, ColonyGap(colony, good));
+                Move(colony, good, MarketRole.Shortage, part); left -= part;
+                Move(colony, good, posted.Role, left);
+            }
+            Use(colony, good, units);
+        }
+
+        // Stock moves into or out of one of the station's stocks, and any order that way shrinks.
         public void ApplyTrade(EconomyColony colony, int good, MarketRole role, double units)
         {
+            Move(colony, good, role, units);
+            if (colony.Board[good].Side == (IsSale(role) ? 1 : -1))
+                Use(colony, good, units);
+            else
+                Revision++;
+        }
+
+        private void Use(EconomyColony colony, int good, double units)
+        {
+            colony.Board[good].Quantity = Math.Max(0, colony.Board[good].Quantity - (int)Math.Round(units));
+            Revision++;
+        }
+
+        private void Move(EconomyColony colony, int good, MarketRole role, double units)
+        {
+            if (units <= 0)
+                return;
             double use = colony.BaseUse((EconomyGood)good);
             switch (role)
             {
@@ -195,9 +300,7 @@ namespace UniCom.Prototype
                 case MarketRole.HubBuy: colony.HubStock[good] += units; break;
                 case MarketRole.Shortage: colony.Balance[good] += units / use; break;
             }
-            Revision++;
         }
-
         // Goods handed in for nothing, such as a delivered procurement cargo.
         public void Deposit(EconomyColony colony, int good, double units)
         {
