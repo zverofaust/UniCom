@@ -303,10 +303,10 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
-        public void ProcurementTakesTheGoodsAndPaysTheValuedStationPricePlusTenPercent()
+        public void ProcurementTakesTheGoodsAndPaysTheStationPricePlusTenPercent()
         {
             long unit = ProcurementRules.UnitPay(21, ProcurementRules.Premium);
-            Assert.AreEqual(15, unit, "21 x 0.65 x 1.10");
+            Assert.AreEqual(23, unit, "21 x 1.10");
             var player = new FakePlayer();
             var log = new MissionLog();
             var job = new ProcurementMission(Target, Commodity.Fuel, 40) { Id = "goods", TimeLimit = 600, Payout = ProcurementRules.Payout(unit, 40) };
@@ -320,6 +320,14 @@ namespace UniCom.Prototype.Tests
             Assert.AreEqual(10, player.Deliverable);
             CollectionAssert.AreEqual(new[] { unit * 40 }, player.Payments);
             Assert.AreEqual(EarningsKind.Procurement, player.LastPayKind);
+        }
+
+        [Test]
+        public void AProcurementJobPaysMoreThanSellingTheSameLoadToThatStation()
+        {
+            // 5 credits is the lowest buying price a station can post (Raw Materials).
+            for (long price = 5; price <= 1000; price++)
+                Assert.Greater(ProcurementRules.Payout(ProcurementRules.UnitPay(price, ProcurementRules.Premium), 100), price * 100, "price " + price);
         }
 
         private static ProcurementNeed Need(Commodity commodity, int quantity) =>

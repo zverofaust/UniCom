@@ -88,7 +88,7 @@ A mission is a class deriving from `Mission`. It overrides only what it needs:
 
 - A station asks for a quantity of a real commodity (never Black Market Goods) that it is not selling. The player buys it with their own credits and turns it in at that station. Accepting supplies nothing; delivery takes the quantity and pays once.
 - Accept needs: the ship's total hold able to take the quantity (occupied space ignored), none of that commodity aboard, and the station still not selling it. Offers are not made for commodities already aboard. Unmet conditions are shown on the offer. After acceptance the goods can be traded for as usual.
-- **Superseded by [EconomyJobs](EconomyJobs.md) (stage 5, 2026-12-09, owner tested and passed):** a station asks only for goods it really needs, up to its real order, and pays its own buy price × 0.65 × 1.10, fixed when offered. The `station not selling it` condition is dropped. Hubs also offer Charters (large loads, 5% premium, 10% deposit, Standing +2).
+- **Superseded by [EconomyJobs](EconomyJobs.md) (stage 5, 2026-12-09, owner tested and passed):** a station asks only for goods it really needs, up to its real order, and pays its own posted buying price × 1.10 (owner, 2026-12-10), fixed when offered. The `station not selling it` condition is dropped. Hubs also offer Charters (large loads, 5% premium, 10% deposit, Standing +2).
 
 Implementation choices, awaiting owner review: procurement is listed above freight; load sizes follow the freight range; 30-minute time limit; locally stolen goods cannot be turned in; no penalty for failure; the earnings tracker records the pay as Procurement and the goods under Trading.
 

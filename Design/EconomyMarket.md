@@ -10,7 +10,7 @@ Today each station's market is scripted: orders are rolled from the seed, last 1
 - A station still never buys and sells the same good at once.
 
 ## 1. The market board
-**Owner approved 2026-12-10 (posted prices, 70/60, 1 hour). IMPLEMENTED; owner tested and passed 2026-12-10.** This replaces stage 4's live prices, midpoint pricing and separate curves.** Those let a station pay more for a good than it charged, and made the price of an order climb while it was being bought.
+**Owner approved 2026-12-10 (posted prices, 70/60, 1 hour). IMPLEMENTED; owner tested and passed 2026-12-10.** This replaces stage 4's live prices, midpoint pricing and separate curves. Those let a station pay more for a good than it charged, and made the price of an order climb while it was being bought.
 
 - Each station posts its orders and prices at the **market tick**, every 10 game minutes with the economy step.
 - **The listed price is paid for every unit.** A total is units × price.

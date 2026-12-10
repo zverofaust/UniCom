@@ -146,16 +146,14 @@ namespace UniCom.Prototype
     internal static class ProcurementRules
     {
         internal const double TimeLimit=1800;
-        // A company does not pay its full buy price for a contract: the goods are valued at this
-        // share of the station's price (owner, 2026-12-09, after a test paid about double the cost),
-        // and the premium below is added to that.
-        internal const double ValueShare=.65;
+        // A job pays the station's posted buying price plus this premium, so it always beats
+        // selling the same load there (owner, 2026-12-10).
         internal const double Premium=.10;
         // Jobs under this many m³ are not offered.
         internal const int LeastVolume=20;
 
         internal static long UnitPay(long stationPrice,double premium)=>
-            (long)Math.Round(stationPrice*ValueShare*(1+premium),MidpointRounding.AwayFromZero);
+            (long)Math.Round(stationPrice*(1+premium),MidpointRounding.AwayFromZero);
 
         internal static long Payout(long unitPay,int volume)=>unitPay*volume;
 
