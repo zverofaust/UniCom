@@ -48,12 +48,23 @@ namespace UniCom.Prototype
                         GUI.Label(new Rect(cx + p.x - 60f, cy - p.z - 9f, 120f, 18f), star.Name,
                             new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(.45f, .7f, .8f) } });
                     }
+                    var cyan = new Color(.25f, .9f, 1f);
+                    // Each pair of linked bridges is listed both ways round; draw it once.
+                    foreach (var pair in jumpBridgePairs)
+                    {
+                        if (pair.Key.SystemIndex > pair.Value.SystemIndex) continue;
+                        Vector3 a = (pair.Key.Position - centre) * scale, b = (pair.Value.Position - centre) * scale;
+                        DrawDashedLine(new Vector2(cx + a.x, cy - a.z), new Vector2(cx + b.x, cy - b.z),
+                            map.size, new Color(cyan.r, cyan.g, cyan.b, .55f));
+                    }
                     foreach (var body in galaxy.Bodies)
                     {
-                        if (body.Kind != GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
+                        bool station = body.Kind == GalaxyChunkPrototype.BodyKind.Station;
+                        if (!station && body.Kind != GalaxyChunkPrototype.BodyKind.JumpBridge) continue;
                         Vector3 p = (body.Position - centre) * scale;
                         if (Mathf.Abs(p.x) > cx || Mathf.Abs(p.z) > cy) continue;
-                        DrawRadarLine(new Rect(cx + p.x - 2f, cy - p.z - 2f, 4f, 4f), new Color(.25f, .9f, 1f));
+                        float size = station ? 6f : 4f;
+                        DrawRadarLine(new Rect(cx + p.x - size * .5f, cy - p.z - size * .5f, size, size), cyan);
                     }
                     // Sensor range (drawn) and the full flight model's range.
                     DrawRadarCircle(cx, cy, BaseSensorRange * scale, new Color(.8f, .8f, .8f, .5f));
@@ -71,8 +82,12 @@ namespace UniCom.Prototype
                     if (Mathf.Abs(p.x) > cx || Mathf.Abs(p.z) > cy) continue;
                     DrawRadarLine(new Rect(cx + p.x - 2f, cy - p.z - 2f, 4f, 4f), TrafficMapColour(cargo, npc.Data));
                 }
+                // The player is drawn last, on a dark edge, so nothing hides it.
                 if (e.type == EventType.Repaint)
+                {
+                    DrawRadarLine(new Rect(cx - 4f, cy - 4f, 8f, 8f), Color.black);
                     DrawRadarLine(new Rect(cx - 3f, cy - 3f, 6f, 6f), new Color(.3f, 1f, .4f));
+                }
                 GUI.EndGroup();
             }
 
@@ -87,9 +102,37 @@ namespace UniCom.Prototype
             Key(panel.x + 10f, y + 18f, true, false, "Cargo, full flight: " + fullCargo);
             Key(panel.x + 10f + half, y + 18f, true, true, "Cargo, simple: " + simpleCargo);
             GUI.Label(new Rect(panel.x + 10f, y + 36f, panel.width - 20f, 18f),
-                "Green: you. Cyan: bridges. Rings: sensor and full flight range. Scroll to zoom.", small);
+                "Green: you. Cyan: stations (large), bridges and links. Rings: ranges. Scroll: zoom.", small);
             if (GUI.Button(new Rect(panel.x + 10f, panel.yMax - 24f, panel.width - 20f, 20f), "Close")) trafficMapVisible = false;
             if ((e.isMouse || e.type == EventType.ScrollWheel) && panel.Contains(e.mousePosition)) e.Use();
+        }
+
+        // A dashed line in map coordinates, only the part inside the map.
+        private void DrawDashedLine(Vector2 a, Vector2 b, Vector2 size, Color color)
+        {
+            const float dash = 5f, gap = 4f, dot = 1.5f;
+            float length = Vector2.Distance(a, b);
+            if (length < 1f) return;
+            Vector2 step = (b - a) / length;
+            float from = 0f, to = length;
+            for (int axis = 0; axis < 2; axis++)
+            {
+                if (Mathf.Abs(step[axis]) < 1e-5f)
+                {
+                    if (a[axis] < 0f || a[axis] > size[axis]) return;
+                    continue;
+                }
+                float first = -a[axis] / step[axis], last = (size[axis] - a[axis]) / step[axis];
+                from = Mathf.Max(from, Mathf.Min(first, last));
+                to = Mathf.Min(to, Mathf.Max(first, last));
+            }
+            // Dashes are measured from the first end, so they do not crawl as the map moves.
+            for (float at = from; at < to; at += dot)
+                if (at % (dash + gap) < dash)
+                {
+                    Vector2 p = a + step * at;
+                    DrawRadarLine(new Rect(p.x - dot * .5f, p.y - dot * .5f, dot, dot), color);
+                }
         }
 
         private static Color TrafficMapColour(bool cargo, bool data)
