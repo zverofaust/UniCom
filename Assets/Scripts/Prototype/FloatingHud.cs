@@ -292,7 +292,6 @@ namespace UniCom.Prototype
                 case HudSensor:
                     var speed=new Rect(area.x+5,area.y+1,area.width-10,22);
                     GUI.Label(speed,"SPD "+velocity.magnitude.ToString("0.0")+" U/s");
-                    GUI.Label(speed,autopilotActive||trackingNpc!=null?"AUTO: ON":"AUTO: OFF",new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleRight});
                     DrawSensorWindow();
                     break;
                 case HudWeapons:DrawDirectionalCombat();break;

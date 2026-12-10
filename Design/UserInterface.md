@@ -123,3 +123,5 @@ Sensor ship colours, owner 2026-12-08: red while attacking the player; yellow wh
 **APPROVED / IMPLEMENTED (source), owner 2026-12-08, revised the same day:** the selected object draws above every other icon except the player's ship, which is always on top, on the Sensor and the Starmap; which icon a click picks still follows priority. Owner playtested and passed.
 
 **APPROVED / IMPLEMENTED (source), owner 2026-12-08; playtested and passed:** a selected ship, wreck, small object or wormhole is deselected when it passes out of sensor range, which also removes its off-screen arrow. Stars, planets, moons, stations and gates stay selected. Following a ship is not stopped by this.
+
+**APPROVED / IMPLEMENTED (source), playtested and passed 2026-12-10, #86:** the flight Sensor panel no longer shows AUTO: ON/OFF; the expand arrow sits at the right of its title bar.

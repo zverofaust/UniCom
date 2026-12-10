@@ -216,8 +216,10 @@ namespace UniCom.Prototype
                 if (!sensorExpanded)
                     DrawProtostarSensorInterference(new Rect(panel.x+3,panel.y+3,panel.width-6,panel.height-6));
             }
-            if (GUI.Button(new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f),
-                sensorExpanded ? "↙" : "↗"))
+            // In flight the arrow sits at the right of the panel's title bar, above the map.
+            Rect arrow = new Rect(panel.xMax - 30f, panel.y + 2f, 26f, 19f);
+            if (!sensorExpanded && UnifiedFlight) arrow.y = HudPanelRect(HudSensor).y + 2f;
+            if (GUI.Button(arrow, sensorExpanded ? "↙" : "↗"))
             {
                 sensorExpanded = !sensorExpanded;
                 if(sensorExpanded) expandedSensorRange=SensorRanges[sensorZoomTier];
