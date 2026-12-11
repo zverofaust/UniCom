@@ -15,6 +15,8 @@ namespace UniCom.Prototype
         public double FadePerHour;
         // Economy seconds.
         public double Born;
+        // The player has learned of this base, so the map shows it.
+        public bool Known;
     }
 
     // A Freeport that no longer exists, kept for the report.
@@ -41,7 +43,11 @@ namespace UniCom.Prototype
         private const double SpawnChanceWithNone = 1d / 36, SpawnChanceWithOne = 1d / 72;
         // Zone radius at the weakest and strongest, in typical distances between neighbouring systems.
         private const double ZoneWeakest = 2.5, ZoneStrongest = 5;
-        private const int LostKept = 3, StateVersion = 1;
+        // A zone's uneven edge: how far its centre may sit from the base, and how much its radius
+        // swells and shrinks round the circle, all as shares of the zone radius.
+        private const double ZoneDrift = .25, ZoneBulge = .15, ZoneRipple = .1;
+        // Version 1 had no "known" mark.
+        private const int LostKept = 3, StateVersion = 2;
 
         private readonly int seed;
         private readonly double[] x, z;
@@ -90,7 +96,35 @@ namespace UniCom.Prototype
             return Spacing * (ZoneWeakest + (ZoneStrongest - ZoneWeakest) * share);
         }
 
-        public bool InZone(PirateBase one, int system) => Distance(one.System, system) <= ZoneRadius(one);
+        // The middle of the zone, which is near the base but not on it.
+        public void ZoneCentre(PirateBase one, out double centreX, out double centreZ)
+        {
+            ulong state = Shape(one);
+            double angle = Between(ref state, 0, 2 * Math.PI), drift = Between(ref state, 0, ZoneDrift) * ZoneRadius(one);
+            centreX = x[one.System] + drift * Math.Cos(angle);
+            centreZ = z[one.System] + drift * Math.Sin(angle);
+        }
+
+        // How far the zone reaches from its centre in a direction (radians, from the x axis to z).
+        public double ZoneEdge(PirateBase one, double angle)
+        {
+            ulong state = Shape(one);
+            Next(ref state);
+            Next(ref state);
+            double first = Between(ref state, 0, 2 * Math.PI), second = Between(ref state, 0, 2 * Math.PI);
+            return ZoneRadius(one) * (1 + ZoneBulge * Math.Sin(2 * angle + first) + ZoneRipple * Math.Sin(3 * angle + second));
+        }
+
+        public bool InZone(PirateBase one, int system)
+        {
+            ZoneCentre(one, out double centreX, out double centreZ);
+            double dx = x[system] - centreX, dz = z[system] - centreZ;
+            double edge = ZoneEdge(one, Math.Atan2(dz, dx));
+            return dx * dx + dz * dz <= edge * edge;
+        }
+
+        // Each base keeps one shape for life, so nothing about it needs saving.
+        private ulong Shape(PirateBase one) => Roll(4, one.System * 1000003L + (long)(one.Born / CycleSeconds));
 
         public void AdvanceTo(double time)
         {
@@ -181,7 +215,7 @@ namespace UniCom.Prototype
             foreach (var one in Bases)
             {
                 Add(text, one.Haven ? 1 : 0); Add(text, one.System);
-                Add(text, one.Strength); Add(text, one.FadePerHour); Add(text, one.Born);
+                Add(text, one.Strength); Add(text, one.FadePerHour); Add(text, one.Born); Add(text, one.Known ? 1 : 0);
             }
             Add(text, Lost.Count);
             foreach (var one in Lost)
@@ -208,7 +242,8 @@ namespace UniCom.Prototype
             }
             try
             {
-                if ((int)Read() != StateVersion || (int)Read() != seed)
+                int version = (int)Read();
+                if (version < 1 || version > StateVersion || (int)Read() != seed)
                     return false;
                 long cycles = (long)Read();
                 int count = (int)Read();
@@ -217,7 +252,8 @@ namespace UniCom.Prototype
                     bases.Add(new PirateBase
                     {
                         Haven = (int)Read() == 1, System = ReadSystem(),
-                        Strength = Read(), FadePerHour = Read(), Born = Read()
+                        Strength = Read(), FadePerHour = Read(), Born = Read(),
+                        Known = version >= 2 && (int)Read() == 1
                     });
                 var lost = new List<LostFreeport>();
                 for (int n = (int)Read(); n > 0; n--)

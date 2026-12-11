@@ -239,6 +239,7 @@ namespace UniCom.Prototype
         {
             if(starmapExpanded)DrawMapBackdrop(map.width,map.height);
             DrawWantedMapFill(map,bounds);
+            DrawStarmapPirateZones(map,bounds);
             if (showJumpConnections) DrawStarmapJumpLinks(map, bounds);
             foreach (var star in galaxy.Stars)
             {
@@ -249,6 +250,7 @@ namespace UniCom.Prototype
                 DrawChartedStar(star.SystemIndex,x,y);
                 if(showWantedMap&&worldTraffic!=null&&worldTraffic.PlayerAlertLevel>0&&worldTraffic.PlayerAlertLevel<=3&&worldTraffic.PlayerAlertSystem==star.SystemIndex)DrawRadarCircle(x-.75f,y-.75f,5.5f,new Color(1f,.18f,.15f,.95f));
             }
+            DrawStarmapPirateBases(map,bounds);
             DrawModuleMapOverlay(map,bounds);
             DrawChartedWormholes(map, bounds);
             DrawFleetDebugOverlay(map, bounds);

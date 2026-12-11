@@ -83,6 +83,34 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
+        public void AZoneAlwaysHoldsItsOwnBase()
+        {
+            for (int seed = 0; seed < 50; seed++)
+            {
+                var pirates = Galaxy(seed);
+                pirates.SpawnFreeport();
+                foreach (var one in pirates.Bases)
+                    Assert.IsTrue(pirates.InZone(one, one.System));
+            }
+        }
+
+        [Test]
+        public void WhatThePlayerKnowsIsSavedAndOlderSavesStillLoad()
+        {
+            var original = Galaxy(9);
+            original.Bases[0].Known = true;
+            var restored = Galaxy(9);
+            Assert.IsTrue(restored.Restore(original.Capture()));
+            Assert.IsTrue(restored.Bases[0].Known);
+            Assert.IsFalse(restored.Bases[1].Known);
+
+            // Version 1: one Haven, no "known" mark, nothing destroyed.
+            Assert.IsTrue(restored.Restore("1 9 6 0 1 1 14 12.5 1 0 0 "));
+            Assert.AreEqual(1, restored.Bases.Count);
+            Assert.IsFalse(restored.Bases[0].Known);
+        }
+
+        [Test]
         public void DamagedOrForeignSavesAreRefused()
         {
             var pirates = Galaxy(7);

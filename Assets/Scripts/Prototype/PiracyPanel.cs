@@ -85,6 +85,7 @@ namespace UniCom.Prototype
                     .Append(one.Strength.ToString("0.0")).Append(" | ").Append((current.ZoneRadius(one)/1000).ToString("0")).Append("k SU | ")
                     .Append(systems).Append(" | ").Append(colonies);
                 if(!one.Haven)text.Append(" | ").Append(((now-one.Born)/3600).ToString("0.0")).Append(" hours old");
+                text.Append(one.Known?" | known to you":" | not yet found");
                 text.Append('\n');
             }
             if(current.FreeportCount==0)text.Append("No Freeports at present.\n");
@@ -98,10 +99,11 @@ namespace UniCom.Prototype
         {
             PirateEconomy current=CurrentPirates();
             if(current==null)return;
-            float third=(width-12f)/3f;
-            if(GUI.Button(new Rect(x,y,third,26f),"Spawn a Freeport")){current.SpawnFreeport();economyTextCycle=-1;}
-            if(GUI.Button(new Rect(x+third+6f,y,third,26f),"Pirates +20 strength")){current.Adjust(20);economyTextCycle=-1;}
-            if(GUI.Button(new Rect(x+2*(third+6f),y,third,26f),"Pirates -20 strength")){current.Adjust(-20);economyTextCycle=-1;}
+            float quarter=(width-18f)/4f;
+            if(GUI.Button(new Rect(x,y,quarter,26f),"Spawn a Freeport")){current.SpawnFreeport();economyTextCycle=-1;}
+            if(GUI.Button(new Rect(x+quarter+6f,y,quarter,26f),"Pirates +20")){current.Adjust(20);economyTextCycle=-1;}
+            if(GUI.Button(new Rect(x+2*(quarter+6f),y,quarter,26f),"Pirates -20")){current.Adjust(-20);economyTextCycle=-1;}
+            if(GUI.Button(new Rect(x+3*(quarter+6f),y,quarter,26f),revealPirateBases?"Hide unfound":"Reveal on map"))revealPirateBases=!revealPirateBases;
         }
     }
 }

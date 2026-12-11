@@ -1,6 +1,6 @@
 # Piracy, banditry and UniCom strength
 
-**Status: APPROVED for staged building (owner, 2026-12-11, issue #85); see [Build plan](#build-plan-approved-2026-12-11). Stage 1 is IMPLEMENTED; owner tested and passed 2026-12-11. Rules not covered by a built stage are intent, not behaviour.** It depends on the living economy ([EconomyPlan](EconomyPlan.md)). "Owner" points are the owner's stated intent; the former suggestions marked agreed below were approved with the build plan.
+**Status: APPROVED for staged building (owner, 2026-12-11, issue #85); see [Build plan](#build-plan-approved-2026-12-11). Stages 1 and 2 are IMPLEMENTED; owner tested and passed 2026-12-11. Rules not covered by a built stage are intent, not behaviour.** It depends on the living economy ([EconomyPlan](EconomyPlan.md)). "Owner" points are the owner's stated intent; the former suggestions marked agreed below were approved with the build plan.
 
 ## Build plan (approved 2026-12-11)
 One stage at a time; the owner playtests each before the next starts.
@@ -30,7 +30,7 @@ Code: `PirateEconomy.cs` (rules and figures), `PiracyPanel.cs` (galaxy, saving, 
 - Freeports appear at random in systems with no colony or station, far from other bases. None exist at the start. Owner (2026-12-11): left alone, there should be no Freeport about a quarter of the time, one half the time and two a quarter of the time.
 - Until predation (stage 3) there is no income, so strength only falls: Havens settle at the minimum, Freeports are destroyed when they reach it.
 - Nothing is visible outside the Economy Report window (Devtools), and pirates have no effect on anything yet.
-- "Never disappear near the player" applies once Freeports exist in space (stage 2 onwards).
+- "Never disappear near the player" applies once Freeports exist in space (stage 6, docking).
 
 ## Pirate bases (owner)
 - **Pirate Havens:** the three existing permanent bases in cut-off systems ([Galaxy](Galaxy.md)). Never destroyed.
@@ -61,6 +61,13 @@ Code: `PirateEconomy.cs` (rules and figures), `PiracyPanel.cs` (galaxy, saving, 
 - Where the tipping point lies depends on geography, distance from Unity and Unity's own strength.
 - "Permanent" is not a special status: it lasts only while UniCom cannot wear the base down. Actions that restore UniCom, destroy pirate ships or keep pirates from their victims can make it destructible again.
 - **Tuning requirement:** the rule must be easy to change. Changing one number in the formula should be enough to let UniCom eventually recover on its own even after total collapse, if the player walks away. Initially that recovery is none.
+
+## Stage 2 as built
+IMPLEMENTED; owner tested and passed 2026-12-11. Code: `PiracyMap.cs`; zone shape in `PirateEconomy.cs`.
+- The Starmap shows each known base: an uneven translucent red zone with a solid border, its centre near the base, plus an icon (and the name on the expanded map). A "Pirate Zones" filter hides them.
+- The zone's shape is part of the rules: the report counts the systems inside the drawn edge, and later stages should too.
+- A Haven becomes known when its system is explored or scanned. A Freeport becomes known only when the player is in its system while it exists; rumours (stage 6) will add another way.
+- Knowledge is saved. The Economy Report has a developer button that reveals all bases for the session.
 
 ## Authority and Bandits (owner)
 - System Authority is UniCom's counterpart to pirate strength: it reflects outlaw activity and sets security effectiveness and other living-economy effects (prices, supply and so on).

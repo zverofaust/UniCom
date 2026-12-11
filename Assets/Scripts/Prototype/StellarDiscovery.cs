@@ -31,6 +31,7 @@ namespace UniCom.Prototype
         private void UpdateStellarDiscovery()
         {
             if(galaxy==null || ship==null)return;
+            UpdatePirateDiscovery();
             if(ship.position.x*ship.position.x+ship.position.z*ship.position.z<=galaxy.SectorOuterRadius*galaxy.SectorOuterRadius)
                 visitedSectors.Add(galaxy.GetSector(ship.position));
             int system=ClosestStarIndex(ship.position);
@@ -120,7 +121,7 @@ namespace UniCom.Prototype
             // Pirate Havens have their own checkbox and Bandit Outposts are never charted,
             // so neither is in the list of types.
             float typeListHeight=(GalaxyChunkPrototype.StationArchetypeNames.Length-2)*typeRow;
-            float contentHeight=(starColorMode==StarColorMode.Authority?574f:540f)+typeListHeight;
+            float contentHeight=(starColorMode==StarColorMode.Authority?594f:560f)+typeListHeight;
             starmapFilterScroll=GUI.BeginScrollView(viewport,starmapFilterScroll,new Rect(0,0,Mathf.Max(1,viewport.width-18),contentHeight));
             rect=new Rect(0,0,Mathf.Max(1,viewport.width-18),contentHeight);
             var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,fontSize=12};
@@ -158,6 +159,7 @@ namespace UniCom.Prototype
             showStarmapHavens=Filter(showStarmapHavens,"");
             DrawFilterIcon(rect.x+26f,havenRow,(int)GalaxyChunkPrototype.StationArchetype.PirateHaven);
             GUI.Label(new Rect(rect.x+40f,havenRow-1f,rect.width-48f,22f),"Pirate Havens");
+            showPirateZones=Filter(showPirateZones,"Pirate Zones");
             showStandingFleets=Filter(showStandingFleets,"UCN Standing Fleets");
             showWantedMap=Filter(showWantedMap,"Wanted Level");
             y+=6f;
@@ -189,7 +191,7 @@ namespace UniCom.Prototype
             DrawUnknownStar(rect.x+17f,y+13f,true);
             GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Unexplored");y+=30f;
             if(GUI.Button(new Rect(rect.x+8f,y,rect.width-16f,24f),"Reset Filters"))
-            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;starColorMode=StarColorMode.None;showWantedMap=showStarmapStations=showStarmapHavens=showStandingFleets=smoothBorders=true;colonizedOnly=stationsOnly=havensOnly=false;hiddenStarmapStationTypes.Clear();}
+            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;starColorMode=StarColorMode.None;showWantedMap=showStarmapStations=showStarmapHavens=showStandingFleets=smoothBorders=showPirateZones=true;colonizedOnly=stationsOnly=havensOnly=false;hiddenStarmapStationTypes.Clear();}
             GUI.EndScrollView();
         }
     }
