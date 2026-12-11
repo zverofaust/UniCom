@@ -76,7 +76,7 @@ A mission is a class deriving from `Mission`. It overrides only what it needs:
 - Abandon Job is on the Missions tab and also needs two clicks.
 - No limit on active jobs beyond cargo space.
 - Delivery pays shipboard credits and gives no Standing.
-- Pirate Havens and Bandit Outposts neither offer nor receive jobs.
+- Pirate Havens and Bandit Outposts neither offer nor receive jobs. Scope note (owner, 2026-12-10): this excluded outlaw stations when ordinary station job boards were implemented; it is not permanent policy. Pirate jobs arrive with the piracy build ([Piracy](Piracy.md)).
 - Volumes run from 20 to 550 m³, about the largest hold before upgrades (#71: 20 m³ is the minimum for freight and procurement).
 - **APPROVED (owner, 2026-12-06, #71), supersedes the fixed board of 8 freight and 2 procurement offers on a shared clock:** a station's board is rolled the first time the player docks, its offers last 15 minutes, and it is rolled again after that (live if the player is docked, otherwise at the next docking). An empty roll is not rerolled early. At Standing 0 or below there is about a 50% chance of any job, then roughly 35% one, 12% two and 3% three; extra jobs are added as Standing rises (about ten at +10.00), and Standing below 0 never lowers the baseline. About one job in four is procurement. Each offer shows a small red expiry timer. A job leaves the board when accepted and takes no further part in the roll; accepted jobs keep their own time limits. Code in MissionRolls.cs; values are provisional.
 - Hailing the destination station gets a reply saying whether the shipment is aboard.

@@ -47,6 +47,7 @@ For each good, a station compares everything it holds of it with what it would b
 ## 4. Pirate Havens and Black Market Goods
 Not in the economy (Havens have a fixed level 3 and no colony; Black Market Goods are not one of the seven goods). **Proposal:** they keep the current scripted market, unchanged, with no effect on the living economy.
 - Consequence: a Haven can buy any good at a rolled price with no limit, so goods could be dumped there. A Haven is open only at Standing −5 or lower, and the later piracy work is the place to give Havens real stock. If you prefer, Havens could instead buy only Black Market Goods and stolen cargo from this stage.
+- **Owner (2026-12-10):** with the piracy build, Haven stock follows loot and trade, replacing the fixed Level 3 ([Piracy](Piracy.md)). Authority never prices goods: pirate damage reprices goods only through stock at the market tick.
 
 ## 5. Scale
 The galaxy moves about 50,000 m³ per cycle; a player's hold is 22 to 550 m³. A player is a small part of it, except at small colonies: a level 1 colony uses 8 to 20 m³ of a good per cycle, so it can absorb only about 40 m³ before its price falls hard. That matches the old scripted sizes (10 to 50 m³ at level 1).
