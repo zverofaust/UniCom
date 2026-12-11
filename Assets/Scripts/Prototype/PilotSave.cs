@@ -39,6 +39,8 @@ namespace UniCom.Prototype
         public SavedEarnings earningsState;
         // The living economy, as one text block of numbers. Empty before version 7.
         public string economyState;
+        // The pirate bases. Empty in older saves, which work them out again from the clock.
+        public string piracyState;
         // Describes the galaxy the seed produced when saving. Empty in older saves.
         public string galaxyFingerprint;
 

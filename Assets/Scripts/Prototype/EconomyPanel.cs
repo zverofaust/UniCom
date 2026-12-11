@@ -32,6 +32,7 @@ namespace UniCom.Prototype
                 BindMarkets(stations);
             }
             economy.AdvanceTo(marketTime+economyFastForward);
+            CurrentPirates();
             // Station orders follow the economy each time it steps.
             if(economy.Cycles!=economyMarketCycle)
             {
@@ -266,19 +267,20 @@ namespace UniCom.Prototype
                 // Live count of ships by tier.
                 if(worldTraffic!=null)
                     GUI.Label(new Rect(x,panel.y+28f,width,18f),"Ships: "+worldTraffic.DrawnShipCount+" drawn, "+worldTraffic.PhysicalShipCount+" flown, "+worldTraffic.DataShipCount+" tracked as data, "+worldTraffic.TrackedSystemCount+" systems",style);
-                var view=new Rect(x,panel.y+48f,width,panel.height-170f);
-                if(GUI.Button(new Rect(x,panel.yMax-116f,width,26f),"Save report to file"))SaveEconomyReport();
-                GUI.Label(new Rect(x,panel.yMax-90f,width,22f),economySavedNote,new GUIStyle(GUI.skin.label){fontSize=10});
+                var view=new Rect(x,panel.y+48f,width,panel.height-202f);
+                if(GUI.Button(new Rect(x,panel.yMax-148f,width,26f),"Save report to file"))SaveEconomyReport();
+                GUI.Label(new Rect(x,panel.yMax-122f,width,22f),economySavedNote,new GUIStyle(GUI.skin.label){fontSize=10});
                 float textWidth=width-20f;
                 float textHeight=style.CalcHeight(new GUIContent(economyText),textWidth);
                 economyScroll=GUI.BeginScrollView(view,economyScroll,new Rect(0,0,textWidth,textHeight));
                 GUI.Label(new Rect(0,0,textWidth,textHeight),economyText,style);
                 GUI.EndScrollView();
                 float third=(width-12f)/3f;
-                if(GUI.Button(new Rect(x,panel.yMax-66f,third,26f),"Fast-forward 1 hour"))economyFastForward+=3600;
-                if(GUI.Button(new Rect(x+third+6f,panel.yMax-66f,third,26f),"Fast-forward 10 hours"))economyFastForward+=36000;
+                if(GUI.Button(new Rect(x,panel.yMax-98f,third,26f),"Fast-forward 1 hour"))economyFastForward+=3600;
+                if(GUI.Button(new Rect(x+third+6f,panel.yMax-98f,third,26f),"Fast-forward 10 hours"))economyFastForward+=36000;
                 // Developer test: shortages should rise, then recover.
-                if(GUI.Button(new Rect(x+2*(third+6f),panel.yMax-66f,third,26f),"Destroy 1/4 of cargo ships")){current.DestroyFleet(.25);economyTextCycle=-1;economyStateStale=true;}
+                if(GUI.Button(new Rect(x+2*(third+6f),panel.yMax-98f,third,26f),"Destroy 1/4 of cargo ships")){current.DestroyFleet(.25);economyTextCycle=-1;economyStateStale=true;}
+                DrawPirateReportButtons(x,panel.yMax-66f,width);
             }
             if(GUI.Button(new Rect(x,panel.yMax-34f,width,26f),"Close"))economyReportVisible=false;
             if((Event.current.isMouse||Event.current.type==EventType.ScrollWheel)&&panel.Contains(Event.current.mousePosition))Event.current.Use();
@@ -295,6 +297,7 @@ namespace UniCom.Prototype
             text.Append("Colonies: ").Append(current.Colonies.Count);
             for(int level=1;level<=5;level++)text.Append(" | L").Append(level).Append(": ").Append(levels[level]);
             text.Append("\nStation markets read their orders from this economy. Cargo ships are records, not flying ships.\n");
+            AppendPirateReport(text);
             AppendCarrierReport(text,current);
 
             text.Append("\nINDUSTRIES (count | running now | stopped | output stored)\n");

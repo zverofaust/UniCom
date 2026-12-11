@@ -24,7 +24,9 @@ namespace UniCom.Prototype
                 string folder=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Logs"));
                 Directory.CreateDirectory(folder);
                 string path=Path.Combine(folder,"EconomyReport.txt");
-                File.WriteAllText(path,SavedEconomyText(),new UTF8Encoding(false));
+                var pirateText=new StringBuilder();
+                AppendPirateReport(pirateText);
+                File.WriteAllText(path,SavedEconomyText()+pirateText,new UTF8Encoding(false));
                 economySavedNote="Saved to "+path;
                 Debug.Log("UniCom economy report saved: "+path);
             }

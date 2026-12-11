@@ -133,6 +133,7 @@ namespace UniCom.Prototype
             if(save.version>=PilotSave.MissionVersion&&save.missionState!=null)RestoreMissions(save.missionState);
             RestoreEarnings(save.earningsState);
             RestoreEconomy(save.version>=PilotSave.EconomyVersion?save.economyState:null);
+            RestorePirates(save.piracyState);
             savingBlocked=!safeToSave;
             autosaveActive=safeToSave;
             nextAutosave=Time.unscaledTime+AutosaveSeconds;
@@ -200,6 +201,7 @@ namespace UniCom.Prototype
                 missionState=CaptureMissions(),
                 earningsState=CaptureEarnings(),
                 economyState=CaptureEconomyState(),
+                piracyState=CapturePirateState(),
                 galaxyFingerprint=galaxyFingerprint??(galaxyFingerprint=FingerprintGalaxy())
             };
         }

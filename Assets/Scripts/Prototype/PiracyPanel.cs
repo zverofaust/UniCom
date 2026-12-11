@@ -1,0 +1,107 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using Archetype = UniCom.Prototype.GalaxyChunkPrototype.StationArchetype;
+
+namespace UniCom.Prototype
+{
+    // The game's side of the pirate bases: building them from the galaxy, saving, and their part
+    // of the Economy Report. Rules belong in PirateEconomy.cs. See Design/Piracy.md.
+    public sealed partial class SpaceMovementPrototype
+    {
+        private PirateEconomy pirates;
+        private GalaxyChunkPrototype piratesGalaxy;
+
+        // Brought up to date when read. Follows the same time as the living economy.
+        private PirateEconomy CurrentPirates()
+        {
+            if(galaxy==null)return null;
+            if(pirates==null||piratesGalaxy!=galaxy)
+            {
+                piratesGalaxy=galaxy;
+                pirates=BuildPirates();
+            }
+            pirates.AdvanceTo(marketTime+economyFastForward);
+            return pirates;
+        }
+
+        private string CapturePirateState()=>CurrentPirates()?.Capture();
+
+        // Called after the economy is restored. With nothing usable saved, the bases are worked
+        // out again from the start of the game up to now.
+        private void RestorePirates(string state)
+        {
+            piratesGalaxy=galaxy;
+            pirates=BuildPirates();
+            if(!string.IsNullOrEmpty(state)&&!pirates.Restore(state))
+                Debug.LogWarning("UniCom: the saved pirate bases could not be read, so they were started again.");
+        }
+
+        private PirateEconomy BuildPirates()
+        {
+            int count=galaxy.Stars.Count;
+            var x=new double[count];
+            var z=new double[count];
+            var empty=new bool[count];
+            for(int i=0;i<count;i++)
+            {
+                var star=galaxy.Stars[i];
+                x[i]=star.Position.x;
+                z[i]=star.Position.z;
+                // System 0 is Unity's.
+                empty[i]=i>0&&star.ColonyCount==0&&star.StationCount==0&&!GalaxyChunkPrototype.IsNaturallyIsolated(star.StarType);
+            }
+            var havens=new List<int>();
+            foreach(var body in galaxy.Bodies)
+                if(body.StationType==Archetype.PirateHaven&&body.Kind==GalaxyChunkPrototype.BodyKind.Station)havens.Add(body.SystemIndex);
+            return new PirateEconomy(galaxy.GalaxySeed,x,z,empty,havens);
+        }
+
+        private string PirateBaseName(PirateBase one)
+        {
+            if(one.Haven)
+                foreach(var body in galaxy.Bodies)
+                    if(body.StationType==Archetype.PirateHaven&&body.SystemIndex==one.System)return body.Name;
+            return galaxy.Stars[one.System].Name+" Freeport";
+        }
+
+        private void AppendPirateReport(StringBuilder text)
+        {
+            PirateEconomy current=CurrentPirates();
+            if(current==null)return;
+            text.Append("\nPIRATE BASES (strength ").Append(PirateEconomy.MinimumStrength).Append(" to ").Append(PirateEconomy.MaximumStrength)
+                .Append(" | zone radius | systems in zone | colonies in zone)\n");
+            double now=current.Cycles*PirateEconomy.CycleSeconds;
+            foreach(var one in current.Bases)
+            {
+                int systems=0,colonies=0;
+                for(int i=0;i<galaxy.Stars.Count;i++)
+                {
+                    if(!current.InZone(one,i))continue;
+                    systems++;
+                    colonies+=galaxy.Stars[i].ColonyCount;
+                }
+                text.Append(PirateBaseName(one)).Append(one.Haven?" (Haven, in ":" (Freeport, in ").Append(galaxy.Stars[one.System].Name).Append("): ")
+                    .Append(one.Strength.ToString("0.0")).Append(" | ").Append((current.ZoneRadius(one)/1000).ToString("0")).Append("k SU | ")
+                    .Append(systems).Append(" | ").Append(colonies);
+                if(!one.Haven)text.Append(" | ").Append(((now-one.Born)/3600).ToString("0.0")).Append(" hours old");
+                text.Append('\n');
+            }
+            if(current.FreeportCount==0)text.Append("No Freeports at present.\n");
+            foreach(var gone in current.Lost)
+                text.Append("Destroyed: ").Append(galaxy.Stars[gone.System].Name).Append(" Freeport, at ")
+                    .Append((gone.Died/3600).ToString("0.0")).Append(" hours, after ").Append(((gone.Died-gone.Born)/3600).ToString("0.0")).Append(" hours.\n");
+        }
+
+        // Developer tests for the report window.
+        private void DrawPirateReportButtons(float x,float y,float width)
+        {
+            PirateEconomy current=CurrentPirates();
+            if(current==null)return;
+            float third=(width-12f)/3f;
+            if(GUI.Button(new Rect(x,y,third,26f),"Spawn a Freeport")){current.SpawnFreeport();economyTextCycle=-1;}
+            if(GUI.Button(new Rect(x+third+6f,y,third,26f),"Pirates +20 strength")){current.Adjust(20);economyTextCycle=-1;}
+            if(GUI.Button(new Rect(x+2*(third+6f),y,third,26f),"Pirates -20 strength")){current.Adjust(-20);economyTextCycle=-1;}
+        }
+    }
+}

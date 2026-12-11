@@ -1,6 +1,36 @@
 # Piracy, banditry and UniCom strength
 
-**Status: PROPOSED (2026-12-08). Nothing here is built, and no part is authorized for implementation. Owner planning rulings 2026-12-10 (issue #85) are recorded in [Decisions](#decisions-owner-2026-12-10) below; they settle intent, not build.** It depends on the living economy ([EconomyPlan](EconomyPlan.md)). "Owner" points are the owner's stated intent in this proposal; "Suggestion" points are not agreed.
+**Status: APPROVED for staged building (owner, 2026-12-11, issue #85); see [Build plan](#build-plan-approved-2026-12-11). Stage 1 is IMPLEMENTED; owner tested and passed 2026-12-11. Rules not covered by a built stage are intent, not behaviour.** It depends on the living economy ([EconomyPlan](EconomyPlan.md)). "Owner" points are the owner's stated intent; the former suggestions marked agreed below were approved with the build plan.
+
+## Build plan (approved 2026-12-11)
+One stage at a time; the owner playtests each before the next starts.
+
+| Stage | What gets built | What the owner checks |
+|---|---|---|
+| 1. Bases | Haven strength, temporary Freeports and zone sizes, saved. Developer report | Freeports appear, fade and vanish; Continue keeps them |
+| 2. Map | Zone blobs and Freeports on the map | Zones look right and follow strength |
+| 3. Predation | Cargo losses concentrate in zones; loot becomes strength | Goods run short near bases without galaxy-wide collapse |
+| 4. UniCom's side | A local UniCom force, moving Authority, the tipping point | Left alone, nothing tips |
+| 5. What you see | Pirate raids, attacks and hijackings in zones; Bandits elsewhere where Authority is low | The right enemies in the right places |
+| 6. Your part | Supplying bases, Freeport docking, pirate jobs, hunting | A base can be grown or destroyed |
+
+Blockades and Bandit Outpost missions come later; their rules are not designed.
+
+Agreed choices (2026-12-11):
+- A Freeport left alone lasts about 8 to 16 hours of play. The clock stands still while the game is closed. This replaces the 24 to 48 hours below.
+- UniCom strength is one force figure per pirate region, not individually tracked ships.
+- Zone size is measured by straight-line distance; the strongest zone is about twice as wide as the weakest.
+- Pirate success gives shrinking returns.
+- A zone shows once the player has learned of its base. Players are warned when a region nears tipping, and rumours reveal new Freeports.
+- Jobs of a vanished Freeport end without penalty.
+
+## Stage 1 as built
+Code: `PirateEconomy.cs` (rules and figures), `PiracyPanel.cs` (galaxy, saving, report); tests `Assets/Editor/Tests/PirateEconomyTests.cs`.
+- The three Havens and up to two Freeports each have a strength from 10 to 100. Zone radius follows it.
+- Freeports appear at random in systems with no colony or station, far from other bases. None exist at the start. Owner (2026-12-11): left alone, there should be no Freeport about a quarter of the time, one half the time and two a quarter of the time.
+- Until predation (stage 3) there is no income, so strength only falls: Havens settle at the minimum, Freeports are destroyed when they reach it.
+- Nothing is visible outside the Economy Report window (Devtools), and pirates have no effect on anything yet.
+- "Never disappear near the player" applies once Freeports exist in space (stage 2 onwards).
 
 ## Pirate bases (owner)
 - **Pirate Havens:** the three existing permanent bases in cut-off systems ([Galaxy](Galaxy.md)). Never destroyed.
@@ -44,7 +74,7 @@
 - Haven jobs: the [Missions](Missions.md) rule that Havens neither offer nor receive jobs was a scope exclusion when ordinary station job boards were implemented, not policy. Pirate jobs arrive with the piracy build.
 - Authority: fixed-at-generation is superseded; it moves on broad slow ticks (see Decisions).
 
-## Suggestions, not agreed
+## Suggestions (agreed 2026-12-11 with the build plan)
 - Pirate success should give shrinking returns, so bases cannot snowball.
 - Measure zones by distance, not bridge links; show a zone once the player has learned of the base. (Zone size itself now follows economic strength — that part is decided.)
 - Warn the player when a region nears or passes the tipping point, and show whether a base is growing or shrinking.
