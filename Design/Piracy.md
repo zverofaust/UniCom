@@ -35,7 +35,7 @@
 ## Authority and Bandits (owner)
 - System Authority is UniCom's counterpart to pirate strength: it reflects outlaw activity and sets security effectiveness and other living-economy effects (prices, supply and so on).
 - Low Authority produces **Bandits**: unaffiliated, procedural enemies representing local breakdown of law and order. They behave much like Pirates toward UniCom and the economy, but have no base, faction organization or use for loot.
-- A system away from pirates has only Bandit raids, attacks and battles. A system inside a zone has only Pirates and no Bandits. 
+- Raids and attacks continue in systems with no pirate base, carried out by **Bandits** at lower frequency; Bandit trigger rates are directly tied to the system's Authority level (owner, 2026-12-10). A system inside a zone has only Pirates and no Bandits. 
 - Bandits and Pirates therefore are mutually exclusive, with Bandits acting as a source of antagonist outlaw NPCs wherever there is no pirate coverage.
 
 ## Differences from current rules, resolved (owner, 2026-12-10)
@@ -54,7 +54,7 @@
 From the issue #85 discussion. Planning intent; no build authorized.
 - **Goods sink:** piracy is a goods sink that manufactures threat, on purpose. Bases only buy and convert stolen goods into pirate ships, so depressed goods prices near a zone become the raid fleet. This is the property the design protects.
 - **Invariant:** with no player, nothing tips a region — not random raids, shortages, Bandits, or ordinary dips in Unity's supplies. Viewer evidence: six galaxies of 400 hours, nothing tipped. Counter-target stands: one nonstop player tips a remote Freeport in about two days.
-- **Abstraction:** predation away from the player hooks into the living economy's loss pipeline — background losses weighted by zone coverage and base strength in place of the flat 1% an hour. Raids, hijackings and battles the player sees are the visible face of the same draws (same ships, same strength).
+- **Abstraction:** predation away from the player hooks into the living economy's loss pipeline — background losses weighted by zone coverage and base strength in place of the flat 1% an hour. Raids, hijackings and battles the player sees are the visible face of the same draws (same ships, same strength). The physical manifestation of pirate activity is procedural outlaw events — Raids, Attacks and, eventually, Blockades (owner, 2026-12-10); these are the conflicts the player sees.
 - **Zones:** influence expands and contracts with base economic strength; the formula is open.
 - **Authority:** moves on broad slow ticks; consumers (hazard pay, illicit odds, Security Alerts) read the ticked value, never a live one. Authority never prices goods: pirate damage reprices goods only through stock at the 10-minute market tick ([EconomyMarket](EconomyMarket.md)).
 - **Freeport cap:** at most two exist at once (0, 1 or 2). A tipped, enduring Freeport occupies a slot.
