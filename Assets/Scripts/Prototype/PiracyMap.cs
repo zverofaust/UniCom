@@ -10,11 +10,12 @@ namespace UniCom.Prototype
         private bool showPirateZones=true;
         // Developer test, for this session only.
         private bool revealPirateBases;
-        private const int ZoneSteps=72;
-        private readonly List<Vector2> zoneOutline=new List<Vector2>();
-        private readonly List<Vector2> zoneSlice=new List<Vector2>();
-        private readonly List<Vector2> zoneClipped=new List<Vector2>();
-
+        // Screen size of the squares a zone is drawn from.
+        private const float ZoneCell=3f;
+        private float[] zoneField=new float[0];
+        private readonly List<Vector2> zoneShape=new List<Vector2>();
+        private readonly List<bool> zoneOnEdge=new List<bool>();
+        private readonly List<Vector2> zoneBorder=new List<Vector2>();
         private bool KnownPirateBase(PirateBase one)=>one.Known||revealPirateBases||showAllStellarObjects;
 
         // A Haven is learned of by exploring or scanning its system, then or since. A Freeport
@@ -34,26 +35,17 @@ namespace UniCom.Prototype
         // Under the stars and jump links.
         private void DrawStarmapPirateZones(Rect map,Rect bounds)
         {
-            if(!showPirateZones||pirates==null||piratesGalaxy!=galaxy)return;
+            if(!showPirateZones||pirates==null||piratesGalaxy!=galaxy||Event.current.type!=EventType.Repaint)return;
             foreach(var one in pirates.Bases)
             {
                 if(!KnownPirateBase(one))continue;
-                pirates.ZoneCentre(one,out double centreX,out double centreZ);
-                Vector2 Point(double x,double z)=>new Vector2((float)((x-bounds.xMin)/bounds.width*map.width),(float)((bounds.yMax-z)/bounds.height*map.height));
-                zoneOutline.Clear();
-                for(int i=0;i<ZoneSteps;i++)
-                {
-                    double angle=i*2d*System.Math.PI/ZoneSteps,edge=pirates.ZoneEdge(one,angle);
-                    zoneOutline.Add(Point(centreX+edge*System.Math.Cos(angle),centreZ+edge*System.Math.Sin(angle)));
-                }
-                FillMapShape(Point(centreX,centreZ),zoneOutline,map.size,new Color(.9f,.1f,.1f,.2f));
+                FillPirateZone(one,map,bounds);
                 BeginStarmapLines();
-                for(int i=0;i<ZoneSteps;i++)
-                    DrawStarmapConnection(zoneOutline[i],zoneOutline[(i+1)%ZoneSteps],new Color(.9f,.15f,.12f,1f));
+                for(int i=0;i<zoneBorder.Count;i+=2)
+                    DrawStarmapConnection(zoneBorder[i],zoneBorder[i+1],new Color(.9f,.15f,.12f,1f));
                 EndStarmapLines();
             }
         }
-
         // Over the stars: the base itself.
         private void DrawStarmapPirateBases(Rect map,Rect bounds)
         {
@@ -71,50 +63,64 @@ namespace UniCom.Prototype
             }
         }
 
-        // Fills a shape that can be seen whole from its centre, cut off at the map's edges. The
+        // Fills the zone square by square, only within the map, and collects its border. The
         // drawing calls used here ignore the map's own clipping.
-        private void FillMapShape(Vector2 centre,List<Vector2> outline,Vector2 size,Color color)
+        private void FillPirateZone(PirateBase one,Rect map,Rect bounds)
         {
+            zoneBorder.Clear();
+            pirates.ZoneBounds(one,out double minX,out double minZ,out double maxX,out double maxZ);
+            float left=Mathf.Max(0f,(float)((minX-bounds.xMin)/bounds.width*map.width));
+            float right=Mathf.Min(map.width,(float)((maxX-bounds.xMin)/bounds.width*map.width));
+            float top=Mathf.Max(0f,(float)((bounds.yMax-maxZ)/bounds.height*map.height));
+            float bottom=Mathf.Min(map.height,(float)((bounds.yMax-minZ)/bounds.height*map.height));
+            if(right<=left||bottom<=top)return;
+            int columns=Mathf.CeilToInt((right-left)/ZoneCell),rows=Mathf.CeilToInt((bottom-top)/ZoneCell);
+            Vector2 Corner(int column,int row)=>new Vector2(Mathf.Min(right,left+column*ZoneCell),Mathf.Min(bottom,top+row*ZoneCell));
+            if(zoneField.Length<(columns+1)*(rows+1))zoneField=new float[(columns+1)*(rows+1)];
+            for(int row=0;row<=rows;row++)
+                for(int column=0;column<=columns;column++)
+                {
+                    Vector2 point=Corner(column,row);
+                    zoneField[row*(columns+1)+column]=(float)pirates.ZoneField(one,
+                        bounds.xMin+point.x/map.width*bounds.width,bounds.yMax-point.y/map.height*bounds.height);
+                }
+
             // Sets up the line material, which suits filled shapes too.
             BeginStarmapLines();
             EndStarmapLines();
             if(starmapLineMaterial==null)return;
             starmapLineMaterial.SetPass(0);
             GL.Begin(GL.TRIANGLES);
-            GL.Color(color);
-            for(int i=0;i<outline.Count;i++)
-            {
-                zoneSlice.Clear();
-                zoneSlice.Add(centre);
-                zoneSlice.Add(outline[i]);
-                zoneSlice.Add(outline[(i+1)%outline.Count]);
-                ClipSide(zoneSlice,0,0f,1f);
-                ClipSide(zoneSlice,0,size.x,-1f);
-                ClipSide(zoneSlice,1,0f,1f);
-                ClipSide(zoneSlice,1,size.y,-1f);
-                for(int n=2;n<zoneSlice.Count;n++)
+            GL.Color(new Color(.9f,.1f,.1f,.2f));
+            for(int row=0;row<rows;row++)
+                for(int column=0;column<columns;column++)
                 {
-                    GL.Vertex3(zoneSlice[0].x,zoneSlice[0].y,0f);
-                    GL.Vertex3(zoneSlice[n-1].x,zoneSlice[n-1].y,0f);
-                    GL.Vertex3(zoneSlice[n].x,zoneSlice[n].y,0f);
+                    zoneShape.Clear();
+                    zoneOnEdge.Clear();
+                    for(int side=0;side<4;side++)
+                    {
+                        int next=(side+1)%4;
+                        int ax=column+(side==1||side==2?1:0),ay=row+(side>=2?1:0);
+                        int bx=column+(next==1||next==2?1:0),by=row+(next>=2?1:0);
+                        float a=zoneField[ay*(columns+1)+ax],b=zoneField[by*(columns+1)+bx];
+                        if(a<=0f){zoneShape.Add(Corner(ax,ay));zoneOnEdge.Add(false);}
+                        if(a<=0f!=b<=0f){zoneShape.Add(Vector2.Lerp(Corner(ax,ay),Corner(bx,by),a/(a-b)));zoneOnEdge.Add(true);}
+                    }
+                    for(int n=2;n<zoneShape.Count;n++)
+                    {
+                        GL.Vertex3(zoneShape[0].x,zoneShape[0].y,0f);
+                        GL.Vertex3(zoneShape[n-1].x,zoneShape[n-1].y,0f);
+                        GL.Vertex3(zoneShape[n].x,zoneShape[n].y,0f);
+                    }
+                    for(int n=0;n<zoneShape.Count;n++)
+                    {
+                        int next=(n+1)%zoneShape.Count;
+                        if(!zoneOnEdge[n]||!zoneOnEdge[next])continue;
+                        zoneBorder.Add(zoneShape[n]);
+                        zoneBorder.Add(zoneShape[next]);
+                    }
                 }
-            }
             GL.End();
-        }
-
-        // Keeps the part of a shape on the inner side of one straight edge.
-        private void ClipSide(List<Vector2> shape,int axis,float limit,float inward)
-        {
-            zoneClipped.Clear();
-            for(int i=0;i<shape.Count;i++)
-            {
-                Vector2 a=shape[i],b=shape[(i+1)%shape.Count];
-                float da=(a[axis]-limit)*inward,db=(b[axis]-limit)*inward;
-                if(da>=0f)zoneClipped.Add(a);
-                if(da>=0f!=db>=0f)zoneClipped.Add(Vector2.Lerp(a,b,da/(da-db)));
-            }
-            shape.Clear();
-            shape.AddRange(zoneClipped);
         }
     }
 }

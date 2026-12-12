@@ -50,7 +50,7 @@ Staged build plan (PROPOSED): [EconomyPlan](EconomyPlan.md). Production and use,
 
 **PROPOSED, under discussion:** every colony needs all goods by level, with local coverage set by specialization; direct, Commercial Hub and spot-market channels; NPC freighters, transports and small craft, with mixed loads for Hub deliveries; the player progressing from spot trader to freight runner.
 
-**APPROVED (owner, 2026-12-07), not built in the game: Unity.** Unity belongs in the living economy as a level 5 colony whose station is a Commercial Hub, a Shipyard and a Military Station. The military consumes goods without producing any. PROPOSED, under discussion: military shortages lowering UniCom authority, possibly as far as a total collapse into galaxy-wide lawlessness. The economy viewer (Tools/EconomyViewer) models Unity with trial quantities and no authority effect.
+**APPROVED (owner, 2026-12-07), not built in the game: Unity.** Unity belongs in the living economy as a level 5 colony whose station is a Commercial Hub, a Shipyard and a Military Station. The military consumes goods without producing any. PROPOSED, under discussion: military shortages lowering UniCom authority, possibly as far as a total collapse into galaxy-wide lawlessness (not being pursued: Authority stays fixed, owner 2026-12-12). The economy viewer (Tools/EconomyViewer) models Unity with trial quantities and no authority effect.
 
 **APPROVED (owner, 2026-12-07), not built: what NPC merchants know.** No noticeboards. NPC merchants know the current market information of the system they are in, like the player, and remember what they saw in the last 3 systems they visited (owner, 2026-12-07; chosen over a time limit). Sector-limited Hub boards were considered and not preferred.
 

@@ -12,18 +12,32 @@ namespace UniCom.Prototype
         private PirateEconomy pirates;
         private GalaxyChunkPrototype piratesGalaxy;
 
-        // Brought up to date when read. Follows the same time as the living economy.
+        // Brought up to date when read. The living economy steps the bases cycle by cycle with
+        // itself, so they are always read through it.
         private PirateEconomy CurrentPirates()
         {
-            if(galaxy==null)return null;
+            if(CurrentEconomy()==null)return null;
+            return pirates;
+        }
+
+        private void EnsurePirates()
+        {
             if(pirates==null||piratesGalaxy!=galaxy)
             {
                 piratesGalaxy=galaxy;
                 pirates=BuildPirates();
             }
-            pirates.AdvanceTo(marketTime+economyFastForward);
-            return pirates;
         }
+
+        // Lets the pirates raid this economy's cargo ships.
+        private void AttachPirates(EconomySimulation target)
+        {
+            target.CycleStarting=now=>pirates?.AdvanceTo(now);
+            target.Exposure=(from,to)=>pirates==null?1:pirates.Exposure(ColonySystem(from),ColonySystem(to));
+            target.Looted=(from,to,volume)=>pirates?.TakeLoot(ColonySystem(from),ColonySystem(to),volume);
+        }
+
+        private int ColonySystem(int colony)=>economyWorlds[colony].SystemIndex;
 
         private string CapturePirateState()=>CurrentPirates()?.Capture();
 
@@ -70,7 +84,7 @@ namespace UniCom.Prototype
             PirateEconomy current=CurrentPirates();
             if(current==null)return;
             text.Append("\nPIRATE BASES (strength ").Append(PirateEconomy.MinimumStrength).Append(" to ").Append(PirateEconomy.MaximumStrength)
-                .Append(" | zone radius | systems in zone | colonies in zone)\n");
+                .Append(" | systems in zone | colonies in zone)\n");
             double now=current.Cycles*PirateEconomy.CycleSeconds;
             foreach(var one in current.Bases)
             {
@@ -82,16 +96,37 @@ namespace UniCom.Prototype
                     colonies+=galaxy.Stars[i].ColonyCount;
                 }
                 text.Append(PirateBaseName(one)).Append(one.Haven?" (Haven, in ":" (Freeport, in ").Append(galaxy.Stars[one.System].Name).Append("): ")
-                    .Append(one.Strength.ToString("0.0")).Append(" | ").Append((current.ZoneRadius(one)/1000).ToString("0")).Append("k SU | ")
+                    .Append(one.Strength.ToString("0.0")).Append(" | ")
                     .Append(systems).Append(" | ").Append(colonies);
                 if(!one.Haven)text.Append(" | ").Append(((now-one.Born)/3600).ToString("0.0")).Append(" hours old");
                 text.Append(one.Known?" | known to you":" | not yet found");
-                text.Append('\n');
+                text.Append("\n    loot in hand ").Append(one.Loot.ToString("N0")).Append(" m³ | taken in all ").Append(one.Taken.ToString("N0"))
+                    .Append(" m³ | strength from loot +").Append(current.Gain(one).ToString("0.00")).Append(" an hour, lost -")
+                    .Append(one.FadePerHour.ToString("0.00")).Append('\n');
             }
+            AppendZoneShortages(text,current);
             if(current.FreeportCount==0)text.Append("No Freeports at present.\n");
             foreach(var gone in current.Lost)
                 text.Append("Destroyed: ").Append(galaxy.Stars[gone.System].Name).Append(" Freeport, at ")
                     .Append((gone.Died/3600).ToString("0.0")).Append(" hours, after ").Append(((gone.Died-gone.Born)/3600).ToString("0.0")).Append(" hours.\n");
+        }
+
+        // How much worse off colonies inside the zones are.
+        private void AppendZoneShortages(StringBuilder text,PirateEconomy current)
+        {
+            if(economy==null)return;
+            var counts=new int[2];
+            var critical=new int[2];
+            foreach(var colony in economy.Colonies)
+            {
+                int system=ColonySystem(colony.Index);
+                int inside=current.Bases.Exists(one=>current.InZone(one,system))?1:0;
+                counts[inside]++;
+                for(int g=0;g<EconomySimulation.Goods;g++)
+                    if(colony.Critical((EconomyGood)g)){critical[inside]++;break;}
+            }
+            text.Append("Colonies with a critical shortage: in pirate zones ").Append(critical[1]).Append(" of ").Append(counts[1])
+                .Append(" | elsewhere ").Append(critical[0]).Append(" of ").Append(counts[0]).Append('\n');
         }
 
         // Developer tests for the report window.

@@ -29,10 +29,12 @@ namespace UniCom.Prototype
                 economyTextCycle=-1;
                 economyStateStale=true;
                 economy=BuildEconomy(out var stations);
+                AttachPirates(economy);
                 BindMarkets(stations);
             }
+            EnsurePirates();
             economy.AdvanceTo(marketTime+economyFastForward);
-            CurrentPirates();
+            pirates.AdvanceTo(marketTime+economyFastForward);
             // Station orders follow the economy each time it steps.
             if(economy.Cycles!=economyMarketCycle)
             {
@@ -83,6 +85,7 @@ namespace UniCom.Prototype
                 Debug.LogWarning("UniCom: the saved economy could not be read, so it was started again.");
                 economy=BuildEconomy(out stations);
             }
+            AttachPirates(economy);
             BindMarkets(stations);
             // A developer fast-forward leaves the economy ahead of the clock. Keep it so.
             economyFastForward=System.Math.Max(0,economy.Cycles*EconomySimulation.CycleSeconds-marketTime);

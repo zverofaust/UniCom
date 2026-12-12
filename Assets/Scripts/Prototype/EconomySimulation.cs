@@ -278,6 +278,7 @@ namespace UniCom.Prototype
             {
                 Cycles++;
                 double now = Cycles * CycleSeconds;
+                CycleStarting?.Invoke(now);
                 Deliver(now);
                 for (int i = 0; i < Colonies.Count; i++)
                 {

@@ -51,17 +51,21 @@ namespace UniCom.Prototype.Tests
             Assert.AreEqual(PirateEconomy.MaximumFreeports, most);
             Assert.IsNotEmpty(pirates.Lost);
             foreach (var gone in pirates.Lost)
-                Assert.That((gone.Died - gone.Born) / 3600, Is.InRange(7.9, 16.2));
+                // Without loot, a little under the 8 to 16 hours.
+                Assert.That((gone.Died - gone.Born) / 3600, Is.InRange(7, 16.2));
         }
 
         [Test]
-        public void StrongerBasesHaveWiderZonesAndAWeakenedFreeportIsDestroyed()
+        public void StrongerBasesHoldMoreSystemsAndAWeakenedFreeportIsDestroyed()
         {
             var pirates = Galaxy(5);
             var freeport = pirates.SpawnFreeport();
-            double before = pirates.ZoneRadius(freeport);
-            pirates.Adjust(20);
-            Assert.Greater(pirates.ZoneRadius(freeport), before);
+            pirates.Adjust(10 - freeport.Strength + 1);
+            Assert.AreEqual(3, pirates.ZoneSystems(freeport).Count);
+            pirates.Adjust(200);
+            Assert.AreEqual(8, pirates.ZoneSystems(freeport).Count);
+            foreach (int system in pirates.ZoneSystems(freeport))
+                Assert.Less(pirates.ZoneField(freeport, 1000 * (system % 15), 1000 * (system / 15)), 0);
 
             pirates.Adjust(-200);
             Assert.AreEqual(0, pirates.FreeportCount);
@@ -108,6 +112,26 @@ namespace UniCom.Prototype.Tests
             Assert.IsTrue(restored.Restore("1 9 6 0 1 1 14 12.5 1 0 0 "));
             Assert.AreEqual(1, restored.Bases.Count);
             Assert.IsFalse(restored.Bases[0].Known);
+        }
+
+        [Test]
+        public void LootGoesToTheZoneItWasTakenInAndAddsStrength()
+        {
+            var pirates = Galaxy(10);
+            var haven = pirates.Bases[0];
+            var other = pirates.Bases[1];
+            Assert.Greater(pirates.Exposure(haven.System, haven.System), 1);
+
+            pirates.TakeLoot(haven.System, haven.System, 1000);
+            Assert.Greater(haven.Loot, 0);
+            Assert.Less(haven.Loot, 1000);
+            Assert.AreEqual(0, other.Loot);
+            Assert.Greater(pirates.Gain(haven), 0);
+
+            var restored = Galaxy(10);
+            Assert.IsTrue(restored.Restore(pirates.Capture()));
+            Assert.AreEqual(haven.Loot, restored.Bases[0].Loot);
+            Assert.AreEqual(haven.Taken, restored.Bases[0].Taken);
         }
 
         [Test]

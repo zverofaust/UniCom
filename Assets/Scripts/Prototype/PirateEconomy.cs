@@ -11,8 +11,10 @@ namespace UniCom.Prototype
         public bool Haven;
         public int System;
         public double Strength;
-        // Strength lost each hour. Until loot exists (stage 3) this is all that changes it.
+        // Strength lost each hour.
         public double FadePerHour;
+        // Stolen goods in m³: those still being turned into ships, and all ever taken.
+        public double Loot, Taken;
         // Economy seconds.
         public double Born;
         // The player has learned of this base, so the map shows it.
@@ -37,17 +39,28 @@ namespace UniCom.Prototype
         private const double FreeportStartLow = 45, FreeportStartHigh = 60;
         // How long a Freeport left alone lasts, in hours of play.
         private const double FreeportLifeLow = 8, FreeportLifeHigh = 16;
+        // What loot usually adds to a Freeport each hour. It fades that much faster, so that the
+        // lifetime above still holds on average: longer by rich trade, shorter in empty space.
+        private const double FreeportUsualGain = .3;
         // The chance each cycle of a new Freeport: about one in 6 hours while there are none, one
         // in 12 hours while there is one. Left alone there are then none a quarter of the time, one
         // half the time and two a quarter of the time.
         private const double SpawnChanceWithNone = 1d / 36, SpawnChanceWithOne = 1d / 72;
-        // Zone radius at the weakest and strongest, in typical distances between neighbouring systems.
-        private const double ZoneWeakest = 2.5, ZoneStrongest = 5;
-        // A zone's uneven edge: how far its centre may sit from the base, and how much its radius
-        // swells and shrinks round the circle, all as shares of the zone radius.
-        private const double ZoneDrift = .25, ZoneBulge = .15, ZoneRipple = .1;
-        // Version 1 had no "known" mark.
-        private const int LostKept = 3, StateVersion = 2;
+        // How many systems a zone holds, the base's own included, at the weakest and strongest.
+        private const int ZoneSystemsWeakest = 3, ZoneSystemsStrongest = 8;
+        // How far a zone spreads round its systems and the lines joining them, as shares of the
+        // typical distance between neighbours. It stays short of systems outside the zone where
+        // there is room to. The ripple makes its edge uneven.
+        private const double ZoneMarginLeast = .2, ZoneMarginMost = .5, ZoneRipple = .12;
+        // How much likelier a sailing through a zone is to be raided than one in open space, at the
+        // weakest and strongest.
+        private const double DangerWeakest = 3, DangerStrongest = 15;
+        // Each cycle this share of the loot becomes ships. The strength gained approaches the
+        // most as loot grows, is half that at the half figure, and is worth less to a strong base.
+        // The most is below the Haven fade, so raiding alone never raises a Haven.
+        private const double ConvertShare = 1d / 36, GainPerHourMost = .8, LootForHalfGain = 2000;
+        // Version 1 had no "known" mark, and versions 1 and 2 no loot.
+        private const int LostKept = 3, StateVersion = 3;
 
         private readonly int seed;
         private readonly double[] x, z;
@@ -90,42 +103,127 @@ namespace UniCom.Prototype
             }
         }
 
-        public double ZoneRadius(PirateBase one)
+        public int ZoneCount(PirateBase one)
         {
             double share = (one.Strength - MinimumStrength) / (MaximumStrength - MinimumStrength);
-            return Spacing * (ZoneWeakest + (ZoneStrongest - ZoneWeakest) * share);
+            int count = (int)Math.Round(ZoneSystemsWeakest + (ZoneSystemsStrongest - ZoneSystemsWeakest) * share);
+            return Math.Min(count, x.Length);
         }
 
-        // The middle of the zone, which is near the base but not on it.
-        public void ZoneCentre(PirateBase one, out double centreX, out double centreZ)
+        // The base's system and those nearest to it.
+        public IReadOnlyList<int> ZoneSystems(PirateBase one) => ZoneOf(one).Systems;
+
+        public bool InZone(PirateBase one, int system) => ZoneOf(one).Systems.Contains(system);
+
+        // The rectangle holding the whole drawn zone.
+        public void ZoneBounds(PirateBase one, out double minX, out double minZ, out double maxX, out double maxZ)
         {
-            ulong state = Shape(one);
-            double angle = Between(ref state, 0, 2 * Math.PI), drift = Between(ref state, 0, ZoneDrift) * ZoneRadius(one);
-            centreX = x[one.System] + drift * Math.Cos(angle);
-            centreZ = z[one.System] + drift * Math.Sin(angle);
+            var zone = ZoneOf(one);
+            minX = minZ = double.MaxValue;
+            maxX = maxZ = double.MinValue;
+            double reach = zone.Margin * (1 + ZoneRipple);
+            foreach (int system in zone.Systems)
+            {
+                minX = Math.Min(minX, x[system] - reach);
+                maxX = Math.Max(maxX, x[system] + reach);
+                minZ = Math.Min(minZ, z[system] - reach);
+                maxZ = Math.Max(maxZ, z[system] + reach);
+            }
         }
 
-        // How far the zone reaches from its centre in a direction (radians, from the x axis to z).
-        public double ZoneEdge(PirateBase one, double angle)
+        // Negative inside the drawn zone, positive outside, nothing on its edge.
+        public double ZoneField(PirateBase one, double atX, double atZ)
         {
+            var zone = ZoneOf(one);
+            double nearest = double.MaxValue;
+            foreach (var link in zone.Links)
+                nearest = Math.Min(nearest, ToLine(atX, atZ, link.From, link.To));
             ulong state = Shape(one);
-            Next(ref state);
-            Next(ref state);
             double first = Between(ref state, 0, 2 * Math.PI), second = Between(ref state, 0, 2 * Math.PI);
-            return ZoneRadius(one) * (1 + ZoneBulge * Math.Sin(2 * angle + first) + ZoneRipple * Math.Sin(3 * angle + second));
+            double wave = 2 * Math.PI / Math.Max(1, 1.5 * Spacing);
+            return nearest - zone.Margin * (1 + ZoneRipple * Math.Sin(atX * wave + first) * Math.Sin(atZ * wave + second));
         }
 
-        public bool InZone(PirateBase one, int system)
+        private sealed class Zone
         {
-            ZoneCentre(one, out double centreX, out double centreZ);
-            double dx = x[system] - centreX, dz = z[system] - centreZ;
-            double edge = ZoneEdge(one, Math.Atan2(dz, dx));
-            return dx * dx + dz * dz <= edge * edge;
+            public int Base, Count;
+            public double Margin;
+            public readonly List<int> Systems = new List<int>();
+            public readonly List<(int From, int To)> Links = new List<(int, int)>();
         }
 
-        // Each base keeps one shape for life, so nothing about it needs saving.
-        private ulong Shape(PirateBase one) => Roll(4, one.System * 1000003L + (long)(one.Born / CycleSeconds));
+        private readonly Dictionary<PirateBase, Zone> zones = new Dictionary<PirateBase, Zone>();
 
+        // Worked out again only when the number of systems changes.
+        private Zone ZoneOf(PirateBase one)
+        {
+            int count = ZoneCount(one);
+            if (zones.TryGetValue(one, out var zone) && zone.Count == count && zone.Base == one.System)
+                return zone;
+            zone = new Zone { Base = one.System, Count = count };
+            var order = new List<int>();
+            for (int system = 0; system < x.Length; system++)
+                if (system != one.System)
+                    order.Add(system);
+            order.Sort((a, b) =>
+            {
+                int nearer = Distance(one.System, a).CompareTo(Distance(one.System, b));
+                return nearer != 0 ? nearer : a.CompareTo(b);
+            });
+            zone.Systems.Add(one.System);
+            for (int i = 0; i < count - 1; i++)
+                zone.Systems.Add(order[i]);
+
+            // Join them by the shortest set of lines that reaches them all.
+            var joined = new List<int> { one.System };
+            var left = zone.Systems.GetRange(1, zone.Systems.Count - 1);
+            while (left.Count > 0)
+            {
+                int from = joined[0], to = left[0];
+                foreach (int a in joined)
+                    foreach (int b in left)
+                        if (Distance(a, b) < Distance(from, to))
+                        {
+                            from = a;
+                            to = b;
+                        }
+                zone.Links.Add((from, to));
+                joined.Add(to);
+                left.Remove(to);
+            }
+            if (zone.Links.Count == 0)
+                zone.Links.Add((one.System, one.System));
+
+            double room = double.MaxValue;
+            for (int i = count - 1; i < order.Count; i++)
+                foreach (var link in zone.Links)
+                    room = Math.Min(room, ToLine(x[order[i]], z[order[i]], link.From, link.To));
+            zone.Margin = Math.Max(ZoneMarginLeast * Spacing, Math.Min(ZoneMarginMost * Spacing, .7 * room));
+            zones[one] = zone;
+            return zone;
+        }
+
+        // From a point to the straight line between two systems.
+        private double ToLine(double atX, double atZ, int from, int to)
+        {
+            double alongX = x[to] - x[from], alongZ = z[to] - z[from];
+            double length = alongX * alongX + alongZ * alongZ;
+            double share = length > 0 ? ((atX - x[from]) * alongX + (atZ - z[from]) * alongZ) / length : 0;
+            share = Math.Max(0, Math.Min(1, share));
+            double dx = x[from] + alongX * share - atX, dz = z[from] + alongZ * share - atZ;
+            return Math.Sqrt(dx * dx + dz * dz);
+        }
+
+        // Whether the lines between two pairs of systems cross each other.
+        private bool Cross(int a, int b, int c, int d)
+        {
+            double Side(int from, int to, int point) =>
+                (x[to] - x[from]) * (z[point] - z[from]) - (z[to] - z[from]) * (x[point] - x[from]);
+            return Side(a, b, c) * Side(a, b, d) < 0 && Side(c, d, a) * Side(c, d, b) < 0;
+        }
+
+        // Each base keeps one edge for life, so nothing about it needs saving.
+        private ulong Shape(PirateBase one) => Roll(4, one.System * 1000003L + (long)(one.Born / CycleSeconds));
         public void AdvanceTo(double time)
         {
             while ((Cycles + 1) * CycleSeconds <= time)
@@ -137,13 +235,62 @@ namespace UniCom.Prototype
             Cycles++;
             for (int i = 0; i < Bases.Count; i++)
             {
-                Bases[i].Strength -= Bases[i].FadePerHour * CycleSeconds / 3600;
+                var one = Bases[i];
+                one.Strength += (Gain(one) - one.FadePerHour) * CycleSeconds / 3600;
+                one.Loot -= one.Loot * ConvertShare;
                 if (Settle(i))
                     i--;
             }
             ulong state = Roll(2, Cycles);
             if (Next(ref state) < (FreeportCount == 0 ? SpawnChanceWithNone : SpawnChanceWithOne))
                 SpawnFreeport();
+        }
+
+        // Strength gained each hour from the loot in hand.
+        public double Gain(PirateBase one) =>
+            GainPerHourMost * one.Loot / (one.Loot + LootForHalfGain) * (1 - one.Strength / MaximumStrength);
+
+        // The pull a base has on a sailing between two systems: nothing unless the straight line
+        // between them passes through its zone.
+        private double Pull(PirateBase one, int from, int to)
+        {
+            var zone = ZoneOf(one);
+            bool passes = false;
+            foreach (var link in zone.Links)
+                if (Cross(from, to, link.From, link.To) ||
+                    ToLine(x[link.From], z[link.From], from, to) <= zone.Margin ||
+                    ToLine(x[link.To], z[link.To], from, to) <= zone.Margin ||
+                    ToLine(x[from], z[from], link.From, link.To) <= zone.Margin ||
+                    ToLine(x[to], z[to], link.From, link.To) <= zone.Margin)
+                {
+                    passes = true;
+                    break;
+                }
+            if (!passes)
+                return 0;
+            double strength = (one.Strength - MinimumStrength) / (MaximumStrength - MinimumStrength);
+            return DangerWeakest + (DangerStrongest - DangerWeakest) * strength;
+        }
+        // How likely a sailing is to be raided, 1 being open space.
+        public double Exposure(int from, int to)
+        {
+            double total = 1;
+            foreach (var one in Bases)
+                total += Pull(one, from, to);
+            return total;
+        }
+
+        // Goods taken from a sailing go to the bases whose zones it crosses, by their pull. The
+        // open-space share is lost to bandits and accidents.
+        public void TakeLoot(int from, int to, double volume)
+        {
+            double total = Exposure(from, to);
+            foreach (var one in Bases)
+            {
+                double share = volume * Pull(one, from, to) / total;
+                one.Loot += share;
+                one.Taken += share;
+            }
         }
 
         // Holds a base within its limits. A Freeport at the minimum is destroyed; true if it was.
@@ -190,7 +337,7 @@ namespace UniCom.Prototype
             var born = new PirateBase
             {
                 System = pick, Strength = strength, Born = Cycles * CycleSeconds,
-                FadePerHour = (strength - MinimumStrength) / Between(ref state, FreeportLifeLow, FreeportLifeHigh)
+                FadePerHour = (strength - MinimumStrength) / Between(ref state, FreeportLifeLow, FreeportLifeHigh) + FreeportUsualGain
             };
             Bases.Add(born);
             return born;
@@ -216,6 +363,7 @@ namespace UniCom.Prototype
             {
                 Add(text, one.Haven ? 1 : 0); Add(text, one.System);
                 Add(text, one.Strength); Add(text, one.FadePerHour); Add(text, one.Born); Add(text, one.Known ? 1 : 0);
+                Add(text, one.Loot); Add(text, one.Taken);
             }
             Add(text, Lost.Count);
             foreach (var one in Lost)
@@ -249,12 +397,20 @@ namespace UniCom.Prototype
                 int count = (int)Read();
                 var bases = new List<PirateBase>();
                 for (int n = (int)Read(); n > 0; n--)
-                    bases.Add(new PirateBase
+                {
+                    var one = new PirateBase
                     {
                         Haven = (int)Read() == 1, System = ReadSystem(),
                         Strength = Read(), FadePerHour = Read(), Born = Read(),
                         Known = version >= 2 && (int)Read() == 1
-                    });
+                    };
+                    if (version >= 3)
+                    {
+                        one.Loot = Read();
+                        one.Taken = Read();
+                    }
+                    bases.Add(one);
+                }
                 var lost = new List<LostFreeport>();
                 for (int n = (int)Read(); n > 0; n--)
                     lost.Add(new LostFreeport { System = ReadSystem(), Born = Read(), Died = Read() });

@@ -77,6 +77,43 @@ namespace UniCom.Prototype
         public readonly long[] Hijacked = new long[3];
         public long Trips;
 
+        // Raiding is not evenly spread. Exposure says how likely a sailing between two colonies is
+        // to be hit compared with others (1 everywhere when unset), and Looted is told of the goods
+        // taken from it. How many are hit does not change. See Design/Piracy.md.
+        public Func<int, int, double> Exposure;
+        public Action<int, int, double> Looted;
+        // Called as each cycle begins, with its time.
+        public Action<double> CycleStarting;
+
+        private double ExposureOf(EconomyShipment shipment) => Exposure == null ? 1 : Exposure(shipment.From, shipment.To);
+
+        // One place in the list, in proportion to its weight. Equal weights give an even choice.
+        private static int Pick(List<double> weights, double roll)
+        {
+            double total = 0;
+            foreach (double weight in weights)
+                total += weight;
+            double left = roll * total;
+            for (int i = 0; i < weights.Count - 1; i++)
+            {
+                left -= weights[i];
+                if (left < 0)
+                    return i;
+            }
+            return weights.Count - 1;
+        }
+
+        private void Loot(EconomyShipment shipment)
+        {
+            if (Looted == null)
+                return;
+            double volume = 0;
+            foreach (double amount in shipment.Quantity)
+                volume += amount;
+            if (volume > 0)
+                Looted(shipment.From, shipment.To, volume);
+        }
+
         public int FleetCount(EconomyCarrier type) => fleet[(int)type].Count;
         public int ShipsInFlight => shipments.Count;
 
@@ -194,11 +231,17 @@ namespace UniCom.Prototype
                         }
                 }
                 int count = (int)Math.Floor(fleet[t].Count * HijackPerCycle + Next(ref state));
+                var weights = new List<double>(arriving.Count);
+                if (count > 0)
+                    foreach (var shipment in arriving)
+                        weights.Add(ExposureOf(shipment));
                 for (; count > 0 && arriving.Count > 0; count--)
                 {
-                    int pick = (int)(Next(ref state) * arriving.Count);
+                    int pick = Pick(weights, Next(ref state));
                     var robbed = arriving[pick];
                     arriving.RemoveAt(pick);
+                    weights.RemoveAt(pick);
+                    Loot(robbed);
                     var to = Colonies[robbed.To];
                     for (int slot = 0; slot < 3 * Goods; slot++)
                     {
@@ -274,7 +317,13 @@ namespace UniCom.Prototype
                 double expected = fleet[t].Count * LossPerCycle;
                 int losses = (int)Math.Floor(expected + Next(ref state));
                 for (int n = 0; n < losses && fleet[t].Count > 0; n++)
-                    Lose(t, (int)(Next(ref state) * fleet[t].Count));
+                {
+                    int lost = Pick(ShipExposure(t), Next(ref state));
+                    foreach (var shipment in shipments)
+                        if (shipment.Ship == fleet[t][lost])
+                            Loot(shipment);
+                    Lose(t, lost);
+                }
 
                 double level = EmergencyLevel * FleetTarget[t];
                 if (fleet[t].Count >= level)
@@ -290,6 +339,23 @@ namespace UniCom.Prototype
                     emergencyOwed[t] -= 1;
                 }
             }
+        }
+
+        // A ship is as exposed as the most dangerous load it carries; an idle one as any other.
+        private List<double> ShipExposure(int type)
+        {
+            var worst = new Dictionary<EconomyShip, double>();
+            if (Exposure != null)
+                foreach (var shipment in shipments)
+                {
+                    double danger = ExposureOf(shipment);
+                    if (!worst.TryGetValue(shipment.Ship, out double held) || danger > held)
+                        worst[shipment.Ship] = danger;
+                }
+            var weights = new List<double>(fleet[type].Count);
+            foreach (var ship in fleet[type])
+                weights.Add(worst.TryGetValue(ship, out double danger) ? danger : 1);
+            return weights;
         }
 
         private void Lose(int type, int index)

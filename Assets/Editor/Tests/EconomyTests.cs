@@ -459,6 +459,27 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
+        public void RaidersPickExposedSailingsWithoutRaisingTheNumberHit()
+        {
+            var even = new EconomySimulation(8, SmallGalaxy());
+            var aimed = new EconomySimulation(8, SmallGalaxy());
+            double all = 0, exposed = 0;
+            aimed.Exposure = (from, to) => to < 15 ? 20 : 1;
+            aimed.Looted = (from, to, volume) =>
+            {
+                all += volume;
+                if (to < 15)
+                    exposed += volume;
+            };
+            even.AdvanceTo(200 * 3600);
+            aimed.AdvanceTo(200 * 3600);
+
+            Assert.Greater(exposed, .5 * all);
+            long Hit(EconomySimulation e) => e.Hijacked[0] + e.Hijacked[1] + e.Hijacked[2];
+            Assert.AreEqual(Hit(even), Hit(aimed), .1 * Hit(even));
+        }
+
+        [Test]
         public void CarriersAreRobbedMoreOftenThanTheyAreLost()
         {
             var economy = new EconomySimulation(8, SmallGalaxy());
