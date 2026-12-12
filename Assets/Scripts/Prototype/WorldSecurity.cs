@@ -315,7 +315,7 @@ namespace UniCom.Prototype
             ReportVictimOffences(suspect,witness,witness,suspect.Position,witness.Authority==Organization.None?CrimeOffence.CivilianAssault:CrimeOffence.AuthorityAssault);
         }
         private void AssignIncident(Npc n,SecurityIncident incident){
-            if(n.HailRestrained||n.Authority==Organization.None||n.GovernmentHauler||!ContactAvailable(n)||n.Incident==incident)return;
+            if(n.HailRestrained||n.EventDeparting||n.Authority==Organization.None||n.GovernmentHauler||!ContactAvailable(n)||n.Incident==incident)return;
             n.Incident=incident;n.CombatOpponent=incident.Suspect;
             if(n.CanRespondToCombat)n.DecisionAt=0;
             RequestCombatReaction(n);
@@ -331,6 +331,8 @@ namespace UniCom.Prototype
                 n.DedicatedResponder=false;
                 return;
             }
+            // A ship already on its way out keeps going: stopping it here would strand it.
+            if(n.EventDeparting){n.Incident=null;n.SecurityTravel=false;n.SecurityRoute=null;n.ModuleHostile=false;return;}
             bool reacted=n.CanRespondToCombat||n.Intent!=CombatIntent.Routine;
             n.Incident=null;n.CombatOpponent=null;n.ModuleHostile=false;n.CombatAlert=false;n.ThreatUntil=0;n.Intent=CombatIntent.Routine;
             n.SecurityTravel=false;n.SecurityRoute=null;ClearCombatReaction(n);

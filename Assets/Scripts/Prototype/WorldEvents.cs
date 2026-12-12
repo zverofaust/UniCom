@@ -54,6 +54,8 @@ namespace UniCom.Prototype
                 bool outOfRange=departing.EventUsedDrive&&(departing.Position-observer).sqrMagnitude>trackingRange*trackingRange;
                 bool timedOut=departing.DepartureLeftSystemAt>=0&&simulationTime-departing.DepartureLeftSystemAt>=60.0;
                 if(outOfRange||timedOut)departing.Retired=true;
+                // Whatever else stopped it, a ship that is leaving resumes its escape.
+                else if(!departing.Retired&&!departing.HailRestrained&&departing.Intent!=CombatIntent.Escape)BeginEscape(departing);
                 if(departing.Retired)departingEventShips.RemoveAt(i);
             }
             if(activeWorldEvent==null)
