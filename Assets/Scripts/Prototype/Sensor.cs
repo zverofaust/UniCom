@@ -313,8 +313,6 @@ namespace UniCom.Prototype
             float sensorRadiusPixels = BaseSensorRange * scale;
             if (RadarOn(RadarFilter.Range)) DrawRadarCircle(localCx+playerX, localCy+playerY, sensorRadiusPixels,
                 new Color(0.32f, 0.95f, 0.72f, 0.72f));
-            if(worldTraffic!=null&&worldTraffic.PlayerWantedLevel==0&&worldTraffic.PlayerCrimeSuppressionSeconds(ship.position)>0)
-                DrawSensorDottedCircle(localCx+playerX,localCy+playerY,WorldTraffic.CivilianCommsJamRange*scale,new Color(.65f,.65f,.65f,.38f));
             AddRecoverableContacts(layer,center,scale,localCx,localCy);
             if(ModuleActive("probe")){Vector3 pd=SensorDelta(probePosition-center);Vector2 pp=new Vector2(localCx+pd.x*scale,localCy-pd.z*scale);layer.Add("probe",()=>DrawProbeMarker(pp));}
             int npcContacts = AddWorldTrafficContacts(layer, scale, localCx+playerX, localCy+playerY, radar.width, radar.height);

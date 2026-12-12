@@ -272,8 +272,7 @@ namespace UniCom.Prototype
             }
             foreach(var raider in current.Ships)
             {
-                var incident=ReportIncident(raider,null,raider.Position,CrimeOffence.CivilianAssault,raiseAlert:false);
-                if(incident!=null)incident.NextResponse=simulationTime;
+                ReportIncident(raider,null,raider.Position,CrimeOffence.CivilianAssault,raiseAlert:false);
             }
             RaiseSecurityAlert(site.SystemIndex,CrimeOffence.CivilianAssault,quiet:true);
             return true;
@@ -356,8 +355,7 @@ namespace UniCom.Prototype
                     SetEventOpponent(pirate,transport);
                     if(current.Piracy==PiracyVariant.Chase)SendPiracyTransportToBridge(transport);
                     else SetEventOpponent(transport,pirate);
-                    var incident=ReportIncident(pirate,null,pirate.Position,CrimeOffence.CivilianAssault,raiseAlert:false);
-                    if(incident!=null)incident.NextResponse=simulationTime+15f;
+                    ReportIncident(pirate,null,pirate.Position,CrimeOffence.CivilianAssault,raiseAlert:false);
                     RaiseSecurityAlert(current.System,CrimeOffence.CivilianAssault,quiet:true);
                 }
             }

@@ -84,6 +84,10 @@ namespace UniCom.Prototype
             if(incident.Level==4)return galaxy.GetSector(p)==incident.Sector;
             return galaxy.QuadrantName(p)==incident.Quadrant;
         }
+        // How long UniCom takes to send its first response: 30 seconds at Authority 1 down to 5 at
+        // Authority 10, and a fifth of that less for each Security Alert level after the first.
+        public static float SecurityDelay(int authority,int alertLevel)=>
+            Mathf.Lerp(30f,5f,(Mathf.Clamp(authority,1,10)-1)/9f)*(1f-.2f*Mathf.Max(0,Mathf.Clamp(alertLevel,0,5)-1));
         private SecurityIncident ReportIncident(Npc suspect,Npc witness,Vector3 position,CrimeOffence offences,bool raiseAlert=true){
             int system=SystemAt(position);
             if(system<0||galaxy.Stars[system].UniComAuthority==0||offences==CrimeOffence.None)return null;
@@ -96,7 +100,9 @@ namespace UniCom.Prototype
                 incident=null;
             }
             if(incident==null){
-                incident=new SecurityIncident{Suspect=suspect,System=system,Sector=galaxy.GetSector(position),Quadrant=galaxy.QuadrantName(position),Authority=galaxy.Stars[system].UniComAuthority,Started=simulationTime,LastContact=simulationTime,LastSensorContact=simulationTime,NextResponse=simulationTime+20};
+                incident=new SecurityIncident{Suspect=suspect,System=system,Sector=galaxy.GetSector(position),Quadrant=galaxy.QuadrantName(position),Authority=galaxy.Stars[system].UniComAuthority,Started=simulationTime,LastContact=simulationTime,LastSensorContact=simulationTime};
+                // The Alert level from before this offence: a repeat is answered faster than a first.
+                incident.NextResponse=simulationTime+SecurityDelay(incident.Authority,SystemSecurityAlert(system));
                 incidents.Add(incident);if(suspect==null)playerIncident=incident;
             }
             AddCriminalSeverity(incident,offences);
@@ -114,7 +120,7 @@ namespace UniCom.Prototype
             if(incident.Level>oldLevel)
             {
                 incident.FailureToComplySeconds=0;
-                if(oldLevel>0||incident.Level>1)incident.NextResponse=Mathf.Min(incident.NextResponse,simulationTime+5f);
+                if(incident.ResponseWaves>0)incident.NextResponse=Mathf.Min(incident.NextResponse,simulationTime+5f);
             }
             if(incident==playerIncident&&points>0)
                 CivilianCrimeMessage?.Invoke("UniCom: +"+points+" CSP ("+offences+"). Total "+incident.CriminalSeverityPoints+"; Wanted Level "+incident.Level+".");
@@ -139,85 +145,7 @@ namespace UniCom.Prototype
         }
         // Local visual recognition is distinct from strategic sensor contact.
         public const float VisualSightRange=250f;
-        public const float CivilianCommsJamRange=500f;
-        public const float CivilianCommsJamDuration=120f;
-        private sealed class CivilianAssaultReport
-        {
-            internal Vector3 CrimePosition,LastKnownAttacker;
-            internal float Started,LastAttack;
-            internal bool SuppressionAnnounced;
-            internal CrimeOffence Offences,ReportedOffences;
-            internal CrimeOffence Pending=>Offences&~ReportedOffences;
-            internal bool Reported=>Pending==CrimeOffence.None;
-        }
-        private readonly Dictionary<Npc,CivilianAssaultReport> civilianAssaults=new Dictionary<Npc,CivilianAssaultReport>();
-        private readonly List<Npc> expiredCivilianAssaults=new List<Npc>();
         public event Action<string> CivilianCrimeMessage;
-        public int PlayerCrimeSuppressionSeconds(Vector3 playerPosition)
-        {
-            if(!PlayerSecurityAvailable)return 0;
-            float remaining=float.PositiveInfinity;
-            foreach(var pair in civilianAssaults)
-            {
-                var victim=pair.Key;var report=pair.Value;
-                if(victim.Retired||report.Reported)continue;
-                if((victim.Position-playerPosition).sqrMagnitude>CivilianCommsJamRange*CivilianCommsJamRange)continue;
-                float seconds=CivilianCommsJamDuration-(simulationTime-report.Started);
-                if(seconds>0f)remaining=Mathf.Min(remaining,seconds);
-            }
-            return float.IsPositiveInfinity(remaining)?0:Mathf.CeilToInt(remaining);
-        }
-        private CivilianAssaultReport TrackCivilianAssault(Npc victim,Vector3 attackerPosition,CrimeOffence offence)
-        {
-            if(!civilianAssaults.TryGetValue(victim,out var report))
-            {
-                report=new CivilianAssaultReport{Started=simulationTime,CrimePosition=attackerPosition,LastKnownAttacker=attackerPosition};
-                civilianAssaults.Add(victim,report);
-                // Reporting/suppression is immediate; combat recognition controls escape independently.
-            }
-            report.LastAttack=simulationTime;
-            report.Offences|=offence;
-            Retain(victim,PersistenceReason.Attack,CivilianCommsJamDuration+5f);
-            return report;
-        }
-        private void UpdateCivilianAssaultReports(Vector3 observer)
-        {
-            expiredCivilianAssaults.Clear();
-            foreach(var pair in civilianAssaults)
-            {
-                var victim=pair.Key;var report=pair.Value;
-                if(victim.Retired){expiredCivilianAssaults.Add(victim);continue;}
-                if(report.Reported)
-                {
-                    if(simulationTime-report.LastAttack>=CivilianCommsJamDuration)expiredCivilianAssaults.Add(victim);
-                    continue;
-                }
-                bool separated=(victim.Position-observer).sqrMagnitude>CivilianCommsJamRange*CivilianCommsJamRange;
-                bool expired=simulationTime-report.Started>=CivilianCommsJamDuration;
-                bool playerUnavailable=!PlayerSecurityAvailable;
-                if(!separated&&!expired&&!playerUnavailable)
-                {
-                    // Do not use the player's remote position after separation.
-                    if(SystemAt(observer)==SystemAt(report.CrimePosition))report.LastKnownAttacker=observer;
-                    continue;
-                }
-                var pending=report.Pending;
-                report.ReportedOffences|=pending;
-                int system=SystemAt(report.CrimePosition);
-                if(system<0||galaxy.Stars[system].UniComAuthority<=0)continue;
-                if(playerIncident!=null&&!InJurisdiction(playerIncident,report.CrimePosition)&&playerIncident.Started>report.Started)
-                {
-                    RaiseSecurityAlert(system,pending);
-                    CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported the earlier offence; the newer Wanted incident remains active.");
-                    continue;
-                }
-                if(!ReportVictimOffences(null,victim,null,report.CrimePosition,pending))continue;
-                if(playerIncident!=null)playerIncident.LastPosition=report.LastKnownAttacker;
-                string reason=separated?"outside communications suppression range":expired?"communications suppression expired":"attacker no longer available";
-                CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" reported "+pending+" to UniCom ("+reason+").");
-            }
-            foreach(var victim in expiredCivilianAssaults)civilianAssaults.Remove(victim);
-        }
         private void RecordPlayerReputation(Npc victim,CrimeOffence offence)
         {
             if(victim==null||victim.TestEnemy||(victim.ReputationOffences&offence)!=0)return;
@@ -250,29 +178,19 @@ namespace UniCom.Prototype
             int system=SystemAt(attackerPosition);
             if(system<0||galaxy.Stars[system].UniComAuthority<=0)return false;
             if(UnreportedVictimOffences(playerIncident,victim,attackerPosition,offence)==CrimeOffence.None)return false;
-            CivilianAssaultReport civilianReport=null;
-            if(victim.Authority==Organization.None)
-            {
-                civilianReport=TrackCivilianAssault(victim,attackerPosition,offence);
-                if((civilianReport.Pending&offence)==CrimeOffence.None)return false;
-            }
             witness=victim.Authority!=Organization.None?victim:FindCrimeWitness(victim,attackerPosition,system);
+            // A civilian with no UniCom ship in sight calls it in itself.
             if(witness==null)
             {
-                if(civilianReport!=null&&!civilianReport.SuppressionAnnounced&&(victim.Position-attackerPosition).sqrMagnitude<=CivilianCommsJamRange*CivilianCommsJamRange)
-                {
-                    civilianReport.SuppressionAnnounced=true;
-                    CivilianCrimeMessage?.Invoke(victim.Definition.displayName+" communications suppressed for up to 120 seconds within 500 SU.");
-                }
-                return false;
+                witness=victim;
+                Retain(victim,PersistenceReason.Attack,125f);
             }
             // Do not pull a witness off an unrelated active incident.
             var availableWitness=witness.Incident==null||witness.Incident==playerIncident?witness:null;
-            if(!ReportVictimOffences(null,victim,availableWitness,attackerPosition,offence))return false;
-            if(civilianReport!=null)civilianReport.ReportedOffences|=offence;
-            return true;
+            return ReportVictimOffences(null,victim,availableWitness,attackerPosition,offence);
         }
-        private Npc FindCrimeWitness(Npc victim,Vector3 attackerPosition,int system)
+        // Who to name in the log for a report.
+        internal static string ReporterName(Npc n)=>(n.Authority!=Organization.None?n.Authority+" ":"")+n.Definition.displayName;        private Npc FindCrimeWitness(Npc victim,Vector3 attackerPosition,int system)
         {
             Npc witness=null;float closest=float.PositiveInfinity;
             foreach(var n in ships)
@@ -299,12 +217,8 @@ namespace UniCom.Prototype
             int system=SystemAt(attackerPosition);
             if(system<0||galaxy.Stars[system].UniComAuthority<=0)return false;
             if(UnreportedVictimOffences(playerIncident,victim,attackerPosition,offence)==CrimeOffence.None)return false;
-            // Government vessels self-report; civilian losses require an independent direct witness.
-            witness=victim.Authority!=Organization.None?victim:FindCrimeWitness(victim,attackerPosition,system);
-            if(witness==null)
-            {
-                ScheduleDiscovery(system,offence);return false;
-            }
+            // Every victim calls for help; a UniCom ship in sight is named as the witness instead.
+            witness=victim.Authority!=Organization.None?victim:FindCrimeWitness(victim,attackerPosition,system)??victim;
             var availableWitness=witness!=victim&&(witness.Incident==null||witness.Incident==playerIncident)?witness:null;
             return ReportVictimOffences(null,victim,availableWitness,attackerPosition,offence);
         }
@@ -385,15 +299,8 @@ namespace UniCom.Prototype
             internal float NextDecay,NextDeployment;
             internal bool Quiet;
         }
-        private sealed class PendingDiscovery {internal int System;internal CrimeOffence Offence;internal float Due;}
         private readonly Dictionary<int,LocalSecurityAlert> localSecurityAlerts=new Dictionary<int,LocalSecurityAlert>();
-        private readonly List<PendingDiscovery> pendingDiscoveries=new List<PendingDiscovery>();
         public int SystemSecurityAlert(int system)=>localSecurityAlerts.TryGetValue(system,out var alert)?alert.Level:0;
-        private void ScheduleDiscovery(int system,CrimeOffence offence)
-        {
-            if(system>=0&&galaxy.Stars[system].UniComAuthority>0)
-                pendingDiscoveries.Add(new PendingDiscovery{System=system,Offence=offence,Due=simulationTime+120f});
-        }
         private void RaiseSecurityAlert(int system,CrimeOffence offences,bool quiet=false)
         {
             if(system<0||galaxy.Stars[system].UniComAuthority<=0)return;
@@ -415,12 +322,6 @@ namespace UniCom.Prototype
         }
         private void UpdateLocalSecurityAlerts()
         {
-            for(int i=pendingDiscoveries.Count-1;i>=0;i--)
-            {
-                var discovery=pendingDiscoveries[i];if(simulationTime<discovery.Due)continue;
-                pendingDiscoveries.RemoveAt(i);RaiseSecurityAlert(discovery.System,discovery.Offence);
-                if(SystemAt(trafficObserver)==discovery.System)CivilianCrimeMessage?.Invoke("ComSec: missing vessel reported. Suspect unidentified.");
-            }
             foreach(var entry in localSecurityAlerts)
             {
                 int system=entry.Key;var alert=entry.Value;

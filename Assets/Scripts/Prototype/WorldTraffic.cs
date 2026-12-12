@@ -1121,7 +1121,6 @@ namespace UniCom.Prototype
                 ExpireSystems();
                 UpdateLocalSecurityAlerts();
                 UpdateStandingRestriction(observer);
-                UpdateCivilianAssaultReports(observer);
                 UpdateWorldEvents(observer);
                 UpdateEncounters(observer);
                 UpdateSecurity(observer);
@@ -1413,7 +1412,7 @@ namespace UniCom.Prototype
         {
             if (worldTraffic == null) return 0;
             int count = 0;
-            bool showSightRanges=worldTraffic.PlayerWantedLevel>0||worldTraffic.PlayerCrimeSuppressionSeconds(ship.position)>0;
+            bool showSightRanges=worldTraffic.PlayerWantedLevel>0;
             foreach (var npc in worldTraffic.Ships)
             {
                 if (!WorldTraffic.ContactAvailable(npc)) continue;

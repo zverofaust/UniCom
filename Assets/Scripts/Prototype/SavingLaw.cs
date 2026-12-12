@@ -27,30 +27,6 @@ namespace UniCom.Prototype
                 alerts.Add(new SavedAlert{system=entry.Key,level=alert.Level,decayIn=Mathf.Max(0f,alert.NextDecay-simulationTime),quiet=alert.Quiet});
             }
             save.alerts=alerts.ToArray();
-            var discoveries=new List<SavedDiscovery>();
-            foreach(PendingDiscovery discovery in pendingDiscoveries)
-            {
-                discoveries.Add(new SavedDiscovery{system=discovery.System,offence=(int)discovery.Offence,dueIn=Mathf.Max(0f,discovery.Due-simulationTime)});
-            }
-            save.discoveries=discoveries.ToArray();
-            var reports=new List<SavedCrimeReport>();
-            foreach(var pair in civilianAssaults)
-            {
-                CivilianAssaultReport report=pair.Value;
-                if(pair.Key.Retired||report.Reported)continue;
-                reports.Add(new SavedCrimeReport
-                {
-                    offences=(int)report.Pending,
-                    age=simulationTime-report.Started,
-                    x=report.CrimePosition.x,
-                    y=report.CrimePosition.y,
-                    z=report.CrimePosition.z,
-                    attackerX=report.LastKnownAttacker.x,
-                    attackerY=report.LastKnownAttacker.y,
-                    attackerZ=report.LastKnownAttacker.z
-                });
-            }
-            save.pendingReports=reports.ToArray();
             return save;
         }
 
@@ -102,10 +78,11 @@ namespace UniCom.Prototype
             }
             if(save.discoveries!=null)
             {
+                // An older save may hold a missing ship not yet noticed: it is noticed at once.
                 foreach(SavedDiscovery discovery in save.discoveries)
                 {
                     if(discovery==null||discovery.system<0||discovery.system>=galaxy.Stars.Count)continue;
-                    pendingDiscoveries.Add(new PendingDiscovery{System=discovery.system,Offence=(CrimeOffence)discovery.offence,Due=simulationTime+discovery.dueIn});
+                    RaiseSecurityAlert(discovery.system,(CrimeOffence)discovery.offence);
                 }
             }
         }
@@ -138,7 +115,7 @@ namespace UniCom.Prototype
             playerIncident=incident;
         }
 
-        // The victims are not saved, so they report at once, as they do when the attacker is no longer available.
+        // Reports still held back in a save from before the Security Delay are made at once.
         private void RestorePendingReports(SavedCrimeReport[] reports)
         {
             if(reports==null)return;

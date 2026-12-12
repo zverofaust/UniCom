@@ -33,7 +33,7 @@ Resume rules chosen during implementation, **awaiting owner review**:
 
 ## Stage 4 as built (law)
 - Code: `SavingLaw.cs` (capture and restore, part of `WorldTraffic`), `SavedLaw` and related classes in `PilotSave.cs`.
-- Saved: the player's Wanted incident (CSP, jurisdiction, countdown, last known position, failure-to-comply progress), local Security Alerts, undiscovered missing vessels, civilian reports not yet sent, and the system where the IFF mask is compromised.
+- Saved: the player's Wanted incident (CSP, jurisdiction, countdown, last known position, failure-to-comply progress), local Security Alerts, and the system where the IFF mask is compromised.
 - Save format version 3. Older saves still load without Wanted data.
 - Not saved: responder ships, incidents against NPC suspects, and which victims an incident already counted (the victims themselves are not saved).
 

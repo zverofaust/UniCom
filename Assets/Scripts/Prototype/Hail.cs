@@ -72,7 +72,7 @@ namespace UniCom.Prototype
                         if(accepted)
                         {
                             if(n.Authority==WorldTraffic.Organization.None&&worldTraffic.ReportPlayerHijacking(n,ship.position,out var witness))
-                                Log(ShipLog.Category.Warning,witness.Authority+" "+witness.Definition.displayName+" reported a hijacking. Wanted status updated.");
+                                Log(ShipLog.Category.Warning,WorldTraffic.ReporterName(witness)+" reported a hijacking. Wanted status updated.");
                             CloseHail();
                         }
                     }
@@ -103,7 +103,7 @@ namespace UniCom.Prototype
             {
                 // Not marked engaged: automatic turrets must not fire on the player's behalf.
                 if(worldTraffic.ReportPlayerAssault(n,ship.position,out var seen,false))
-                    Log(ShipLog.Category.Warning,seen.Authority+" "+seen.Definition.displayName+" reported a hold-up. Wanted status applied.");
+                    Log(ShipLog.Category.Warning,WorldTraffic.ReporterName(seen)+" reported a hold-up. Wanted status applied.");
                 return;
             }
             var response=worldTraffic.DemandSurrender(n,ship.position,activeShipDefinition,playerDurability.Hull,playerDurability.Shields,systemPower[4],systemPower[0]);
@@ -111,7 +111,7 @@ namespace UniCom.Prototype
             if(response==WorldTraffic.SurrenderResponse.Wait){Log(ShipLog.Category.Communications,name+": Our answer has not changed.");return;}
             if(response==WorldTraffic.SurrenderResponse.Unavailable)return;
             if(worldTraffic.ReportPlayerAssault(n,ship.position,out var witness,false))
-                Log(ShipLog.Category.Warning,witness.Authority+" "+witness.Definition.displayName+" reported a hold-up. Wanted status applied.");
+                Log(ShipLog.Category.Warning,WorldTraffic.ReporterName(witness)+" reported a hold-up. Wanted status applied.");
             switch(response)
             {
                 case WorldTraffic.SurrenderResponse.Surrender:engagedNpcs.Remove(n);Log(ShipLog.Category.Communications,name+": We surrender. Awaiting instructions.");break;

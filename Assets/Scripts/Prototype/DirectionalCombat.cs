@@ -448,7 +448,7 @@ namespace UniCom.Prototype
                         if(shot.owner==null){
                             bool newlyEngaged=ProvokeNpc(hit);
                             if(newlyEngaged){worldTraffic.Retain(hit,WorldTraffic.PersistenceReason.Attack,60);if(hit.TestEnemy)hit.TestAggressive=true;}
-                            if(damage>0&&worldTraffic.ReportPlayerAssault(hit,ship.position,out var witness))Log(ShipLog.Category.Warning,witness.Authority+" "+witness.Definition.displayName+" witnessed an unlawful attack ("+Vector3.Distance(ship.position,witness.Position).ToString("0")+" SU). Wanted status applied.");
+                            if(damage>0&&worldTraffic.ReportPlayerAssault(hit,ship.position,out var witness))Log(ShipLog.Category.Warning,WorldTraffic.ReporterName(witness)+" reported an unlawful attack ("+Vector3.Distance(ship.position,witness.Position).ToString("0")+" SU). Wanted status applied.");
                         }
                         else if(!shot.owner.Retired&&!WorldTraffic.CombatAllies(hit,shot.owner)){
                             if(damage>0)
