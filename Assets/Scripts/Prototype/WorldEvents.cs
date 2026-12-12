@@ -11,6 +11,8 @@ namespace UniCom.Prototype
         private enum PiracyVariant { Scan, Chase, Duel }
         // Site raiders only pick fights this close to their station or bridge (#23).
         private const float RaidSiteRadius=200f;
+        // A raider still answers a UniCom ship attacking the raid from this far off.
+        private const float RaidDefenceRange=600f;
         private const float LightRaidSeconds=180f,HeavyRaidSeconds=300f;
         private sealed class WorldEvent
         {
@@ -579,7 +581,7 @@ namespace UniCom.Prototype
                 bool fleetBattle=current.Kind==WorldEventKind.FleetBattle;
                 if(priority==2||priority>bestPriority||priority==bestPriority&&distance>=bestDistance||
                     !fleetBattle&&(distance>rangeSquared||SystemAt(other.Position)!=current.System||
-                    current.Site!=null&&!NearRaidSite(current,other.Position)))continue;
+                    current.Site!=null&&!NearRaidSite(current,other.Position)&&!AttackingRaid(current,n,other)))continue;
                 target=other;bestPriority=priority;bestDistance=distance;
             }
             // A player who attacked ranks with UniCom: ahead of civilians, nearest first.
@@ -587,6 +589,10 @@ namespace UniCom.Prototype
             if(current.Site!=null&&n.RaidRetaliates&&(bestPriority>0||playerDistance<bestDistance))target=null;
             SetEventOpponent(n,target);
         }
+
+        private static bool AttackingRaid(WorldEvent current,Npc raider,Npc other)=>
+            other.Authority!=Organization.None&&other.CombatOpponent!=null&&current.Ships.Contains(other.CombatOpponent)&&
+            (other.Position-raider.Position).sqrMagnitude<=RaidDefenceRange*RaidDefenceRange;
 
         // With nobody to fight, a raider holds its own bearing around the site.
         private void HoldRaidPosition(Npc n,float dt,GalaxyChunkPrototype.Body site)

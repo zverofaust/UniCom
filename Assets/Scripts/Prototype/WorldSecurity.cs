@@ -339,6 +339,46 @@ namespace UniCom.Prototype
             if(reacted){n.Path=null;StopNpcDrive(n);}
             if(n.DedicatedResponder&&!n.HailRestrained)BeginResponderDeparture(n);
         }
+        // A UniCom ship deals with what is in front of it before chasing what has fled.
+        private const float LocalEngageRange=1000f;
+        private static bool Fleeing(Npc n)=>n.Relativistic||n.EventDeparting||n.Intent==CombatIntent.Escape;
+        private bool StillWorthFighting(Npc n)
+        {
+            var suspect=n.Incident.Suspect;
+            if(suspect==null)return PlayerSecurityAvailable&&!PlayerRelativistic&&(n.Position-trafficObserver).sqrMagnitude<=LocalEngageRange*LocalEngageRange;
+            return ContactAvailable(suspect)&&!suspect.HailRestrained&&!Fleeing(suspect)&&(n.Position-suspect.Position).sqrMagnitude<=LocalEngageRange*LocalEngageRange;
+        }
+        // The nearest other suspect close by and still fighting, or none.
+        private SecurityIncident LocalThreatFor(Npc n,SecurityIncident current)
+        {
+            SecurityIncident best=null;
+            float range=Mathf.Min(LocalEngageRange,n.Definition.sensorRange),nearest=range*range;
+            foreach(var other in incidents)
+            {
+                var suspect=other.Suspect;
+                if(other==current||suspect==null||!ContactAvailable(suspect)||suspect.HailRestrained||Fleeing(suspect))continue;
+                if(!InJurisdiction(other,n.Position)||!InJurisdiction(other,suspect.Position))continue;
+                float distance=(n.Position-suspect.Position).sqrMagnitude;
+                if(distance<=nearest){nearest=distance;best=other;}
+            }
+            return best;
+        }
+        private void Retarget(Npc n,SecurityIncident threat)
+        {
+            bool tracker=n.SecurityTracker;
+            if(n.Incident!=null&&n.Incident.Suspect==null)n.ModuleHostile=false;
+            AssignIncident(n,threat);
+            n.SecurityTracker=tracker;
+        }
+        private void PreferLocalThreats()
+        {
+            foreach(var n in ships)
+            {
+                if(n.Retired||n.Incident==null||n.HailRestrained||n.EventDeparting||StillWorthFighting(n))continue;
+                var threat=LocalThreatFor(n,n.Incident);
+                if(threat!=null)Retarget(n,threat);
+            }
+        }
         private sealed class LocalSecurityAlert
         {
             internal int Level;
@@ -547,7 +587,12 @@ namespace UniCom.Prototype
                 }
                 float expiry=incident.Level<=3?300:incident.Level==4?1200:3600;
                 bool ended=simulationTime-incident.LastContact>=expiry||suspect!=null&&suspect.Retired;
-                foreach(var n in ships)if(n.Incident==incident&&(ended||!jurisdiction||!available||!InJurisdiction(incident,n.Position)||SystemAt(n.Position)<0&&(incident.Level<4||n.Authority!=Organization.Navy)))ReleaseIncident(n);
+                foreach(var n in ships)if(n.Incident==incident&&(ended||!jurisdiction||!available||!InJurisdiction(incident,n.Position)||SystemAt(n.Position)<0&&(incident.Level<4||n.Authority!=Organization.Navy)))
+                {
+                    // Turn to another local threat before standing down.
+                    var threat=n.Retired||n.HailRestrained||n.EventDeparting?null:LocalThreatFor(n,incident);
+                    if(threat!=null)Retarget(n,threat);else ReleaseIncident(n);
+                }
                 if(ended){if(incident==playerIncident)playerIncident=null;incidents.RemoveAt(i);continue;}
                 if(available&&jurisdiction&&simulationTime>=incident.NextResponse&&(incident.SensorContact||incident.ResponseWaves==0||simulationTime-incident.LastSensorContact<60f))
                 {
@@ -557,6 +602,7 @@ namespace UniCom.Prototype
                     incident.NextResponse=simulationTime+ResponseInterval(incident);
                 }
             }
+            PreferLocalThreats();
         }
     }
 }
