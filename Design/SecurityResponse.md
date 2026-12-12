@@ -9,6 +9,20 @@ Unity, so every "likely cause" is a hypothesis until it is reproduced.** Related
 **2026-12-12 (owner):** the restructure options below are not being pursued for now, and UniCom strength will not
 vary dynamically ([Piracy](Piracy.md)). The findings still describe the four combat problems.
 
+## Fixes (2026-12-12)
+
+IMPLEMENTED; owner tested and passed 2026-12-12. The findings below describe the code before these.
+
+- **Ships that never leave:** a ship on its way out can no longer be recruited to a new incident, and releasing it
+  from one no longer stops it. A departing ship that is stopped anyway resumes its escape.
+- **Local threats first:** a UniCom ship whose suspect has fled (drive, escape or departure) or is more than
+  1,000 SU away turns to a suspect still fighting within that range, also when its incident ends. Raiders now
+  answer UniCom ships attacking the raid from up to 600 SU, not only inside the 200 SU raid site.
+- **Group hostility:** the player's hit on an outlaw turns every outlaw within 1,000 SU of it, and the rest of
+  its event, hostile to the player.
+
+The wider review of how UniCom responses spawn is still open.
+
 ## The reported problems
 
 1. Pirates ignore UniCom ships and fly to, then sit beside, their target.

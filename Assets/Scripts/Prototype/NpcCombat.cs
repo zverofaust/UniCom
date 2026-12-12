@@ -48,6 +48,27 @@ namespace UniCom.Prototype
             n.ForceEscapeAfterReaction|=forceEscape;
             if(!n.ReactionPending)n.ReactionReadyAt=simulationTime+UnityEngine.Random.Range(2f,4f);
         }
+        // Attacking one outlaw turns every outlaw near it, and those in the same event, on the player.
+        private const float OutlawAlertRange=1000f;
+        private static bool IsOutlaw(Npc n)=>!n.TestEnemy&&(n.EventOutlaw||n.Affiliation==Npc.Allegiance.Bandit||n.Affiliation==Npc.Allegiance.Pirate);
+        private readonly List<Npc> provokedOutlaws=new List<Npc>();
+        internal IReadOnlyList<Npc> ProvokeOutlaws(Npc victim)
+        {
+            provokedOutlaws.Clear();
+            if(victim==null||!IsOutlaw(victim))return provokedOutlaws;
+            bool inEvent=activeWorldEvent!=null&&activeWorldEvent.Ships.Contains(victim);
+            foreach(var n in ships)
+            {
+                if(n.Retired||n.HailRestrained||n.EventDeparting||!IsOutlaw(n))continue;
+                if(n!=victim&&!(inEvent&&activeWorldEvent.Ships.Contains(n))&&
+                    (!ContactAvailable(n)||(n.Position-victim.Position).sqrMagnitude>OutlawAlertRange*OutlawAlertRange))continue;
+                n.ProvokedByPlayer=n.CombatAlert=true;
+                if(n.EventParticipant)n.RaidRetaliates=true;
+                RequestCombatReaction(n);
+                provokedOutlaws.Add(n);
+            }
+            return provokedOutlaws;
+        }
         internal void NoticeNpcThreat(Npc victim,Npc attacker,bool attacked)
         {
             if(victim==null||victim.Retired||victim.HailAbandoned||attacker!=null&&(attacker.Retired||CombatAllies(victim,attacker)))return;

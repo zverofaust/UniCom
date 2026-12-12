@@ -558,7 +558,8 @@ namespace UniCom.Prototype
             float playerDistance=(n.Position-observer).sqrMagnitude;
             if(!CombatTargetAvailable||playerDistance>rangeSquared||SystemAt(observer)!=current.System||
                 PlayerCloaked&&playerDistance>CloakDecloakRadius*CloakDecloakRadius||
-                current.Site!=null&&!NearRaidSite(current,observer))n.RaidRetaliates=false;
+                current.Site!=null&&!n.ProvokedByPlayer&&!NearRaidSite(current,observer))n.RaidRetaliates=false;
+            else if(n.ProvokedByPlayer)n.RaidRetaliates=true;
             Npc target=null;
             int bestPriority=int.MaxValue;
             float bestDistance=rangeSquared;
@@ -587,6 +588,7 @@ namespace UniCom.Prototype
             // A player who attacked ranks with UniCom: ahead of civilians, nearest first.
             // No NPC opponent means the raider fights the player.
             if(current.Site!=null&&n.RaidRetaliates&&(bestPriority>0||playerDistance<bestDistance))target=null;
+            if(n.ProvokedByPlayer&&n.RaidRetaliates&&playerDistance<bestDistance)target=null;
             SetEventOpponent(n,target);
         }
 

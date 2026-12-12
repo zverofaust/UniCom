@@ -18,7 +18,7 @@ namespace UniCom.Prototype
             // A ship that has surrendered stands down, and must be provoked again.
             if(n.HailRestrained)
             {
-                n.AggressiveToPlayer=false;
+                n.AggressiveToPlayer=n.ProvokedByPlayer=false;
                 return NpcHostileByNature(n)?NpcStance.Hostile:NpcStance.Neutral;
             }
             // Once it has turned on the player it stays Aggressive, whatever it is doing at the moment:
@@ -48,6 +48,13 @@ namespace UniCom.Prototype
             bool first=engagedNpcs.Add(n);
             if(n.EventParticipant)n.RaidRetaliates=true;
             n.AggressiveToPlayer=true;
+            if(worldTraffic!=null)
+                foreach(var ally in worldTraffic.ProvokeOutlaws(n))
+                {
+                    engagedNpcs.Add(ally);
+                    ally.AggressiveToPlayer=true;
+                    worldTraffic.Retain(ally,WorldTraffic.PersistenceReason.Attack,60);
+                }
             return first;
         }
     }

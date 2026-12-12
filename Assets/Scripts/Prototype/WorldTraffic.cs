@@ -124,6 +124,8 @@ namespace UniCom.Prototype
             internal bool GovernmentHauler=>!TestEnemy&&!EventParticipant&&Definition!=null&&Definition.id=="transport_herakles_unicom";
             internal GalaxyChunkPrototype.Body RaidStation;
             internal bool RaidRetaliates,EventParticipant,EventOutlaw,EventDeparting,EventUsedDrive;
+            // The player has attacked this outlaw or one near it.
+            internal bool ProvokedByPlayer;
             internal bool EventScriptedCombat,PiracyScanning,PiracyHolding;
             internal bool BattleShotFired;
             // Latched once this ship has turned on the player; cleared only by surrender (see NpcStance.cs).
