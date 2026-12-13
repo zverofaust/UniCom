@@ -33,7 +33,7 @@ namespace UniCom.Prototype.Tests
                 {
                     havens++;
                     Assert.AreEqual(PirateEconomy.HavenMinimumStrength, one.Strength);
-                    Assert.AreEqual(5, pirates.ZoneSystems(one).Count);
+                    Assert.AreEqual(8, pirates.ZoneSystems(one).Count);
                 }
             Assert.AreEqual(3, havens);
         }
@@ -57,14 +57,40 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
+        public void FreeportsAppearOnlyWhereAllowedAndMostlyInTheRim()
+        {
+            // Twenty systems in a line: the first ten closed to Freeports, the last five the Rim.
+            var x = new double[20];
+            var z = new double[20];
+            var empty = new bool[20];
+            var rim = new bool[20];
+            for (int i = 0; i < 20; i++)
+            {
+                x[i] = 1000 * i;
+                empty[i] = i >= 10;
+                rim[i] = i >= 15;
+            }
+
+            int outer = 0;
+            for (int seed = 0; seed < 400; seed++)
+            {
+                var born = new PirateEconomy(seed, x, z, empty, new[] { 0 }, rim).SpawnFreeport();
+                Assert.GreaterOrEqual(born.System, 10);
+                if (rim[born.System])
+                    outer++;
+            }
+            Assert.That(outer, Is.InRange(300, 380));
+        }
+
+        [Test]
         public void StrongerBasesHoldMoreSystemsAndAWeakenedFreeportIsDestroyed()
         {
             var pirates = Galaxy(5);
             var freeport = pirates.SpawnFreeport();
             pirates.Adjust(10 - freeport.Strength + 1);
-            Assert.AreEqual(3, pirates.ZoneSystems(freeport).Count);
+            Assert.AreEqual(5, pirates.ZoneSystems(freeport).Count);
             pirates.Adjust(200);
-            Assert.AreEqual(8, pirates.ZoneSystems(freeport).Count);
+            Assert.AreEqual(12, pirates.ZoneSystems(freeport).Count);
             foreach (int system in pirates.ZoneSystems(freeport))
                 Assert.Less(pirates.ZoneField(freeport, 1000 * (system % 15), 1000 * (system / 15)), 0);
 

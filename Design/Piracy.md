@@ -22,7 +22,7 @@ The climb rate, fade and spawn strengths in `PirateEconomy.cs` retune with stage
 Agreed choices:
 - A Freeport left alone lasts about 8 to 16 hours of play. The clock stands still while the game is closed (2026-12-11).
 - Authority stays as generated and UniCom strength does not vary (2026-12-12). This replaces the single force figure per pirate region, the tipping point and the Authority-driven response of the 2026-12-11 plan.
-- A zone is a number of systems: the base's own and those nearest to it in a straight line, from 3 at the weakest to 8 at the strongest (owner asked for much smaller zones sized by systems, 2026-12-12; it replaces the radius rule). The figures are open to tuning.
+- A zone is a number of systems: the base's own and those nearest to it in a straight line, from 5 at the weakest to 12 at the strongest (owner asked for much smaller zones sized by systems, 2026-12-12; it replaces the radius rule). The figures are open to tuning.
 - Pirate success gives shrinking returns.
 - A zone shows once the player has learned of its base. Rumours reveal new Freeports.
 - Jobs of a vanished Freeport end without penalty.
@@ -64,7 +64,9 @@ Planning intent; no build authorized.
 ## Stage 1 as built
 Code: `PirateEconomy.cs` (rules and figures), `PiracyPanel.cs` (galaxy, saving, report); tests `Assets/Editor/Tests/PirateEconomyTests.cs`.
 - The three Havens and up to two Freeports each have a strength up to 100. The zone follows it.
-- **Haven minimum (owner, 2026-12-12):** a Haven never falls below 45, the low end of a new Freeport, so it holds about five systems; it starts at 45 to 60. A Freeport can still fall to 10 and be destroyed. This conflicts with the Incursion figures (spawn at 10, launch at 25, cost 25), which need the owner's revision before stage 7.
+- **Zone size (owner, 2026-12-12; enlarged about half again):** 5 systems at strength 10 up to 12 at strength 100, the base's own included.
+- **Where Freeports appear (owner, 2026-12-12):** only in uninhabited systems (no colony or station) of the Mids or the Rim, never the Core or First Sector. The Rim is chosen 85% of the time when both have room; the 85% is an implementation figure.
+- **Haven minimum (owner, 2026-12-12):** a Haven never falls below 45, the low end of a new Freeport, so it holds about eight systems; it starts at 45 to 60. A Freeport can still fall to 10 and be destroyed. This conflicts with the Incursion figures (spawn at 10, launch at 25, cost 25), which need the owner's revision before stage 7.
 - Freeports appear at random in systems with no colony or station, far from other bases. None exist at the start. Owner (2026-12-11): left alone, there should be no Freeport about a quarter of the time, one half the time and two a quarter of the time.
 - As built at stage 1 there was no income, so strength only fell. Stage 3 adds loot.
 - "Never disappear near the player" applies once Freeports exist in space (stage 6, docking).
@@ -74,7 +76,7 @@ IMPLEMENTED; owner tested and passed 2026-12-11. Code: `PiracyMap.cs`; zone shap
 - The Starmap shows each known base: an uneven translucent red zone with a solid border, plus an icon (and the name on the expanded map). A "Pirate Zones" filter hides them.
 - **Partial discovery (owner, 2026-12-12; IMPLEMENTED (source), not yet playtested):** while a base is unknown, each system of its zone where the player has found its pirates has its own small blob. A Haven's count once explored or scanned; a Freeport's only once the player has been in that system while the zone covered it. Learning the base replaces them with the whole zone, as does Show All Stellar Objects.
 - The zones replace the separate Haven symbol and the two Haven filters on the Starmap (owner, 2026-12-12).
-- **Changed 2026-12-12 (owner tested and passed):** the zone is its list of 3 to 8 systems, and the blob is drawn only to join them (the shortest set of lines between them, widened, with a rippled edge). Later stages should use the list.
+- **Changed 2026-12-12 (owner tested and passed):** the zone is its list of systems (5 to 12 since later that day), and the blob is drawn only to join them (the shortest set of lines between them, widened, with a rippled edge). Later stages should use the list.
 - A Haven becomes known when its system is explored or scanned. A Freeport becomes known only when the player is in its system while it exists; rumours (stage 6) will add another way.
 - Knowledge is saved. The Economy Report has a developer button that reveals all bases for the session.
 

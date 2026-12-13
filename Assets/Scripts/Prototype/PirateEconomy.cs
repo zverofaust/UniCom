@@ -38,7 +38,7 @@ namespace UniCom.Prototype
         public const double MinimumStrength = 10, MaximumStrength = 100;
         public const int MaximumFreeports = 2;
         // A Haven never falls below the low end of what a new Freeport starts at, which gives it
-        // about five systems.
+        // about eight systems.
         public const double HavenMinimumStrength = 45;
         private const double HavenStartLow = HavenMinimumStrength, HavenStartHigh = 60, HavenFadePerHour = 1;
         private const double FreeportStartLow = 45, FreeportStartHigh = 60;
@@ -52,7 +52,7 @@ namespace UniCom.Prototype
         // half the time and two a quarter of the time.
         private const double SpawnChanceWithNone = 1d / 36, SpawnChanceWithOne = 1d / 72;
         // How many systems a zone holds, the base's own included, at the weakest and strongest.
-        private const int ZoneSystemsWeakest = 3, ZoneSystemsStrongest = 8;
+        private const int ZoneSystemsWeakest = 5, ZoneSystemsStrongest = 12;
         // How far a zone spreads round its systems and the lines joining them, as shares of the
         // typical distance between neighbours. It stays short of systems outside the zone where
         // there is room to. The ripple makes its edge uneven.
@@ -67,9 +67,12 @@ namespace UniCom.Prototype
         // Version 1 had no "known" mark, versions 1 and 2 no loot, and 1 to 3 no seen systems.
         private const int LostKept = 3, StateVersion = 4;
 
+        // How often a new Freeport is in the Rim and not the Mids, when both have room.
+        private const double FreeportRimShare = .85;
+
         private readonly int seed;
         private readonly double[] x, z;
-        private readonly bool[] empty;
+        private readonly bool[] empty, rim;
         private int spawned;
 
         public readonly List<PirateBase> Bases = new List<PirateBase>();
@@ -77,9 +80,11 @@ namespace UniCom.Prototype
         public long Cycles { get; private set; }
         public double Spacing { get; }
 
-        // x and z give each system's place; empty marks systems a Freeport may appear in.
-        public PirateEconomy(int seed, double[] x, double[] z, bool[] empty, IList<int> havens)
+        // x and z give each system's place; empty marks systems a Freeport may appear in, and rim,
+        // when given, which of the systems are in the Rim.
+        public PirateEconomy(int seed, double[] x, double[] z, bool[] empty, IList<int> havens, bool[] rim = null)
         {
+            this.rim = rim;
             this.seed = seed;
             this.x = x;
             this.z = z;
@@ -374,7 +379,8 @@ namespace UniCom.Prototype
             return true;
         }
 
-        // A new Freeport in one of the empty systems farthest from every other base.
+        // A new Freeport in one of the empty systems farthest from every other base, usually in
+        // the Rim.
         public PirateBase SpawnFreeport()
         {
             if (FreeportCount >= MaximumFreeports)
@@ -385,6 +391,14 @@ namespace UniCom.Prototype
                     candidates.Add(system);
             if (candidates.Count == 0)
                 return null;
+            ulong state = Roll(3, ++spawned);
+            if (rim != null)
+            {
+                bool outer = Next(ref state) < FreeportRimShare;
+                var there = candidates.FindAll(system => rim[system] == outer);
+                if (there.Count > 0)
+                    candidates = there;
+            }
             var room = new double[x.Length];
             foreach (int system in candidates)
             {
@@ -395,7 +409,6 @@ namespace UniCom.Prototype
             candidates.Sort((a, b) => room[a] != room[b] ? room[b].CompareTo(room[a]) : a.CompareTo(b));
             int pool = Math.Min(candidates.Count, Math.Max(5, candidates.Count / 10));
 
-            ulong state = Roll(3, ++spawned);
             int pick = candidates[(int)(Next(ref state) * pool)];
             double strength = Between(ref state, FreeportStartLow, FreeportStartHigh);
             var born = new PirateBase

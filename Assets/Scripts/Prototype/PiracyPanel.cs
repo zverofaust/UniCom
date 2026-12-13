@@ -66,18 +66,23 @@ namespace UniCom.Prototype
             var x=new double[count];
             var z=new double[count];
             var empty=new bool[count];
+            var rim=new bool[count];
             for(int i=0;i<count;i++)
             {
                 var star=galaxy.Stars[i];
                 x[i]=star.Position.x;
                 z[i]=star.Position.z;
+                // Where a Freeport may appear: nobody living there, and only the Mids or the Rim.
                 // System 0 is Unity's.
-                empty[i]=i>0&&star.ColonyCount==0&&star.StationCount==0&&!GalaxyChunkPrototype.IsNaturallyIsolated(star.StarType);
+                var region=galaxy.GetRegion(star.Position);
+                rim[i]=region==GalaxyChunkPrototype.GalacticRegion.Rim;
+                empty[i]=i>0&&star.ColonyCount==0&&star.StationCount==0&&!GalaxyChunkPrototype.IsNaturallyIsolated(star.StarType)&&
+                    (rim[i]||region==GalaxyChunkPrototype.GalacticRegion.Mids);
             }
             var havens=new List<int>();
             foreach(var body in galaxy.Bodies)
                 if(body.StationType==Archetype.PirateHaven&&body.Kind==GalaxyChunkPrototype.BodyKind.Station)havens.Add(body.SystemIndex);
-            return new PirateEconomy(galaxy.GalaxySeed,x,z,empty,havens);
+            return new PirateEconomy(galaxy.GalaxySeed,x,z,empty,havens,rim);
         }
 
         // What outlaw events need to know: the base whose zone holds this place.
