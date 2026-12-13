@@ -31,6 +31,7 @@ namespace UniCom.Prototype
         private void UpdateStellarDiscovery()
         {
             if(galaxy==null || ship==null)return;
+            SyncFreeportStations();
             UpdatePirateDiscovery();
             if(ship.position.x*ship.position.x+ship.position.z*ship.position.z<=galaxy.SectorOuterRadius*galaxy.SectorOuterRadius)
                 visitedSectors.Add(galaxy.GetSector(ship.position));

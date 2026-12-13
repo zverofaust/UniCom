@@ -112,7 +112,7 @@ namespace UniCom.Prototype
             }
             // Station symbols, laid out as on the Starmap. Bandit Outposts are never charted.
             var stations=galaxy.Bodies.Where(body=>body.Kind==GalaxyChunkPrototype.BodyKind.Station&&
-                body.StationType!=GalaxyChunkPrototype.StationArchetype.BanditOutpost).GroupBy(body=>body.SystemIndex);
+                body.StationType!=GalaxyChunkPrototype.StationArchetype.BanditOutpost&&!UnfoundFreeport(body)).GroupBy(body=>body.SystemIndex);
             foreach(var group in stations)
             {
                 var star=galaxy.Stars[group.Key];

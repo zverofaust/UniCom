@@ -33,6 +33,8 @@ namespace UniCom.Prototype
         private int IllicitAuthority=>Mathf.Clamp(galaxy.Stars[dockedStation.SystemIndex].UniComAuthority,0,10);
         private float IllicitExperience=>Mathf.Clamp01(-FederationStanding/10f);
         private bool IllicitAccess=>IsDocked&&!lifepodActive&&!GalaxyChunkPrototype.IsOutlawStation(dockedStation.StationType)&&federationStandingTenths<=IllicitStandingThresholdTenths;
+        // The page itself also opens at Havens and Freeports, where nothing is robbed or hacked.
+        private bool IllicitPageAccess=>IsDocked&&!lifepodActive&&federationStandingTenths<=IllicitStandingThresholdTenths;
         private static string IllicitTimeRemaining(double seconds)
         {
             int t=Mathf.Max(0,Mathf.CeilToInt((float)seconds));
@@ -41,10 +43,13 @@ namespace UniCom.Prototype
         private void DrawIllicitActivities(Rect body,GUIStyle heading,GUIStyle paragraph)
         {
             string[] tabs={"Rob Station","Steal Commodities","Hack System\nTelematics","Job Board","Whispers"};
-            float tw=(body.width-16)/5;
+            // An outlaw station offers only the last two tabs.
+            int first=GalaxyChunkPrototype.IsOutlawStation(dockedStation.StationType)?(int)IllicitTab.JobBoard:0;
+            if((int)illicitTab<first)illicitTab=(IllicitTab)first;
+            float tw=(body.width-16)/(tabs.Length-first);
             var tabStyle=new GUIStyle(GUI.skin.button){wordWrap=true,fontSize=11};
-            for(int i=0;i<tabs.Length;i++)
-                if(GUI.Toggle(new Rect(body.x+8+i*tw,body.y+8,tw-2,36),illicitTab==(IllicitTab)i,tabs[i],tabStyle))illicitTab=(IllicitTab)i;
+            for(int i=first;i<tabs.Length;i++)
+                if(GUI.Toggle(new Rect(body.x+8+(i-first)*tw,body.y+8,tw-2,36),illicitTab==(IllicitTab)i,tabs[i],tabStyle))illicitTab=(IllicitTab)i;
             var area=new Rect(body.x+4,body.y+50,body.width-8,Mathf.Max(1,body.height-54));
             if(illicitTab==IllicitTab.HackTelematics){DrawHackTelematics(area,heading,paragraph);return;}
             if(illicitTab==IllicitTab.Whispers){DrawContactTopic(area,2);return;}

@@ -240,7 +240,7 @@ namespace UniCom.Prototype
             GUI.Box(body, GUIContent.none);
             string[] menuNames = { "Overview", "Market", "Hangar", "Contacts", "Illicit Activities", "Bank" };
             bool hasBank=HasBank(dockedStation);
-            bool hasIllicit=IllicitAccess;
+            bool hasIllicit=IllicitPageAccess;
             int shown=3+(HasHangar(dockedStation)?1:0)+(hasIllicit?1:0)+(hasBank?1:0);
             int menuRow=0;
             float menuPitch=Mathf.Min(40f,Mathf.Max(1f,(menu.height-65f)/shown));

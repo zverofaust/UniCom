@@ -514,7 +514,7 @@ namespace UniCom.Prototype
             if(star.Kind!=GalaxyChunkPrototype.BodyKind.Star||IsUnexploredStar(star))return stations;
             foreach(var body in galaxy.Bodies)
                 if(body.Kind==GalaxyChunkPrototype.BodyKind.Station&&body.SystemIndex==star.SystemIndex&&
-                    body.StationType!=GalaxyChunkPrototype.StationArchetype.BanditOutpost)stations.Add(body);
+                    body.StationType!=GalaxyChunkPrototype.StationArchetype.BanditOutpost&&!UnfoundFreeport(body))stations.Add(body);
             return stations;
         }
 

@@ -680,7 +680,7 @@ namespace UniCom.Prototype
             if(stationSymbolsGalaxy==galaxy&&Time.unscaledTime<stationSymbolsExpiry)return stationSymbols;
             stationSymbolsGalaxy=galaxy;stationSymbolsExpiry=Time.unscaledTime+3f;
             stationSymbols.Clear();
-            foreach(var group in galaxy.Bodies.Where(body=>body.Kind==GalaxyChunkPrototype.BodyKind.Station).GroupBy(body=>body.SystemIndex))
+            foreach(var group in galaxy.Bodies.Where(body=>body.Kind==GalaxyChunkPrototype.BodyKind.Station&&!UnfoundFreeport(body)).GroupBy(body=>body.SystemIndex))
                 stationSymbols.Add(new KeyValuePair<int,StationSymbol[]>(group.Key,
                     group.GroupBy(body=>(int)body.StationType).OrderBy(type=>type.Key).Select(type=>new StationSymbol{Type=type.Key,
                         Names=type.Select(body=>body.Name).OrderBy(name=>name,System.StringComparer.Ordinal).ToArray()}).ToArray()));

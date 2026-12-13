@@ -17,6 +17,8 @@ namespace UniCom.Prototype
         public double Loot, Taken;
         // Economy seconds.
         public double Born;
+        // Which Freeport this is, counting from the first. It decides the name. 0 for a Haven.
+        public int Number;
         // The player has learned of this base, so the map shows it.
         public bool Known;
         // Systems of an unknown base's zone where the player has found its pirates.
@@ -37,6 +39,7 @@ namespace UniCom.Prototype
     {
         public int System;
         public double Born, Died;
+        public int Number;
     }
 
     // The pirate bases: their strength, zones, Incursions and the Freeports that come and go. Rules and
@@ -74,7 +77,7 @@ namespace UniCom.Prototype
         private const double ConvertShare = 1d / 36, GainPerHourMost = .4, LootForHalfGain = 2000;
         // Version 1 had no "known" mark, versions 1 and 2 no loot, 1 to 3 no seen systems, and
         // 1 to 4 bases that faded and no Incursions.
-        private const int LostKept = 3, StateVersion = 5;
+        private const int LostKept = 3, StateVersion = 6;
 
         // How often a new Freeport is in the Rim and not the Mids, when both have room.
         private const double FreeportRimShare = .85;
@@ -464,7 +467,7 @@ namespace UniCom.Prototype
                 return false;
             Bases.RemoveAt(index);
             Incursions.RemoveAll(incursion => incursion.Base == one);
-            Lost.Insert(0, new LostFreeport { System = one.System, Born = one.Born, Died = Cycles * CycleSeconds });
+            Lost.Insert(0, new LostFreeport { System = one.System, Born = one.Born, Number = one.Number, Died = Cycles * CycleSeconds });
             if (Lost.Count > LostKept)
                 Lost.RemoveAt(Lost.Count - 1);
             return true;
@@ -504,7 +507,7 @@ namespace UniCom.Prototype
             double strength = Between(ref state, StartLow, StartHigh);
             var born = new PirateBase
             {
-                System = pick, Strength = strength, Born = Cycles * CycleSeconds,
+                System = pick, Strength = strength, Born = Cycles * CycleSeconds, Number = spawned,
                 ClimbPerHour = (LaunchStrength - strength) / Between(ref state, FreeportLaunchLow, FreeportLaunchHigh)
             };
             Bases.Add(born);
@@ -531,7 +534,7 @@ namespace UniCom.Prototype
             {
                 Add(text, one.Haven ? 1 : 0); Add(text, one.System);
                 Add(text, one.Strength); Add(text, one.ClimbPerHour); Add(text, one.Born); Add(text, one.Known ? 1 : 0);
-                Add(text, one.Loot); Add(text, one.Taken);
+                Add(text, one.Loot); Add(text, one.Taken); Add(text, one.Number);
                 var seen = new List<int>(one.Seen);
                 seen.Sort();
                 Add(text, seen.Count);
@@ -541,7 +544,7 @@ namespace UniCom.Prototype
             Add(text, Lost.Count);
             foreach (var one in Lost)
             {
-                Add(text, one.System); Add(text, one.Born); Add(text, one.Died);
+                Add(text, one.System); Add(text, one.Born); Add(text, one.Died); Add(text, one.Number);
             }
             Add(text, Incursions.Count);
             foreach (var one in Incursions)
@@ -587,6 +590,8 @@ namespace UniCom.Prototype
                         one.Loot = Read();
                         one.Taken = Read();
                     }
+                    if (version >= 6)
+                        one.Number = (int)Read();
                     if (version >= 4)
                         for (int seen = (int)Read(); seen > 0; seen--)
                             one.Seen.Add(ReadSystem());
@@ -602,7 +607,8 @@ namespace UniCom.Prototype
                 }
                 var lost = new List<LostFreeport>();
                 for (int n = (int)Read(); n > 0; n--)
-                    lost.Add(new LostFreeport { System = ReadSystem(), Born = Read(), Died = Read() });
+                    lost.Add(new LostFreeport { System = ReadSystem(), Born = Read(), Died = Read(),
+                        Number = version >= 6 ? (int)Read() : 0 });
                 var incursions = new List<Incursion>();
                 if (version >= 5)
                     for (int n = (int)Read(); n > 0; n--)
@@ -612,6 +618,23 @@ namespace UniCom.Prototype
                         });
                 if (next != parts.Length || cycles < 0)
                     return false;
+                // Saves from before Freeports were numbered: the latest numbers are handed out again.
+                if (version < 6)
+                {
+                    int number = count;
+                    foreach (var one in bases)
+                        if (!one.Haven)
+                            one.Number = number--;
+                    for (int i = 0; i < lost.Count; i++)
+                    {
+                        var gone = lost[i];
+                        gone.Number = number--;
+                        lost[i] = gone;
+                    }
+                }
+                // A Freeport saved where one may no longer be is dropped, and its Incursion with it.
+                incursions.RemoveAll(one => !one.Base.Haven && !empty[one.Base.System]);
+                bases.RemoveAll(one => !one.Haven && !empty[one.System]);
                 Cycles = cycles;
                 spawned = count;
                 Bases.Clear();

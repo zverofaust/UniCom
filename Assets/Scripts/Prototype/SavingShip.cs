@@ -186,9 +186,9 @@ namespace UniCom.Prototype
 
         private void RestoreDocking(SavedShip save)
         {
-            if(save.dockedBody<0||save.dockedBody>=galaxy.Bodies.Count)return;
-            GalaxyChunkPrototype.Body station=galaxy.Bodies[save.dockedBody];
-            if(station.Name!=save.dockedName)
+            if(save.dockedBody<0)return;
+            GalaxyChunkPrototype.Body station=SavedBody(save.dockedBody,save.dockedName);
+            if(station==null)
             {
                 Debug.LogWarning("UniCom: saved station '"+save.dockedName+"' was not found. Resuming in space.");
                 return;

@@ -93,8 +93,30 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
-        public void FreeportsAppearOnlyWhereAllowedAndMostlyInTheRim()
+        public void ASavedFreeportSomewhereNoLongerAllowedIsDropped()
         {
+            var x = new double[20];
+            var z = new double[20];
+            var empty = new bool[20];
+            for (int i = 0; i < 20; i++)
+            {
+                x[i] = 1000 * i;
+                empty[i] = i > 0;
+            }
+            var before = new PirateEconomy(7, x, z, empty, new[] { 0 });
+            var born = before.SpawnFreeport();
+            before.Launch(born);
+            string saved = before.Capture();
+            var narrowed = (bool[])empty.Clone();
+            narrowed[born.System] = false;
+            var after = new PirateEconomy(7, x, z, narrowed, new[] { 0 });
+            Assert.IsTrue(after.Restore(saved));
+            Assert.IsFalse(after.Bases.Exists(one => one.System == born.System));
+            Assert.IsFalse(after.Incursions.Exists(one => one.Base.System == born.System));
+        }
+
+        [Test]
+        public void FreeportsAppearOnlyWhereAllowedAndMostlyInTheRim()        {
             // Twenty systems in a line: the first ten closed to Freeports, the last five the Rim.
             var x = new double[20];
             var z = new double[20];

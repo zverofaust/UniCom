@@ -98,6 +98,7 @@ namespace UniCom.Prototype
             if (body.Kind == GalaxyChunkPrototype.BodyKind.Wormhole)
                 return WormholeInSensorRange(body) && (body == selectedNavigationBody || RadarOn(RadarFilter.Anomalies));
             if ((body.Kind==GalaxyChunkPrototype.BodyKind.Station||body.Kind==GalaxyChunkPrototype.BodyKind.JumpBridge)&&!exploredSystems.Contains(body.SystemIndex))return false;
+            if(body.Kind==GalaxyChunkPrototype.BodyKind.Station&&UnfoundFreeport(body))return false;
             if (body == selectedNavigationBody) return true;
             switch (body.Kind)
             {

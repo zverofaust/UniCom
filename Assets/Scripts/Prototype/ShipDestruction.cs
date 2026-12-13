@@ -24,7 +24,7 @@ namespace UniCom.Prototype
             var safe=new List<GalaxyChunkPrototype.Body>();var fallback=new List<GalaxyChunkPrototype.Body>();
             int previous=ClosestStarIndex(ship.position);
             foreach(var body in galaxy.Bodies){
-                if(body.Kind!=GalaxyChunkPrototype.BodyKind.Station||body.SystemIndex==previous)continue;
+                if(body.Kind!=GalaxyChunkPrototype.BodyKind.Station||body.SystemIndex==previous||body.Freeport)continue;
                 fallback.Add(body);
                 if(worldTraffic==null||!worldTraffic.PlayerAlertApplies(galaxy.Stars[body.SystemIndex].Position))safe.Add(body);
             }

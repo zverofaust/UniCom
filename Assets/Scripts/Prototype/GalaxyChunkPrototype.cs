@@ -182,6 +182,8 @@ namespace UniCom.Prototype
             public int StationVisualType;
             public StationArchetype StationType;
             public PirateOutfit Outfit;
+            // A Freeport's station, added and removed during play (FreeportStations.cs).
+            public bool Freeport;
             // 0 = uncolonized; 1-5 = development level. Station.Parent references this body.
             public int ColonyLevel;
             // System summary, populated on the star after procedural station placement.

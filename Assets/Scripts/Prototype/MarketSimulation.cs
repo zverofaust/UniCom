@@ -213,6 +213,8 @@ namespace UniCom.Prototype
         }
         private bool Eligible(Commodity c,bool sells,ref Roll roll)
         {
+            // A Freeport only buys.
+            if(sells && station.Freeport)return false;
             // Havens fence contraband: Black Market Goods are purchase-only.
             // Other commodities retain normal Haven wildcard availability.
             if(station.StationType==Archetype.PirateHaven && c==Commodity.BlackMarketGoods)return !sells;
@@ -299,6 +301,8 @@ namespace UniCom.Prototype
                     RecoveryStart=earlier?order.lastUpdate-order.recovery*SecondsPerUnit:order.lastUpdate
                 });
             }
+            // Saves made while Freeports still sold goods.
+            if(station.Freeport)Orders.RemoveAll(order=>order.StationSells);
             nextRefresh=Math.Max(1,Math.Ceiling(save.nextRefresh/RefreshSeconds))*RefreshSeconds;
             fromEarlierSave=earlier||save.fromEarlierSave;
             SyncFromEconomy();

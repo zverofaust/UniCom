@@ -125,6 +125,7 @@ namespace UniCom.Prototype
             playerBankCredits=save.bankCredits;
             payFromBank=save.payFromBank;
             SetFederationStanding(save.standingHundredths/100f);
+            RestoreFreeportStations(save.piracyState);
             SavedWorld world=save.version>=PilotSave.WorldVersion?save.worldState:null;
             if(world!=null)RestoreWorld(world);
             if(save.version>=PilotSave.ShipVersion)RestoreShip(save.shipState);

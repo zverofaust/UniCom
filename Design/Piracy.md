@@ -71,7 +71,7 @@ IMPLEMENTED (source), not yet playtested. Code: `PirateEconomy.cs` (rules), `Wor
 Code: `PirateEconomy.cs` (rules and figures), `PiracyPanel.cs` (galaxy, saving, report); tests `Assets/Editor/Tests/PirateEconomyTests.cs`.
 - The three Havens and up to two Freeports each have a strength up to 100. The zone follows it.
 - **Zone size (owner, 2026-12-12; enlarged about half again):** 8 systems at strength 10 up to 12 at strength 100, the base's own included.
-- **Where Freeports appear (owner, 2026-12-12):** only in uninhabited systems (no colony or station) of the Mids or the Rim, never the Core or First Sector. The Rim is chosen 85% of the time when both have room; the 85% is an implementation figure.
+- **Where Freeports appear (owner, 2026-12-12):** only in uninhabited systems of the Mids or the Rim, never the Core or First Sector. Uninhabited means no colony or station, no jump bridge and no UniCom Authority (owner, 2026-12-13). A saved Freeport elsewhere is dropped on loading. The Rim is chosen 85% of the time when both have room; the 85% is an implementation figure.
 - Freeports appear at random in systems with no colony or station, far from other bases. None exist at the start. Owner (2026-12-11): left alone, there should be no Freeport about a quarter of the time, one half the time and two a quarter of the time.
 - As built at stage 1 there was no income, so strength only fell. Stage 3 adds loot.
 - "Never disappear near the player" applies once Freeports exist in space (stage 6, docking).
@@ -120,6 +120,28 @@ IMPLEMENTED; owner tested and passed 2026-12-12. Code: `EconomyLogistics.cs` (de
 - Besides raids, 5% of every ship delivery to a colony inside a zone goes missing and becomes that base's loot; where zones overlap, the stronger base gets it. The 5% is an implementation figure open to tuning. The player's own deliveries are not skimmed.
 - A stand-in galaxy run (not the game): skimming about equals a quarter of all goods lost to raids galaxy-wide, roughly doubles what bases take, and left critical shortages and Freeport lifetimes essentially unchanged.
 - The Local Loot Tracker shows this session's skim for the current system.
+## Pirate jobs (owner, 2026-12-12)
+Planning intent for stage 6; not built. Offered at Pirate Havens and Freeports.
+- **Shipment Hijack:** a Mule-class transport carrying something the pirates want leaves a station within 100,000 SU (or the closest) for another within 500,000 SU. Its journey is really simulated. The player tracks it down, hijacks it (it always surrenders), takes the cargo and returns to the base. Its cargo is a dummy commodity called only "Shipment", not real goods, and the job pays a fixed rate of 10,000 CR (owner, 2026-12-12; figure approved 2026-12-13). The Shipment takes 50 m³ and delivering it adds 50 m³ to the base's loot. This will almost always bring a Wanted Level where it is intercepted.
+- **Smuggling Run:** carry a Contraband Package of 25 to 125 m³ to a station within 1,000,000 SU. A ComSec scan that finds it brings a Wanted Level, as with Black Market Goods. It is handed in on the destination station's Illicit Job Board.
+- **Requisition:** as Procurement: buy a random amount of a random commodity with the player's own money, for the cost of the goods plus 25%.
+## Stage 6 decisions (approved 2026-12-13)
+Built in three parts, each tested before the next: Freeports as real stations; supplying and hunting; jobs and rumours.
+- Goods sold at a base count as its loot. Credits buy it nothing.
+- Each of its pirates destroyed outside an Incursion costs a base 0.5 strength.
+- A Freeport is destroyed by being worn down to 10. Its station stays until the player leaves the system and cannot itself be attacked.
+- Station contacts occasionally reveal a new Freeport.
+- Smuggling pays three times a freight job of the same distance. A Requisition pays the commodity's standard price plus 25%, shown on the offer. Job distances are measured from the offering base.
+- A Hijack fails if the hauler reaches its destination. Hijacked and requisitioned goods count as the base's loot; smuggled packages do not strengthen it.
+
+## Stage 6 part 1 as built: Freeport stations (owner tested and passed 2026-12-13)
+- Each Freeport is a station in its system, orbiting its first planet or the star. It and its zone carry a pirate name from the same list as the Havens' (owner, 2026-12-13), never one already in use, followed by "Freeport" (as in "Riftwatch Freeport"); a trailing "Station" is dropped first. It docks and services like a Haven, with the same rule (Standing -5 or lower) and the same refusal above it. Missions are not offered yet.
+- **A Freeport only buys (owner, 2026-12-13):** its market has no goods for sale. Havens trade as before.
+- Freeports and Havens have an Illicit Activities page with the Job Board and Whispers only; robbery, theft and hacking stay unavailable there (owner asked for the page at Freeports, 2026-12-13; Havens matched).
+- An unfound Freeport is left off the starmap, station lists, radar and job route previews. Show All Stellar Objects reveals it.
+- A destroyed Freeport's station goes once the player is no longer in its system or docked at it.
+- The stations are rebuilt from the saved pirate state on loading and are not part of the saved galaxy's identity, so earlier saves still load. A destroyed ship never comes back at a Freeport.
+
 ## Bandits (owner)
 - **Bandits** are unaffiliated, procedural enemies representing local breakdown of law and order. They behave much like Pirates toward UniCom and the economy, but have no base, faction organization or use for loot.
 - Raids and attacks continue in systems with no pirate base, carried out by Bandits at lower frequency, with trigger rates tied to the system's Authority level. A system inside a zone has only Pirates and no Bandits.

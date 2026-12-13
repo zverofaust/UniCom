@@ -73,18 +73,18 @@ namespace UniCom.Prototype
                 var star=galaxy.Stars[i];
                 x[i]=star.Position.x;
                 z[i]=star.Position.z;
-                // Where a Freeport may appear: nobody living there, and only the Mids or the Rim.
-                // System 0 is Unity's.
+                // Where a Freeport may appear: nobody living there, no jump bridge and no UniCom,
+                // and only the Mids or the Rim. System 0 is Unity's.
                 var region=galaxy.GetRegion(star.Position);
                 rim[i]=region==GalaxyChunkPrototype.GalacticRegion.Rim;
-                empty[i]=i>0&&star.ColonyCount==0&&star.StationCount==0&&!GalaxyChunkPrototype.IsNaturallyIsolated(star.StarType)&&
+                empty[i]=i>0&&star.ColonyCount==0&&star.StationCount==0&&galaxy.CutOff(i)&&star.UniComAuthority==0&&!GalaxyChunkPrototype.IsNaturallyIsolated(star.StarType)&&
                     (rim[i]||region==GalaxyChunkPrototype.GalacticRegion.Mids);
                 // An Incursion needs UniCom to fight and stations to raid.
                 targets[i]=star.UniComAuthority>0&&star.OrdinaryStationCount>0;
             }
             var havens=new List<int>();
             foreach(var body in galaxy.Bodies)
-                if(body.StationType==Archetype.PirateHaven&&body.Kind==GalaxyChunkPrototype.BodyKind.Station)havens.Add(body.SystemIndex);
+                if(body.StationType==Archetype.PirateHaven&&body.Kind==GalaxyChunkPrototype.BodyKind.Station&&!body.Freeport)havens.Add(body.SystemIndex);
             var built=new PirateEconomy(galaxy.GalaxySeed,x,z,empty,havens,rim,targets);
             built.Launched=incursion=>Log(ShipLog.Category.Communications,"ComSec: pirate Incursion reported in "+
                 galaxy.Stars[incursion.System].Name+". All shipping exercise caution.");
@@ -115,7 +115,7 @@ namespace UniCom.Prototype
             if(one.Haven)
                 foreach(var body in galaxy.Bodies)
                     if(body.StationType==Archetype.PirateHaven&&body.SystemIndex==one.System)return body.Name;
-            return galaxy.Stars[one.System].Name+" Freeport";
+            return galaxy.FreeportName(one.Number);
         }
 
         private void AppendPirateReport(StringBuilder text)
@@ -134,7 +134,7 @@ namespace UniCom.Prototype
                     systems++;
                     colonies+=galaxy.Stars[i].ColonyCount;
                 }
-                text.Append(PirateBaseName(one)).Append(one.Haven?" (Haven, in ":" (Freeport, in ").Append(galaxy.Stars[one.System].Name).Append("): ")
+                text.Append(PirateBaseName(one)).Append(one.Haven?" (Haven, in ":" (in ").Append(galaxy.Stars[one.System].Name).Append("): ")
                     .Append(one.Strength.ToString("0.0")).Append(" | ")
                     .Append(systems).Append(" | ").Append(colonies);
                 if(!one.Haven)text.Append(" | ").Append(((now-one.Born)/3600).ToString("0.0")).Append(" hours old");
@@ -150,7 +150,7 @@ namespace UniCom.Prototype
             AppendZoneShortages(text,current);
             if(current.FreeportCount==0)text.Append("No Freeports at present.\n");
             foreach(var gone in current.Lost)
-                text.Append("Destroyed: ").Append(galaxy.Stars[gone.System].Name).Append(" Freeport, at ")
+                text.Append("Destroyed: ").Append(galaxy.FreeportName(gone.Number)).Append(" (in ").Append(galaxy.Stars[gone.System].Name).Append("), at ")
                     .Append((gone.Died/3600).ToString("0.0")).Append(" hours, after ").Append(((gone.Died-gone.Born)/3600).ToString("0.0")).Append(" hours.\n");
         }
 

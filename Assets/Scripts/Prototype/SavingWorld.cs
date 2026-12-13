@@ -13,9 +13,14 @@ namespace UniCom.Prototype
         private string FingerprintGalaxy()
         {
             var fingerprint=new GalaxyFingerprint();
-            fingerprint.Add(galaxy.Bodies.Count);
+            // Freeports come and go, so they are no part of the galaxy's shape.
+            int generated=0;
+            foreach(GalaxyChunkPrototype.Body body in galaxy.Bodies)
+                if(!body.Freeport)generated++;
+            fingerprint.Add(generated);
             foreach(GalaxyChunkPrototype.Body body in galaxy.Bodies)
             {
+                if(body.Freeport)continue;
                 fingerprint.Add((int)body.Kind);
                 fingerprint.Add(body.Name);
                 fingerprint.Add(body.SystemIndex);
@@ -184,12 +189,7 @@ namespace UniCom.Prototype
             }
         }
 
-        private Body SavedStation(int index,string name)
-        {
-            if(index<0||index>=galaxy.Bodies.Count)return null;
-            Body body=galaxy.Bodies[index];
-            return body.Name==name?body:null;
-        }
+        private Body SavedStation(int index,string name)=>SavedBody(index,name);
 
         private void RestoreMarkets(SavedMarket[] saved)
         {
