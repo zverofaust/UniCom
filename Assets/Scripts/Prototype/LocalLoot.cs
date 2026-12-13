@@ -60,6 +60,8 @@ namespace UniCom.Prototype
                         foreach(var one in current.Bases)
                             if(one.Haven&&one.System==body.SystemIndex)return one;
             int system=worldTraffic==null?-1:worldTraffic.SystemAt(position);
+            Incursion incursion=system>=0?current.IncursionAt(system):null;
+            if(incursion!=null)return incursion.Base;
             PirateBase best=system>=0?current.CoverOf(system):current.CoverAt(position.x,position.z);
             if(best!=null)return best;
             float nearest=float.MaxValue;

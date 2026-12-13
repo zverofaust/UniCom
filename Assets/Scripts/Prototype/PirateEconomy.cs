@@ -11,8 +11,8 @@ namespace UniCom.Prototype
         public bool Haven;
         public int System;
         public double Strength;
-        // Strength lost each hour.
-        public double FadePerHour;
+        // Strength gained each hour from background piracy, besides what loot adds.
+        public double ClimbPerHour;
         // Stolen goods in m³: those still being turned into ships, and all ever taken.
         public double Loot, Taken;
         // Economy seconds.
@@ -23,6 +23,15 @@ namespace UniCom.Prototype
         public readonly HashSet<int> Seen = new HashSet<int>();
     }
 
+    // A base's drive into one system of its zone.
+    public sealed class Incursion
+    {
+        public PirateBase Base;
+        public int System;
+        // The pirates' strength in the fighting. It runs out, and UniCom has won.
+        public double Force, DrainPerHour;
+    }
+
     // A Freeport that no longer exists, kept for the report.
     public struct LostFreeport
     {
@@ -30,29 +39,29 @@ namespace UniCom.Prototype
         public double Born, Died;
     }
 
-    // The pirate bases: their strength, zones and the Freeports that come and go. Rules and
+    // The pirate bases: their strength, zones, Incursions and the Freeports that come and go. Rules and
     // tuning figures only, no screen code. See Design/Piracy.md.
     public sealed class PirateEconomy
     {
         public const double CycleSeconds = 600;
         public const double MinimumStrength = 10, MaximumStrength = 100;
         public const int MaximumFreeports = 2;
-        // A Haven never falls below the low end of what a new Freeport starts at, which gives it
-        // about eight systems.
-        public const double HavenMinimumStrength = 45;
-        private const double HavenStartLow = HavenMinimumStrength, HavenStartHigh = 60, HavenFadePerHour = 1;
-        private const double FreeportStartLow = 45, FreeportStartHigh = 60;
-        // How long a Freeport left alone lasts, in hours of play.
-        private const double FreeportLifeLow = 8, FreeportLifeHigh = 16;
-        // What loot usually adds to a Freeport each hour. It fades that much faster, so that the
-        // lifetime above still holds on average: longer by rich trade, shorter in empty space.
-        private const double FreeportUsualGain = .3;
+        // Every base starts in this range and climbs until it launches an Incursion.
+        public const double StartLow = 10, StartHigh = 24;
+        private const double HavenClimbLow = .2, HavenClimbHigh = .3;
+        // A new Freeport's climb is set so that, without loot, it launches after this many hours.
+        private const double FreeportLaunchLow = 6, FreeportLaunchHigh = 12;
+        // An Incursion launches at this strength and costs as much when it ends. A base this
+        // strong can have two at once.
+        public const double LaunchStrength = 25, LaunchCost = 25, SecondStrength = 50;
+        public const double IncursionForce = 25;
+        private const double IncursionHoursLow = 2, IncursionHoursHigh = 4;
         // The chance each cycle of a new Freeport: about one in 6 hours while there are none, one
         // in 12 hours while there is one. Left alone there are then none a quarter of the time, one
         // half the time and two a quarter of the time.
         private const double SpawnChanceWithNone = 1d / 36, SpawnChanceWithOne = 1d / 72;
         // How many systems a zone holds, the base's own included, at the weakest and strongest.
-        private const int ZoneSystemsWeakest = 5, ZoneSystemsStrongest = 12;
+        private const int ZoneSystemsWeakest = 8, ZoneSystemsStrongest = 12;
         // How far a zone spreads round its systems and the lines joining them, as shares of the
         // typical distance between neighbours. It stays short of systems outside the zone where
         // there is room to. The ripple makes its edge uneven.
@@ -62,29 +71,34 @@ namespace UniCom.Prototype
         private const double DangerWeakest = 3, DangerStrongest = 15;
         // Each cycle this share of the loot becomes ships. The strength gained approaches the
         // most as loot grows, is half that at the half figure, and is worth less to a strong base.
-        // The most is below the Haven fade, so raiding alone never raises a Haven.
-        private const double ConvertShare = 1d / 36, GainPerHourMost = .8, LootForHalfGain = 2000;
-        // Version 1 had no "known" mark, versions 1 and 2 no loot, and 1 to 3 no seen systems.
-        private const int LostKept = 3, StateVersion = 4;
+        private const double ConvertShare = 1d / 36, GainPerHourMost = .4, LootForHalfGain = 2000;
+        // Version 1 had no "known" mark, versions 1 and 2 no loot, 1 to 3 no seen systems, and
+        // 1 to 4 bases that faded and no Incursions.
+        private const int LostKept = 3, StateVersion = 5;
 
         // How often a new Freeport is in the Rim and not the Mids, when both have room.
         private const double FreeportRimShare = .85;
 
         private readonly int seed;
         private readonly double[] x, z;
-        private readonly bool[] empty, rim;
+        private readonly bool[] empty, rim, targets;
         private int spawned;
 
         public readonly List<PirateBase> Bases = new List<PirateBase>();
         public readonly List<LostFreeport> Lost = new List<LostFreeport>();
+        public readonly List<Incursion> Incursions = new List<Incursion>();
+        // Told as each Incursion starts and ends.
+        public Action<Incursion> Launched, Ended;
         public long Cycles { get; private set; }
         public double Spacing { get; }
 
         // x and z give each system's place; empty marks systems a Freeport may appear in, and rim,
-        // when given, which of the systems are in the Rim.
-        public PirateEconomy(int seed, double[] x, double[] z, bool[] empty, IList<int> havens, bool[] rim = null)
+        // when given, which of the systems are in the Rim; targets, which an Incursion can strike.
+        public PirateEconomy(int seed, double[] x, double[] z, bool[] empty, IList<int> havens, bool[] rim = null,
+            bool[] targets = null)
         {
             this.rim = rim;
+            this.targets = targets;
             this.seed = seed;
             this.x = x;
             this.z = z;
@@ -95,8 +109,9 @@ namespace UniCom.Prototype
                 ulong state = Roll(1, n);
                 Bases.Add(new PirateBase
                 {
-                    Haven = true, System = havens[n], FadePerHour = HavenFadePerHour,
-                    Strength = Between(ref state, HavenStartLow, HavenStartHigh)
+                    Haven = true, System = havens[n],
+                    Strength = Between(ref state, StartLow, StartHigh),
+                    ClimbPerHour = Between(ref state, HavenClimbLow, HavenClimbHigh)
                 });
             }
         }
@@ -286,16 +301,91 @@ namespace UniCom.Prototype
             for (int i = 0; i < Bases.Count; i++)
             {
                 var one = Bases[i];
-                one.Strength += (Gain(one) - one.FadePerHour) * CycleSeconds / 3600;
+                one.Strength = Math.Min(MaximumStrength, one.Strength + (Gain(one) + one.ClimbPerHour) * CycleSeconds / 3600);
                 one.Loot -= one.Loot * ConvertShare;
-                if (Settle(i))
-                    i--;
             }
+            for (int i = Incursions.Count - 1; i >= 0; i--)
+                if (i < Incursions.Count)
+                    Reinforce(Incursions[i], -Incursions[i].DrainPerHour * CycleSeconds / 3600);
+            foreach (var one in Bases)
+                if (one.Strength >= LaunchStrength && ActiveFor(one) < (one.Strength >= SecondStrength ? 2 : 1))
+                    Launch(one);
             ulong state = Roll(2, Cycles);
             if (Next(ref state) < (FreeportCount == 0 ? SpawnChanceWithNone : SpawnChanceWithOne))
                 SpawnFreeport();
         }
 
+        private int ActiveFor(PirateBase one)
+        {
+            int count = 0;
+            foreach (var incursion in Incursions)
+                if (incursion.Base == one)
+                    count++;
+            return count;
+        }
+
+        public Incursion IncursionAt(int system) => Incursions.Find(incursion => incursion.System == system);
+
+        private bool CanStrike(PirateBase one, int system) =>
+            (targets == null || targets[system]) && IncursionAt(system) == null;
+
+        // Starts an Incursion on a system, by default one in the base's zone, or failing that the
+        // nearest that can be struck. None when the system is taken or nothing can be struck.
+        public Incursion Launch(PirateBase one, int system = -1)
+        {
+            ulong state = Roll(5, Cycles * 1000 + one.System);
+            if (system < 0)
+            {
+                var choices = new List<int>();
+                foreach (int there in ZoneSystems(one))
+                    if (CanStrike(one, there))
+                        choices.Add(there);
+                if (choices.Count > 0)
+                    system = choices[(int)(Next(ref state) * choices.Count)];
+                else
+                    for (int there = 0; there < x.Length; there++)
+                        if (CanStrike(one, there) && (system < 0 || Distance(one.System, there) < Distance(one.System, system)))
+                            system = there;
+                if (system < 0)
+                    return null;
+            }
+            else if (IncursionAt(system) != null)
+                return null;
+            var incursion = new Incursion
+            {
+                Base = one, System = system, Force = IncursionForce,
+                DrainPerHour = IncursionForce / Between(ref state, IncursionHoursLow, IncursionHoursHigh)
+            };
+            Incursions.Add(incursion);
+            Launched?.Invoke(incursion);
+            return incursion;
+        }
+
+        // Losses in the fighting bring its end nearer; UniCom's put it off. It can never have more
+        // than it started with, and at nothing it is over.
+        public void Reinforce(Incursion incursion, double change)
+        {
+            if (!Incursions.Contains(incursion))
+                return;
+            incursion.Force = Math.Min(IncursionForce, incursion.Force + change);
+            if (incursion.Force <= 1e-6)
+                End(incursion);
+        }
+
+        // UniCom prevails, and the base pays what it spent to launch.
+        private void End(Incursion incursion)
+        {
+            Incursions.Remove(incursion);
+            Ended?.Invoke(incursion);
+            int index = Bases.IndexOf(incursion.Base);
+            if (index < 0)
+                return;
+            incursion.Base.Strength -= LaunchCost;
+            Settle(index);
+        }
+
+        // What UniCom puts up against an Incursion, which follows the system's fixed Authority.
+        public static double UniComFigure(int authority) => 25 + 2 * authority;
         // Strength gained each hour from the loot in hand.
         public double Gain(PirateBase one) =>
             GainPerHourMost * one.Loot / (one.Loot + LootForHalfGain) * (1 - one.Strength / MaximumStrength);
@@ -361,18 +451,19 @@ namespace UniCom.Prototype
                 Seize(one, volume);
         }
 
-        // Holds a base within its limits. A Freeport at the minimum is destroyed; true if it was.
+        // Holds a base within its limits, after its strength is cut. A Freeport reduced to the
+        // minimum is destroyed; true if it was.
         private bool Settle(int index)
         {
             var one = Bases[index];
-            double floor = one.Haven ? HavenMinimumStrength : MinimumStrength;
             one.Strength = Math.Min(one.Strength, MaximumStrength);
-            if (one.Strength > floor + 1e-6)
+            if (one.Strength > MinimumStrength + 1e-6)
                 return false;
-            one.Strength = floor;
+            one.Strength = MinimumStrength;
             if (one.Haven)
                 return false;
             Bases.RemoveAt(index);
+            Incursions.RemoveAll(incursion => incursion.Base == one);
             Lost.Insert(0, new LostFreeport { System = one.System, Born = one.Born, Died = Cycles * CycleSeconds });
             if (Lost.Count > LostKept)
                 Lost.RemoveAt(Lost.Count - 1);
@@ -410,11 +501,11 @@ namespace UniCom.Prototype
             int pool = Math.Min(candidates.Count, Math.Max(5, candidates.Count / 10));
 
             int pick = candidates[(int)(Next(ref state) * pool)];
-            double strength = Between(ref state, FreeportStartLow, FreeportStartHigh);
+            double strength = Between(ref state, StartLow, StartHigh);
             var born = new PirateBase
             {
                 System = pick, Strength = strength, Born = Cycles * CycleSeconds,
-                FadePerHour = (strength - MinimumStrength) / Between(ref state, FreeportLifeLow, FreeportLifeHigh) + FreeportUsualGain
+                ClimbPerHour = (LaunchStrength - strength) / Between(ref state, FreeportLaunchLow, FreeportLaunchHigh)
             };
             Bases.Add(born);
             return born;
@@ -439,7 +530,7 @@ namespace UniCom.Prototype
             foreach (var one in Bases)
             {
                 Add(text, one.Haven ? 1 : 0); Add(text, one.System);
-                Add(text, one.Strength); Add(text, one.FadePerHour); Add(text, one.Born); Add(text, one.Known ? 1 : 0);
+                Add(text, one.Strength); Add(text, one.ClimbPerHour); Add(text, one.Born); Add(text, one.Known ? 1 : 0);
                 Add(text, one.Loot); Add(text, one.Taken);
                 var seen = new List<int>(one.Seen);
                 seen.Sort();
@@ -451,6 +542,11 @@ namespace UniCom.Prototype
             foreach (var one in Lost)
             {
                 Add(text, one.System); Add(text, one.Born); Add(text, one.Died);
+            }
+            Add(text, Incursions.Count);
+            foreach (var one in Incursions)
+            {
+                Add(text, Bases.IndexOf(one.Base)); Add(text, one.System); Add(text, one.Force); Add(text, one.DrainPerHour);
             }
             return text.ToString();
         }
@@ -483,7 +579,7 @@ namespace UniCom.Prototype
                     var one = new PirateBase
                     {
                         Haven = (int)Read() == 1, System = ReadSystem(),
-                        Strength = Read(), FadePerHour = Read(), Born = Read(),
+                        Strength = Read(), ClimbPerHour = Read(), Born = Read(),
                         Known = version >= 2 && (int)Read() == 1
                     };
                     if (version >= 3)
@@ -494,14 +590,26 @@ namespace UniCom.Prototype
                     if (version >= 4)
                         for (int seen = (int)Read(); seen > 0; seen--)
                             one.Seen.Add(ReadSystem());
-                    // Havens saved when they could be weaker.
-                    if (one.Haven)
-                        one.Strength = Math.Max(one.Strength, HavenMinimumStrength);
+                    // Bases saved when they faded start the climb afresh.
+                    if (version < 5)
+                    {
+                        ulong state = Roll(6, one.System);
+                        one.Strength = Math.Max(MinimumStrength, Math.Min(one.Strength, StartHigh));
+                        one.ClimbPerHour = one.Haven ? Between(ref state, HavenClimbLow, HavenClimbHigh)
+                            : (LaunchStrength - one.Strength) / Between(ref state, FreeportLaunchLow, FreeportLaunchHigh);
+                    }
                     bases.Add(one);
                 }
                 var lost = new List<LostFreeport>();
                 for (int n = (int)Read(); n > 0; n--)
                     lost.Add(new LostFreeport { System = ReadSystem(), Born = Read(), Died = Read() });
+                var incursions = new List<Incursion>();
+                if (version >= 5)
+                    for (int n = (int)Read(); n > 0; n--)
+                        incursions.Add(new Incursion
+                        {
+                            Base = bases[(int)Read()], System = ReadSystem(), Force = Read(), DrainPerHour = Read()
+                        });
                 if (next != parts.Length || cycles < 0)
                     return false;
                 Cycles = cycles;
@@ -510,9 +618,11 @@ namespace UniCom.Prototype
                 Bases.AddRange(bases);
                 Lost.Clear();
                 Lost.AddRange(lost);
+                Incursions.Clear();
+                Incursions.AddRange(incursions);
                 return true;
             }
-            catch (Exception error) when (error is FormatException || error is IndexOutOfRangeException || error is OverflowException)
+            catch (Exception error) when (error is FormatException || error is IndexOutOfRangeException || error is ArgumentOutOfRangeException || error is OverflowException)
             {
                 return false;
             }

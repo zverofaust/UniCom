@@ -34,8 +34,12 @@ namespace UniCom.Prototype
         {
             public bool Covered;
             public GalaxyChunkPrototype.PirateOutfit Outfit;
+            // An Incursion is being fought in the system.
+            public bool Incursion;
         }
         internal Func<int,Vector3,PirateCover> PirateCoverAt;
+        // During an Incursion an incident follows the last by 3 to 5 minutes.
+        private float worldEventStarted;
         // Pirates in a zone, Bandits everywhere else; never both.
         private PirateCover Cover(int system,Vector3 position)=>PirateCoverAt==null?default:PirateCoverAt(system,position);
         private Npc.Allegiance OutlawsAt(WorldEvent current)=>
@@ -86,7 +90,8 @@ namespace UniCom.Prototype
 
             if(current.Ships.Exists(n=>!n.Retired&&!n.EventDeparting))return;
             activeWorldEvent=null;
-            nextWorldEvent=simulationTime+OutlawCheckSeconds;
+            nextWorldEvent=Cover(SystemAt(observer),observer).Incursion?
+                Mathf.Max(simulationTime+30f,worldEventStarted+eventRandom.Next(180,301)):simulationTime+OutlawCheckSeconds;
         }
 
         private void UpdateWorldCombat(WorldEvent current,Vector3 observer)
@@ -157,9 +162,10 @@ namespace UniCom.Prototype
         private void TryStartWorldEvent(Vector3 observer)
         {
             int system=SystemAt(observer);
-            bool inZone=Cover(system,observer).Covered;
+            var cover=Cover(system,observer);
             int authority=system<0?DeepSpaceAuthority:galaxy.Stars[system].UniComAuthority;
-            if(eventRandom.NextDouble()>=PirateEconomy.OutlawChance(authority,inZone))return;
+            // An Incursion brings an incident whatever the Authority.
+            if(!cover.Incursion&&eventRandom.NextDouble()>=PirateEconomy.OutlawChance(authority,cover.Covered))return;
             if(system<0)
             {
                 TryStartFleetBattle(observer);
@@ -180,6 +186,8 @@ namespace UniCom.Prototype
             if(stations.Count>0){options.Add(WorldEventKind.StationRaid);options.Add(WorldEventKind.HeavyRaid);}
             if(bridges.Count>0)options.Add(WorldEventKind.BridgeRaid);
             if(galaxy.Stars[system].UniComAuthority>0)options.Add(WorldEventKind.TransportPiracy);
+            // An Incursion also brings fleets to blows inside the system.
+            if(cover.Incursion)options.Add(WorldEventKind.FleetBattle);
             while(options.Count>0)
             {
                 int index=eventRandom.Next(options.Count);
@@ -188,6 +196,11 @@ namespace UniCom.Prototype
                 if(kind==WorldEventKind.TransportPiracy)
                 {
                     if(TryStartTransportPiracy(system,observer))return;
+                    continue;
+                }
+                if(kind==WorldEventKind.FleetBattle)
+                {
+                    if(TryStartFleetBattle(observer,system))return;
                     continue;
                 }
                 var sites=kind==WorldEventKind.BridgeRaid?bridges:stations;
@@ -264,6 +277,7 @@ namespace UniCom.Prototype
         private void ActivateWorldEvent(WorldEvent current)
         {
             activeWorldEvent=current;
+            worldEventStarted=simulationTime;
             foreach(var n in current.Ships){n.Id=++nextId;ships.Add(n);}
         }
 
@@ -436,14 +450,12 @@ namespace UniCom.Prototype
             return best;
         }
 
-        private void TryStartFleetBattle(Vector3 observer)
-        {
-            if(TryFindEventAnchor(-1,observer,out var anchor))PlaceFleetBattle(anchor,observer);
-        }
+        private bool TryStartFleetBattle(Vector3 observer,int system=-1) =>
+            TryFindEventAnchor(system,observer,out var anchor)&&PlaceFleetBattle(anchor,observer,system);
 
-        private bool PlaceFleetBattle(Vector3 anchor,Vector3 observer)
+        private bool PlaceFleetBattle(Vector3 anchor,Vector3 observer,int system=-1)
         {
-            var current=CreateWorldEvent(WorldEventKind.FleetBattle,-1,anchor);
+            var current=CreateWorldEvent(WorldEventKind.FleetBattle,system,anchor);
             var side=Quaternion.AngleAxis((float)eventRandom.NextDouble()*360f,Vector3.up)*Vector3.right;
             string heavy=eventRandom.Next(16)==0?"battlecruiser":eventRandom.Next(2)==0?"cruiser":null;
             if(!TryPlaceEventGroup(current,anchor+side*330f,observer,OutlawsAt(current),eventRandom.Next(2,6),heavy,0)||

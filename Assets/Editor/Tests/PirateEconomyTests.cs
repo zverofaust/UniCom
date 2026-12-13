@@ -22,20 +22,56 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
-        public void HavensLastForeverAtNoLessThanTheMinimum()
+        public void HavensAreNeverDestroyedAndKeepLaunchingIncursions()
         {
             var pirates = Galaxy(3);
-            pirates.AdvanceTo(400 * 3600);
+            foreach (var one in pirates.Bases)
+                Assert.That(one.Strength, Is.InRange(PirateEconomy.StartLow, PirateEconomy.StartHigh));
+            int launched = 0;
+            pirates.Launched = incursion => { if (incursion.Base.Haven) launched++; };
+            pirates.AdvanceTo(480 * 3600);
 
             int havens = 0;
             foreach (var one in pirates.Bases)
                 if (one.Haven)
                 {
                     havens++;
-                    Assert.AreEqual(PirateEconomy.HavenMinimumStrength, one.Strength);
-                    Assert.AreEqual(8, pirates.ZoneSystems(one).Count);
+                    Assert.That(one.Strength, Is.InRange(PirateEconomy.MinimumStrength, PirateEconomy.LaunchStrength + 1));
                 }
             Assert.AreEqual(3, havens);
+            // Without loot each takes 50 to 125 hours to climb back from nothing.
+            Assert.That(launched, Is.InRange(9, 33));
+        }
+
+        [Test]
+        public void AnIncursionEndsWithTheBasePayingAndAFreeportDestroyed()
+        {
+            var pirates = Galaxy(14);
+            var haven = pirates.Bases[0];
+            haven.Strength = 40;
+            var first = pirates.Launch(haven);
+            Assert.IsNotNull(first);
+            Assert.IsTrue(pirates.InZone(haven, first.System));
+            Assert.IsNull(pirates.Launch(haven, first.System));
+
+            // UniCom's losses put off the end, but never past where it began.
+            pirates.Reinforce(first, -5);
+            pirates.Reinforce(first, 100);
+            Assert.AreEqual(PirateEconomy.IncursionForce, first.Force);
+            pirates.Reinforce(first, -PirateEconomy.IncursionForce);
+            Assert.IsEmpty(pirates.Incursions);
+            Assert.AreEqual(15, haven.Strength, 1e-9);
+
+            var freeport = pirates.SpawnFreeport();
+            freeport.Strength = 26;
+            var last = pirates.Launch(freeport);
+            var restored = Galaxy(14);
+            Assert.IsTrue(restored.Restore(pirates.Capture()));
+            Assert.AreEqual(pirates.Capture(), restored.Capture());
+            Assert.AreEqual(last.System, restored.Incursions[0].System);
+
+            pirates.Reinforce(last, -PirateEconomy.IncursionForce);
+            Assert.AreEqual(0, pirates.FreeportCount);
         }
 
         [Test]
@@ -52,8 +88,8 @@ namespace UniCom.Prototype.Tests
             Assert.AreEqual(PirateEconomy.MaximumFreeports, most);
             Assert.IsNotEmpty(pirates.Lost);
             foreach (var gone in pirates.Lost)
-                // Without loot, a little under the 8 to 16 hours.
-                Assert.That((gone.Died - gone.Born) / 3600, Is.InRange(7, 16.2));
+                // Without loot: 6 to 12 hours to launch, then 2 to 4 of Incursion.
+                Assert.That((gone.Died - gone.Born) / 3600, Is.InRange(7.8, 16.5));
         }
 
         [Test]
@@ -88,7 +124,7 @@ namespace UniCom.Prototype.Tests
             var pirates = Galaxy(5);
             var freeport = pirates.SpawnFreeport();
             pirates.Adjust(10 - freeport.Strength + 1);
-            Assert.AreEqual(5, pirates.ZoneSystems(freeport).Count);
+            Assert.AreEqual(8, pirates.ZoneSystems(freeport).Count);
             pirates.Adjust(200);
             Assert.AreEqual(12, pirates.ZoneSystems(freeport).Count);
             foreach (int system in pirates.ZoneSystems(freeport))

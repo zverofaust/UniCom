@@ -339,6 +339,7 @@ namespace UniCom.Prototype
                 var timerStyle=new GUIStyle(pursuitStyle){fontStyle=FontStyle.Normal,alignment=TextAnchor.MiddleLeft};
                 GUI.Label(new Rect(Screen.width*.5f+labelWidth*.5f+8,top-26,80,24),WantedCountdown(),timerStyle);
             }
+            DrawIncursionBar();
             HandleRoutePreviewInput();
             BeginWindowInput();
             DrawRouted(0, DrawFlightHud);

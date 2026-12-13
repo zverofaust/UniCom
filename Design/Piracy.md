@@ -17,19 +17,19 @@ One stage at a time; the owner playtests each before the next starts. Stage numb
 
 Blockades and Bandit Outpost missions come later; their rules are not designed.
 
-The climb rate, fade and spawn strengths in `PirateEconomy.cs` retune with stage 7.
+Stage 7 was built before stage 6 (owner, 2026-12-12).
 
 Agreed choices:
 - A Freeport left alone lasts about 8 to 16 hours of play. The clock stands still while the game is closed (2026-12-11).
 - Authority stays as generated and UniCom strength does not vary (2026-12-12). This replaces the single force figure per pirate region, the tipping point and the Authority-driven response of the 2026-12-11 plan.
-- A zone is a number of systems: the base's own and those nearest to it in a straight line, from 5 at the weakest to 12 at the strongest (owner asked for much smaller zones sized by systems, 2026-12-12; it replaces the radius rule). The figures are open to tuning.
+- A zone is a number of systems: the base's own and those nearest to it in a straight line, from 8 at the weakest to 12 at the strongest (owner asked for much smaller zones sized by systems, 2026-12-12; it replaces the radius rule). The figures are open to tuning.
 - Pirate success gives shrinking returns.
 - A zone shows once the player has learned of its base. Rumours reveal new Freeports.
 - Jobs of a vanished Freeport end without penalty.
 
 ## Pirate bases (owner)
 - **Pirate Havens:** the three existing permanent bases in cut-off systems ([Galaxy](Galaxy.md)). Never destroyed.
-- **Pirate Freeports:** temporary bases. A Freeport reduced to the minimum ceases to exist; one born at the minimum is safe until reduced.
+- **Pirate Freeports:** temporary bases. A Freeport reduced to the minimum ceases to exist.
 - Each base has a **zone of influence** around it with more pirate events and encounters, which wear down trade (goods seized, ships destroyed).
 - The zone is shown as an uneven translucent red blob with an opaque border, covering the base and surrounding systems. The base is near, not necessarily at, its centre.
 
@@ -48,25 +48,30 @@ Agreed choices:
 - Never disappear in front of or near the player.
 - Can always be destroyed, however strong they once were.
 
-## Incursions (owner, 2026-12-11; simplified 2026-12-12)
-Planning intent; no build authorized.
-
-- Every base, Haven and Freeport alike, spawns at strength 10. Background piracy feeds a base loot and strength; the player nearby speeds this up; supplying it more.
+## Incursions (owner, 2026-12-11; figures revised 2026-12-12)
+- Every base, Haven and Freeport alike, starts at strength 10 to 25. Background piracy and loot make it climb.
 - At strength 25 a base launches an **Incursion** on one system inside its zone: frequent raids, attacks and battles drawn from that base's outfit, replacing the events a system would otherwise roll, with conflict across the system for a few hours. A bar at the top of the screen shows UniCom strength against the base's.
-- During an Incursion, incidents come every 3 to 5 minutes whatever the Authority (owner, 2026-12-12).
-- An Incursion always ends with UniCom prevailing; that is its nature. The player can fight for the pirates and draw it out, never turn it. When the player withdraws, UniCom steadily prevails again.
-- At its loss the base pays the 25 it spent to launch, keeping anything gained during the fighting. A Haven driven below the minimum simply sits at it and climbs again; Havens are never destroyed.
-- The base recoups and launches again within a day or two. At 50 or more a base can sustain two Incursions at once, more if the player funds it.
-- A Freeport reduced to the minimum ceases to exist. Reduced, not merely sitting at it: a newborn Freeport is at the minimum and safe. Its life is therefore entirely events — the climb, the battles, the losses — and its death is UniCom or the player grinding it down, mid-Incursion or in a hunt between them. No countdown, no calendar. The target stands at about 8 to 16 hours of play, and the climb rate is the dial.
+- During an Incursion, incidents come every 3 to 5 minutes whatever the Authority.
+- An Incursion always ends with UniCom prevailing. The player can fight for the pirates and draw it out, never turn it. When the player withdraws, UniCom steadily prevails again.
+- At its loss the base pays 25, keeping anything gained during the fighting. Havens are never destroyed.
+- A base left alone launches every 24 to 48 hours of play. At 50 or more it can sustain two at once, more if the player funds it (funding is stage 6).
+- A Freeport reduced to the minimum ceases to exist. It lasts about 8 to 16 hours of play.
 
-**PROPOSED reading of the 2026-12-12 simplification:** UniCom's side of the bar is a figure set by the system's Authority, which is fixed. Nothing wears it down between Incursions; each one starts from the same figure.
-
+## Stage 7 as built
+IMPLEMENTED (source), not yet playtested. Code: `PirateEconomy.cs` (rules), `WorldEvents.cs` (incidents), `PiracyPanel.cs` (bar, broadcasts, report), `PiracyMap.cs` (ring). Every figure here is open to tuning.
+- Bases no longer fade. A Haven climbs 0.2 to 0.3 an hour before loot; a new Freeport's climb brings it to 25 after 6 to 12 hours before loot. Loot adds at most half what it did.
+- An Incursion's pirate force starts at 25 and drains to nothing over 2 to 4 hours. Each UniCom ship the player destroys in it adds 1, never past 25; each pirate takes 1 away.
+- **PROPOSED reading:** UniCom's side of the bar is 25 plus twice the system's Authority.
+- The target is a system of the zone with Authority and an ordinary station, or failing that the nearest such system. One Incursion to a system.
+- In the target system, while the player is there: station, bridge and transport raids and in-system fleet battles, 3 to 5 minutes apart from start to start and never less than 30 seconds after the last has ended.
+- Start and end are broadcast by ComSec, and the Starmap rings a charted target system while Pirate Zones are shown.
+- Devtool **Incursion Here** starts one on the current system.
+- Stand-in galaxy run (not the game): a Haven launched about every 35 hours, Freeports lasted 6 to 19 hours, averaging 10, with one Incursion each.
 ## Stage 1 as built
 Code: `PirateEconomy.cs` (rules and figures), `PiracyPanel.cs` (galaxy, saving, report); tests `Assets/Editor/Tests/PirateEconomyTests.cs`.
 - The three Havens and up to two Freeports each have a strength up to 100. The zone follows it.
-- **Zone size (owner, 2026-12-12; enlarged about half again):** 5 systems at strength 10 up to 12 at strength 100, the base's own included.
+- **Zone size (owner, 2026-12-12; enlarged about half again):** 8 systems at strength 10 up to 12 at strength 100, the base's own included.
 - **Where Freeports appear (owner, 2026-12-12):** only in uninhabited systems (no colony or station) of the Mids or the Rim, never the Core or First Sector. The Rim is chosen 85% of the time when both have room; the 85% is an implementation figure.
-- **Haven minimum (owner, 2026-12-12):** a Haven never falls below 45, the low end of a new Freeport, so it holds about eight systems; it starts at 45 to 60. A Freeport can still fall to 10 and be destroyed. This conflicts with the Incursion figures (spawn at 10, launch at 25, cost 25), which need the owner's revision before stage 7.
 - Freeports appear at random in systems with no colony or station, far from other bases. None exist at the start. Owner (2026-12-11): left alone, there should be no Freeport about a quarter of the time, one half the time and two a quarter of the time.
 - As built at stage 1 there was no income, so strength only fell. Stage 3 adds loot.
 - "Never disappear near the player" applies once Freeports exist in space (stage 6, docking).
@@ -74,9 +79,9 @@ Code: `PirateEconomy.cs` (rules and figures), `PiracyPanel.cs` (galaxy, saving, 
 ## Stage 2 as built
 IMPLEMENTED; owner tested and passed 2026-12-11. Code: `PiracyMap.cs`; zone shape in `PirateEconomy.cs`.
 - The Starmap shows each known base: an uneven translucent red zone with a solid border, plus an icon (and the name on the expanded map). A "Pirate Zones" filter hides them.
-- **Partial discovery (owner, 2026-12-12; IMPLEMENTED (source), not yet playtested):** while a base is unknown, each system of its zone where the player has found its pirates has its own small blob. A Haven's count once explored or scanned; a Freeport's only once the player has been in that system while the zone covered it. Learning the base replaces them with the whole zone, as does Show All Stellar Objects.
+- **Partial discovery (owner, 2026-12-12; IMPLEMENTED; owner tested and passed 2026-12-12):** while a base is unknown, each system of its zone where the player has found its pirates has its own small blob. A Haven's count once explored or scanned; a Freeport's only once the player has been in that system while the zone covered it. Learning the base replaces them with the whole zone, as does Show All Stellar Objects.
 - The zones replace the separate Haven symbol and the two Haven filters on the Starmap (owner, 2026-12-12).
-- **Changed 2026-12-12 (owner tested and passed):** the zone is its list of systems (5 to 12 since later that day), and the blob is drawn only to join them (the shortest set of lines between them, widened, with a rippled edge). Later stages should use the list.
+- **Changed 2026-12-12 (owner tested and passed):** the zone is its list of systems (8 to 12 since later that day), and the blob is drawn only to join them (the shortest set of lines between them, widened, with a rippled edge). Later stages should use the list.
 - A Haven becomes known when its system is explored or scanned. A Freeport becomes known only when the player is in its system while it exists; rumours (stage 6) will add another way.
 - Knowledge is saved. The Economy Report has a developer button that reveals all bases for the session.
 
@@ -84,13 +89,13 @@ IMPLEMENTED; owner tested and passed 2026-12-11. Code: `PiracyMap.cs`; zone shap
 IMPLEMENTED; owner tested and passed 2026-12-12. Code: raid hooks in `EconomyLogistics.cs`, loot and strength in `PirateEconomy.cs`.
 - The economy robs and loses as many cargo ships as before, but sailings whose straight line from seller to buyer passes through a zone's blob are much likelier to be picked. The line stands in for the real route.
 - Goods taken in a zone become that base's loot, turned into strength over about six hours with shrinking returns. The player's own robbery and destruction of cargo ships gives pirates nothing.
-- As built, loot alone never raises a Haven. [Incursions](#incursions-owner-2026-12-11-simplified-2026-12-12) need loot to make a base climb; that retune ships with stage 7.
-- Freeports fade a little faster to make up for loot, keeping the 8 to 16 hour average.
+- Stage 7 replaced the fade with a climb and halved what loot adds.
+- Freeports faded a little faster to make up for loot until stage 7 removed the fade.
 - Measured on a stand-in galaxy (not the game): total goods lost rose about 2%, but shortages inside zones were barely worse than elsewhere (5.6% of colonies against 5.4%). With the smaller zones of 2026-12-12 the same stand-in gives no measurable difference (5.5% and 5.5%) and about half the loot; Freeports still average about 12 hours. Stage 3 therefore feeds the bases; it is not what makes a zone felt. Visible pirate activity comes from stages 5 and 7.
 - The saved report file reruns the economy without pirates; the on-screen report shows their effect.
 
 ## Stage 5 as built
-IMPLEMENTED (source), not yet playtested. Code: `PirateEconomy.cs` (cover and chances), `WorldEvents.cs`, `PiracyPanel.cs`.
+IMPLEMENTED; owner tested and passed 2026-12-12. Code: `PirateEconomy.cs` (cover and chances), `WorldEvents.cs`, `PiracyPanel.cs`.
 - In a system inside a zone, outlaw raids and piracy are pirates only; everywhere else they are Bandits only. A deep-space battle uses the drawn zone.
 - A Haven's zone sends its outfit's ships; a Freeport's sends plain pirates. Where zones overlap, the stronger base counts.
 - **Frequency (owner, 2026-12-12):** one incident (raid or transport piracy) in the player's system on average every so much play, rolled once a minute. A day is 24 hours of play. The figures are open to tuning.
@@ -101,17 +106,17 @@ IMPLEMENTED (source), not yet playtested. Code: `PirateEconomy.cs` (cover and ch
 | Chance per 10 minutes | 33% | 27% | 22% | 19% | 17% | 3.3% | 0.7% | 0.1% | 0% |
 | In a pirate zone (3x) | 10 min | 13 min | 15 min | 18 min | 20 min | 100 min | 8 hours | 56 hours | never |
 
-- The owner gave Authority 1, 5, 7, 8 and 9; 2 to 4 are even steps and 6 is in between. Deep-space battles use the Authority 5 figure, tripled inside a zone. Base strength does not change the frequency.
+- The owner gave Authority 1, 5, 7, 8 and 9; 2 to 4 are even steps and 6 is in between. Deep-space battles use the Authority 5 figure, tripled inside a zone. Base strength does not change the frequency. An Incursion overrides these rates.
 - Unchanged: there are no raids or piracy in systems without Authority. Strength does not yet change what ships are sent.
 - Encounters (distress calls and the like) do not follow zones yet.
 ## Local loot (owner, 2026-12-12)
-IMPLEMENTED (source), not yet playtested. Code: `LocalLoot.cs`.
+IMPLEMENTED; owner tested and passed 2026-12-12. Code: `LocalLoot.cs`.
 - When an outlaw destroys a ship near the player, the ship's whole cargo goes at once to the raider's base as loot, or is simply lost if the raider is a Bandit. None is left in the wreck to salvage.
 - A Haven's ships pay their Haven; plain pirates pay the base covering the place, or failing that the nearest.
 - Excludes: the player's own ship (its cargo is left in the wreck as before), ships destroyed by the player or UniCom, and robbery without destruction.
 - The devtool **Local Loot Tracker** lists the current system's takings and can copy the whole session's. The log is not saved.
 ## Shrinkage (owner, 2026-12-12)
-IMPLEMENTED (source), not yet playtested. Code: `EconomyLogistics.cs` (delivery hooks), `PirateEconomy.cs`.
+IMPLEMENTED; owner tested and passed 2026-12-12. Code: `EconomyLogistics.cs` (delivery hooks), `PirateEconomy.cs`.
 - Besides raids, 5% of every ship delivery to a colony inside a zone goes missing and becomes that base's loot; where zones overlap, the stronger base gets it. The 5% is an implementation figure open to tuning. The player's own deliveries are not skimmed.
 - A stand-in galaxy run (not the game): skimming about equals a quarter of all goods lost to raids galaxy-wide, roughly doubles what bases take, and left critical shortages and Freeport lifetimes essentially unchanged.
 - The Local Loot Tracker shows this session's skim for the current system.

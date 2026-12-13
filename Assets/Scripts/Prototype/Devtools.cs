@@ -12,7 +12,7 @@ namespace UniCom.Prototype
         private Rect GlobalDevtoolsButton => new Rect(Screen.width-104f,2f,100f,PlayerStatusBarHeight-4f);
         private bool freeStuff;
         private Vector2? devtoolsPosition;
-        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,630f));
+        private Rect GlobalDevtoolsPanel => FloatingRect(devtoolsPosition,new Rect(Screen.width-284f,PlayerStatusFullInset+6f,270f,658f));
         private void DrawGlobalDevtools()
         {
             int previousDepth=GUI.depth;
@@ -113,6 +113,7 @@ namespace UniCom.Prototype
                     localLootVisible=!localLootVisible;
                     earningsVisible=economyReportVisible=trafficMapVisible=false;
                 }
+                if(GUI.Button(Row(555),"Incursion Here")&&ship!=null)StartIncursionHere();
                 if(playerShipDropdown)DrawDeveloperShipSelection(panel);
                 if(Event.current.isMouse&&panel.Contains(Event.current.mousePosition))Event.current.Use();
             }

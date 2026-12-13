@@ -90,6 +90,15 @@ namespace UniCom.Prototype
         {
             if(!showPirateZones||pirates==null||piratesGalaxy!=galaxy)return;
             var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.UpperCenter,fontSize=10,normal={textColor=new Color(1f,.55f,.5f)}};
+            // A ring round each system under Incursion, once the system is charted.
+            foreach(var incursion in pirates.Incursions)
+            {
+                if(!KnownStar(incursion.System))continue;
+                Vector3 struck=galaxy.Stars[incursion.System].Position;
+                float ringX=(struck.x-bounds.xMin)/bounds.width*map.width,ringY=(bounds.yMax-struck.z)/bounds.height*map.height;
+                if(ringX>=0f&&ringX<=map.width&&ringY>=0f&&ringY<=map.height)
+                    DrawRadarCircle(ringX-.75f,ringY-.75f,8f,new Color(1f,.25f,.15f,1f));
+            }
             foreach(var one in pirates.Bases)
             {
                 if(!KnownPirateBase(one))continue;

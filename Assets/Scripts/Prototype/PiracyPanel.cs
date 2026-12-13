@@ -67,6 +67,7 @@ namespace UniCom.Prototype
             var z=new double[count];
             var empty=new bool[count];
             var rim=new bool[count];
+            var targets=new bool[count];
             for(int i=0;i<count;i++)
             {
                 var star=galaxy.Stars[i];
@@ -78,20 +79,30 @@ namespace UniCom.Prototype
                 rim[i]=region==GalaxyChunkPrototype.GalacticRegion.Rim;
                 empty[i]=i>0&&star.ColonyCount==0&&star.StationCount==0&&!GalaxyChunkPrototype.IsNaturallyIsolated(star.StarType)&&
                     (rim[i]||region==GalaxyChunkPrototype.GalacticRegion.Mids);
+                // An Incursion needs UniCom to fight and stations to raid.
+                targets[i]=star.UniComAuthority>0&&star.OrdinaryStationCount>0;
             }
             var havens=new List<int>();
             foreach(var body in galaxy.Bodies)
                 if(body.StationType==Archetype.PirateHaven&&body.Kind==GalaxyChunkPrototype.BodyKind.Station)havens.Add(body.SystemIndex);
-            return new PirateEconomy(galaxy.GalaxySeed,x,z,empty,havens,rim);
+            var built=new PirateEconomy(galaxy.GalaxySeed,x,z,empty,havens,rim,targets);
+            built.Launched=incursion=>Log(ShipLog.Category.Communications,"ComSec: pirate Incursion reported in "+
+                galaxy.Stars[incursion.System].Name+". All shipping exercise caution.");
+            built.Ended=incursion=>Log(ShipLog.Category.Communications,"ComSec: the Incursion in "+
+                galaxy.Stars[incursion.System].Name+" has been driven off.");
+            return built;
         }
 
         // What outlaw events need to know: the base whose zone holds this place.
         private WorldTraffic.PirateCover PirateCoverAt(int system,Vector3 position)
         {
             PirateEconomy current=CurrentPirates();
-            PirateBase one=current==null?null:system>=0?current.CoverOf(system):current.CoverAt(position.x,position.z);
+            if(current==null)return default;
+            // An Incursion's base holds its target, whoever else's zone reaches it.
+            Incursion incursion=system>=0?current.IncursionAt(system):null;
+            PirateBase one=incursion!=null?incursion.Base:system>=0?current.CoverOf(system):current.CoverAt(position.x,position.z);
             if(one==null)return default;
-            var cover=new WorldTraffic.PirateCover{Covered=true};
+            var cover=new WorldTraffic.PirateCover{Covered=true,Incursion=incursion!=null};
             // A Haven's ships wear its outfit's colours; a Freeport's are plain pirates.
             if(one.Haven)
                 foreach(var body in galaxy.Bodies)
@@ -129,9 +140,13 @@ namespace UniCom.Prototype
                 if(!one.Haven)text.Append(" | ").Append(((now-one.Born)/3600).ToString("0.0")).Append(" hours old");
                 text.Append(one.Known?" | known to you":" | not yet found");
                 text.Append("\n    loot in hand ").Append(one.Loot.ToString("N0")).Append(" m³ | taken in all ").Append(one.Taken.ToString("N0"))
-                    .Append(" m³ | strength from loot +").Append(current.Gain(one).ToString("0.00")).Append(" an hour, lost -")
-                    .Append(one.FadePerHour.ToString("0.00")).Append('\n');
+                    .Append(" m³ | strength an hour: background +").Append(one.ClimbPerHour.ToString("0.00"))
+                    .Append(", loot +").Append(current.Gain(one).ToString("0.00")).Append('\n');
             }
+            foreach(var incursion in current.Incursions)
+                text.Append("Incursion: ").Append(PirateBaseName(incursion.Base)).Append(" on ").Append(galaxy.Stars[incursion.System].Name)
+                    .Append(" | pirate force ").Append(incursion.Force.ToString("0.0")).Append(" of ").Append(PirateEconomy.IncursionForce)
+                    .Append(" | about ").Append((incursion.Force/incursion.DrainPerHour).ToString("0.0")).Append(" hours left\n");
             AppendZoneShortages(text,current);
             if(current.FreeportCount==0)text.Append("No Freeports at present.\n");
             foreach(var gone in current.Lost)
@@ -155,6 +170,53 @@ namespace UniCom.Prototype
             }
             text.Append("Colonies with a critical shortage: in pirate zones ").Append(critical[1]).Append(" of ").Append(counts[1])
                 .Append(" | elsewhere ").Append(critical[0]).Append(" of ").Append(counts[0]).Append('\n');
+        }
+
+        // Developer test: an Incursion on the player's system at once, by the base covering it or
+        // else the nearest.
+        private void StartIncursionHere()
+        {
+            PirateEconomy current=CurrentPirates();
+            if(current==null||worldTraffic==null)return;
+            int system=worldTraffic.SystemAt(ship.position);
+            if(system<0||galaxy.Stars[system].UniComAuthority<=0)
+            {Log(ShipLog.Category.Systems,"Devtools: an Incursion needs a system with UniCom Authority.");return;}
+            PirateBase one=current.CoverOf(system)??RaiderBase(GalaxyChunkPrototype.PirateOutfit.None,ship.position);
+            if(one==null||current.Launch(one,system)==null)
+                Log(ShipLog.Category.Systems,"Devtools: no Incursion could start here; one may be under way already.");
+        }
+
+        // Ships the player destroys in an Incursion bring its end nearer or put it off.
+        private void CountIncursionKill(WorldTraffic.Npc victim)
+        {
+            PirateEconomy current=CurrentPirates();
+            if(current==null||worldTraffic==null)return;
+            Incursion incursion=current.IncursionAt(worldTraffic.SystemAt(victim.Position));
+            if(incursion==null)return;
+            if(victim.Affiliation==WorldTraffic.Npc.Allegiance.Pirate)current.Reinforce(incursion,-1);
+            else if(victim.Authority!=WorldTraffic.Organization.None)current.Reinforce(incursion,1);
+        }
+
+        // The balance of an Incursion in the player's system, across the top of the screen.
+        private void DrawIncursionBar()
+        {
+            PirateEconomy current=pirates;
+            if(current==null||piratesGalaxy!=galaxy||worldTraffic==null||ship==null)return;
+            int system=worldTraffic.SystemAt(ship.position);
+            Incursion incursion=system>=0?current.IncursionAt(system):null;
+            if(incursion==null)return;
+            float width=Mathf.Min(460f,Screen.width-40f);
+            var bar=new Rect((Screen.width-width)*.5f,PlayerStatusFullInset+24f,width,10f);
+            var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=12};
+            GUI.Label(new Rect(bar.x,bar.y-18f,width,18f),"INCURSION | UniCom against "+PirateBaseName(incursion.Base),style);
+            float held=(float)(PirateEconomy.UniComFigure(galaxy.Stars[system].UniComAuthority));
+            float share=held/(held+(float)incursion.Force);
+            Color old=GUI.color;
+            GUI.color=new Color(.25f,.55f,1f,.95f);
+            GUI.DrawTexture(new Rect(bar.x,bar.y,width*share,bar.height),Texture2D.whiteTexture);
+            GUI.color=new Color(.9f,.15f,.12f,.95f);
+            GUI.DrawTexture(new Rect(bar.x+width*share,bar.y,width*(1f-share),bar.height),Texture2D.whiteTexture);
+            GUI.color=old;
         }
 
         // Developer tests for the report window.

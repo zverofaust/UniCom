@@ -50,6 +50,7 @@ namespace UniCom.Prototype
                 if(playerAttributed&&worldTraffic!=null&&worldTraffic.ReportPlayerDestruction(n,ship.position,out var witness))
                     Log(ShipLog.Category.Warning,WorldTraffic.ReporterName(witness)+" reported ship destruction. Wanted status updated.");
                 worldTraffic?.CargoShipDestroyed(n);
+                if(playerAttributed)CountIncursionKill(n);
                 // Before the wreck is made: what outlaws take is not left in it.
                 SeizeOutlawLoot(n,attacker);
                 CreateShipWreck(n);ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);
