@@ -53,6 +53,7 @@ Planning intent; no build authorized.
 
 - Every base, Haven and Freeport alike, spawns at strength 10. Background piracy feeds a base loot and strength; the player nearby speeds this up; supplying it more.
 - At strength 25 a base launches an **Incursion** on one system inside its zone: frequent raids, attacks and battles drawn from that base's outfit, replacing the events a system would otherwise roll, with conflict across the system for a few hours. A bar at the top of the screen shows UniCom strength against the base's.
+- During an Incursion, incidents come every 3 to 5 minutes whatever the Authority (owner, 2026-12-12).
 - An Incursion always ends with UniCom prevailing; that is its nature. The player can fight for the pirates and draw it out, never turn it. When the player withdraws, UniCom steadily prevails again.
 - At its loss the base pays the 25 it spent to launch, keeping anything gained during the fighting. A Haven driven below the minimum simply sits at it and climbs again; Havens are never destroyed.
 - The base recoups and launches again within a day or two. At 50 or more a base can sustain two Incursions at once, more if the player funds it.
@@ -87,7 +88,15 @@ IMPLEMENTED; owner tested and passed 2026-12-12. Code: raid hooks in `EconomyLog
 IMPLEMENTED (source), not yet playtested. Code: `PirateEconomy.cs` (cover and chances), `WorldEvents.cs`, `PiracyPanel.cs`.
 - In a system inside a zone, outlaw raids and piracy are pirates only; everywhere else they are Bandits only. A deep-space battle uses the drawn zone.
 - A Haven's zone sends its outfit's ships; a Freeport's sends plain pirates. Where zones overlap, the stronger base counts.
-- Figures open to tuning: in a zone a chance for a raid is taken 50% of the time at the weakest base up to always at the strongest, whatever the Authority. Bandits take it 60% of the time at Authority 1 and 2, falling to never at 9 and 10. Piracy of transports is always possible in a zone and follows the Bandit chance elsewhere.
+- **Frequency (owner, 2026-12-12):** one incident (raid or transport piracy) in the player's system on average every so much play, rolled once a minute. A day is 24 hours of play. The figures are open to tuning.
+
+| Authority | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9-10 |
+|---|---|---|---|---|---|---|---|---|---|
+| Elsewhere | 30 min | 38 min | 45 min | 53 min | 1 hour | 5 hours | 1 day | 1 week | never |
+| Chance per 10 minutes | 33% | 27% | 22% | 19% | 17% | 3.3% | 0.7% | 0.1% | 0% |
+| In a pirate zone (3x) | 10 min | 13 min | 15 min | 18 min | 20 min | 100 min | 8 hours | 56 hours | never |
+
+- The owner gave Authority 1, 5, 7, 8 and 9; 2 to 4 are even steps and 6 is in between. Deep-space battles use the Authority 5 figure, tripled inside a zone. Base strength does not change the frequency.
 - Unchanged: there are no raids or piracy in systems without Authority. Strength does not yet change what ships are sent.
 - Encounters (distress calls and the like) do not follow zones yet.
 ## Bandits (owner)

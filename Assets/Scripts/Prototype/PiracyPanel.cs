@@ -77,7 +77,7 @@ namespace UniCom.Prototype
             PirateEconomy current=CurrentPirates();
             PirateBase one=current==null?null:system>=0?current.CoverOf(system):current.CoverAt(position.x,position.z);
             if(one==null)return default;
-            var cover=new WorldTraffic.PirateCover{Covered=true,Strength=one.Strength};
+            var cover=new WorldTraffic.PirateCover{Covered=true};
             // A Haven's ships wear its outfit's colours; a Freeport's are plain pirates.
             if(one.Haven)
                 foreach(var body in galaxy.Bodies)

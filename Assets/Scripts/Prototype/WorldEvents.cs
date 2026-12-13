@@ -34,7 +34,6 @@ namespace UniCom.Prototype
         {
             public bool Covered;
             public GalaxyChunkPrototype.PirateOutfit Outfit;
-            public double Strength;
         }
         internal Func<int,Vector3,PirateCover> PirateCoverAt;
         // Pirates in a zone, Bandits everywhere else; never both.
@@ -76,7 +75,7 @@ namespace UniCom.Prototype
             if(activeWorldEvent==null)
             {
                 if(simulationTime<nextWorldEvent)return;
-                nextWorldEvent=simulationTime+eventRandom.Next(75,151);
+                nextWorldEvent=simulationTime+OutlawCheckSeconds;
                 TryStartWorldEvent(observer);
                 return;
             }
@@ -87,7 +86,7 @@ namespace UniCom.Prototype
 
             if(current.Ships.Exists(n=>!n.Retired&&!n.EventDeparting))return;
             activeWorldEvent=null;
-            nextWorldEvent=simulationTime+eventRandom.Next(75,151);
+            nextWorldEvent=simulationTime+OutlawCheckSeconds;
         }
 
         private void UpdateWorldCombat(WorldEvent current,Vector3 observer)
@@ -150,9 +149,17 @@ namespace UniCom.Prototype
             BeginEventDeparture(n);
         }
 
+        // Outlaw incidents are rolled for once a minute, so the odds set how often they happen.
+        private const float OutlawCheckSeconds=60f;
+        // Deep space has no Authority: battles there come as often as in an Authority 5 system.
+        private const int DeepSpaceAuthority=5;
+
         private void TryStartWorldEvent(Vector3 observer)
         {
             int system=SystemAt(observer);
+            bool inZone=Cover(system,observer).Covered;
+            int authority=system<0?DeepSpaceAuthority:galaxy.Stars[system].UniComAuthority;
+            if(eventRandom.NextDouble()>=PirateEconomy.OutlawChance(authority,inZone))return;
             if(system<0)
             {
                 TryStartFleetBattle(observer);
@@ -173,10 +180,6 @@ namespace UniCom.Prototype
             if(stations.Count>0){options.Add(WorldEventKind.StationRaid);options.Add(WorldEventKind.HeavyRaid);}
             if(bridges.Count>0)options.Add(WorldEventKind.BridgeRaid);
             if(galaxy.Stars[system].UniComAuthority>0)options.Add(WorldEventKind.TransportPiracy);
-            // One roll covers every kind of site raid (#23), and Bandit piracy as well.
-            var cover=Cover(system,observer);
-            bool raidAllowed=eventRandom.NextDouble()<(cover.Covered?PirateEconomy.ZoneRaidChance(cover.Strength):
-                PirateEconomy.BanditRaidChance(galaxy.Stars[system].UniComAuthority));
             while(options.Count>0)
             {
                 int index=eventRandom.Next(options.Count);
@@ -184,12 +187,9 @@ namespace UniCom.Prototype
                 options.RemoveAt(index);
                 if(kind==WorldEventKind.TransportPiracy)
                 {
-                    if(!cover.Covered&&!raidAllowed)return;
                     if(TryStartTransportPiracy(system,observer))return;
                     continue;
                 }
-                // A suppressed raid is a quiet interval, not a substitute event.
-                if(!raidAllowed)return;
                 var sites=kind==WorldEventKind.BridgeRaid?bridges:stations;
                 if(TryStartSiteRaid(kind,sites[eventRandom.Next(sites.Count)],observer))return;
             }

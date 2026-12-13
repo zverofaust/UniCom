@@ -173,7 +173,7 @@ namespace UniCom.Prototype
         private bool ReportPlayerShipOffence(Npc victim,Vector3 attackerPosition,CrimeOffence offence,out Npc witness)
         {
             witness=null;
-            if(victim==null||victim.Retired||victim.TestEnemy||victim.EventOutlaw||victim.Affiliation==Npc.Allegiance.Pirate)return false;
+            if(victim==null||victim.Retired||victim.TestEnemy||victim.EventOutlaw||victim.Affiliation==Npc.Allegiance.Pirate||victim.Affiliation==Npc.Allegiance.Bandit)return false;
             RecordPlayerReputation(victim,offence);
             int system=SystemAt(attackerPosition);
             if(system<0||galaxy.Stars[system].UniComAuthority<=0)return false;
@@ -207,9 +207,9 @@ namespace UniCom.Prototype
         {
             witness=null;
             if(victim==null||victim.Retired||victim.TestEnemy)return false;
-            if(victim.Affiliation==Npc.Allegiance.Pirate)
+            if(victim.Affiliation==Npc.Allegiance.Pirate||victim.Affiliation==Npc.Allegiance.Bandit)
             {
-                PlayerStandingChanged?.Invoke(3,"Pirate destroyed");return false;
+                PlayerStandingChanged?.Invoke(3,victim.Affiliation+" destroyed");return false;
             }
             if(victim.EventOutlaw)return false;
             var offence=victim.Authority==Organization.None?CrimeOffence.CivilianDestruction:CrimeOffence.AuthorityDestruction;

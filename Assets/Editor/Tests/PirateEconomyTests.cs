@@ -135,7 +135,7 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
-        public void PiratesCoverTheirZoneAndRaidMoreThanBanditsElsewhere()
+        public void PiratesCoverTheirZoneAndTripleHowOftenOutlawsCome()
         {
             var pirates = Galaxy(11);
             var haven = pirates.Bases[0];
@@ -143,10 +143,12 @@ namespace UniCom.Prototype.Tests
             Assert.AreSame(haven, pirates.CoverAt(1000 * (haven.System % 15), 1000 * (haven.System / 15)));
             Assert.IsNull(pirates.CoverOf(7 * 15 + 7));
 
-            Assert.AreEqual(.5, PirateEconomy.ZoneRaidChance(PirateEconomy.MinimumStrength), 1e-9);
-            Assert.AreEqual(1, PirateEconomy.ZoneRaidChance(PirateEconomy.MaximumStrength), 1e-9);
-            Assert.AreEqual(.6, PirateEconomy.BanditRaidChance(1), 1e-9);
-            Assert.AreEqual(0, PirateEconomy.BanditRaidChance(10), 1e-9);
+            Assert.AreEqual(1d / 30, PirateEconomy.OutlawChance(1, false), 1e-9);
+            Assert.AreEqual(1d / 60, PirateEconomy.OutlawChance(5, false), 1e-9);
+            Assert.AreEqual(1d / 1440, PirateEconomy.OutlawChance(7, false), 1e-9);
+            Assert.AreEqual(0, PirateEconomy.OutlawChance(9, true));
+            for (int authority = 1; authority <= 8; authority++)
+                Assert.AreEqual(3 * PirateEconomy.OutlawChance(authority, false), PirateEconomy.OutlawChance(authority, true), 1e-9);
         }
 
         [Test]

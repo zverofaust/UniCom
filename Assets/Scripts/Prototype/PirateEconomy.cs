@@ -234,11 +234,17 @@ namespace UniCom.Prototype
             return best;
         }
 
-        // The chance that a chance for an outlaw raid is taken. Inside a zone it follows the
-        // base's strength; elsewhere Bandits raid less often, and less as Authority rises.
-        public static double ZoneRaidChance(double strength) =>
-            .5 + .5 * Math.Max(0, Math.Min(1, (strength - MinimumStrength) / (MaximumStrength - MinimumStrength)));
-        public static double BanditRaidChance(int authority) => .6 * Math.Max(0, Math.Min(1, (9 - authority) / 7d));
+        // Average minutes of play between outlaw incidents in a system away from pirates, by
+        // Authority 0 to 10; none from 9 up. A day of play is 24 hours.
+        private static readonly double[] OutlawMinutes = { 30, 30, 37.5, 45, 52.5, 60, 300, 1440, 10080, 0, 0 };
+        private const double PirateFrequency = 3;
+
+        // The chance of an incident in any one minute.
+        public static double OutlawChance(int authority, bool pirates)
+        {
+            double mean = OutlawMinutes[Math.Max(0, Math.Min(10, authority))];
+            return mean <= 0 ? 0 : Math.Min(1, (pirates ? PirateFrequency : 1) / mean);
+        }
 
         // Each base keeps one edge for life, so nothing about it needs saving.
         private ulong Shape(PirateBase one) => Roll(4, one.System * 1000003L + (long)(one.Born / CycleSeconds));
