@@ -35,6 +35,14 @@ namespace UniCom.Prototype
             target.CycleStarting=now=>pirates?.AdvanceTo(now);
             target.Exposure=(from,to)=>pirates==null?1:pirates.Exposure(ColonySystem(from),ColonySystem(to));
             target.Looted=(from,to,volume)=>pirates?.TakeLoot(ColonySystem(from),ColonySystem(to),volume);
+            target.Shrinkage=colony=>pirates==null?0:pirates.ShrinkageAt(ColonySystem(colony));
+            target.Shrunk=(colony,volume)=>
+            {
+                int system=ColonySystem(colony);
+                pirates.Skim(system,volume);
+                localShrinkage.TryGetValue(system,out double before);
+                localShrinkage[system]=before+volume;
+            };
         }
 
         private int ColonySystem(int colony)=>economyWorlds[colony].SystemIndex;
@@ -53,6 +61,7 @@ namespace UniCom.Prototype
 
         private PirateEconomy BuildPirates()
         {
+            localShrinkage.Clear();
             int count=galaxy.Stars.Count;
             var x=new double[count];
             var z=new double[count];

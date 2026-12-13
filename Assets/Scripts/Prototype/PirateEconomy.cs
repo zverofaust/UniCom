@@ -345,6 +345,17 @@ namespace UniCom.Prototype
             one.Taken += volume;
         }
 
+        // Shrinkage: this share of every delivery to a system inside a zone goes to its base.
+        public const double ShrinkageShare = .05;
+        public double ShrinkageAt(int system) => CoverOf(system) == null ? 0 : ShrinkageShare;
+
+        public void Skim(int system, double volume)
+        {
+            var one = CoverOf(system);
+            if (one != null)
+                Seize(one, volume);
+        }
+
         // Holds a base within its limits. A Freeport at the minimum is destroyed; true if it was.
         private bool Settle(int index)
         {

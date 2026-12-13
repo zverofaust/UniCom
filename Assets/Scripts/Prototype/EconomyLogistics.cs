@@ -82,6 +82,9 @@ namespace UniCom.Prototype
         // taken from it. How many are hit does not change. See Design/Piracy.md.
         public Func<int, int, double> Exposure;
         public Action<int, int, double> Looted;
+        // The share of goods reaching a colony that goes missing on the way in, and who is told.
+        public Func<int, double> Shrinkage;
+        public Action<int, double> Shrunk;
         // Called as each cycle begins, with its time.
         public Action<double> CycleStarting;
 
@@ -190,6 +193,7 @@ namespace UniCom.Prototype
                 if (shipment.ArriveAt > now)
                     continue;
                 var to = Colonies[shipment.To];
+                double share = Shrinkage == null ? 0 : Math.Max(0, Math.Min(1, Shrinkage(shipment.To))), missing = 0;
                 for (int slot = 0; slot < 3 * Goods; slot++)
                 {
                     double amount = shipment.Quantity[slot];
@@ -197,6 +201,8 @@ namespace UniCom.Prototype
                         continue;
                     int good = slot % Goods;
                     to.Inbound[slot] = Math.Max(0, to.Inbound[slot] - amount);
+                    missing += amount * share;
+                    amount -= amount * share;
                     Delivered[good] += amount;
                     switch (slot / Goods)
                     {
@@ -205,6 +211,8 @@ namespace UniCom.Prototype
                         default: to.HubStock[good] += amount; break;
                     }
                 }
+                if (missing > 0)
+                    Shrunk?.Invoke(shipment.To, missing);
                 shipments.RemoveAt(i);
                 i--;
             }

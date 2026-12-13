@@ -108,6 +108,11 @@ IMPLEMENTED (source), not yet playtested. Code: `LocalLoot.cs`.
 - A Haven's ships pay their Haven; plain pirates pay the base covering the place, or failing that the nearest.
 - Excludes: the player's own ship (its cargo is left in the wreck as before), ships destroyed by the player or UniCom, and robbery without destruction.
 - The devtool **Local Loot Tracker** lists the current system's takings and can copy the whole session's. The log is not saved.
+## Shrinkage (owner, 2026-12-12)
+IMPLEMENTED (source), not yet playtested. Code: `EconomyLogistics.cs` (delivery hooks), `PirateEconomy.cs`.
+- Besides raids, 5% of every ship delivery to a colony inside a zone goes missing and becomes that base's loot; where zones overlap, the stronger base gets it. The 5% is an implementation figure open to tuning. The player's own deliveries are not skimmed.
+- A stand-in galaxy run (not the game): skimming about equals a quarter of all goods lost to raids galaxy-wide, roughly doubles what bases take, and left critical shortages and Freeport lifetimes essentially unchanged.
+- The Local Loot Tracker shows this session's skim for the current system.
 ## Bandits (owner)
 - **Bandits** are unaffiliated, procedural enemies representing local breakdown of law and order. They behave much like Pirates toward UniCom and the economy, but have no base, faction organization or use for loot.
 - Raids and attacks continue in systems with no pirate base, carried out by Bandits at lower frequency, with trigger rates tied to the system's Authority level. A system inside a zone has only Pirates and no Bandits.

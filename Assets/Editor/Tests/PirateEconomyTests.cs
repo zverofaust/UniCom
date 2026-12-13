@@ -148,6 +148,20 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
+        public void DeliveriesAreSkimmedOnlyInsideAZone()
+        {
+            var pirates = Galaxy(13);
+            var haven = pirates.Bases[0];
+            Assert.AreEqual(PirateEconomy.ShrinkageShare, pirates.ShrinkageAt(haven.System));
+            Assert.AreEqual(0, pirates.ShrinkageAt(7 * 15 + 7));
+
+            pirates.Skim(haven.System, 40);
+            pirates.Skim(7 * 15 + 7, 40);
+            Assert.AreEqual(40, haven.Loot);
+            Assert.AreEqual(40, haven.Taken);
+        }
+
+        [Test]
         public void PiratesCoverTheirZoneAndTripleHowOftenOutlawsCome()
         {
             var pirates = Galaxy(11);

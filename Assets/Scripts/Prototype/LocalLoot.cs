@@ -17,6 +17,8 @@ namespace UniCom.Prototype
             public string Line;
         }
         private readonly List<LootEntry> localLoot=new List<LootEntry>();
+        // What the bases have skimmed from deliveries, by system.
+        private readonly Dictionary<int,double> localShrinkage=new Dictionary<int,double>();
         private bool localLootVisible;
         private Vector2 localLootScroll;
         private float localLootCopiedUntil;
@@ -93,7 +95,10 @@ namespace UniCom.Prototype
             }
             GUI.Label(new Rect(panel.x+10,panel.y+32,panel.width-20,20),
                 (system<0?"Deep space":galaxy.Stars[system].Name)+": "+kills+" ships destroyed by outlaws, "+volume+" m3 taken");
-            var view=new Rect(panel.x+10,panel.y+54,panel.width-20,panel.height-94);
+            localShrinkage.TryGetValue(system,out double skimmed);
+            GUI.Label(new Rect(panel.x+10,panel.y+52,panel.width-20,20),
+                "Skimmed from deliveries here this session: "+skimmed.ToString("0")+" m3");
+            var view=new Rect(panel.x+10,panel.y+74,panel.width-20,panel.height-114);
             var style=new GUIStyle(GUI.skin.label){fontSize=11,wordWrap=true};
             string shown=kills>0?text.ToString():"Nothing taken in this system yet.";
             float height=style.CalcHeight(new GUIContent(shown),view.width-20f);
@@ -106,6 +111,8 @@ namespace UniCom.Prototype
             {
                 var all=new StringBuilder();
                 foreach(var entry in localLoot)all.AppendLine(entry.Line);
+                foreach(var entry in localShrinkage)
+                    all.AppendLine("Skimmed from deliveries | "+galaxy.Stars[entry.Key].Name+" | "+entry.Value.ToString("0")+" m3");
                 GUIUtility.systemCopyBuffer=all.ToString();
                 localLootCopiedUntil=Time.unscaledTime+2f;
             }
