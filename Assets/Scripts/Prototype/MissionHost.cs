@@ -26,6 +26,7 @@ namespace UniCom.Prototype
         {
             missionLog.Clear();
             jobBoards.Clear();
+            pirateBoards.Clear();
             playerShipments.Clear();
         }
 
@@ -120,7 +121,8 @@ namespace UniCom.Prototype
         private void TurnInMission(Mission mission)
         {
             if(!IsDocked||playerWrecked)return;
-            missionLog.TurnIn(mission,this,SiteFor(dockedStation));
+            if(missionLog.TurnIn(mission,this,SiteFor(dockedStation))&&mission is RequisitionMission requisition&&
+                mission.Status==MissionStatus.Completed)SupplyPirates(requisition.Volume);
         }
 
         // The shipment stays in the hold until it is jettisoned.
@@ -137,7 +139,7 @@ namespace UniCom.Prototype
         private void LoseShipments(string cause)
         {
             foreach(Shipment shipment in playerShipments.Shipments)
-                Log(ShipLog.Category.Warning,"Cargo Shipment for "+shipment.Destination+" "+cause+".");
+                Log(ShipLog.Category.Warning,shipment.Label+" for "+shipment.Destination+" "+cause+".");
             playerShipments.Clear();
         }
 
@@ -162,12 +164,15 @@ namespace UniCom.Prototype
         void IMissionPlayer.LoadShipment(Shipment shipment)
         {
             playerShipments.Load(shipment);
-            Log(ShipLog.Category.Commerce,"Loaded Cargo Shipment ("+shipment.Volume+" m³).");
+            Log(ShipLog.Category.Commerce,"Loaded "+shipment.Label+" ("+shipment.Volume+" m³).");
         }
 
         void IMissionPlayer.UnloadShipment(string id)
         {
-            if(playerShipments.Remove(id))Log(ShipLog.Category.Commerce,"Delivered Cargo Shipment.");
+            string label="Cargo Shipment";
+            foreach(Shipment shipment in playerShipments.Shipments)
+                if(shipment.Id==id)label=shipment.Label;
+            if(playerShipments.Remove(id))Log(ShipLog.Category.Commerce,"Delivered "+label+".");
         }
         bool IMissionPlayer.HasModule(string id)=>
             activeShipDefinition!=null&&Array.IndexOf(activeShipDefinition.installedModules,id)>=0;

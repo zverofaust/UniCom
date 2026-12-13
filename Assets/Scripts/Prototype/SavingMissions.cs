@@ -17,17 +17,18 @@ namespace UniCom.Prototype
                 if(saved!=null)accepted.Add(saved);
             }
             var boards=new List<SavedJobBoard>();
-            foreach(var pair in jobBoards)
+            foreach(var posted in new[]{jobBoards,pirateBoards})
+            foreach(var pair in posted)
             {
                 // Expired boards are rolled afresh on the next visit, so they are not kept.
                 if(marketTime>=pair.Value.ExpiresAt)continue;
                 var offers=new List<SavedMission>();
                 foreach(Mission offer in pair.Value.Offers)offers.Add(CaptureMission(offer));
-                boards.Add(new SavedJobBoard{body=galaxy.Bodies.IndexOf(pair.Key),name=pair.Key.Name,period=pair.Value.Rolled,expiresAt=pair.Value.ExpiresAt,offers=offers.ToArray()});
+                boards.Add(new SavedJobBoard{body=galaxy.Bodies.IndexOf(pair.Key),name=pair.Key.Name,period=pair.Value.Rolled,expiresAt=pair.Value.ExpiresAt,offers=offers.ToArray(),illicit=posted==pirateBoards});
             }
             var shipments=new List<SavedShipment>();
             foreach(Shipment s in playerShipments.Shipments)
-                shipments.Add(new SavedShipment{id=s.Id,volume=s.Volume,destination=s.Destination});
+                shipments.Add(new SavedShipment{id=s.Id,volume=s.Volume,destination=s.Destination,contraband=s.Contraband});
             return new SavedMissions{accepted=accepted.ToArray(),boards=boards.ToArray(),shipments=shipments.ToArray()};
         }
 
@@ -38,7 +39,7 @@ namespace UniCom.Prototype
             ResetMissions();
             if(save.shipments!=null)
                 foreach(SavedShipment s in save.shipments)
-                    if(s!=null)playerShipments.Load(new Shipment(s.id,s.volume,s.destination));
+                    if(s!=null)playerShipments.Load(new Shipment(s.id,s.volume,s.destination,s.contraband));
             if(save.accepted!=null)
                 foreach(SavedMission entry in save.accepted)
                     missionLog.Restore(RestoreMission(entry));
@@ -55,7 +56,7 @@ namespace UniCom.Prototype
                     Mission restored=RestoreMission(offer);
                     if(restored!=null)board.Offers.Add(restored);
                 }
-                jobBoards[station]=board;
+                (entry.illicit?pirateBoards:jobBoards)[station]=board;
             }
         }
 
@@ -63,12 +64,13 @@ namespace UniCom.Prototype
         {
             if(mission is FreightMission freight)return FreightSave.Capture(freight);
             if(mission is ProcurementMission procurement)return ProcurementSave.Capture(procurement);
-            return null;
+            return PirateJobSave.Capture(mission);
         }
 
         private static bool OutdatedOffer(SavedMission o)
         {
             if(o==null)return true;
+            if(PirateJobSave.IsPirate(o.type))return o.payout<=0;
             // Procurement offers keep the price fixed when they were made; older ones, which have no
             // need recorded, were priced by the earlier formula and are made afresh.
             if(o.type==ProcurementSave.Type)
@@ -80,7 +82,8 @@ namespace UniCom.Prototype
 
         private Mission RestoreMission(SavedMission save)
         {
-            Mission mission=save!=null&&save.type==ProcurementSave.Type
+            Mission mission=save!=null&&PirateJobSave.IsPirate(save.type)?PirateJobSave.Restore(save)
+                :save!=null&&save.type==ProcurementSave.Type
                 ?(Mission)ProcurementSave.Restore(save)
                 :FreightSave.Restore(save);
             if(mission!=null&&SiteBody(mission.Destination)!=null)return mission;

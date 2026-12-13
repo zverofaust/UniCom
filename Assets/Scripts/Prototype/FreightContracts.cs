@@ -165,7 +165,7 @@ namespace UniCom.Prototype
         private const double MinimumAllowance=180;
         private const double LongestContract=1800;
         // Pay. The base rate per m³ is held in tenths: 28 with 10% variation either way.
-        private const int MeanRateTenths=280;
+        internal const int MeanRateTenths=280;
         private const int RateVariationTenths=28;
         internal const double TravelRate=.002;
         // Only the distance beyond this is paid for.

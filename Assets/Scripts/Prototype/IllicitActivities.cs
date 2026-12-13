@@ -57,7 +57,7 @@ namespace UniCom.Prototype
             if(illicitTab==IllicitTab.JobBoard)
             {
                 GUI.Label(new Rect(x,y,w,26),"Illicit Job Board",heading);
-                GUI.Label(new Rect(x,y+34,w,75),"Smuggling, assassination and other illegal contracts will be listed here. No contracts available.",paragraph);
+                DrawIllicitJobBoard(new Rect(area.x+8,y+30,area.width-16,Mathf.Max(24,area.yMax-y-34)));
                 return;
             }
             bool robbery=illicitTab==IllicitTab.RobStation;

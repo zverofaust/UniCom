@@ -201,7 +201,7 @@ namespace UniCom.Prototype
                 foreach(var shipment in playerShipments.Shipments)
                 {
                     bool old=GUI.enabled;GUI.enabled=false;
-                    GUI.Label(new Rect(22,y,width-72,20),"Cargo Shipment",name);
+                    GUI.Label(new Rect(22,y,width-72,20),shipment.Label,name);
                     GUI.Label(new Rect(width-52,y,50,20),shipment.Volume.ToString(),count);
                     GUI.enabled=old;
                     y+=20;

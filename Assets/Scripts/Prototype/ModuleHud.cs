@@ -192,7 +192,7 @@ namespace UniCom.Prototype
             bool masked=worldTraffic.PlayerStandingMasked(system);
             bool blackMarket=playerCargo.Quantity(WorldTraffic.Commodity.BlackMarketGoods)>0;
             bool stolen=system>=0&&playerCargo.StolenIn(system,marketTime)>0;
-            bool contraband=blackMarket||stolen;
+            bool contraband=blackMarket||stolen||playerShipments.HasContraband;
             // One scan outcome covers both masked Standing and illegal cargo.
             // Preserve the existing jammer odds and at most one repeat scan.
             if((masked||contraband)&&ModuleActive("jammer"))

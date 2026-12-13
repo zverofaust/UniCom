@@ -97,7 +97,26 @@ namespace UniCom.Prototype
         }
 
         private List<MissionLine> OfferLines(Mission offer)=>
-            offer is FreightMission freight?FreightOfferLines(freight):ProcurementOfferLines((ProcurementMission)offer);
+            offer is FreightMission freight?FreightOfferLines(freight):
+            offer is ProcurementMission procurement?ProcurementOfferLines(procurement):PirateOfferLines(offer);
+
+        private List<MissionLine> PirateOfferLines(Mission offer)
+        {
+            var lines=new List<MissionLine>{Line(offer.TypeName.ToUpperInvariant(),null,true)};
+            if(offer is RequisitionMission requisition)
+            {
+                lines.Add(Line("Bring "+requisition.Volume.ToString("N0")+" m³ of "+CommodityMarket.Names[(int)requisition.Commodity]+" (bought with your own credits)"));
+                lines.Add(OfferDestinationLine("Deliver to",offer.Destination));
+            }
+            else if(offer is SmugglingMission smuggling)
+            {
+                lines.Add(Line("Contraband Package: "+smuggling.Volume.ToString("N0")+" m³. A ComSec or PACE scan that finds it is a crime."));
+                lines.Add(OfferDestinationLine("Destination",offer.Destination));
+            }
+            lines.Add(Line("Time limit: "+MissionTime(offer.TimeLimit)));
+            AddRequirementLines(lines,offer);
+            return lines;
+        }
 
         private List<MissionLine> ProcurementOfferLines(ProcurementMission offer)
         {
@@ -145,16 +164,20 @@ namespace UniCom.Prototype
         private void DrawOfferPay(Mission offer,Rect area)
         {
             if(offer is FreightMission freight){DrawPayBreakdown(freight,area);return;}
-            var procurement=(ProcurementMission)offer;
             var style=new GUIStyle(GUI.skin.label){fontSize=11,padding=new RectOffset(0,0,0,0)};
             style.normal.textColor=MissionTextColor;
             StillText(style);
-            GUI.Label(new Rect(area.x,area.y,area.width,18),procurement.Volume.ToString("N0")+" m³ @ "+
-                (procurement.Payout/System.Math.Max(1,procurement.Volume)).ToString("N0")+" ₵",style);
+            string rate=offer is ProcurementMission procurement?PerUnit(procurement.Volume,offer.Payout):
+                offer is RequisitionMission requisition?PerUnit(requisition.Volume,offer.Payout)+" (standard price +25%)":
+                "Three times freight pay";
+            GUI.Label(new Rect(area.x,area.y,area.width,18),rate,style);
             var total=new GUIStyle(GUI.skin.label){fontSize=13,fontStyle=FontStyle.Bold,padding=new RectOffset(0,0,0,0)};
             StillText(total);
-            GUI.Label(new Rect(area.x,area.y+19,area.width,20),"TOTAL PAY: "+procurement.Payout.ToString("N0")+" ₵",total);
+            GUI.Label(new Rect(area.x,area.y+19,area.width,20),"TOTAL PAY: "+offer.Payout.ToString("N0")+" ₵",total);
         }
+
+        private static string PerUnit(int volume,long payout)=>
+            volume.ToString("N0")+" m³ @ "+(payout/System.Math.Max(1,volume)).ToString("N0")+" ₵";
 
         // The whole pay formula, in columns across the bottom of an offer.
         private static void DrawPayBreakdown(FreightMission offer,Rect area)
@@ -195,7 +218,23 @@ namespace UniCom.Prototype
         // Offers on top. Deliveries due at this station get their own section underneath.
         private void DrawJobBoard(Rect area)
         {
-            List<Mission> turnIns=missionLog.TurnInsAt(SiteFor(dockedStation));
+            area=DrawTurnIns(area,false);
+            DrawJobOffers(area);
+        }
+
+        // The Illicit Job Board of any station: pirate jobs are posted only at Havens and Freeports.
+        private void DrawIllicitJobBoard(Rect area)
+        {
+            area=DrawTurnIns(area,true);
+            JobBoard board=CurrentPirateBoard();
+            if(board==null)GUI.Label(area,"No contracts are posted here.");
+            else DrawOfferList(board,area);
+        }
+
+        // Deliveries due here, along the bottom. Returns the space left above them.
+        private Rect DrawTurnIns(Rect area,bool illicit)
+        {
+            List<Mission> turnIns=missionLog.TurnInsAt(SiteFor(dockedStation)).FindAll(m=>m.Illicit==illicit);
             if(turnIns.Count>0)
             {
                 float height=Mathf.Min(TurnInSectionHeight,area.height*.5f);
@@ -204,7 +243,7 @@ namespace UniCom.Prototype
                 DrawTurnInSection(section,turnIns);
                 area.height-=height+10;
             }
-            DrawJobOffers(area);
+            return area;
         }
 
         private void DrawJobOffers(Rect area)
@@ -215,6 +254,11 @@ namespace UniCom.Prototype
                 GUI.Label(area,"No lawful work is posted here.");
                 return;
             }
+            DrawOfferList(board,area);
+        }
+
+        private void DrawOfferList(JobBoard board,Rect area)
+        {
             double refresh=board.ExpiresAt-marketTime;
             GUI.Label(new Rect(area.x,area.y,area.width,20),"Cargo: "+PlayerCargoUsed+" / "+PlayerCargoCapacity+" m³");
             var view=new Rect(area.x,area.y+22,area.width,Mathf.Max(24,area.height-22));
@@ -270,6 +314,10 @@ namespace UniCom.Prototype
                 lines.Add(Line("Cargo Shipment: "+freight.Volume.ToString("N0")+" m³"));
             if(mission is ProcurementMission procurement)
                 lines.Add(Line("Goods: "+procurement.Volume.ToString("N0")+" m³ of "+CommodityMarket.Names[(int)procurement.Commodity]));
+            if(mission is RequisitionMission requisition)
+                lines.Add(Line("Goods: "+requisition.Volume.ToString("N0")+" m³ of "+CommodityMarket.Names[(int)requisition.Commodity]));
+            if(mission is SmugglingMission smuggling)
+                lines.Add(Line("Contraband Package: "+smuggling.Volume.ToString("N0")+" m³"));
             lines.Add(Line("Time limit: "+MissionTime(mission.TimeLimit)));
             lines.Add(StationLine("Origin",mission.Issuer));
             lines.Add(Line(mission.TurnInStatus(this),mission.ReadyToTurnIn(this)?MissionGoodColor:MissionBadColor));

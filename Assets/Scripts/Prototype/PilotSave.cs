@@ -292,6 +292,7 @@ namespace UniCom.Prototype
         public string id;
         public int volume;
         public string destination;
+        public bool contraband;
     }
 
     [Serializable]
@@ -303,6 +304,8 @@ namespace UniCom.Prototype
         public long period;
         public double expiresAt;
         public SavedMission[] offers;
+        // The Illicit Job Board of a Haven or Freeport.
+        public bool illicit;
     }
 
     // Stations are identified by body list position and name. Times are simulation clock times.

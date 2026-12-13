@@ -146,6 +146,13 @@ Built in three parts, each tested before the next: Freeports as real stations; s
 - Each m³ of goods the player sells at a Haven or Freeport, stolen or contraband included, joins that base's loot and turns into strength like any other loot (at most +0.4 an hour).
 - Each Pirate ship the player destroys outside an Incursion costs its base 0.5 strength: a Haven's colours name it, otherwise the base covering the place, or the nearest. Kills by UniCom or other ships do not count, and Bandits belong to no base.
 - A Haven stops at 10. A Freeport worn to 10 is destroyed, and the ship log says so.
+## Stage 6 part 3a as built: Smuggling, Requisition and rumours (owner playtested and passed)
+The Shipment Hijack follows. Figures not set by the owner are implementation choices.
+- The Illicit Job Board of a Haven or Freeport posts one to three jobs, rolled again every 15 minutes. Deliveries are handed in on the Illicit Job Board of the destination.
+- **Smuggling Run:** 25 to 125 m³ to any dockable, known station within 1,000,000 SU (straight line). Pays three times an average freight job of that size, distance and destination Authority. Time allowed: the estimated trip plus half again, at least 3 minutes, with no upper limit. A customs scan finds the package like Black Market Goods; the Scan Blocker works on it. It does not strengthen any base.
+- **Requisition:** any trade good except Black Market Goods, sized like a freight load, handed in at the offering base within 30 minutes. Pays the standard price plus 25%. The goods become that base's loot.
+- A job from or to a Freeport whose station has gone ends as failed, with no penalty.
+- **Rumours:** for each Freeport not yet found, about one station in four within 500,000 SU of it has heard of it. Its Rumours contact names it first, which makes it known on the map.
 ## Bandits (owner)
 - **Bandits** are unaffiliated, procedural enemies representing local breakdown of law and order. They behave much like Pirates toward UniCom and the economy, but have no base, faction organization or use for loot.
 - Raids and attacks continue in systems with no pirate base, carried out by Bandits at lower frequency, with trigger rates tied to the system's Authority level. A system inside a zone has only Pirates and no Bandits.

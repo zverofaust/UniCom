@@ -189,11 +189,9 @@ namespace UniCom.Prototype
         // Goods the player sells at a Haven or Freeport are loot to it. A unit fills one m³.
         private void SupplyPirates(int quantity)
         {
-            PirateEconomy current=CurrentPirates();
-            if(current==null||!GalaxyChunkPrototype.IsOutlawStation(dockedStation.StationType))return;
             // A destroyed Freeport's station is still there to trade at, but has no base behind it.
-            PirateBase one=current.Bases.Find(b=>b.Haven!=dockedStation.Freeport&&b.System==dockedStation.SystemIndex);
-            if(one!=null){current.Seize(one,quantity);economyTextCycle=-1;}
+            PirateBase one=DockedPirateBase();
+            if(one!=null){pirates.Seize(one,quantity);economyTextCycle=-1;}
         }
 
         // Ships the player destroys in an Incursion bring its end nearer or put it off. Outside

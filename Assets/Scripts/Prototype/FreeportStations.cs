@@ -134,6 +134,7 @@ namespace UniCom.Prototype
         {
             commodityMarkets.Remove(station);shipMarkets.Remove(station);illicitStationRecords.Remove(station);
             stationContactRecords.Remove(station);leadVisits.Remove(station);jobBoards.Remove(station);
+            EndJobsOfStation(station);
             if(selectedNavigationBody==station)selectedNavigationBody=null;
             if(starmapSelection==station)starmapSelection=null;
             if(hailStation==station)CloseHail();

@@ -38,8 +38,12 @@ namespace UniCom.Prototype
         internal readonly string Id;
         internal readonly int Volume;
         internal readonly string Destination;
-        internal Shipment(string id,int volume,string destination)
+        // Found by a customs scan, like Black Market Goods.
+        internal readonly bool Contraband;
+        internal string Label=>Contraband?"Contraband Package":"Cargo Shipment";
+        internal Shipment(string id,int volume,string destination,bool contraband=false)
         {
+            Contraband=contraband;
             Id=id;
             Volume=volume;
             Destination=destination;
@@ -60,6 +64,7 @@ namespace UniCom.Prototype
                 return total;
             }
         }
+        internal bool HasContraband=>shipments.Exists(s=>s.Contraband);
         internal bool Has(string id)=>shipments.Exists(s=>s.Id==id);
         internal void Load(Shipment shipment)
         {
@@ -166,6 +171,8 @@ namespace UniCom.Prototype
 
         internal abstract string TypeName{get;}
         internal abstract string Objective{get;}
+        // A pirate job: listed and turned in on the Illicit Job Board.
+        internal virtual bool Illicit=>false;
         internal virtual string Progress(IMissionPlayer player)=>"";
         // The line the earnings tracker records the payout under.
         internal virtual EarningsKind PayKind=>EarningsKind.Freight;

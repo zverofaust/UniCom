@@ -61,7 +61,7 @@ namespace UniCom.Prototype
                 var rect=new Rect(x,row,width,20f);
                 CargoRowSelector(rect,ShipmentKey(shipment));
                 var nameRect=new Rect(x+20,row,width-75f,20f);
-                GUI.Label(nameRect,"Cargo Shipment",name);
+                GUI.Label(nameRect,shipment.Label,name);
                 GUI.Label(new Rect(x+width-55f,row,55f,20f),shipment.Volume.ToString(),volume);
                 string job=ShipmentWanted(shipment.Id)?"":" No active job: jettison to free the space.";
                 QueueHudTooltip(nameRect,"For "+shipment.Destination+"."+job);
@@ -105,7 +105,7 @@ namespace UniCom.Prototype
         private void JettisonShipment(Shipment shipment)
         {
             if(playerShipments.Remove(shipment.Id))
-                Log(ShipLog.Category.Commerce,"Jettisoned Cargo Shipment for "+shipment.Destination+" ("+shipment.Volume+" m³).");
+                Log(ShipLog.Category.Commerce,"Jettisoned "+shipment.Label+" for "+shipment.Destination+" ("+shipment.Volume+" m³).");
         }
     }
 }

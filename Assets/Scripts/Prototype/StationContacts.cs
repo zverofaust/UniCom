@@ -28,7 +28,7 @@ topics=new ContactTopic[3];var rng=new System.Random(unchecked(dockedStation.Sys
 for(int i=0;i<topics.Length;i++)topics[i]=new ContactTopic{NeedsBribe=rng.NextDouble()<.4};
 stationContactRecords.Add(dockedStation,topics);}
 return topics[contactTopicIndex];}
-private sealed class ContactLead {public int System;public string Key,Message;public float Distance;public WorldTraffic.Npc Ship;}
+private sealed class ContactLead {public int System;public string Key,Message;public float Distance;public WorldTraffic.Npc Ship;public PirateBase Reveals;}
 // 100 at neutral Standing, rising to 1,000 at -10 and falling to nothing at +10.
 private static long MarketLeadBribe(float standing){
 double s=Math.Max(-10.0,Math.Min(10.0,standing));
@@ -43,6 +43,7 @@ float distance=(near.Position-origin).sqrMagnitude;if(distance>150000f*150000f)c
 int system=ClosestStarIndex(near.Position);if(!systems.Add(system))continue;
 result.Add(new ContactLead{System=system,Key="R:"+system,Distance=distance,Message="I hear there's some kind of anomaly near "+galaxy.Stars[system].Name+"."});}
 
+ AddFreeportRumours(result,origin);
  result.Sort((a,b)=>a.Distance.CompareTo(b.Distance));return result;}
 private List<ContactLead> WhisperLeads(){
  var result=new List<ContactLead>();Vector3 origin=dockedStation.Position;
@@ -138,6 +139,7 @@ topic.Waiting=false;topic.Given.Add(lead.Key);
 GiveLead(topic,lead,contactTopicIndex==0?"Rumour":"Whisper");}
 private void GiveLead(ContactTopic topic,ContactLead lead,string kind){
 knownSystems.Add(lead.System);ContactLine(topic,lead.Message);
+if(lead.Reveals!=null){lead.Reveals.Known=true;economyTextCycle=-1;}
 if(lead.Ship!=null&&worldTraffic!=null)worldTraffic.Retain(lead.Ship,WorldTraffic.PersistenceReason.Contract,300f);
 Log(ShipLog.Category.Intelligence,kind+" ("+dockedStation.Name+"): "+lead.Message);}
 private void DrawStationContacts(Rect body){
