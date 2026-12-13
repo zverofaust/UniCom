@@ -443,6 +443,19 @@ namespace UniCom.Prototype
             one.Taken += volume;
         }
 
+        // What a base loses with each of its pirates the player destroys outside an Incursion.
+        public const double HuntedCost = .5;
+
+        // True when the loss destroyed a Freeport.
+        public bool Hunt(PirateBase one)
+        {
+            int index = Bases.IndexOf(one);
+            if (index < 0)
+                return false;
+            one.Strength -= HuntedCost;
+            return Settle(index);
+        }
+
         // Shrinkage: this share of every delivery to a system inside a zone goes to its base.
         public const double ShrinkageShare = .05;
         public double ShrinkageAt(int system) => CoverOf(system) == null ? 0 : ShrinkageShare;

@@ -142,6 +142,10 @@ Built in three parts, each tested before the next: Freeports as real stations; s
 - A destroyed Freeport's station goes once the player is no longer in its system or docked at it.
 - The stations are rebuilt from the saved pirate state on loading and are not part of the saved galaxy's identity, so earlier saves still load. A destroyed ship never comes back at a Freeport.
 
+## Stage 6 part 2 as built: supplying and hunting (owner tested and passed 2026-12-13)
+- Each m³ of goods the player sells at a Haven or Freeport, stolen or contraband included, joins that base's loot and turns into strength like any other loot (at most +0.4 an hour).
+- Each Pirate ship the player destroys outside an Incursion costs its base 0.5 strength: a Haven's colours name it, otherwise the base covering the place, or the nearest. Kills by UniCom or other ships do not count, and Bandits belong to no base.
+- A Haven stops at 10. A Freeport worn to 10 is destroyed, and the ship log says so.
 ## Bandits (owner)
 - **Bandits** are unaffiliated, procedural enemies representing local breakdown of law and order. They behave much like Pirates toward UniCom and the economy, but have no base, faction organization or use for loot.
 - Raids and attacks continue in systems with no pirate base, carried out by Bandits at lower frequency, with trigger rates tied to the system's Authority level. A system inside a zone has only Pirates and no Bandits.

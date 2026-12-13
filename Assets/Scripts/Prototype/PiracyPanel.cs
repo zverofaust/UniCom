@@ -186,15 +186,37 @@ namespace UniCom.Prototype
                 Log(ShipLog.Category.Systems,"Devtools: no Incursion could start here; one may be under way already.");
         }
 
-        // Ships the player destroys in an Incursion bring its end nearer or put it off.
+        // Goods the player sells at a Haven or Freeport are loot to it. A unit fills one m³.
+        private void SupplyPirates(int quantity)
+        {
+            PirateEconomy current=CurrentPirates();
+            if(current==null||!GalaxyChunkPrototype.IsOutlawStation(dockedStation.StationType))return;
+            // A destroyed Freeport's station is still there to trade at, but has no base behind it.
+            PirateBase one=current.Bases.Find(b=>b.Haven!=dockedStation.Freeport&&b.System==dockedStation.SystemIndex);
+            if(one!=null){current.Seize(one,quantity);economyTextCycle=-1;}
+        }
+
+        // Ships the player destroys in an Incursion bring its end nearer or put it off. Outside
+        // one, each pirate destroyed weakens its base.
         private void CountIncursionKill(WorldTraffic.Npc victim)
         {
             PirateEconomy current=CurrentPirates();
             if(current==null||worldTraffic==null)return;
             Incursion incursion=current.IncursionAt(worldTraffic.SystemAt(victim.Position));
-            if(incursion==null)return;
+            if(incursion==null){HuntPirate(current,victim);return;}
             if(victim.Affiliation==WorldTraffic.Npc.Allegiance.Pirate)current.Reinforce(incursion,-1);
             else if(victim.Authority!=WorldTraffic.Organization.None)current.Reinforce(incursion,1);
+        }
+
+        private void HuntPirate(PirateEconomy current,WorldTraffic.Npc victim)
+        {
+            if(victim.Affiliation!=WorldTraffic.Npc.Allegiance.Pirate)return;
+            PirateBase one=RaiderBase(victim.Outfit,victim.Position);
+            if(one==null)return;
+            // The developer report is otherwise redrawn only each market cycle.
+            economyTextCycle=-1;
+            if(current.Hunt(one))
+                Log(ShipLog.Category.Intelligence,PirateBaseName(one)+" has been destroyed.");
         }
 
         // The balance of an Incursion in the player's system, across the top of the screen.

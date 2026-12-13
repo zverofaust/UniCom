@@ -130,6 +130,7 @@ namespace UniCom.Prototype
                 playerCargo.RemoveForSale(order.Commodity,quantity,dockedStation.SystemIndex,marketTime);
                 playerCredits+=total;
                 earnings.Record(EarningsKind.Trading,total);
+                SupplyPirates(quantity);
                 if(playerCargo.Quantity(order.Commodity)==0)playerAverageCosts[index]=0;
             }
             order.Take(quantity,marketTime);

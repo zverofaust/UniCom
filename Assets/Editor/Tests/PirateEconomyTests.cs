@@ -93,6 +93,26 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
+        public void HuntingWearsABaseDownAndDestroysOnlyAFreeport()
+        {
+            var pirates = Galaxy(9);
+            var haven = pirates.Bases[0];
+            haven.Strength = PirateEconomy.MinimumStrength + 1;
+            Assert.IsFalse(pirates.Hunt(haven));
+            Assert.AreEqual(PirateEconomy.MinimumStrength + .5, haven.Strength, 1e-9);
+            Assert.IsFalse(pirates.Hunt(haven));
+            Assert.IsFalse(pirates.Hunt(haven));
+            Assert.AreEqual(PirateEconomy.MinimumStrength, haven.Strength, 1e-9);
+
+            var freeport = pirates.SpawnFreeport();
+            freeport.Strength = PirateEconomy.MinimumStrength + 1;
+            Assert.IsFalse(pirates.Hunt(freeport));
+            Assert.IsTrue(pirates.Hunt(freeport));
+            Assert.IsFalse(pirates.Bases.Contains(freeport));
+            Assert.IsFalse(pirates.Hunt(freeport));
+        }
+
+        [Test]
         public void ASavedFreeportSomewhereNoLongerAllowedIsDropped()
         {
             var x = new double[20];
