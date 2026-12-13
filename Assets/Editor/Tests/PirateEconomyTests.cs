@@ -32,7 +32,8 @@ namespace UniCom.Prototype.Tests
                 if (one.Haven)
                 {
                     havens++;
-                    Assert.AreEqual(PirateEconomy.MinimumStrength, one.Strength);
+                    Assert.AreEqual(PirateEconomy.HavenMinimumStrength, one.Strength);
+                    Assert.AreEqual(5, pirates.ZoneSystems(one).Count);
                 }
             Assert.AreEqual(3, havens);
         }
@@ -103,10 +104,12 @@ namespace UniCom.Prototype.Tests
         {
             var original = Galaxy(9);
             original.Bases[0].Known = true;
+            original.Bases[1].Seen.Add(original.Bases[1].System);
             var restored = Galaxy(9);
             Assert.IsTrue(restored.Restore(original.Capture()));
             Assert.IsTrue(restored.Bases[0].Known);
             Assert.IsFalse(restored.Bases[1].Known);
+            CollectionAssert.AreEquivalent(original.Bases[1].Seen, restored.Bases[1].Seen);
 
             // Version 1: one Haven, no "known" mark, nothing destroyed.
             Assert.IsTrue(restored.Restore("1 9 6 0 1 1 14 12.5 1 0 0 "));

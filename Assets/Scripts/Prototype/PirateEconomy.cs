@@ -19,6 +19,8 @@ namespace UniCom.Prototype
         public double Born;
         // The player has learned of this base, so the map shows it.
         public bool Known;
+        // Systems of an unknown base's zone where the player has found its pirates.
+        public readonly HashSet<int> Seen = new HashSet<int>();
     }
 
     // A Freeport that no longer exists, kept for the report.
@@ -35,7 +37,10 @@ namespace UniCom.Prototype
         public const double CycleSeconds = 600;
         public const double MinimumStrength = 10, MaximumStrength = 100;
         public const int MaximumFreeports = 2;
-        private const double HavenStartLow = 13, HavenStartHigh = 20, HavenFadePerHour = 1;
+        // A Haven never falls below the low end of what a new Freeport starts at, which gives it
+        // about five systems.
+        public const double HavenMinimumStrength = 45;
+        private const double HavenStartLow = HavenMinimumStrength, HavenStartHigh = 60, HavenFadePerHour = 1;
         private const double FreeportStartLow = 45, FreeportStartHigh = 60;
         // How long a Freeport left alone lasts, in hours of play.
         private const double FreeportLifeLow = 8, FreeportLifeHigh = 16;
@@ -59,8 +64,8 @@ namespace UniCom.Prototype
         // most as loot grows, is half that at the half figure, and is worth less to a strong base.
         // The most is below the Haven fade, so raiding alone never raises a Haven.
         private const double ConvertShare = 1d / 36, GainPerHourMost = .8, LootForHalfGain = 2000;
-        // Version 1 had no "known" mark, and versions 1 and 2 no loot.
-        private const int LostKept = 3, StateVersion = 3;
+        // Version 1 had no "known" mark, versions 1 and 2 no loot, and 1 to 3 no seen systems.
+        private const int LostKept = 3, StateVersion = 4;
 
         private readonly int seed;
         private readonly double[] x, z;
@@ -138,10 +143,26 @@ namespace UniCom.Prototype
             double nearest = double.MaxValue;
             foreach (var link in zone.Links)
                 nearest = Math.Min(nearest, ToLine(atX, atZ, link.From, link.To));
+            return nearest - zone.Margin * Ripple(one, atX, atZ);
+        }
+
+        // The small blob round one system of a zone, drawn while the base is unknown: how far it
+        // reaches, and its own inside and outside.
+        public double SystemReach(PirateBase one, double least) => Math.Max(least, ZoneOf(one).Margin) * (1 + ZoneRipple);
+
+        public double SystemField(PirateBase one, int system, double atX, double atZ, double least)
+        {
+            double dx = atX - x[system], dz = atZ - z[system];
+            return Math.Sqrt(dx * dx + dz * dz) - Math.Max(least, ZoneOf(one).Margin) * Ripple(one, atX, atZ);
+        }
+
+        // How uneven a base's edge is at a point.
+        private double Ripple(PirateBase one, double atX, double atZ)
+        {
             ulong state = Shape(one);
             double first = Between(ref state, 0, 2 * Math.PI), second = Between(ref state, 0, 2 * Math.PI);
             double wave = 2 * Math.PI / Math.Max(1, 1.5 * Spacing);
-            return nearest - zone.Margin * (1 + ZoneRipple * Math.Sin(atX * wave + first) * Math.Sin(atZ * wave + second));
+            return 1 + ZoneRipple * Math.Sin(atX * wave + first) * Math.Sin(atZ * wave + second);
         }
 
         private sealed class Zone
@@ -321,10 +342,11 @@ namespace UniCom.Prototype
         private bool Settle(int index)
         {
             var one = Bases[index];
+            double floor = one.Haven ? HavenMinimumStrength : MinimumStrength;
             one.Strength = Math.Min(one.Strength, MaximumStrength);
-            if (one.Strength > MinimumStrength + 1e-6)
+            if (one.Strength > floor + 1e-6)
                 return false;
-            one.Strength = MinimumStrength;
+            one.Strength = floor;
             if (one.Haven)
                 return false;
             Bases.RemoveAt(index);
@@ -388,6 +410,11 @@ namespace UniCom.Prototype
                 Add(text, one.Haven ? 1 : 0); Add(text, one.System);
                 Add(text, one.Strength); Add(text, one.FadePerHour); Add(text, one.Born); Add(text, one.Known ? 1 : 0);
                 Add(text, one.Loot); Add(text, one.Taken);
+                var seen = new List<int>(one.Seen);
+                seen.Sort();
+                Add(text, seen.Count);
+                foreach (int system in seen)
+                    Add(text, system);
             }
             Add(text, Lost.Count);
             foreach (var one in Lost)
@@ -433,6 +460,12 @@ namespace UniCom.Prototype
                         one.Loot = Read();
                         one.Taken = Read();
                     }
+                    if (version >= 4)
+                        for (int seen = (int)Read(); seen > 0; seen--)
+                            one.Seen.Add(ReadSystem());
+                    // Havens saved when they could be weaker.
+                    if (one.Haven)
+                        one.Strength = Math.Max(one.Strength, HavenMinimumStrength);
                     bases.Add(one);
                 }
                 var lost = new List<LostFreeport>();

@@ -63,7 +63,8 @@ Planning intent; no build authorized.
 
 ## Stage 1 as built
 Code: `PirateEconomy.cs` (rules and figures), `PiracyPanel.cs` (galaxy, saving, report); tests `Assets/Editor/Tests/PirateEconomyTests.cs`.
-- The three Havens and up to two Freeports each have a strength from 10 to 100. The zone follows it.
+- The three Havens and up to two Freeports each have a strength up to 100. The zone follows it.
+- **Haven minimum (owner, 2026-12-12):** a Haven never falls below 45, the low end of a new Freeport, so it holds about five systems; it starts at 45 to 60. A Freeport can still fall to 10 and be destroyed. This conflicts with the Incursion figures (spawn at 10, launch at 25, cost 25), which need the owner's revision before stage 7.
 - Freeports appear at random in systems with no colony or station, far from other bases. None exist at the start. Owner (2026-12-11): left alone, there should be no Freeport about a quarter of the time, one half the time and two a quarter of the time.
 - As built at stage 1 there was no income, so strength only fell. Stage 3 adds loot.
 - "Never disappear near the player" applies once Freeports exist in space (stage 6, docking).
@@ -71,6 +72,8 @@ Code: `PirateEconomy.cs` (rules and figures), `PiracyPanel.cs` (galaxy, saving, 
 ## Stage 2 as built
 IMPLEMENTED; owner tested and passed 2026-12-11. Code: `PiracyMap.cs`; zone shape in `PirateEconomy.cs`.
 - The Starmap shows each known base: an uneven translucent red zone with a solid border, plus an icon (and the name on the expanded map). A "Pirate Zones" filter hides them.
+- **Partial discovery (owner, 2026-12-12; IMPLEMENTED (source), not yet playtested):** while a base is unknown, each system of its zone where the player has found its pirates has its own small blob. A Haven's count once explored or scanned; a Freeport's only once the player has been in that system while the zone covered it. Learning the base replaces them with the whole zone, as does Show All Stellar Objects.
+- The zones replace the separate Haven symbol and the two Haven filters on the Starmap (owner, 2026-12-12).
 - **Changed 2026-12-12 (owner tested and passed):** the zone is its list of 3 to 8 systems, and the blob is drawn only to join them (the shortest set of lines between them, widened, with a rippled edge). Later stages should use the list.
 - A Haven becomes known when its system is explored or scanned. A Freeport becomes known only when the player is in its system while it exists; rumours (stage 6) will add another way.
 - Knowledge is saved. The Economy Report has a developer button that reveals all bases for the session.
@@ -79,7 +82,7 @@ IMPLEMENTED; owner tested and passed 2026-12-11. Code: `PiracyMap.cs`; zone shap
 IMPLEMENTED; owner tested and passed 2026-12-12. Code: raid hooks in `EconomyLogistics.cs`, loot and strength in `PirateEconomy.cs`.
 - The economy robs and loses as many cargo ships as before, but sailings whose straight line from seller to buyer passes through a zone's blob are much likelier to be picked. The line stands in for the real route.
 - Goods taken in a zone become that base's loot, turned into strength over about six hours with shrinking returns. The player's own robbery and destruction of cargo ships gives pirates nothing.
-- As built, loot alone never raises a Haven. [Incursions](#incursions-owner-2026-12-11-simplified-2026-12-12) need background loot to lift a Haven from the minimum to 25; that retune ships with stage 7.
+- As built, loot alone never raises a Haven. [Incursions](#incursions-owner-2026-12-11-simplified-2026-12-12) need loot to make a base climb; that retune ships with stage 7.
 - Freeports fade a little faster to make up for loot, keeping the 8 to 16 hour average.
 - Measured on a stand-in galaxy (not the game): total goods lost rose about 2%, but shortages inside zones were barely worse than elsewhere (5.6% of colonies against 5.4%). With the smaller zones of 2026-12-12 the same stand-in gives no measurable difference (5.5% and 5.5%) and about half the loot; Freeports still average about 12 hours. Stage 3 therefore feeds the bases; it is not what makes a zone felt. Visible pirate activity comes from stages 5 and 7.
 - The saved report file reruns the economy without pirates; the on-screen report shows their effect.

@@ -84,26 +84,24 @@ namespace UniCom.Prototype
         }
         private bool showQuadrants=true;
         private Vector2 starmapFilterScroll;
-        private bool colonizedOnly,stationsOnly,havensOnly;
+        private bool colonizedOnly,stationsOnly;
         private bool showWantedMap=true;
-        private bool showStarmapStations=true,showStarmapHavens=true,showStandingFleets=true,smoothBorders=true;
+        private bool showStarmapStations=true,showStandingFleets=true,smoothBorders=true;
         // Station types unticked under the Stations filter. Kept while Stations is off.
         private readonly HashSet<int> hiddenStarmapStationTypes=new HashSet<int>();
         private bool StarmapStationTypeVisible(int type)
         {
             var archetype=(GalaxyChunkPrototype.StationArchetype)type;
-            // Bandit Outposts are to be temporary spawns, so the Starmap never shows them.
-            if(archetype==GalaxyChunkPrototype.StationArchetype.BanditOutpost)return false;
-            if(archetype==GalaxyChunkPrototype.StationArchetype.PirateHaven)return showStarmapHavens;
+            // Bandit Outposts are to be temporary spawns, so the Starmap never shows them, and
+            // Pirate Havens are shown by the pirate zones.
+            if(GalaxyChunkPrototype.IsOutlawStation(archetype))return false;
             return showStarmapStations&&!hiddenStarmapStationTypes.Contains(type);
         }
         private bool StarmapSystemVisible(GalaxyChunkPrototype.Body star)
         {
             // Do not reveal undiscovered colony or station counts through filters.
-            if(IsUnexploredStar(star))return !stationsOnly&&!havensOnly&&!colonizedOnly;
-            // The two infrastructure-only filters form a union when both are on.
-            bool infrastructureMatch=(!stationsOnly&&!havensOnly)||(stationsOnly&&star.OrdinaryStationCount>0)||(havensOnly&&star.PirateHavenCount>0);
-            return (!colonizedOnly||star.ColonyCount>0)&&infrastructureMatch;
+            if(IsUnexploredStar(star))return !stationsOnly&&!colonizedOnly;
+            return (!colonizedOnly||star.ColonyCount>0)&&(!stationsOnly||star.OrdinaryStationCount>0);
         }
         private void DrawFilterIcon(float x,float y,int type)
         {
@@ -118,10 +116,9 @@ namespace UniCom.Prototype
             GUI.Box(rect,GUIContent.none);
             var viewport=new Rect(rect.x+2,rect.y+2,Mathf.Max(1,rect.width-4),Mathf.Max(1,rect.height-4));
             const float typeRow=18f;
-            // Pirate Havens have their own checkbox and Bandit Outposts are never charted,
-            // so neither is in the list of types.
+            // Outlaw stations are never charted as symbols, so neither is in the list of types.
             float typeListHeight=(GalaxyChunkPrototype.StationArchetypeNames.Length-2)*typeRow;
-            float contentHeight=(starColorMode==StarColorMode.Authority?594f:560f)+typeListHeight;
+            float contentHeight=(starColorMode==StarColorMode.Authority?554f:520f)+typeListHeight;
             starmapFilterScroll=GUI.BeginScrollView(viewport,starmapFilterScroll,new Rect(0,0,Mathf.Max(1,viewport.width-18),contentHeight));
             rect=new Rect(0,0,Mathf.Max(1,viewport.width-18),contentHeight);
             var heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,fontSize=12};
@@ -155,17 +152,12 @@ namespace UniCom.Prototype
                 y+=typeRow;
             }
             GUI.enabled=typesEnabled;
-            float havenRow=y;
-            showStarmapHavens=Filter(showStarmapHavens,"");
-            DrawFilterIcon(rect.x+26f,havenRow,(int)GalaxyChunkPrototype.StationArchetype.PirateHaven);
-            GUI.Label(new Rect(rect.x+40f,havenRow-1f,rect.width-48f,22f),"Pirate Havens");
             showPirateZones=Filter(showPirateZones,"Pirate Zones");
             showStandingFleets=Filter(showStandingFleets,"UCN Standing Fleets");
             showWantedMap=Filter(showWantedMap,"Wanted Level");
             y+=6f;
             colonizedOnly=Filter(colonizedOnly,"Show Only Colonized Stars");
             stationsOnly=Filter(stationsOnly,"Show Only Stations");
-            havensOnly=Filter(havensOnly,"Show Only Pirate Havens");
             smoothBorders=Filter(smoothBorders,"Smooth Borders");y+=8f;
             GUI.Label(new Rect(rect.x+8f,y,rect.width-16f,22f),"STAR SYSTEM COLOR",heading);y+=24f;
             void Mode(StarColorMode mode,string label)
@@ -191,7 +183,7 @@ namespace UniCom.Prototype
             DrawUnknownStar(rect.x+17f,y+13f,true);
             GUI.Label(new Rect(rect.x+30f,y,rect.width-36f,22f),"Unexplored");y+=30f;
             if(GUI.Button(new Rect(rect.x+8f,y,rect.width-16f,24f),"Reset Filters"))
-            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;starColorMode=StarColorMode.None;showWantedMap=showStarmapStations=showStarmapHavens=showStandingFleets=smoothBorders=showPirateZones=true;colonizedOnly=stationsOnly=havensOnly=false;hiddenStarmapStationTypes.Clear();}
+            {showJumpConnections=showSectorGrid=showChartedWormholes=showQuadrants=true;starColorMode=StarColorMode.None;showWantedMap=showStarmapStations=showStandingFleets=smoothBorders=showPirateZones=true;colonizedOnly=stationsOnly=false;hiddenStarmapStationTypes.Clear();}
             GUI.EndScrollView();
         }
     }

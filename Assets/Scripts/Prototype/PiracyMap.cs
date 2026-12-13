@@ -12,6 +12,9 @@ namespace UniCom.Prototype
         private bool revealPirateBases;
         // Screen size of the squares a zone is drawn from.
         private const float ZoneCell=3f;
+        // A single system's blob is never drawn smaller than this, so it can always be seen.
+        private const float ZoneLeastPixels=5f;
+        private readonly HashSet<int> zoneSingles=new HashSet<int>();
         private float[] zoneField=new float[0];
         private readonly List<Vector2> zoneShape=new List<Vector2>();
         private readonly List<bool> zoneOnEdge=new List<bool>();
@@ -19,17 +22,25 @@ namespace UniCom.Prototype
         private bool KnownPirateBase(PirateBase one)=>one.Known||revealPirateBases||showAllStellarObjects;
 
         // A Haven is learned of by exploring or scanning its system, then or since. A Freeport
-        // only by being in its system while it is there.
+        // only by being in its system while it is there. Until then the same goes, system by
+        // system, for finding its pirates elsewhere in its zone.
         private void UpdatePirateDiscovery()
         {
             if(pirates==null||piratesGalaxy!=galaxy||ship==null)return;
             foreach(var one in pirates.Bases)
             {
                 if(one.Known)continue;
-                float radius=galaxy.SystemRadius(one.System);
-                if(one.Haven&&(exploredSystems.Contains(one.System)||scannedSystems.Contains(one.System))||
-                    (ship.position-galaxy.Stars[one.System].Position).sqrMagnitude<=radius*radius)one.Known=true;
+                if(FoundPirates(one,one.System)){one.Known=true;continue;}
+                foreach(int system in pirates.ZoneSystems(one))
+                    if(!one.Seen.Contains(system)&&FoundPirates(one,system))one.Seen.Add(system);
             }
+        }
+
+        private bool FoundPirates(PirateBase one,int system)
+        {
+            if(one.Haven&&(exploredSystems.Contains(system)||scannedSystems.Contains(system)))return true;
+            float radius=galaxy.SystemRadius(system);
+            return (ship.position-galaxy.Stars[system].Position).sqrMagnitude<=radius*radius;
         }
 
         // Under the stars and jump links.
@@ -39,12 +50,40 @@ namespace UniCom.Prototype
             foreach(var one in pirates.Bases)
             {
                 if(!KnownPirateBase(one))continue;
-                FillPirateZone(one,map,bounds);
-                BeginStarmapLines();
-                for(int i=0;i<zoneBorder.Count;i+=2)
-                    DrawStarmapConnection(zoneBorder[i],zoneBorder[i+1],new Color(.9f,.15f,.12f,1f));
-                EndStarmapLines();
+                pirates.ZoneBounds(one,out double minX,out double minZ,out double maxX,out double maxZ);
+                DrawPirateBlob(map,bounds,minX,minZ,maxX,maxZ,(x,z)=>pirates.ZoneField(one,x,z));
             }
+            // Single systems of bases not yet known. A known base's blob replaces them.
+            zoneSingles.Clear();
+            double least=ZoneLeastPixels*bounds.width/map.width;
+            foreach(var one in pirates.Bases)
+            {
+                if(KnownPirateBase(one))continue;
+                foreach(int system in pirates.ZoneSystems(one))
+                {
+                    if(!one.Seen.Contains(system)||InKnownPirateZone(system)||!zoneSingles.Add(system))continue;
+                    Vector3 centre=galaxy.Stars[system].Position;
+                    double reach=pirates.SystemReach(one,least);
+                    DrawPirateBlob(map,bounds,centre.x-reach,centre.z-reach,centre.x+reach,centre.z+reach,
+                        (x,z)=>pirates.SystemField(one,system,x,z,least));
+                }
+            }
+        }
+
+        private bool InKnownPirateZone(int system)
+        {
+            foreach(var one in pirates.Bases)
+                if(KnownPirateBase(one)&&pirates.InZone(one,system))return true;
+            return false;
+        }
+
+        private void DrawPirateBlob(Rect map,Rect bounds,double minX,double minZ,double maxX,double maxZ,System.Func<double,double,double> field)
+        {
+            FillPirateBlob(map,bounds,minX,minZ,maxX,maxZ,field);
+            BeginStarmapLines();
+            for(int i=0;i<zoneBorder.Count;i+=2)
+                DrawStarmapConnection(zoneBorder[i],zoneBorder[i+1],new Color(.9f,.15f,.12f,1f));
+            EndStarmapLines();
         }
         // Over the stars: the base itself.
         private void DrawStarmapPirateBases(Rect map,Rect bounds)
@@ -63,12 +102,11 @@ namespace UniCom.Prototype
             }
         }
 
-        // Fills the zone square by square, only within the map, and collects its border. The
-        // drawing calls used here ignore the map's own clipping.
-        private void FillPirateZone(PirateBase one,Rect map,Rect bounds)
+        // Fills a blob square by square, only within the map, and collects its border: inside
+        // where the field is negative. The drawing calls used here ignore the map's own clipping.
+        private void FillPirateBlob(Rect map,Rect bounds,double minX,double minZ,double maxX,double maxZ,System.Func<double,double,double> field)
         {
             zoneBorder.Clear();
-            pirates.ZoneBounds(one,out double minX,out double minZ,out double maxX,out double maxZ);
             float left=Mathf.Max(0f,(float)((minX-bounds.xMin)/bounds.width*map.width));
             float right=Mathf.Min(map.width,(float)((maxX-bounds.xMin)/bounds.width*map.width));
             float top=Mathf.Max(0f,(float)((bounds.yMax-maxZ)/bounds.height*map.height));
@@ -81,7 +119,7 @@ namespace UniCom.Prototype
                 for(int column=0;column<=columns;column++)
                 {
                     Vector2 point=Corner(column,row);
-                    zoneField[row*(columns+1)+column]=(float)pirates.ZoneField(one,
+                    zoneField[row*(columns+1)+column]=(float)field(
                         bounds.xMin+point.x/map.width*bounds.width,bounds.yMax-point.y/map.height*bounds.height);
                 }
 

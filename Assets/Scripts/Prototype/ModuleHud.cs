@@ -714,7 +714,7 @@ namespace UniCom.Prototype
                 Vector2 previous=Point(ship.position+Vector3.right*150000f);
                 for(int i=1;i<=96;i++){float a=i*Mathf.PI*2/96;Vector2 next=Point(ship.position+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*150000f);DrawStarmapConnection(previous,next,new Color(.3f,.9f,.7f,.7f));previous=next;}
             }
-            if(showStarmapStations||showStarmapHavens){
+            if(showStarmapStations){
                 foreach(var system in StationSymbols()){
                     var star=galaxy.Stars[system.Key];if(IsUnexploredStar(star)||!KnownStar(star.SystemIndex)||!StarmapSystemVisible(star))continue;
                     Vector2 p=Point(star.Position);if(p.x<0||p.x>map.width||p.y<0||p.y>map.height)continue;

@@ -21,7 +21,7 @@ Sources: GalaxyChunkPrototype.cs, StellarDiscovery.cs, SensorDisplay.cs. See [Na
 
 **APPROVED (owner, 2026-12-08) / IMPLEMENTED; owner playtested and passed, `living-economy` branch:** New Game offers 100, 250 (default, marked Recommended) and 500 star systems, superseding 100, 500 and 1000. Saves made at another size still load at that size.
 
-**IMPLEMENTED (source):** Starmap Pirate Havens have an independent symbol toggle and Show Only Pirate Havens filter; ordinary Show Only Stations excludes Haven-only systems. Both infrastructure-only toggles together include either type. Discovery and Show All Stellar Objects behavior retained; station totals include Havens.
+**IMPLEMENTED (source), 2026-12-12 (owner), supersedes the Starmap Haven symbol and filters:** the Starmap shows Havens only through [pirate zones](Piracy.md); it has no Pirate Haven symbol toggle or Show Only Pirate Havens filter. Show Only Stations still excludes Haven-only systems, and station totals include Havens.
 
 **IMPLEMENTED (source):** Each generated Pirate Haven belongs to The Jolly Rogers, The Reavers or The Void Angels. A separately seeded shuffled outfit roster is assigned once per successful placement. All galaxy sizes target one Haven per outfit; existing isolation, host, clearance, separation and regional rules remain. If the seed cannot accommodate all three, warn with the missing outfit names rather than violate those rules.
 
