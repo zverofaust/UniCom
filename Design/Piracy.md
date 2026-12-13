@@ -83,6 +83,13 @@ IMPLEMENTED; owner tested and passed 2026-12-12. Code: raid hooks in `EconomyLog
 - Measured on a stand-in galaxy (not the game): total goods lost rose about 2%, but shortages inside zones were barely worse than elsewhere (5.6% of colonies against 5.4%). With the smaller zones of 2026-12-12 the same stand-in gives no measurable difference (5.5% and 5.5%) and about half the loot; Freeports still average about 12 hours. Stage 3 therefore feeds the bases; it is not what makes a zone felt. Visible pirate activity comes from stages 5 and 7.
 - The saved report file reruns the economy without pirates; the on-screen report shows their effect.
 
+## Stage 5 as built
+IMPLEMENTED (source), not yet playtested. Code: `PirateEconomy.cs` (cover and chances), `WorldEvents.cs`, `PiracyPanel.cs`.
+- In a system inside a zone, outlaw raids and piracy are pirates only; everywhere else they are Bandits only. A deep-space battle uses the drawn zone.
+- A Haven's zone sends its outfit's ships; a Freeport's sends plain pirates. Where zones overlap, the stronger base counts.
+- Figures open to tuning: in a zone a chance for a raid is taken 50% of the time at the weakest base up to always at the strongest, whatever the Authority. Bandits take it 60% of the time at Authority 1 and 2, falling to never at 9 and 10. Piracy of transports is always possible in a zone and follows the Bandit chance elsewhere.
+- Unchanged: there are no raids or piracy in systems without Authority. Strength does not yet change what ships are sent.
+- Encounters (distress calls and the like) do not follow zones yet.
 ## Bandits (owner)
 - **Bandits** are unaffiliated, procedural enemies representing local breakdown of law and order. They behave much like Pirates toward UniCom and the economy, but have no base, faction organization or use for loot.
 - Raids and attacks continue in systems with no pirate base, carried out by Bandits at lower frequency, with trigger rates tied to the system's Authority level. A system inside a zone has only Pirates and no Bandits.

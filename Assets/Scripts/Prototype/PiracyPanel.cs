@@ -71,6 +71,20 @@ namespace UniCom.Prototype
             return new PirateEconomy(galaxy.GalaxySeed,x,z,empty,havens);
         }
 
+        // What outlaw events need to know: the base whose zone holds this place.
+        private WorldTraffic.PirateCover PirateCoverAt(int system,Vector3 position)
+        {
+            PirateEconomy current=CurrentPirates();
+            PirateBase one=current==null?null:system>=0?current.CoverOf(system):current.CoverAt(position.x,position.z);
+            if(one==null)return default;
+            var cover=new WorldTraffic.PirateCover{Covered=true,Strength=one.Strength};
+            // A Haven's ships wear its outfit's colours; a Freeport's are plain pirates.
+            if(one.Haven)
+                foreach(var body in galaxy.Bodies)
+                    if(body.StationType==Archetype.PirateHaven&&body.SystemIndex==one.System){cover.Outfit=body.Outfit;break;}
+            return cover;
+        }
+
         private string PirateBaseName(PirateBase one)
         {
             if(one.Haven)

@@ -1396,6 +1396,7 @@ namespace UniCom.Prototype
                 trafficVisualLimit, trafficActivationRange, jumpBridgePairs, this, PlayPortalEffect);
             worldTraffic.CivilianCrimeMessage+=message=>Log(ShipLog.Category.Communications,message);
             worldTraffic.PlayerStandingChanged+=AdjustStandingFromGameplay;
+            worldTraffic.PirateCoverAt=PirateCoverAt;
             worldTraffic.CargoSource=CargoTrafficFeed;
         }
 

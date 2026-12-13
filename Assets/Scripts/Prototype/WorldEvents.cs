@@ -29,6 +29,19 @@ namespace UniCom.Prototype
             internal readonly List<Npc> Ships = new List<Npc>();
         }
 
+        // Which pirate base, if any, holds a system, or a point in deep space (system -1).
+        internal struct PirateCover
+        {
+            public bool Covered;
+            public GalaxyChunkPrototype.PirateOutfit Outfit;
+            public double Strength;
+        }
+        internal Func<int,Vector3,PirateCover> PirateCoverAt;
+        // Pirates in a zone, Bandits everywhere else; never both.
+        private PirateCover Cover(int system,Vector3 position)=>PirateCoverAt==null?default:PirateCoverAt(system,position);
+        private Npc.Allegiance OutlawsAt(WorldEvent current)=>
+            Cover(current.System,current.Anchor).Covered?Npc.Allegiance.Pirate:Npc.Allegiance.Bandit;
+
         private readonly System.Random eventRandom;
         private readonly List<Npc> departingEventShips = new List<Npc>();
         private WorldEvent activeWorldEvent;
@@ -160,8 +173,10 @@ namespace UniCom.Prototype
             if(stations.Count>0){options.Add(WorldEventKind.StationRaid);options.Add(WorldEventKind.HeavyRaid);}
             if(bridges.Count>0)options.Add(WorldEventKind.BridgeRaid);
             if(galaxy.Stars[system].UniComAuthority>0)options.Add(WorldEventKind.TransportPiracy);
-            // One Authority roll covers every kind of site raid (#23).
-            bool raidAllowed=eventRandom.NextDouble()<SiteRaidWeight(galaxy.Stars[system].UniComAuthority);
+            // One roll covers every kind of site raid (#23), and Bandit piracy as well.
+            var cover=Cover(system,observer);
+            bool raidAllowed=eventRandom.NextDouble()<(cover.Covered?PirateEconomy.ZoneRaidChance(cover.Strength):
+                PirateEconomy.BanditRaidChance(galaxy.Stars[system].UniComAuthority));
             while(options.Count>0)
             {
                 int index=eventRandom.Next(options.Count);
@@ -169,6 +184,7 @@ namespace UniCom.Prototype
                 options.RemoveAt(index);
                 if(kind==WorldEventKind.TransportPiracy)
                 {
+                    if(!cover.Covered&&!raidAllowed)return;
                     if(TryStartTransportPiracy(system,observer))return;
                     continue;
                 }
@@ -178,9 +194,6 @@ namespace UniCom.Prototype
                 if(TryStartSiteRaid(kind,sites[eventRandom.Next(sites.Count)],observer))return;
             }
         }
-
-        // Full weight at Authority 1-2, falling in even steps to nothing at 9-10.
-        private static float SiteRaidWeight(int authority)=>Mathf.Clamp01((9-authority)/7f);
 
         private void EscalateWorldEventResponse(WorldEvent current,float elapsed)
         {
@@ -246,7 +259,7 @@ namespace UniCom.Prototype
 
         private WorldEvent CreateWorldEvent(WorldEventKind kind,int system,Vector3 anchor) =>
             new WorldEvent{Kind=kind,System=system,Anchor=anchor,Started=simulationTime,
-                Outfit=(GalaxyChunkPrototype.PirateOutfit)eventRandom.Next(1,4)};
+                Outfit=Cover(system,anchor).Outfit};
 
         private void ActivateWorldEvent(WorldEvent current)
         {
@@ -259,7 +272,7 @@ namespace UniCom.Prototype
             var current=CreateWorldEvent(kind,site.SystemIndex,site.Position);
             current.Site=site;
             bool heavy=kind==WorldEventKind.HeavyRaid;
-            bool pirates=eventRandom.Next(2)==0;
+            bool pirates=OutlawsAt(current)==Npc.Allegiance.Pirate;
             int lightCount=heavy?eventRandom.Next(4,7):eventRandom.Next(2,4);
             if(!TryPlaceEventGroup(current,site.Position,observer,pirates?Npc.Allegiance.Pirate:Npc.Allegiance.Bandit,
                 lightCount,heavy?"cruiser":null,0))return false;
@@ -267,8 +280,9 @@ namespace UniCom.Prototype
 
             if(SystemAt(observer)==current.System)
             {
-                CivilianCrimeMessage?.Invoke("Outlaw lead: This is a raid! Power down and you won't get hurt!");
-                CivilianCrimeMessage?.Invoke(site.Name+": Mayday! Outlaw ships inbound. Requesting immediate assistance.");
+                string band=pirates?"Pirate":"Bandit";
+                CivilianCrimeMessage?.Invoke(band+" lead: This is a raid! Power down and you won't get hurt!");
+                CivilianCrimeMessage?.Invoke(site.Name+": Mayday! "+band+" ships inbound. Requesting immediate assistance.");
             }
             foreach(var raider in current.Ships)
             {
@@ -293,7 +307,7 @@ namespace UniCom.Prototype
             Vector3 course=Vector3.Cross(Vector3.up,anchor-galaxy.Stars[system].Position).normalized;
             if(!PlaceEventShip(current,victim,anchor,anchor+course*1800f,observer))return false;
             current.Transport=victim;
-            if(!TryPlaceEventGroup(current,anchor,observer,Npc.Allegiance.Pirate,1,null,0))return false;
+            if(!TryPlaceEventGroup(current,anchor,observer,OutlawsAt(current),1,null,0))return false;
             ActivateWorldEvent(current);
             victim.Cargo.Add(Commodity.ManufacturedGoods,Mathf.FloorToInt(victim.Definition.cargoCapacity*.5f));
             current.Pirate=current.Ships.Find(n=>n.EventOutlaw);
@@ -341,7 +355,7 @@ namespace UniCom.Prototype
                 current.ContactAt=simulationTime;
                 if(SystemAt(trafficObserver)==current.System)
                 {
-                    CivilianCrimeMessage?.Invoke("Pirate: Cut your drive and hand over your cargo.");
+                    CivilianCrimeMessage?.Invoke(pirate.Affiliation+": Cut your drive and hand over your cargo.");
                     CivilianCrimeMessage?.Invoke(transport.Definition.displayName+" transport: Mayday! We're being intercepted.");
                 }
                 if(current.Piracy==PiracyVariant.Scan)
@@ -432,7 +446,7 @@ namespace UniCom.Prototype
             var current=CreateWorldEvent(WorldEventKind.FleetBattle,-1,anchor);
             var side=Quaternion.AngleAxis((float)eventRandom.NextDouble()*360f,Vector3.up)*Vector3.right;
             string heavy=eventRandom.Next(16)==0?"battlecruiser":eventRandom.Next(2)==0?"cruiser":null;
-            if(!TryPlaceEventGroup(current,anchor+side*330f,observer,Npc.Allegiance.Pirate,eventRandom.Next(2,6),heavy,0)||
+            if(!TryPlaceEventGroup(current,anchor+side*330f,observer,OutlawsAt(current),eventRandom.Next(2,6),heavy,0)||
                 !TryPlaceEventGroup(current,anchor-side*330f,observer,Npc.Allegiance.UniCom,eventRandom.Next(2,5),
                     eventRandom.Next(3)==0?"cruiser":null,0))return false;
             ActivateWorldEvent(current);

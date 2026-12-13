@@ -222,6 +222,24 @@ namespace UniCom.Prototype
             return Side(a, b, c) * Side(a, b, d) < 0 && Side(c, d, a) * Side(c, d, b) < 0;
         }
 
+        // The strongest base whose zone holds a system, or a point in space; none outside every zone.
+        public PirateBase CoverOf(int system) => Strongest(one => InZone(one, system));
+        public PirateBase CoverAt(double atX, double atZ) => Strongest(one => ZoneField(one, atX, atZ) <= 0);
+        private PirateBase Strongest(Predicate<PirateBase> covers)
+        {
+            PirateBase best = null;
+            foreach (var one in Bases)
+                if ((best == null || one.Strength > best.Strength) && covers(one))
+                    best = one;
+            return best;
+        }
+
+        // The chance that a chance for an outlaw raid is taken. Inside a zone it follows the
+        // base's strength; elsewhere Bandits raid less often, and less as Authority rises.
+        public static double ZoneRaidChance(double strength) =>
+            .5 + .5 * Math.Max(0, Math.Min(1, (strength - MinimumStrength) / (MaximumStrength - MinimumStrength)));
+        public static double BanditRaidChance(int authority) => .6 * Math.Max(0, Math.Min(1, (9 - authority) / 7d));
+
         // Each base keeps one edge for life, so nothing about it needs saving.
         private ulong Shape(PirateBase one) => Roll(4, one.System * 1000003L + (long)(one.Born / CycleSeconds));
         public void AdvanceTo(double time)
