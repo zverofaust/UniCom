@@ -138,6 +138,16 @@ namespace UniCom.Prototype.Tests
         }
 
         [Test]
+        public void SeizedCargoBecomesThatBasesLoot()
+        {
+            var pirates = Galaxy(12);
+            pirates.Seize(pirates.Bases[0], 250);
+            Assert.AreEqual(250, pirates.Bases[0].Loot);
+            Assert.AreEqual(250, pirates.Bases[0].Taken);
+            Assert.AreEqual(0, pirates.Bases[1].Loot);
+        }
+
+        [Test]
         public void PiratesCoverTheirZoneAndTripleHowOftenOutlawsCome()
         {
             var pirates = Galaxy(11);

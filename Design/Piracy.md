@@ -102,6 +102,12 @@ IMPLEMENTED (source), not yet playtested. Code: `PirateEconomy.cs` (cover and ch
 - The owner gave Authority 1, 5, 7, 8 and 9; 2 to 4 are even steps and 6 is in between. Deep-space battles use the Authority 5 figure, tripled inside a zone. Base strength does not change the frequency.
 - Unchanged: there are no raids or piracy in systems without Authority. Strength does not yet change what ships are sent.
 - Encounters (distress calls and the like) do not follow zones yet.
+## Local loot (owner, 2026-12-12)
+IMPLEMENTED (source), not yet playtested. Code: `LocalLoot.cs`.
+- When an outlaw destroys a ship near the player, the ship's whole cargo goes at once to the raider's base as loot, or is simply lost if the raider is a Bandit. None is left in the wreck to salvage.
+- A Haven's ships pay their Haven; plain pirates pay the base covering the place, or failing that the nearest.
+- Excludes: the player's own ship (its cargo is left in the wreck as before), ships destroyed by the player or UniCom, and robbery without destruction.
+- The devtool **Local Loot Tracker** lists the current system's takings and can copy the whole session's. The log is not saved.
 ## Bandits (owner)
 - **Bandits** are unaffiliated, procedural enemies representing local breakdown of law and order. They behave much like Pirates toward UniCom and the economy, but have no base, faction organization or use for loot.
 - Raids and attacks continue in systems with no pirate base, carried out by Bandits at lower frequency, with trigger rates tied to the system's Authority level. A system inside a zone has only Pirates and no Bandits.

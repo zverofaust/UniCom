@@ -338,6 +338,13 @@ namespace UniCom.Prototype
             }
         }
 
+        // Cargo taken from a ship destroyed where the player could see it.
+        public void Seize(PirateBase one, double volume)
+        {
+            one.Loot += volume;
+            one.Taken += volume;
+        }
+
         // Holds a base within its limits. A Freeport at the minimum is destroyed; true if it was.
         private bool Settle(int index)
         {

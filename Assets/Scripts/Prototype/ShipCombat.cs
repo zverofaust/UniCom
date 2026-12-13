@@ -40,7 +40,7 @@ namespace UniCom.Prototype
             float length=Mathf.Clamp(speed*.055f,.35f,10f);
             line.SetPosition(0,p);line.SetPosition(1,p-direction*.45f);line.SetPosition(2,p-direction*length);
         }
-        private void DamageNpc(WorldTraffic.Npc n,float count,Vector3 incomingDirection,bool playerAttributed=false)
+        private void DamageNpc(WorldTraffic.Npc n,float count,Vector3 incomingDirection,bool playerAttributed=false,WorldTraffic.Npc attacker=null)
         {
             InitCombatNpc(n);float remaining=count;
             float factor=ReactorRules.ShieldDamage(n.ShieldPower);float shield=Mathf.Min(n.CombatShields,remaining*factor);n.CombatShields-=shield;remaining-=shield/factor;n.CombatLastHit=Time.time;
@@ -50,6 +50,8 @@ namespace UniCom.Prototype
                 if(playerAttributed&&worldTraffic!=null&&worldTraffic.ReportPlayerDestruction(n,ship.position,out var witness))
                     Log(ShipLog.Category.Warning,WorldTraffic.ReporterName(witness)+" reported ship destruction. Wanted status updated.");
                 worldTraffic?.CargoShipDestroyed(n);
+                // Before the wreck is made: what outlaws take is not left in it.
+                SeizeOutlawLoot(n,attacker);
                 CreateShipWreck(n);ShipExplosion(n.Visual.position,n.Definition.visualLength);n.Retired=true;n.Visual.gameObject.SetActive(false);
             }
         }

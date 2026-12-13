@@ -50,7 +50,7 @@ namespace UniCom.Prototype
         }
         // Attacking one outlaw turns every outlaw near it, and those in the same event, on the player.
         private const float OutlawAlertRange=1000f;
-        private static bool IsOutlaw(Npc n)=>!n.TestEnemy&&(n.EventOutlaw||n.Affiliation==Npc.Allegiance.Bandit||n.Affiliation==Npc.Allegiance.Pirate);
+        internal static bool IsOutlaw(Npc n)=>!n.TestEnemy&&(n.EventOutlaw||n.Affiliation==Npc.Allegiance.Bandit||n.Affiliation==Npc.Allegiance.Pirate);
         private readonly List<Npc> provokedOutlaws=new List<Npc>();
         internal IReadOnlyList<Npc> ProvokeOutlaws(Npc victim)
         {

@@ -461,7 +461,7 @@ namespace UniCom.Prototype
                                     worldTraffic.ReportNpcCrime(shot.owner,hit);
                             }
                         }
-                        DamageNpc(hit,damage,-shot.direction,shot.owner==null);
+                        DamageNpc(hit,damage,-shot.direction,shot.owner==null,shot.owner);
                     }else if(!interceptedShot&&hitPlayer)playerDurability.ApplyDamage(damage,-shot.direction);
                 }
                 if(beam){shot.beamTime-=dt;}else{shot.position=end;shot.remaining-=distance;}
