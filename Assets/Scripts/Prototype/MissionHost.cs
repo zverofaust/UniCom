@@ -28,6 +28,7 @@ namespace UniCom.Prototype
             jobBoards.Clear();
             pirateBoards.Clear();
             playerShipments.Clear();
+            worldTraffic?.ClearHaulers();
         }
 
         // Lawful work is neither posted at nor sent to Outlaw stations.
@@ -116,13 +117,18 @@ namespace UniCom.Prototype
             // The issuer says where it is, so the autopilot can plan a route there.
             Body destination=SiteBody(offer.Destination);
             if(destination!=null)knownSystems.Add(destination.SystemIndex);
+            if(offer is HijackMission hijack)
+                foreach(Body station in new[]{SiteBody(hijack.From),SiteBody(hijack.To)})
+                    if(station!=null)knownSystems.Add(station.SystemIndex);
         }
 
         private void TurnInMission(Mission mission)
         {
             if(!IsDocked||playerWrecked)return;
-            if(missionLog.TurnIn(mission,this,SiteFor(dockedStation))&&mission is RequisitionMission requisition&&
-                mission.Status==MissionStatus.Completed)SupplyPirates(requisition.Volume);
+            if(!missionLog.TurnIn(mission,this,SiteFor(dockedStation))||mission.Status!=MissionStatus.Completed)return;
+            // What the base was brought becomes its loot.
+            if(mission is RequisitionMission requisition)SupplyPirates(requisition.Volume);
+            else if(mission is HijackMission)SupplyPirates(PirateJobRules.ShipmentVolume);
         }
 
         // The shipment stays in the hold until it is jettisoned.
@@ -143,7 +149,12 @@ namespace UniCom.Prototype
             playerShipments.Clear();
         }
 
-        private void UpdateMissions()=>missionLog.Update(this);
+        private void UpdateMissions()
+        {
+            // First, so that a held Mule is not timed out.
+            UpdateHijacks();
+            missionLog.Update(this);
+        }
 
         private void NotifyMissionsDocked(Body station)=>missionLog.Docked(this,SiteFor(station));
 

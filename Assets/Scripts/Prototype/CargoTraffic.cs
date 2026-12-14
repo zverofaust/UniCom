@@ -39,6 +39,9 @@ namespace UniCom.Prototype
             public int Hop;
             // Removed only because it was too far away: it is made again if it comes back in reach.
             public bool Dropped;
+            // Set only for the Mule of a Shipment Hijack (HijackTraffic.cs).
+            public string Job;
+            public bool Hunted,Arrived;
         }
 
         internal Func<CargoFeed> CargoSource;
@@ -138,14 +141,14 @@ namespace UniCom.Prototype
         // Destroying a cargo ship loses its carrier and everything it was to carry.
         internal void CargoShipDestroyed(Npc npc)
         {
-            if (npc.Run != null) cargoEconomy?.LoseSailing(npc.Run.RunId);
+            if (npc.Run != null && npc.Run.Job == null) cargoEconomy?.LoseSailing(npc.Run.RunId);
         }
 
         // Goods taken from a cargo ship leave its shipment; the ship itself carries on.
         internal void CargoTaken(Npc npc, Commodity commodity, int quantity)
         {
             // Black Market Goods aboard are never part of a shipment.
-            if (npc.Run == null || commodity == Commodity.BlackMarketGoods) return;
+            if (npc.Run == null || npc.Run.Job != null || commodity == Commodity.BlackMarketGoods) return;
             int good = commodity == Commodity.Pharmaceuticals ? 6 : (int)commodity;
             cargoEconomy?.TakeCargo(npc.Run.RunId, good, quantity);
         }

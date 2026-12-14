@@ -61,9 +61,9 @@ namespace UniCom.Prototype
                 var n=hailNpc;
                 if(HailAction(p,0,"Transfer\ncredits"))TakeHailCredits(n);
                 if(HailAction(p,1,"Transfer\ncargo"))TakeHailCargo(n);
-                if(n.HailPoweredDown)DrawReadoutInset(TargetActionRect(p,2));
+                if(n.HailPoweredDown||HijackOf(n)!=null)DrawReadoutInset(TargetActionRect(p,2));
                 else if(HailAction(p,2,"Power\ndown")){if(worldTraffic.PowerDownSurrendered(n))Log(ShipLog.Category.Communications,n.Definition.displayName+": Systems powered down.");}
-                if(n.CombatHull<n.Definition.hull*.15f&&!n.HailAbandonAttempted)
+                if(n.CombatHull<n.Definition.hull*.15f&&!n.HailAbandonAttempted&&HijackOf(n)==null)
                 {
                     if(HailAction(p,3,"Abandon\nship"))
                     {
@@ -130,7 +130,7 @@ namespace UniCom.Prototype
         }
         private void TakeHailCargo(WorldTraffic.Npc n)
         {
-            if(!CanHailNpc(n)||!n.HailCompliant)return;
+            if(!CanHailNpc(n)||!n.HailCompliant||TakeHijackedShipment(n))return;
             int free=Mathf.Max(0,PlayerCargoCapacity-PlayerCargoUsed),total=0;
             for(int i=0;i<CommodityMarket.Names.Length&&free>0;i++)
             {

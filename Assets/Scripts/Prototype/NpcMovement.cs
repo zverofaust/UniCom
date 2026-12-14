@@ -377,6 +377,7 @@ namespace UniCom.Prototype
         private bool FinishedSailing(Npc npc)
         {
             if (npc.Run == null) return false;
+            npc.Run.Arrived = true;
             if (IsPersistent(npc)) npc.Wait = 5f;
             else npc.Retired = true;
             return true;

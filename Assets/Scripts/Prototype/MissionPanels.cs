@@ -113,6 +113,15 @@ namespace UniCom.Prototype
                 lines.Add(Line("Contraband Package: "+smuggling.Volume.ToString("N0")+" m³. A ComSec or PACE scan that finds it is a crime."));
                 lines.Add(OfferDestinationLine("Destination",offer.Destination));
             }
+            else if(offer is HijackMission hijack)
+            {
+                lines.Add(Line("Take a "+PirateJobRules.ShipmentVolume+" m³ Shipment from a Mule and bring it back here."));
+                lines.Add(OfferDestinationLine("Mule leaves",hijack.From));
+                lines.Add(OfferDestinationLine("Mule is bound for",hijack.To));
+                lines.Add(Line("The Mule's journey takes about "+MissionTime(offer.TimeLimit)));
+                AddRequirementLines(lines,offer);
+                return lines;
+            }
             lines.Add(Line("Time limit: "+MissionTime(offer.TimeLimit)));
             AddRequirementLines(lines,offer);
             return lines;
@@ -169,7 +178,7 @@ namespace UniCom.Prototype
             StillText(style);
             string rate=offer is ProcurementMission procurement?PerUnit(procurement.Volume,offer.Payout):
                 offer is RequisitionMission requisition?PerUnit(requisition.Volume,offer.Payout)+" (standard price +25%)":
-                "Three times freight pay";
+                offer is HijackMission?"Fixed fee":"Three times freight pay";
             GUI.Label(new Rect(area.x,area.y,area.width,18),rate,style);
             var total=new GUIStyle(GUI.skin.label){fontSize=13,fontStyle=FontStyle.Bold,padding=new RectOffset(0,0,0,0)};
             StillText(total);
@@ -318,6 +327,8 @@ namespace UniCom.Prototype
                 lines.Add(Line("Goods: "+requisition.Volume.ToString("N0")+" m³ of "+CommodityMarket.Names[(int)requisition.Commodity]));
             if(mission is SmugglingMission smuggling)
                 lines.Add(Line("Contraband Package: "+smuggling.Volume.ToString("N0")+" m³"));
+            if(mission is HijackMission)
+                lines.Add(Line("Shipment: "+PirateJobRules.ShipmentVolume+" m³"));
             lines.Add(Line("Time limit: "+MissionTime(mission.TimeLimit)));
             lines.Add(StationLine("Origin",mission.Issuer));
             lines.Add(Line(mission.TurnInStatus(this),mission.ReadyToTurnIn(this)?MissionGoodColor:MissionBadColor));
@@ -375,6 +386,11 @@ namespace UniCom.Prototype
                 Line(mission.Objective),
                 StationLine("Destination",mission.Destination)
             };
+            if(active&&mission is HijackMission hijack&&hijack.Hunting)
+            {
+                lines.Add(StationLine("Mule left",hijack.From));
+                lines.Add(StationLine("Mule is bound for",hijack.To));
+            }
             if(active)
             {
                 lines.Add(Line(mission.Progress(this)));

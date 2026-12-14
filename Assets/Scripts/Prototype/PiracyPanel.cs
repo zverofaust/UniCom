@@ -244,11 +244,12 @@ namespace UniCom.Prototype
         {
             PirateEconomy current=CurrentPirates();
             if(current==null)return;
-            float quarter=(width-18f)/4f;
+            float quarter=(width-24f)/5f;
             if(GUI.Button(new Rect(x,y,quarter,26f),"Spawn a Freeport")){current.SpawnFreeport();economyTextCycle=-1;}
             if(GUI.Button(new Rect(x+quarter+6f,y,quarter,26f),"Pirates +20")){current.Adjust(20);economyTextCycle=-1;}
             if(GUI.Button(new Rect(x+2*(quarter+6f),y,quarter,26f),"Pirates -20")){current.Adjust(-20);economyTextCycle=-1;}
             if(GUI.Button(new Rect(x+3*(quarter+6f),y,quarter,26f),revealPirateBases?"Hide unfound":"Reveal on map"))revealPirateBases=!revealPirateBases;
+            if(GUI.Button(new Rect(x+4*(quarter+6f),y,quarter,26f),"Post a Hijack"))PostHijack();
         }
     }
 }

@@ -93,9 +93,9 @@ namespace UniCom.Prototype
             internal int RemoveForSale(Commodity commodity,int requested,int system,double now)
             {ExpireStolen(now);return RemoveInternal(commodity,requested,system,true);}
         }
-        public enum ReactorProfile { CivilianIdle,CivilianTransit,CivilianAlert,MilitaryIdle,MilitaryTransit,MilitaryPatrol,Interception,StandardCombat,OffensiveCombat,DefensiveCombat,SublightEscape,DriveEscape,Docking,PoweredDown,SecurityTransit,SecurityInterceptor,SecurityEyesOn,Stranded }
+        public enum ReactorProfile { CivilianIdle,CivilianTransit,CivilianAlert,MilitaryIdle,MilitaryTransit,MilitaryPatrol,Interception,StandardCombat,OffensiveCombat,DefensiveCombat,SublightEscape,DriveEscape,Docking,PoweredDown,SecurityTransit,SecurityInterceptor,SecurityEyesOn,Stranded,HuntedHauler }
         private static readonly int[,] Profiles={
-            {1,0,0,0},{2,1,3,0},{3,3,3,0},{1,3,0,3},{2,3,3,3},{2,3,1,4},{5,3,0,4},{4,4,0,4},{3,3,0,6},{3,6,0,3},{6,6,0,0},{3,3,6,0},{1,1,0,0},{0,0,0,0},{3,3,6,0},{5,1,6,0},{6,3,0,3},{1,1,1,1}
+            {1,0,0,0},{2,1,3,0},{3,3,3,0},{1,3,0,3},{2,3,3,3},{2,3,1,4},{5,3,0,4},{4,4,0,4},{3,3,0,6},{3,6,0,3},{6,6,0,0},{3,3,6,0},{1,1,0,0},{0,0,0,0},{3,3,6,0},{5,1,6,0},{6,3,0,3},{1,1,1,1},{2,2,2,2}
         };
         public enum CombatIntent { Routine, Engage, Pursue, Defend, Withdraw, Escape, Regroup }
         public sealed class Npc
@@ -277,7 +277,8 @@ namespace UniCom.Prototype
             float reputation=1f+Mathf.Clamp(-PlayerStandingTenths/1000f,-.25f,1f)*.35f;
             float proximity=Mathf.Lerp(1.2f,.8f,Mathf.Clamp01(Vector3.Distance(n.Position,playerPosition)/500f));
             float pressure=ratio*temperament*reputation*proximity*(trapped?1.5f:mobility)/(1+support);
-            if(n.ModuleTowed||pressure>=(civilian?1.35f:3.2f)&&(!n.NeverRetreat||hullFraction<.15f))
+            bool hunted=n.Run!=null&&n.Run.Hunted;
+            if(hunted||n.ModuleTowed||pressure>=(civilian?1.35f:3.2f)&&(!n.NeverRetreat||hullFraction<.15f))
             {
                 n.HailCompliant=true;n.HailAbandonAttempted=false;n.HailForcedEscape=false;ClearCombatReaction(n);StopNpcDrive(n);
                 n.Intent=CombatIntent.Routine;n.EscapeRoute=null;n.CombatAlert=false;n.ModuleHostile=false;n.TestAggressive=false;
@@ -362,6 +363,8 @@ namespace UniCom.Prototype
         private void UpdateReactorProfile(Npc n)
         {
             if(n.Retired)return;
+            // A Shipment Hijack's Mule keeps the same power whatever happens.
+            if(n.Run!=null&&n.Run.Hunted){n.SetProfile(ReactorProfile.HuntedHauler,simulationTime);return;}
             ReactorProfile desired=RoutineReactorProfile(n);
             if(n.HailPoweredDown||n.HailAbandoned)desired=ReactorProfile.PoweredDown;
             else if(n.HailCompliant||n.HailEscapePending)desired=ReactorProfile.CivilianAlert;
@@ -1435,6 +1438,8 @@ namespace UniCom.Prototype
                 string icon = npc.Definition.mapIcon;
                 layer.Add(icon, () => MapIconLibrary.Draw(icon, x, y, tint, angle), npc == selectedNpc);
                 if (npc == selectedNpc) layer.Overlay(() => DrawSelectionCorners(x, y, 9f));
+                if (npc.Run != null && npc.Run.Hunted)
+                    layer.Overlay(() => { DrawSelectionCorners(x, y, 12f); GUI.Label(new Rect(x + 8f, y + 4f, 80f, 20f), "TARGET"); });
                 if (RadarOn(RadarFilter.Labels) && sensorExpanded && (npc == selectedNpc || Vector2.Distance(Event.current.mousePosition, new Vector2(x,y)) <= 7f))
                     layer.Overlay(() => GUI.Label(new Rect(x + 8f, y - 10f, 180f, 20f), npc.Definition.displayName + "-class"));
 

@@ -99,8 +99,70 @@ namespace UniCom.Prototype
         }
     }
 
+    // Take the Shipment from a Mule on its way and bring it back to the base.
+    internal sealed class HijackMission:Mission
+    {
+        internal readonly MissionSite From,To;
+        // The game's last word on where the Mule is, and when it last looked.
+        internal string Sighting="";
+        internal double LastLook;
+
+        internal HijackMission(MissionSite station,MissionSite from,MissionSite to)
+        {
+            Issuer=Destination=station;
+            From=from;
+            To=to;
+            Requirements.Add(new CargoSpaceRequirement(PirateJobRules.ShipmentVolume));
+        }
+
+        internal bool Hunting=>Stage==0;
+        private string Route=>"the Mule flying from "+From.Name+" to "+To.Name;
+        internal override bool Illicit=>true;
+        internal override string TypeName=>"Shipment Hijack";
+        internal override string Objective=>"Take the Shipment from "+Route+" and bring it to "+Destination.Name;
+        internal override string ExpiryReason=>Hunting?"The Mule reached "+To.Name+".":base.ExpiryReason;
+        internal override string Progress(IMissionPlayer player)=>
+            Hunting?"Mule last reported "+Sighting+". Demand its surrender, then transfer its cargo.":
+            player.HasShipment(Id)?"Shipment aboard":"Shipment lost";
+
+        internal override void OnAccepted(IMissionPlayer player)=>
+            player.Transmit(Issuer.Name,"A Mule is leaving "+From.Name+" for "+To.Name+" with a Shipment. Take it from them before they get there.");
+
+        // The Mule waits while it is held.
+        internal void Delay(double seconds,double clock)=>Deadline=Math.Max(Deadline+seconds,clock+30);
+
+        internal void TakeShipment(IMissionPlayer player)
+        {
+            if(Status!=MissionStatus.Active||!Hunting)return;
+            player.LoadShipment(new Shipment(Id,PirateJobRules.ShipmentVolume,Destination.Name,false,"Shipment"));
+            EnterStage(1,player.Clock);
+            TimeLimit=PirateJobRules.ReturnSeconds;
+            Deadline=player.Clock+TimeLimit;
+            player.Transmit(Issuer.Name,"You have it. Now bring it home.");
+        }
+
+        internal override bool TurnsInAt(MissionSite station)=>station.Name==Destination.Name;
+        internal override bool ReadyToTurnIn(IMissionPlayer player)=>!Hunting&&player.HasShipment(Id);
+        internal override string TurnInStatus(IMissionPlayer player)=>
+            player.HasShipment(Id)?"Shipment in Ship Cargohold":"Shipment not in Ship Cargohold";
+
+        internal override void OnTurnIn(IMissionPlayer player)
+        {
+            player.UnloadShipment(Id);
+            player.Transmit(Destination.Name,"Good work. Your money.");
+            Complete(player);
+        }
+    }
+
     internal static class PirateJobRules
     {
+        internal const long HijackPay=10000;
+        internal const int ShipmentVolume=50;
+        internal const double OriginRange=100000,HaulRange=500000;
+        internal const double ReturnSeconds=3600;
+        // The Mule's drive speed, with half again to spare and a minute for each flight.
+        internal static double HaulSeconds(double distance,int flights)=>
+            Math.Max(600,Math.Ceiling(distance/350*1.5+60*flights));
         internal const int MostOffers=3;
         internal const double SmugglingRange=1000000;
         internal const int SmugglingPayMultiple=3;
@@ -119,9 +181,9 @@ namespace UniCom.Prototype
     // Between the pirate jobs and their saved records.
     internal static class PirateJobSave
     {
-        private const string Requisition="requisition",Smuggling="smuggling";
+        private const string Requisition="requisition",Smuggling="smuggling",Hijack="hijack";
 
-        internal static bool IsPirate(string type)=>type==Requisition||type==Smuggling;
+        internal static bool IsPirate(string type)=>type==Requisition||type==Smuggling||type==Hijack;
 
         internal static SavedMission Capture(Mission m)
         {
@@ -145,6 +207,13 @@ namespace UniCom.Prototype
                 saved.volume=smuggling.Volume;
                 saved.distance=smuggling.Distance;
             }
+            else if(m is HijackMission hijack)
+            {
+                saved.type=Hijack;
+                saved.volume=PirateJobRules.ShipmentVolume;
+                saved.fromBody=hijack.From.Body;saved.fromName=hijack.From.Name;
+                saved.toBody=hijack.To.Body;saved.toName=hijack.To.Name;
+            }
             else return null;
             return saved;
         }
@@ -162,6 +231,7 @@ namespace UniCom.Prototype
                 mission=new RequisitionMission(issuer,commodity,s.volume);
             }
             else if(s.type==Smuggling)mission=new SmugglingMission(s.volume){Issuer=issuer,Destination=destination,Distance=s.distance};
+            else if(s.type==Hijack)mission=new HijackMission(issuer,new MissionSite(s.fromBody,s.fromName),new MissionSite(s.toBody,s.toName));
             else return null;
             mission.Id=s.id;mission.Status=status;mission.TimeLimit=s.timeLimit;mission.Deadline=s.deadline;
             mission.FinishedAt=s.finishedAt;mission.Payout=s.payout;mission.Stage=s.stage;

@@ -40,9 +40,12 @@ namespace UniCom.Prototype
         internal readonly string Destination;
         // Found by a customs scan, like Black Market Goods.
         internal readonly bool Contraband;
-        internal string Label=>Contraband?"Contraband Package":"Cargo Shipment";
-        internal Shipment(string id,int volume,string destination,bool contraband=false)
+        // Null for the usual label.
+        internal readonly string Name;
+        internal string Label=>!string.IsNullOrEmpty(Name)?Name:Contraband?"Contraband Package":"Cargo Shipment";
+        internal Shipment(string id,int volume,string destination,bool contraband=false,string name=null)
         {
+            Name=name;
             Contraband=contraband;
             Id=id;
             Volume=volume;
@@ -183,6 +186,8 @@ namespace UniCom.Prototype
         internal virtual void OnDocked(IMissionPlayer player,MissionSite station){}
         internal virtual void OnHail(IMissionPlayer player,MissionContact contact){}
         internal virtual void OnFailed(IMissionPlayer player){}
+        // What the log says when the clock runs out.
+        internal virtual string ExpiryReason=>"Time limit expired.";
 
         // Turning in: the player completes a mission from the Job Board of the station it names.
         internal virtual bool TurnsInAt(MissionSite station)=>false;
@@ -265,7 +270,7 @@ namespace UniCom.Prototype
             {
                 Mission mission=missions[i];
                 if(mission.Status!=MissionStatus.Active)continue;
-                if(player.Clock>=mission.Deadline)mission.Fail(player,"Time limit expired.");
+                if(player.Clock>=mission.Deadline)mission.Fail(player,mission.ExpiryReason);
                 else mission.OnUpdate(player);
                 finished|=mission.Status!=MissionStatus.Active;
             }

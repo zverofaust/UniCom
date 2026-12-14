@@ -121,7 +121,7 @@ IMPLEMENTED; owner tested and passed 2026-12-12. Code: `EconomyLogistics.cs` (de
 - A stand-in galaxy run (not the game): skimming about equals a quarter of all goods lost to raids galaxy-wide, roughly doubles what bases take, and left critical shortages and Freeport lifetimes essentially unchanged.
 - The Local Loot Tracker shows this session's skim for the current system.
 ## Pirate jobs (owner, 2026-12-12)
-Planning intent for stage 6; not built. Offered at Pirate Havens and Freeports.
+The owner's brief; built in stage 6 part 3 (see the as-built sections below). Offered at Pirate Havens and Freeports.
 - **Shipment Hijack:** a Mule-class transport carrying something the pirates want leaves a station within 100,000 SU (or the closest) for another within 500,000 SU. Its journey is really simulated. The player tracks it down, hijacks it (it always surrenders), takes the cargo and returns to the base. Its cargo is a dummy commodity called only "Shipment", not real goods, and the job pays a fixed rate of 10,000 CR (owner, 2026-12-12; figure approved 2026-12-13). The Shipment takes 50 m³ and delivering it adds 50 m³ to the base's loot. This will almost always bring a Wanted Level where it is intercepted.
 - **Smuggling Run:** carry a Contraband Package of 25 to 125 m³ to a station within 1,000,000 SU. A ComSec scan that finds it brings a Wanted Level, as with Black Market Goods. It is handed in on the destination station's Illicit Job Board.
 - **Requisition:** as Procurement: buy a random amount of a random commodity with the player's own money, for the cost of the goods plus 25%.
@@ -153,6 +153,17 @@ The Shipment Hijack follows. Figures not set by the owner are implementation cho
 - **Requisition:** any trade good except Black Market Goods, sized like a freight load, handed in at the offering base within 30 minutes. Pays the standard price plus 25%. The goods become that base's loot.
 - A job from or to a Freeport whose station has gone ends as failed, with no penalty.
 - **Rumours:** for each Freeport not yet found, about one station in four within 500,000 SU of it has heard of it. Its Rumours contact names it first, which makes it known on the map.
+## Stage 6 part 3b as built: Shipment Hijack (owner playtested and passed)
+Owner's design; figures the owner did not set are implementation choices.
+- Offered on the Illicit Job Board of a Haven or Freeport, at most one per board. A Mule transport leaves a station within 100,000 SU of the base (else the closest) on acceptance, for a station within 500,000 SU of the base. Outlaw stations are not used. The pay is 10,000 CR.
+- The two stations are in different systems linked by the jump bridge network, and the Mule always travels by bridge (owner). It keeps 2 power in every subsystem, so it cannot be told to power down (owner).
+- The Mule is really flown and follows a timetable (350 SU/s with half again to spare, a minute for each flight, at least 10 minutes). Like the economy's cargo ships it is only present in space within simulation range.
+- The mission card gives the system the Mule is in. On the Sensor Display it is marked TARGET.
+- It always surrenders to a demand. It cannot be hailed while its drive is engaged; an Interdictor Generator or a gravity well stops that. The demand is a hold-up under the usual law rules.
+- Transfer cargo moves the 50 m³ Shipment (not a trade commodity, and not found by scans) to the player's hold. The player then has 60 minutes to hand it in at the offering base, which adds 50 m³ to that base's loot.
+- The job fails if the Mule reaches its destination first or is destroyed. A surrendered Mule's time does not run.
+- Economy Report has a Post a Hijack test button for use while docked at a base.
+
 ## Bandits (owner)
 - **Bandits** are unaffiliated, procedural enemies representing local breakdown of law and order. They behave much like Pirates toward UniCom and the economy, but have no base, faction organization or use for loot.
 - Raids and attacks continue in systems with no pirate base, carried out by Bandits at lower frequency, with trigger rates tied to the system's Authority level. A system inside a zone has only Pirates and no Bandits.

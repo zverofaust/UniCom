@@ -28,7 +28,7 @@ namespace UniCom.Prototype
             }
             var shipments=new List<SavedShipment>();
             foreach(Shipment s in playerShipments.Shipments)
-                shipments.Add(new SavedShipment{id=s.Id,volume=s.Volume,destination=s.Destination,contraband=s.Contraband});
+                shipments.Add(new SavedShipment{id=s.Id,volume=s.Volume,destination=s.Destination,contraband=s.Contraband,name=s.Name});
             return new SavedMissions{accepted=accepted.ToArray(),boards=boards.ToArray(),shipments=shipments.ToArray()};
         }
 
@@ -39,7 +39,7 @@ namespace UniCom.Prototype
             ResetMissions();
             if(save.shipments!=null)
                 foreach(SavedShipment s in save.shipments)
-                    if(s!=null)playerShipments.Load(new Shipment(s.id,s.volume,s.destination,s.contraband));
+                    if(s!=null)playerShipments.Load(new Shipment(s.id,s.volume,s.destination,s.contraband,s.name));
             if(save.accepted!=null)
                 foreach(SavedMission entry in save.accepted)
                     missionLog.Restore(RestoreMission(entry));

@@ -318,3 +318,4 @@ Dates approximate where prior discussions were summarized.
 - 2026-12-13 (owner, #85; IMPLEMENTED; owner tested and passed 2026-12-13): Freeports and their zones carry pirate names from the Havens' list instead of their system's name. See [Piracy](Piracy.md).
 - 2026-12-13 (#85; IMPLEMENTED; owner tested and passed 2026-12-13): goods sold at a base become its loot, and each pirate the player destroys outside an Incursion costs its base 0.5 strength. See [Piracy](Piracy.md).
 - 2026-12-13 (#85; IMPLEMENTED; owner playtested and passed): Smuggling Run and Requisition on the Illicit Job Board of Havens and Freeports, and Freeport rumours from station contacts. See [Piracy](Piracy.md).
+- 2026-12-14 (#85; IMPLEMENTED; owner playtested and passed): Shipment Hijack on the Illicit Job Board: a Mule that flies by jump bridge with 2 power in every subsystem and always surrenders, a dummy 50 m³ Shipment, fixed pay of 10,000 CR. See [Piracy](Piracy.md).

@@ -39,13 +39,18 @@ namespace UniCom.Prototype
                     body.StationType!=GalaxyChunkPrototype.StationArchetype.BanditOutpost&&
                     Vector3.Distance(dockedStation.Position,body.Position)<=PirateJobRules.SmugglingRange)destinations.Add(body);
             int count=rng.Next(1,PirateJobRules.MostOffers+1);
+            bool hijackPosted=false;
             for(int i=0;i<count;i++)
             {
                 string id=issuer.Body+":"+board.Rolled+":X"+i;
-                if(destinations.Count>0&&rng.Next(2)==0)board.Offers.Add(SmugglingOffer(issuer,destinations,id,rng));
-                else board.Offers.Add(RequisitionOffer(issuer,id,rng));
-            }
-            return board;
+                int kind=rng.Next(3);
+                // One hijack at most on a board.
+                Mission offer=kind==0&&!hijackPosted?HijackOffer(issuer,id,rng):null;
+                if(offer!=null)hijackPosted=true;
+                else if(destinations.Count>0&&kind==1)offer=SmugglingOffer(issuer,destinations,id,rng);
+                else offer=RequisitionOffer(issuer,id,rng);
+                board.Offers.Add(offer);
+            }            return board;
         }
 
         private Mission SmugglingOffer(MissionSite issuer,List<Body> destinations,string id,System.Random rng)
@@ -77,6 +82,107 @@ namespace UniCom.Prototype
                 Id=id,TimeLimit=ProcurementRules.TimeLimit,
                 Payout=PirateJobRules.RequisitionPay(CommodityMarket.ReferencePrice(wanted),volume)
             };
+        }
+
+        // A Mule from a station near the base to one farther off. Null if there is no such pair.
+        private Mission HijackOffer(MissionSite issuer,string id,System.Random rng)
+        {
+            if(worldTraffic==null)return null;
+            var near=new List<Body>();
+            var farther=new List<Body>();
+            var bound=new List<Body>();
+            foreach(Body body in galaxy.Bodies)
+            {
+                if(!PostsLawfulJobs(body))continue;
+                float distance=Vector3.Distance(dockedStation.Position,body.Position);
+                (distance<=PirateJobRules.OriginRange?near:farther).Add(body);
+                if(distance<=PirateJobRules.HaulRange)bound.Add(body);
+            }
+            // Any near station will do, in random order; failing those, the closest first.
+            for(int i=near.Count-1;i>0;i--)
+            {
+                int j=rng.Next(i+1);
+                (near[i],near[j])=(near[j],near[i]);
+            }
+            farther.Sort((a,b)=>Vector3.Distance(dockedStation.Position,a.Position).CompareTo(Vector3.Distance(dockedStation.Position,b.Position)));
+            near.AddRange(farther);
+            Body from=null,to=null;
+            foreach(Body start in near)
+            {
+                // The Mule must go by jump bridge, which is where it can be caught.
+                var linked=bound.FindAll(end=>worldTraffic.BridgeLinked(start,end));
+                if(linked.Count==0)continue;
+                from=start;
+                to=linked[rng.Next(linked.Count)];
+                break;
+            }
+            if(from==null)return null;
+            return new HijackMission(issuer,SiteFor(from),SiteFor(to))
+            {
+                Id=id,TimeLimit=worldTraffic.HaulerSeconds(from,to),Payout=PirateJobRules.HijackPay
+            };
+        }
+
+        // Developer test: a Hijack at the top of this base's board.
+        private void PostHijack()
+        {
+            JobBoard board=CurrentPirateBoard();
+            Mission offer=board==null?null:HijackOffer(SiteFor(dockedStation),"dev:"+marketTime.ToString("F1"),new System.Random());
+            if(offer==null){Log(ShipLog.Category.Systems,board==null?"Devtools: dock at a Haven or Freeport to post a Hijack.":"Devtools: no bridge-linked stations for a Hijack here.");return;}
+            board.Offers.Insert(0,offer);
+            Log(ShipLog.Category.Systems,"Devtools: Hijack posted on this base's Illicit Job Board.");
+        }
+
+        // Keeps each hunted Mule in the world and watches what happens to it.
+        private void UpdateHijacks()
+        {
+            if(worldTraffic==null)return;
+            foreach(Mission mission in new List<Mission>(missionLog.Missions))
+            {
+                if(!(mission is HijackMission hijack))continue;
+                if(hijack.Status!=MissionStatus.Active||!hijack.Hunting){worldTraffic.ReleaseHauler(hijack.Id);continue;}
+                Body from=SiteBody(hijack.From),to=SiteBody(hijack.To);
+                if(from==null||to==null||!worldTraffic.BridgeLinked(from,to)){hijack.Fail(this,"The Mule's route no longer exists.");continue;}
+                double elapsed=marketTime-(hijack.Deadline-hijack.TimeLimit);
+                var state=worldTraffic.SyncHauler(hijack.Id,from,to,hijack.TimeLimit,elapsed);
+                if(state==WorldTraffic.HaulerState.Destroyed)hijack.Fail(this,"The Mule was destroyed, and the Shipment with it.");
+                else if(state==WorldTraffic.HaulerState.Arrived)hijack.Fail(this,hijack.ExpiryReason);
+                else
+                {
+                    if(state==WorldTraffic.HaulerState.Held)
+                        hijack.Delay(hijack.LastLook>0?System.Math.Max(0,marketTime-hijack.LastLook):0,marketTime);
+                    hijack.LastLook=marketTime;
+                    Vector3 position=worldTraffic.HaulerPosition(hijack.Id,from,to,hijack.TimeLimit,elapsed);
+                    int system=worldTraffic.SystemAt(position);
+                    if(system>=0)knownSystems.Add(system);
+                    float away=ship==null?0f:Vector3.Distance(ship.position,position);
+                    hijack.Sighting=(system>=0?"in the "+galaxy.Stars[system].Name+" system":"between systems")+
+                        ", about "+(System.Math.Round(away/1000f)*1000).ToString("N0")+" SU from you";
+                }
+            }
+        }
+
+        private HijackMission HijackOf(WorldTraffic.Npc n)
+        {
+            if(n==null||n.Run==null||!n.Run.Hunted)return null;
+            foreach(Mission mission in missionLog.Missions)
+                if(mission.Id==n.Run.Job&&mission is HijackMission hijack&&hijack.Status==MissionStatus.Active&&hijack.Hunting)return hijack;
+            return null;
+        }
+
+        // Transfer cargo on the Mule: the Shipment comes aboard. False for any other ship.
+        private bool TakeHijackedShipment(WorldTraffic.Npc n)
+        {
+            HijackMission hijack=HijackOf(n);
+            if(hijack==null)return false;
+            if(PlayerCargoCapacity-PlayerCargoUsed<PirateJobRules.ShipmentVolume)
+            {
+                Log(ShipLog.Category.Communications,"The Shipment needs "+PirateJobRules.ShipmentVolume+" m³ of free cargo space.");
+                return true;
+            }
+            hijack.TakeShipment(this);
+            worldTraffic.ReleaseHauler(hijack.Id);
+            return true;
         }
 
         // Jobs from or to a Freeport that has gone end without penalty.

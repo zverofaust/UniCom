@@ -293,6 +293,7 @@ namespace UniCom.Prototype
         public int volume;
         public string destination;
         public bool contraband;
+        public string name;
     }
 
     [Serializable]
@@ -313,6 +314,9 @@ namespace UniCom.Prototype
     public sealed class SavedMission
     {
         public string type;
+        // Shipment Hijack: the stations the Mule flies between.
+        public int fromBody,toBody;
+        public string fromName,toName;
         public string id;
         public string status;
         public int issuerBody;

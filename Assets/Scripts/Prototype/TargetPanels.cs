@@ -190,6 +190,7 @@ namespace UniCom.Prototype
                 (n.Affiliation==WorldTraffic.Npc.Allegiance.Pirate?GalaxyChunkPrototype.PirateOutfitName(n.Outfit):n.Affiliation.ToString()):
                 n.Authority==WorldTraffic.Organization.Navy?"UniCom Navy":
                 n.Authority.ToString().ToUpperInvariant()=="PACE"?"PACE":"ComSec";
+            if(n.Run!=null&&n.Run.Hunted)affiliation+=" - YOUR TARGET";
             DrawTargetHeading(p,n.Definition.displayName+"-Class",ShipTypeLabel(n.Definition),affiliation);
             float available=Mathf.Max(1,p.height-30-2*TargetActionHeight(p)-8);
             float portraitWidth=Mathf.Min((p.width-12)*.32f,available*.55f);
