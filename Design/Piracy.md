@@ -39,7 +39,7 @@ Agreed choices:
 - Each base has its own small pirate economy, isolated from the others and from the wider economy. Loot becomes ship production, which, less losses, gives strength.
 - At the start, pirate activity is moderate but manageable.
 - The zone of influence grows and shrinks with the base's economic strength; it is a gameplay quantity, not only a map overlay.
-- The player can strengthen a base by selling it supplies, doing its missions and attacking nearby UniCom forces.
+- The player can strengthen a base by selling it supplies and doing its missions. Destroying UniCom ships outside an Incursion adds no strength of itself (owner, 2026-12-14): during a raid or attack it helps only indirectly, by removing the pirates' opposition.
 
 ## Freeports (owner)
 - Appear at random, with nothing causing them or changing their rate, and try to be far from Havens so zones do not overlap. At most two exist at once.
