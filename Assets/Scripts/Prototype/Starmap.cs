@@ -258,18 +258,15 @@ namespace UniCom.Prototype
             if (showQuadrants || !starmapExpanded) DrawQuadrants(map,bounds);
             // Before the autopilot route, which has priority where the two meet.
             DrawStarmapSelectionGuide(map,bounds);
-            if (autopilotActive && HasNavigationTarget)
+            var autopilotPath = StarmapAutopilotPath();
+            for (int i = 1; i < autopilotPath.Count; i++)
             {
-                Vector3 previous = ship.position;
-                foreach (var waypoint in navigationRoute)
-                {
-                    float ax = (previous.x - bounds.xMin) / bounds.width * map.width;
-                    float ay = (bounds.yMax - previous.z) / bounds.height * map.height;
-                    float bx = (waypoint.x - bounds.xMin) / bounds.width * map.width;
-                    float by = (bounds.yMax - waypoint.z) / bounds.height * map.height;
-                    DrawDashedRoute(new Vector2(ax, ay), new Vector2(bx, by));
-                    previous = waypoint;
-                }
+                Vector3 previous = autopilotPath[i - 1], waypoint = autopilotPath[i];
+                float ax = (previous.x - bounds.xMin) / bounds.width * map.width;
+                float ay = (bounds.yMax - previous.z) / bounds.height * map.height;
+                float bx = (waypoint.x - bounds.xMin) / bounds.width * map.width;
+                float by = (bounds.yMax - waypoint.z) / bounds.height * map.height;
+                DrawDashedRoute(new Vector2(ax, ay), new Vector2(bx, by));
             }
             DrawStarmapSelectionOnTop(map,bounds);
             // The player marker draws last, over the selection too.
@@ -317,12 +314,40 @@ namespace UniCom.Prototype
             }
         }
 
+        // The points of the green autopilot line, starting at the ship. Normally the flight route. When the
+        // trip uses Jump Bridges (#90) it follows the bridge network instead: each system is a single point
+        // at its star, so a step inside a system runs to the star, and each bridge links two stars.
+        private List<Vector3> StarmapAutopilotPath()
+        {
+            var path=new List<Vector3>();
+            if(!autopilotActive||!HasNavigationTarget||ship==null)return path;
+            bool bridges=galacticAutopilot&&galacticDestination!=null&&galacticStopIndex<galacticGateStops.Count;
+            if(!bridges)
+            {
+                path.Add(ship.position);
+                path.AddRange(navigationRoute);
+                return path;
+            }
+            // Mid-transit, the line starts from the star of the system being entered.
+            path.Add(jumpTransitActive&&jumpTransitDestination!=null?galaxy.Stars[jumpTransitDestination.SystemIndex].Position:ship.position);
+            for(int i=galacticStopIndex;i<galacticGateStops.Count;i++)
+            {
+                var gate=galacticGateStops[i];
+                path.Add(galaxy.Stars[gate.SystemIndex].Position);
+                path.Add(galaxy.Stars[jumpBridgePairs[gate].SystemIndex].Position);
+            }
+            path.Add(galaxy.Stars[galacticDestination.SystemIndex].Position);
+            return path;
+        }
+
         private bool OnAutopilotRoute(Vector2 dot,System.Func<Vector3,Vector2> point)
         {
-            if(!autopilotActive||!HasNavigationTarget)return false;
-            Vector2 previous=point(ship.position);
-            foreach(var waypoint in navigationRoute)
+            var path=StarmapAutopilotPath();
+            if(path.Count<2)return false;
+            Vector2 previous=point(path[0]);
+            for(int i=1;i<path.Count;i++)
             {
+                var waypoint=path[i];
                 Vector2 next=point(waypoint),leg=next-previous;
                 float along=leg.sqrMagnitude>0f?Mathf.Clamp01(Vector2.Dot(dot-previous,leg)/leg.sqrMagnitude):0f;
                 if((dot-previous-leg*along).sqrMagnitude<9f)return true;
