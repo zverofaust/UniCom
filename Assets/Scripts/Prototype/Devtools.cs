@@ -86,7 +86,7 @@ namespace UniCom.Prototype
                 // A test ship for the NPC side of the Interdictor Generator (#78).
                 if(GUI.Button(Left(415),"Spawn Interdictor"))
                 {
-                    var spawned=worldTraffic.SpawnTestEnemy(ShipCatalogue.SpriteOf("interdictor_unicom"),ship.position,true,
+                    var spawned=worldTraffic.SpawnTestEnemy(ShipCatalogue.SpriteOf("interdictor_cerberus_unicom"),ship.position,true,
                         WorldTraffic.Npc.Allegiance.UniCom,WorldTraffic.Organization.Navy);
                     Log(ShipLog.Category.Systems,spawned!=null?"Devtools: hostile UniCom Interdictor spawned.":"Devtools: no clear space to spawn an Interdictor.");
                 }

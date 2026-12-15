@@ -1,8 +1,11 @@
 {
   "mapIcon": "interdictor",
   "shipType": "battleship",
-  "sprite": "ship_interdictor_unicom",
-  "displayName": "Interdictor",
+  "sprite": "ship_interdictor_cerberus_unicom",
+  "displayName": "Cerberus",
+  "sale": "unity",
+  "saleStanding": 8,
+  "saleSanction": true,
   "hull": 2400,
   "shields": 3900,
   "cargoCapacity": 250,
@@ -26,7 +29,7 @@
           {
               "id": 1,
               "salvo": 5,
-              "group": 2,
+              "group": 1,
               "weapon": 1,
               "pivot": {
                   "x": 0.0,
@@ -50,7 +53,7 @@
           {
               "id": 2,
               "salvo": 5,
-              "group": 2,
+              "group": 1,
               "weapon": 1,
               "pivot": {
                   "x": 0.0,
@@ -74,7 +77,7 @@
           {
               "id": 3,
               "salvo": 5,
-              "group": 2,
+              "group": 1,
               "weapon": 1,
               "pivot": {
                   "x": 0.0,
@@ -98,7 +101,7 @@
           {
               "id": 4,
               "salvo": 5,
-              "group": 2,
+              "group": 1,
               "weapon": 1,
               "pivot": {
                   "x": 0.0,
@@ -123,7 +126,7 @@
               "id": 5,
               "salvo": 5,
               "group": 2,
-              "weapon": 1,
+              "weapon": 0,
               "pivot": {
                   "x": 0.0,
                   "y": 0.699999988079071,
@@ -132,6 +135,11 @@
               "flares": [
                   {
                       "x": 3.520658016204834,
+                      "y": 0.699999988079071,
+                      "z": -5.802566051483154
+                  },
+                  {
+                      "x": 3.6706581115722658,
                       "y": 0.699999988079071,
                       "z": -5.802566051483154
                   }
@@ -147,7 +155,7 @@
               "id": 6,
               "salvo": 5,
               "group": 2,
-              "weapon": 1,
+              "weapon": 0,
               "pivot": {
                   "x": 0.0,
                   "y": 0.699999988079071,
@@ -156,6 +164,11 @@
               "flares": [
                   {
                       "x": -3.520658016204834,
+                      "y": 0.699999988079071,
+                      "z": -5.802566051483154
+                  },
+                  {
+                      "x": -3.3706579208374025,
                       "y": 0.699999988079071,
                       "z": -5.802566051483154
                   }
@@ -170,7 +183,7 @@
           {
               "id": 9,
               "salvo": 5,
-              "group": 2,
+              "group": 1,
               "weapon": 1,
               "pivot": {
                   "x": 0.0,
@@ -194,7 +207,7 @@
           {
               "id": 10,
               "salvo": 5,
-              "group": 2,
+              "group": 1,
               "weapon": 1,
               "pivot": {
                   "x": 0.0,

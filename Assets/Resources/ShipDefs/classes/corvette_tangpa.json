@@ -1,0 +1,131 @@
+{
+  "shipType": "corvette",
+  "sprite": "ship_corvette_tangpa",
+  "displayName": "Tang Pa",
+  "sale": "pirate",
+  "saleStanding": -3,
+  "hull": 120,
+  "shields": 55,
+  "cargoCapacity": 35,
+  "maxSpeed": 60,
+  "maxTurnRate": 180,
+  "angularAcceleration": 330,
+  "angularBraking": 450,
+  "forwardThrust": 1380,
+  "reverseThrust": 690,
+  "lateralThrust": 700,
+  "assistedBrakingThrust": 620,
+  "brakingThrust": 2200,
+  "rdInSystemSpeed": 375,
+  "fireControlCapacity": 55,
+  "auxiliarySlots": 1,
+  "armament": {
+      "orientationVersion": 1,
+      "magazineCapacity": 0.0,
+      "mounts": [
+          {
+              "id": 1,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 3,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": -1.399999976158142,
+                      "y": 0.699999988079071,
+                      "z": 3.4000000953674318
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 20.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 2,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 3,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 0.0,
+                      "y": 0.699999988079071,
+                      "z": 4.300000190734863
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 20.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 3,
+              "salvo": 5,
+              "group": 0,
+              "weapon": 3,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 1.399999976158142,
+                      "y": 0.699999988079071,
+                      "z": 3.4000000953674318
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 20.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          }
+      ]
+  },
+  "spriteFx": {
+      "contrails": [
+          {
+              "x": -2.148541212081909,
+              "y": 0.3499999940395355,
+              "z": -1.7506632804870606
+          },
+          {
+              "x": 2.1087534427642824,
+              "y": 0.3499999940395355,
+              "z": -1.870026707649231
+          }
+      ],
+      "exhausts": [
+          {
+              "position": {
+                  "x": 0.0,
+                  "y": 0.44999998807907107,
+                  "z": -4.535809516906738
+              },
+              "width": 0.8999999761581421,
+              "length": 1.7999999523162842,
+              "color": {
+                  "r": 1.0,
+                  "g": 0.3400000035762787,
+                  "b": 0.03999999910593033,
+                  "a": 1.0
+              }
+          }
+      ]
+  }
+}
