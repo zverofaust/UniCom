@@ -185,7 +185,8 @@ namespace UniCom.Prototype.Tests
                         var quote = economy.Quote(colony, g);
                         if (quote.Quantity <= 0)
                             continue;
-                        Assert.GreaterOrEqual(quote.Quantity, EconomySimulation.MinimumOrder);
+                        Assert.GreaterOrEqual(quote.Quantity, !quote.StationSells && EconomySimulation.OnlyUses(colony, g)
+                            ? EconomySimulation.MinimumUserBuy : EconomySimulation.MinimumOrder);
                         Assert.GreaterOrEqual(quote.Level, quote.StationSells ? .6 : .54);
                         Assert.LessOrEqual(quote.Level, quote.StationSells ? 1.8 : 1.62);
                     }
@@ -347,6 +348,29 @@ namespace UniCom.Prototype.Tests
 
         [Test]
         public void FillingAStationsOrderNeverMakesItSellTheGoodsBack() => FillEveryOrder(false);
+
+        [Test]
+        public void AStationThatOnlyUsesAGoodAsksForItSoonerThanAHub()
+        {
+            var economy = new EconomySimulation(4, SmallGalaxy());
+            var colonies = new List<EconomyColony>(economy.Colonies);
+            var user = colonies.Find(c => c.Industry == EconomyIndustry.None && !c.IsHub && c.Level == 5);
+            var hub = colonies.Find(c => c.IsHub);
+            int provisions = (int)EconomyGood.Provisions;
+            // Both hold three quarters of what they would like. A Hub starts with 80% of its target.
+            user.Balance[provisions] = -.5;
+            hub.Balance[provisions] = -.5;
+            hub.HubStock[provisions] *= .75 / .8;
+            // Long enough for a station that was selling to be allowed to buy.
+            for (int tick = 0; tick < 7; tick++)
+                economy.PostMarket();
+
+            var quote = economy.Quote(user, provisions);
+            Assert.IsFalse(quote.StationSells);
+            Assert.Greater(quote.Quantity, 0);
+            var atHub = economy.Quote(hub, provisions);
+            Assert.IsFalse(atHub.Quantity > 0 && !atHub.StationSells, "A Hub does not ask yet.");
+        }
 
         [Test]
         public void AStationWaitsAnHourBeforeChangingFromSellingToBuying()

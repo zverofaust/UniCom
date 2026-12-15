@@ -27,9 +27,8 @@ For each good, a station compares everything it holds of it with what it would b
 | A Hub's stock (Commercial Hub, Unity) | Hub stock | Hub target | 90% of it |
 | The colony's own use (every station) | Balance + 2 cycles | 2 cycles of use | Balance above 0.25 cycles |
 
-- **Sells** when it holds more than **70%** of comfortable: the amount above 70%, limited to the spare stock.
-- **Buys** when it holds less than **60%**: the amount up to 60%.
-- Orders under 10 m³ are not posted.
+- The **producer** of the good, and a **Hub** (every good): **sells** above **70%** of comfortable (the amount above 70%, limited to the spare stock), **buys** below **60%** (the amount up to 60%). Orders under 10 m³ are not posted.
+- A station that **only uses** the good: **sells** above **95%**, **buys** below **85%**, and its buy order may be as small as **5 m³**. (Owner, 2026-12-14: there were not enough buy orders. IMPLEMENTED; owner tested and passed 2026-12-14.)
 - Buying a sale order therefore never brings a station down to where it buys, and filling a buy order never lifts it to where it sells.
 - **Changing sides takes an hour:** after selling, 6 ticks with no order must pass before it may buy, and the same the other way.
 - **Price level** = 1.4 − 0.4 × (held ÷ comfortable), kept between 0.6 and 1.8. A station sells at the level and buys at 90% of it, times the reference price in [EconomyNumbers](EconomyNumbers.md), rounded to whole credits.
@@ -73,4 +72,5 @@ Code: `EconomyMarket.cs` (`Quote`, `Factor`, `ApplyTrade` and `Deposit` on `Econ
 - **Prices:** section 2. Tests check that filling every order never turns a station round, and that changing sides waits an hour.
 - **Saving:** station orders are no longer saved except Black Market Goods and Pirate Haven markets. The trade's effect is saved with the economy.
 - **Trial (2026-12-10, made-up 241-colony galaxy, no other player trading):** about 160 sale and 320 buy orders (about 210 and 800 before). After buying out an order, no station offered more within an hour, and 8% did within two hours. The best 550 m³ trade earned about 28,000 (74,000 before); the best 100 m³ trade was nearly unchanged.
+- **Trial (2026-12-14, three made-up 241-colony galaxies, no player trading), before and after the shares for stations that only use a good:** buy orders about 310 → 710, stations buying nothing about 86 → 12, sale orders about 147 → 126, average buy price 1.16 → 1.09 times reference, best single trade unchanged.
 - **Note for tuning:** Unity Stardock buys up to 8 cycles of its needs, so it takes very large amounts of Fuel (about 3,300 m³ a cycle) and other goods at a price that barely moves.

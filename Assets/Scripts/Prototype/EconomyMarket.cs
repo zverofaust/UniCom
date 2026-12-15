@@ -29,14 +29,18 @@ namespace UniCom.Prototype
             public int LastSide, Idle;
         }
 
-        // Orders smaller than this are not posted.
-        public const double MinimumOrder = 10;
+        // Orders smaller than this are not posted. A station that only uses a good may ask to
+        // buy less of it.
+        public const double MinimumOrder = 10, MinimumUserBuy = 5;
         // A producer keeps this many cycles of its output; a Hub sells this share of its stock.
         private const double ProducerReserve = .5, HubSellShare = .9;
 
-        // A station sells only what it holds above this share of its comfortable stock, and buys
-        // only to bring itself up to the lower share, so a purchase never makes it buy back.
+        // A station sells only what it holds above a share of its comfortable stock, and buys
+        // only to bring itself up to a lower share, so a purchase never makes it buy back.
+        // These are the shares for the producer of the good and for a Hub.
         private const double SellAbove = .7, BuyBelow = .6;
+        // A station that only uses the good asks for it sooner, so more stations want to buy.
+        private const double UserSellAbove = .95, UserBuyBelow = .85;
         // Ticks with no order before a station may change from selling to buying or back (1 hour).
         private const int SwitchTicks = 6;
 
@@ -75,9 +79,10 @@ namespace UniCom.Prototype
         {
             Supply(colony, good, out double held, out double comfort);
             double output = SpareOutput(colony, good), hub = SpareHub(colony, good), surplus = SpareSurplus(colony, good);
-            double sells = Math.Min(output + hub + surplus, held - SellAbove * comfort);
-            double buys = BuyBelow * comfort - held;
-            int side = sells >= MinimumOrder ? 1 : buys >= MinimumOrder ? -1 : 0;
+            bool user = OnlyUses(colony, good);
+            double sells = Math.Min(output + hub + surplus, held - (user ? UserSellAbove : SellAbove) * comfort);
+            double buys = (user ? UserBuyBelow : BuyBelow) * comfort - held;
+            int side = sells >= MinimumOrder ? 1 : buys >= (user ? MinimumUserBuy : MinimumOrder) ? -1 : 0;
 
             Posting posted = colony.Board[good];
             if (side != 0 && posted.LastSide != 0 && side != posted.LastSide && posted.Idle < SwitchTicks)
@@ -100,9 +105,14 @@ namespace UniCom.Prototype
             colony.Board[good] = posted;
         }
 
+        private static bool Makes(EconomyColony colony, int good) =>
+            Produces(colony.Industry) && (int)Product(colony.Industry) == good;
+
+        // True where the station neither makes the good nor is a Hub trading it on.
+        public static bool OnlyUses(EconomyColony colony, int good) => !colony.IsHub && !Makes(colony, good);
+
         private double SpareOutput(EconomyColony colony, int good) =>
-            Produces(colony.Industry) && (int)Product(colony.Industry) == good
-                ? Math.Max(0, colony.OutputStock - ProducerReserve * FullOutput(colony)) : 0;
+            Makes(colony, good) ? Math.Max(0, colony.OutputStock - ProducerReserve * FullOutput(colony)) : 0;
 
         private static double SpareHub(EconomyColony colony, int good) => colony.IsHub ? HubSellShare * colony.HubStock[good] : 0;
 
