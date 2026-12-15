@@ -1,6 +1,8 @@
 {
   "shipType": "transport",
   "sprite": "ship_transport_Herakles",
+  "sale": "unity",
+  "saleStanding": 4,
   "displayName": "Herakles",
   "hull": 450,
   "shields": 160,
@@ -72,9 +74,14 @@
               },
               "flares": [
                   {
-                      "x": 0.0,
+                      "x": -0.5894280672073364,
                       "y": 0.699999988079071,
-                      "z": 4.714878082275391
+                      "z": 3.6470861434936525
+                  },
+                  {
+                      "x": 0.5710084438323975,
+                      "y": 0.699999988079071,
+                      "z": 3.6470861434936525
                   }
               ],
               "bearing": 0.0,
@@ -82,30 +89,6 @@
               "traverse": 360.0,
               "salvoInterval": 0.10000000149011612,
               "usePivot": true,
-              "alternating": false
-          },
-          {
-              "id": 4,
-              "salvo": 5,
-              "group": 2,
-              "weapon": 0,
-              "pivot": {
-                  "x": 0.0,
-                  "y": 0.699999988079071,
-                  "z": 0.0
-              },
-              "flares": [
-                  {
-                      "x": 0.0,
-                      "y": 0.699999988079071,
-                      "z": -4.951608180999756
-                  }
-              ],
-              "bearing": 180.0,
-              "arc": 120.0,
-              "traverse": 360.0,
-              "salvoInterval": 0.10000000149011612,
-              "usePivot": false,
               "alternating": false
           }
       ]

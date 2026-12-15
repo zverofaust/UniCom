@@ -1,6 +1,8 @@
 {
   "shipType": "frigate",
   "sprite": "ship_frigate_orthos",
+  "sale": "pirate",
+  "saleStanding": -4,
   "displayName": "Orthos",
   "hull": 390,
   "shields": 230,

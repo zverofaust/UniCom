@@ -92,6 +92,9 @@ A mission is a class deriving from `Mission`. It overrides only what it needs:
 
 Implementation choices, awaiting owner review: procurement is listed above freight; load sizes follow the freight range; 30-minute time limit; locally stolen goods cannot be turned in; no penalty for failure; the earnings tracker records the pay as Procurement and the goods under Trading.
 
+## Commonwealth Sanction
+**APPROVED (owner, #91) / IMPLEMENTED (source), not yet playtested.** A one-off special Commission, shown at the top of Unity Stardock's Job Board only when the player's Standing is 8 or higher and they do not yet hold it; before then it is not visible. It has a description and a **PURCHASE SANCTION** button (with the usual Wallet / CGB Balance choice) and costs 100,000 ₵. Buying it is permanent, takes the card off the board, and unlocks the warships whose ship files set `saleSanction` (Spartan, Vanguard, Dreadnought, Cerberus; see [Ships](Ships.md)). It is saved with the missions (`SavedMissions.sanction`) and reset by a new game. The cost is recorded under Ships in the earnings tracker. Code: MissionHost.cs (state), MissionPanels.cs (card).
+
 ## Trip estimate
 Code: `JobRoutes.cs`, built on `FlightEta` (the galactic autopilot's figure).
 - Uses direct flight or the Jump Bridges the player's autopilot would use at the time the offers are made, including bridge transit.

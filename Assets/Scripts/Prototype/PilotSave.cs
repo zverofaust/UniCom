@@ -284,6 +284,8 @@ namespace UniCom.Prototype
         public SavedJobBoard[] boards;
         // Shipments aboard, including those left over from failed jobs.
         public SavedShipment[] shipments;
+        // The Commonwealth Sanction has been bought (#91).
+        public bool sanction;
     }
 
     [Serializable]

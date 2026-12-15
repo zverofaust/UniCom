@@ -52,8 +52,13 @@ namespace UniCom.Prototype
             foreach(string id in ids)
                 if(ShipCatalogue.IsUniCom(id))reservedHulls.Add(ShipCatalogue.WithoutUniCom(id));
             foreach(string id in ids)
-                if(!ShipCatalogue.IsUniCom(id)&&id!="shuttle_cherub"&&id!="lifepod"&&id!="transport_herakles")
-                    marketHulls.Add(ShipDefinition.Resolve(id));
+            {
+                if(id=="shuttle_cherub"||id=="lifepod")continue;
+                string sale=ShipCatalogue.SaleOf(id);
+                // Never for sale, and NPC-only UniCom hulls unless their own file lists them for Unity (#91).
+                if(sale=="never"||ShipCatalogue.IsUniCom(id)&&sale!="unity")continue;
+                marketHulls.Add(ShipDefinition.Resolve(id));
+            }
             marketHulls.Sort((a,b)=>{int t=ShipTier(a).CompareTo(ShipTier(b));return t!=0?t:string.CompareOrdinal(a.id,b.id);});
             var rng=new System.Random(seed^0x53484950);
             foreach(var b in galaxy.Bodies)if(b.Kind==GalaxyChunkPrototype.BodyKind.Station)
@@ -76,9 +81,13 @@ namespace UniCom.Prototype
             foreach(var d in marketHulls)
             {
                 int tier=ShipTier(d);
-                if(!unity)
+                // Pirate hulls are only sold at Pirate Havens and Freeports, always in stock; Unity-only
+                // hulls only at Unity Stardock (#91).
+                bool pirateHull=d.sale=="pirate",unityHull=d.sale=="unity";
+                if(pirateHull&&!haven||unityHull&&!unity||pirateHull&&unity)continue;
+                if(!unity&&!pirateHull)
                 {
-                    if((!haven&&reservedHulls.Contains(d.id))||!StationSellsHull(station,tier))continue;
+                    if(reservedHulls.Contains(d.id)||!StationSellsHull(station,tier))continue;
                     if(!haven&&!yard&&tier==2&&d.cargoCapacity>250)continue;
                     if(rng.NextDouble()>=(yard||haven?YardChance:OtherChance)[tier])continue;
                 }
@@ -107,8 +116,18 @@ namespace UniCom.Prototype
             ExcessCargo(offer.Definition,out cargoCredit);
             return EffectiveShipPrice(offer)-TradeInValue()-cargoCredit;
         }
+        // Why the player cannot buy this hull yet (#91): Standing, or the Commonwealth Sanction. Null when nothing stops them.
+        private string ShipLockReason(ShipDefinition d)
+        {
+            // The Sanction comes first: it is shown whatever the Standing.
+            if(d.saleSanction&&!commonwealthSanction)return "Commonwealth Sanction";
+            if(!d.StandingMeetsSale(FederationStanding))
+                return d.sale=="pirate"?"Standing "+d.saleStanding.ToString("0.#")+" or lower":"Standing "+d.saleStanding.ToString("0.#")+" or higher";
+            return null;
+        }
         private bool CanPurchaseShip(ShipOffer offer,long net)
         {
+            if(offer!=null&&ShipLockReason(offer.Definition)!=null)return false;
             if(offer==null||offer.Stock<=0||ship==null||net>AvailablePurchaseCredits||net<0&&playerCredits>long.MaxValue+net)return false;
             if(playerCargo.StolenIn(dockedStation.SystemIndex,marketTime)+playerShipments.Volume>Mathf.FloorToInt(offer.Definition.cargoCapacity))return false;
             var runtime=ship.GetComponent<ShipSpriteRuntime>();
@@ -156,14 +175,19 @@ namespace UniCom.Prototype
             for(int i=0;i<offers.Count;i++){
                 var o=offers[i];float y=24+i*26;
                 Rect row=new Rect(3,y,w-6,25);
-                if(o.Stock>0&&GUI.enabled&&Event.current.type==EventType.MouseDown&&Event.current.button==0&&row.Contains(Event.current.mousePosition)){selectedShipOffer=o;Event.current.Use();}
+                string lockReason=ShipLockReason(o.Definition);
+                if(o.Stock>0&&lockReason==null&&GUI.enabled&&Event.current.type==EventType.MouseDown&&Event.current.button==0&&row.Contains(Event.current.mousePosition)){selectedShipOffer=o;Event.current.Use();}
                 if(selectedShipOffer==o)DrawRadarLine(row,new Color(.18f,.35f,.45f));
                 else if(i%2==0)DrawRadarLine(row,new Color(.10f,.15f,.19f));
-                Color oldColor=GUI.contentColor;if(o.Stock<=0)GUI.contentColor=new Color(.48f,.53f,.58f);
+                Color oldColor=GUI.contentColor;if(o.Stock<=0||lockReason!=null)GUI.contentColor=new Color(.48f,.53f,.58f);
                 GUI.Label(new Rect(6,y,w*.39f-6,25),o.Definition.displayName+"-class");
                 GUI.Label(new Rect(w*.40f,y,w*.25f,25),ShipTypeLabel(o.Definition));
-                GUI.Label(new Rect(w*.65f,y,w*.10f,25),o.Stock.ToString(),right);
-                GUI.Label(new Rect(w*.76f,y,w*.24f-5,25),EffectiveShipPrice(o).ToString("N0"),right);
+                if(lockReason!=null)GUI.Label(new Rect(w*.55f,y,w*.45f-5,25),"Requires "+lockReason,right);
+                else
+                {
+                    GUI.Label(new Rect(w*.65f,y,w*.10f,25),o.Stock.ToString(),right);
+                    GUI.Label(new Rect(w*.76f,y,w*.24f-5,25),EffectiveShipPrice(o).ToString("N0"),right);
+                }
                 GUI.contentColor=oldColor;
             }
             if(offers.Count==0)GUI.Label(new Rect(5,24,w-10,24),"No ships available.");

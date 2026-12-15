@@ -1,6 +1,8 @@
 {
   "shipType": "corvette",
   "sprite": "ship_corvette_antilles",
+  "sale": "unity",
+  "saleStanding": 4,
   "displayName": "Antilles",
   "hull": 170,
   "shields": 75,

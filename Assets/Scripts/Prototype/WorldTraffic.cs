@@ -443,6 +443,7 @@ namespace UniCom.Prototype
         }
         private readonly List<Sprite> catalog = new List<Sprite>();
         private readonly List<Sprite> authorityCatalog = new List<Sprite>();
+        private readonly List<Sprite> pirateCatalog = new List<Sprite>();
         private readonly Dictionary<int, List<GalaxyChunkPrototype.Body>> authoritySites = new Dictionary<int, List<GalaxyChunkPrototype.Body>>();
         private readonly Dictionary<int, List<GalaxyChunkPrototype.Body>> ports = new Dictionary<int, List<GalaxyChunkPrototype.Body>>();
         // Decides how many journeys each system has and when the next one starts (TrafficDirector.cs).
@@ -478,6 +479,8 @@ namespace UniCom.Prototype
             foreach(var sprite in allSprites)
             {
                 string id=ShipCatalogue.IdOf(sprite);
+                // A hull with a "sale" setting (#91) is not ordinary civilian traffic either.
+                if(ShipCatalogue.SaleOf(id)!="")reserved.Add(id);
                 if(!ShipCatalogue.IsUniCom(id))continue;
                 authorityCatalog.Add(sprite);
                 reserved.Add(ShipCatalogue.WithoutUniCom(id));
@@ -485,6 +488,8 @@ namespace UniCom.Prototype
             foreach(var sprite in allSprites)
             {
                 string id=ShipCatalogue.IdOf(sprite);
+                // The outlaw hulls only pirates fly (#91): used for pirate raids, not for civilians.
+                if(ShipCatalogue.SaleOf(id)=="pirate"&&!ShipCatalogue.IsUniCom(id))pirateCatalog.Add(sprite);
                 if(id=="shuttle_cherub"||ShipCatalogue.IsUniCom(id)||reserved.Contains(id))continue;
                 if(IsCommercialHull(sprite)||ShipCatalogue.IsType(sprite,"cutter")||ShipCatalogue.IsType(sprite,"corvette")||
                     ShipCatalogue.IsType(sprite,"frigate")||ShipCatalogue.IsType(sprite,"cruiser"))

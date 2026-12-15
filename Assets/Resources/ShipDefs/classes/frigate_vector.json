@@ -1,6 +1,8 @@
 {
   "shipType": "frigate",
   "sprite": "ship_frigate_vector",
+  "sale": "unity",
+  "saleStanding": 5,
   "displayName": "Vector",
   "hull": 680,
   "shields": 420,
@@ -135,8 +137,8 @@
                       "z": -2.3637053966522219
                   }
               ],
-              "bearing": 45.0,
-              "arc": 90.0,
+              "bearing": 90.0,
+              "arc": 180.0,
               "traverse": 360.0,
               "salvoInterval": 0.10000000149011612,
               "usePivot": false,
@@ -159,8 +161,8 @@
                       "z": -2.442495584487915
                   }
               ],
-              "bearing": -45.0,
-              "arc": 90.0,
+              "bearing": -90.0,
+              "arc": 180.0,
               "traverse": 360.0,
               "salvoInterval": 0.10000000149011612,
               "usePivot": false,

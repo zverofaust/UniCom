@@ -1,6 +1,8 @@
 {
   "shipType": "frigate",
   "sprite": "ship_frigate_viceroy",
+  "sale": "unity",
+  "saleStanding": 4,
   "displayName": "Viceroy",
   "hull": 325,
   "shields": 280,

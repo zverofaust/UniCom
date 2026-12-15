@@ -1,6 +1,8 @@
 {
   "shipType": "cruiser",
   "sprite": "ship_cruiser_castellan",
+  "sale": "unity",
+  "saleStanding": 6,
   "displayName": "Castellan",
   "hull": 1150,
   "shields": 795,
@@ -50,7 +52,7 @@
               "id": 2,
               "salvo": 5,
               "group": 0,
-              "weapon": 7,
+              "weapon": 4,
               "pivot": {
                   "x": 0.0,
                   "y": 0.699999988079071,
@@ -74,7 +76,7 @@
               "id": 3,
               "salvo": 5,
               "group": 0,
-              "weapon": 7,
+              "weapon": 4,
               "pivot": {
                   "x": 0.0,
                   "y": 0.699999988079071,
@@ -185,6 +187,35 @@
               ],
               "bearing": -90.0,
               "arc": 90.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
+          },
+          {
+              "id": 8,
+              "salvo": 5,
+              "group": 2,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": -0.3060266673564911,
+                      "y": 0.699999988079071,
+                      "z": -0.9180800318717957
+                  },
+                  {
+                      "x": 0.408035546541214,
+                      "y": 0.699999988079071,
+                      "z": -0.9180800318717957
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 360.0,
               "traverse": 360.0,
               "salvoInterval": 0.10000000149011612,
               "usePivot": false,

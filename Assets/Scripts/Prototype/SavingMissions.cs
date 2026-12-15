@@ -29,7 +29,7 @@ namespace UniCom.Prototype
             var shipments=new List<SavedShipment>();
             foreach(Shipment s in playerShipments.Shipments)
                 shipments.Add(new SavedShipment{id=s.Id,volume=s.Volume,destination=s.Destination,contraband=s.Contraband,name=s.Name});
-            return new SavedMissions{accepted=accepted.ToArray(),boards=boards.ToArray(),shipments=shipments.ToArray()};
+            return new SavedMissions{accepted=accepted.ToArray(),boards=boards.ToArray(),shipments=shipments.ToArray(),sanction=commonwealthSanction};
         }
 
         // Call after the simulation clock and the ship are restored, so that resuming docked
@@ -37,6 +37,7 @@ namespace UniCom.Prototype
         private void RestoreMissions(SavedMissions save)
         {
             ResetMissions();
+            commonwealthSanction=save.sanction;
             if(save.shipments!=null)
                 foreach(SavedShipment s in save.shipments)
                     if(s!=null)playerShipments.Load(new Shipment(s.id,s.volume,s.destination,s.contraband,s.name));

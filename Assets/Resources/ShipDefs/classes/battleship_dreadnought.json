@@ -1,6 +1,9 @@
 {
   "shipType": "battleship",
   "sprite": "ship_battleship_dreadnought",
+  "sale": "unity",
+  "saleStanding": 8,
+  "saleSanction": true,
   "displayName": "Dreadnought",
   "hull": 3200,
   "armour": 2100,
@@ -209,7 +212,7 @@
               "id": 9,
               "salvo": 5,
               "group": 2,
-              "weapon": 1,
+              "weapon": 0,
               "pivot": {
                   "x": 0.0,
                   "y": 0.699999988079071,
@@ -233,7 +236,7 @@
               "id": 10,
               "salvo": 5,
               "group": 2,
-              "weapon": 1,
+              "weapon": 0,
               "pivot": {
                   "x": 0.0,
                   "y": 0.699999988079071,

@@ -1,6 +1,8 @@
 {
   "shipType": "battlecruiser",
   "sprite": "ship_battlecruiser_hammerhead",
+  "sale": "pirate",
+  "saleStanding": -6,
   "displayName": "Hammerhead",
   "hull": 1750,
   "shields": 1550,
@@ -50,7 +52,7 @@
               "id": 2,
               "salvo": 5,
               "group": 2,
-              "weapon": 1,
+              "weapon": 0,
               "pivot": {
                   "x": 0.0,
                   "y": 0.699999988079071,
@@ -74,7 +76,7 @@
               "id": 3,
               "salvo": 5,
               "group": 2,
-              "weapon": 1,
+              "weapon": 0,
               "pivot": {
                   "x": 0.0,
                   "y": 0.699999988079071,
@@ -98,7 +100,7 @@
               "id": 4,
               "salvo": 5,
               "group": 2,
-              "weapon": 1,
+              "weapon": 0,
               "pivot": {
                   "x": 0.0,
                   "y": 0.699999988079071,
@@ -122,7 +124,7 @@
               "id": 5,
               "salvo": 5,
               "group": 2,
-              "weapon": 1,
+              "weapon": 0,
               "pivot": {
                   "x": 0.0,
                   "y": 0.699999988079071,
@@ -242,7 +244,7 @@
               "id": 10,
               "salvo": 5,
               "group": 2,
-              "weapon": 1,
+              "weapon": 0,
               "pivot": {
                   "x": 0.0,
                   "y": 0.699999988079071,
@@ -250,13 +252,18 @@
               },
               "flares": [
                   {
-                      "x": 0.0,
+                      "x": -0.10527188330888748,
                       "y": 0.699999988079071,
-                      "z": -7.970861911773682
+                      "z": -6.035588264465332
+                  },
+                  {
+                      "x": 0.08187813311815262,
+                      "y": 0.699999988079071,
+                      "z": -6.035588264465332
                   }
               ],
               "bearing": 180.0,
-              "arc": 120.0,
+              "arc": 360.0,
               "traverse": 360.0,
               "salvoInterval": 0.10000000149011612,
               "usePivot": false,

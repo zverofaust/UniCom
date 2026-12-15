@@ -522,19 +522,35 @@ namespace UniCom.Prototype
             return choices.Count>0?choices[eventRandom.Next(choices.Count)]:null;
         }
 
+        // Pirates and bandits: the ordinary civilian hulls plus the hulls sold only at Pirate Havens and
+        // Freeports (#91). Those are matched by their definition's role, so a heavy battlecruiser pick
+        // can also be a battleship such as the Valiant or the Bahamut.
+        private Sprite PickOutlawHull(string type)
+        {
+            var choices=new List<Sprite>();
+            foreach(var s in catalog)
+                if(type==null?ShipCatalogue.IsType(s,"corvette")||ShipCatalogue.IsType(s,"frigate"):ShipCatalogue.IsType(s,type))choices.Add(s);
+            foreach(var s in pirateCatalog)
+            {
+                string role=ShipDefinition.Resolve(ShipCatalogue.IdOf(s)).shipType;
+                if(type==null?role=="corvette"||role=="frigate":role==type||type=="battlecruiser"&&role=="battleship")choices.Add(s);
+            }
+            return choices.Count>0?choices[eventRandom.Next(choices.Count)]:null;
+        }
+
         private bool TryPlaceEventGroup(WorldEvent current,Vector3 center,Vector3 observer,Npc.Allegiance faction,
             int lightCount,string heavyClass,int heavyCount)
         {
             bool authority=faction==Npc.Allegiance.UniCom;
+            bool outlaw=faction==Npc.Allegiance.Pirate||faction==Npc.Allegiance.Bandit;
             if(heavyClass!=null&&heavyCount==0)heavyCount=1;
             float bearing=(float)eventRandom.NextDouble()*360f;
             int first=current.Ships.Count;
             for(int i=0;i<lightCount+heavyCount;i++)
             {
-                var sprite=PickEventHull(authority?authorityCatalog:catalog,i<heavyCount?heavyClass:null);
-                // Rare outlaw heavy hulls are not in the ordinary civilian catalogue.
-                if(sprite==null&&i<heavyCount&&!authority)
-                    sprite=PickEventHull(new List<Sprite>(ShipCatalogue.Sprites()).FindAll(s=>!ShipCatalogue.IsUniCom(ShipCatalogue.IdOf(s))),heavyClass);
+                // Outlaws fly ordinary hulls and the outlaw hulls only they can buy (#91).
+                var sprite=!authority&&outlaw?PickOutlawHull(i<heavyCount?heavyClass:null):
+                    PickEventHull(authority?authorityCatalog:catalog,i<heavyCount?heavyClass:null);
                 if(sprite==null){current.Ships.RemoveRange(first,current.Ships.Count-first);return false;}
                 var organization=!authority?Organization.None:heavyClass=="battleship"?Organization.Navy:Organization.ComSec;
                 var n=CreateEventShip(current,sprite,faction,organization);

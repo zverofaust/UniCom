@@ -1,6 +1,9 @@
 {
   "shipType": "battlecruiser",
   "sprite": "ship_battlecruiser_spartan",
+  "sale": "unity",
+  "saleStanding": 7,
+  "saleSanction": true,
   "displayName": "Spartan",
   "hull": 1950,
   "shields": 1155,

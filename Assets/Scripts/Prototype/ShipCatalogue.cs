@@ -19,6 +19,7 @@ namespace UniCom.Prototype
             public string shipType;
             public string baseShip;
             public string sprite;
+            public string sale;
         }
 
         private static Sprite[] sprites;
@@ -62,6 +63,13 @@ namespace UniCom.Prototype
         }
 
         public static Header HeaderOf(string text) => text == null ? null : JsonUtility.FromJson<Header>(text);
+
+        // The ship's own "sale" setting (#91); a UniCom variant does not inherit its base ship's.
+        public static string SaleOf(string id)
+        {
+            var header=HeaderOf(Text(id));
+            return header==null||header.sale==null?"":header.sale;
+        }
 
         public static string ImageNameOf(string id)
         {

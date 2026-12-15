@@ -83,6 +83,20 @@ namespace UniCom.Prototype
         }
         public int FireControlCapacity=>fireControlCapacity>=0?fireControlCapacity:Mathf.CeilToInt((hull+shields)/(.875f*12f));
         public bool unicomVariant;
+        // Where the hull is sold and who may buy it (#91), set in the ship's own file.
+        // sale: "" = ordinary shipyards; "unity" = Unity Stardock only; "pirate" = Pirate Havens and Freeports
+        // only; "never" = not for sale. Hulls named "_unicom" are NPC only unless their own file says "unity".
+        // saleStanding: the least Standing needed at Unity Stardock, or the most allowed at a Pirate Haven
+        // or Freeport (-3 means -3 or lower). saleSanction: the Commonwealth Sanction is also needed.
+        public string sale = "";
+        public float saleStanding = 0f;
+        public bool saleSanction;
+        public bool StandingMeetsSale(float standing)
+        {
+            if(sale=="unity")return standing>=saleStanding-.0001f;
+            if(sale=="pirate")return standing<=saleStanding+.0001f;
+            return true;
+        }
         public string specializedCargo = "";
         // Instance-only upgrade progress; fresh Resolve always returns factory specifications.
         public int[] upgradeSteps = new int[5];

@@ -255,8 +255,36 @@ namespace UniCom.Prototype
             return area;
         }
 
+        // The Commonwealth Sanction (#91): listed first, like a job, but only at Unity Stardock from Standing 8,
+        // and gone once bought. Returns the space left below it.
+        private Rect DrawSanctionOffer(Rect area)
+        {
+            if(!SanctionOffered)return area;
+            float height=Mathf.Min(140f,area.height*.7f);
+            var card=new Rect(area.x,area.y,area.width,height);
+            GUI.Box(card,GUIContent.none);
+            GUI.Label(new Rect(card.x+10,card.y+4,card.width-20,22),"COMMONWEALTH SANCTION",new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold});
+            GUI.Label(new Rect(card.x+10,card.y+26,card.width-20,50),
+                "A special Commission from the Commonwealth, offered once to pilots of your Standing. Buying the Sanction is permanent and unlocks the Spartan, Vanguard, Dreadnought and Cerberus warships at Unity Stardock. Price: "+SanctionPrice.ToString("N0")+" ₵.",
+                new GUIStyle(GUI.skin.label){wordWrap=true});
+            DrawPaymentSourceSelector(new Rect(card.x+10,card.y+80,card.width-20,22));
+            bool old=GUI.enabled;
+            bool affordable=AvailablePurchaseCredits>=SanctionPrice;
+            GUI.enabled=old&&affordable;
+            if(GUI.Button(new Rect(card.x+10,card.y+106,170,28),"PURCHASE SANCTION")&&TrySpendCredits(SanctionPrice,EarningsKind.Ships))
+            {
+                commonwealthSanction=true;
+                Log(ShipLog.Category.Commerce,"Commonwealth Sanction purchased for "+SanctionPrice.ToString("N0")+" ₵. The Spartan, Vanguard, Dreadnought and Cerberus are now open to you at Unity Stardock.");
+            }
+            GUI.enabled=old;
+            if(!affordable)GUI.Label(new Rect(card.x+188,card.y+108,card.width-198,22),PaymentSource(SanctionPrice));
+            area.y+=height+6;area.height-=height+6;
+            return area;
+        }
+
         private void DrawJobOffers(Rect area)
         {
+            area=DrawSanctionOffer(area);
             JobBoard board=CurrentJobBoard();
             if(board==null)
             {

@@ -22,8 +22,17 @@ namespace UniCom.Prototype
         private readonly ShipmentHold playerShipments=new ShipmentHold();
         private readonly Dictionary<Body,JobBoard> jobBoards=new Dictionary<Body,JobBoard>();
 
+        // The Commonwealth Sanction (#91): a one-off Commission bought at Unity Stardock from Standing 8.
+        // Once held it stays, and unlocks the warships whose files ask for it.
+        private bool commonwealthSanction;
+        private const float SanctionStanding=8f;
+        private const long SanctionPrice=100000;
+
+        private bool SanctionOffered=>!commonwealthSanction&&dockedStation!=null&&IsUnityMarket(dockedStation)&&FederationStanding>=SanctionStanding-.0001f;
+
         private void ResetMissions()
         {
+            commonwealthSanction=false;
             missionLog.Clear();
             jobBoards.Clear();
             pirateBoards.Clear();
