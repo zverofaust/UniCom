@@ -44,6 +44,30 @@
               "salvoInterval": 0.10000000149011612,
               "usePivot": false,
               "alternating": false
+          },
+          {
+              "id": 2,
+              "salvo": 5,
+              "group": 2,
+              "weapon": 0,
+              "pivot": {
+                  "x": 0.0,
+                  "y": 0.699999988079071,
+                  "z": 0.0
+              },
+              "flares": [
+                  {
+                      "x": 0.0,
+                      "y": 0.699999988079071,
+                      "z": -0.6902604103088379
+                  }
+              ],
+              "bearing": 0.0,
+              "arc": 360.0,
+              "traverse": 360.0,
+              "salvoInterval": 0.10000000149011612,
+              "usePivot": false,
+              "alternating": false
           }
       ]
   },
